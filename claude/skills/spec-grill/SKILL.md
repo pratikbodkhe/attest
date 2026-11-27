@@ -1,0 +1,48 @@
+---
+name: spec-grill
+description: Use before writing tests for any feature, and whenever a spec changes after its cases were listed. Two agents argue the spec (one defends, one attacks), a judge keeps real gaps, then the author is grilled until every requirement is exact. Output is spec/features/<feature>.json with every case answered, ready for the test-architect agent.
+---
+
+# Grill the spec before any test
+
+Reviewers used to find the missing rules after the code was written. This skill finds them while the spec is still a file.
+
+## Inputs
+
+- `spec/features/<feature>.json` in `grilling` status: rules in EARS form, facts with their states and screens, dependencies, writes. Format and checks: `node tools/attest/cli.mjs cases spec/features/<feature>.json`.
+- `spec/hostile-axes.json` (or the attest default): the axes every spec is attacked on. Each escape found later adds an axis here. Layer rules per axis live in `attest.json`.
+- The feature plan the spec came from.
+
+## Round 1: with and against (parallel, fresh agents, no code)
+
+Give both agents the spec, the case list from `node tools/attest/cli.mjs cases`, the axes file and the plan. Never the code: they judge the spec, not the build.
+
+- **For (advocate, mid-tier model):** argue the spec is complete. For every axis, cite the rule id or case id that answers it. Where nothing can be cited, concede the gap as a finding. Write `spec/grill/<feature>.for.findings.json`.
+- **Against (adversary, strongest model you have):** for each axis, walk every fact state, dependency state and write failure and name a concrete scenario the spec does not decide: who, which screen, what moment, what they would see under each reading. Enumerate by structure (state x screen x moment), not free brainstorming; models skip in-between states when they brainstorm. Write `spec/grill/<feature>.against.findings.json`.
+
+Both files must pass `node tools/attest/cli.mjs findings <file>`. A finding has `axis`, `scenario`, `missing` (the decision nobody made), `severity`, `routeTo`.
+
+## Round 2: judge
+
+A separate judge agent reads both files and the spec, and keeps a finding only when its scenario is reachable and the spec gives two or more readings of it. It merges duplicates and writes `spec/grill/<feature>.judge.findings.json` with the kept findings sorted by impact x uncertainty, each turned into one question with a recommended answer.
+
+## Round 3: grill the author
+
+Ask the judge's questions one at a time, highest first:
+
+- `routeTo: owner` only for intent, UI or system design. One question to the owner at a time, with the recommended answer as the first option.
+- `routeTo: fable` for everything else: a judge agent answers in the owner's place.
+- Keep asking until each answer is exact enough to assert: an exact string, number, screen and moment. "Show something sensible" is not an answer.
+
+Write every answer back into the spec as a rule (EARS) or a `cases` entry with `sees` (what the person sees, in their words). New facts, states or writes re-run round 1 for what they touch.
+
+## Done
+
+- Every generated case has `sees`, or a waiver naming the selector whose type makes it impossible, or the test proving it unreachable.
+- Hand the spec to the `test-architect` agent (`.claude/agents/test-architect.md`): it writes the tests from the cases (each `tests` entry is `"path > exact test title"`) before any code, sets `status` to `building` and gets `node tools/attest/cli.mjs gate` passing; the implementer sets `done` once no named test is still `.failing`. Implementers never write those tests.
+- The project's test run passes, then `node tools/attest/cli.mjs gate`, which reads what each test recorded while it ran.
+- Log in the plan or PR: findings per side, kept by the judge, questions asked, how many went to the owner.
+
+## Kill check
+
+After three features: if round 1 and 2 together catch under one real gap per feature, drop the round that caught least.

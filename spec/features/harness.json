@@ -1,0 +1,344 @@
+{
+  "feature": "harness",
+  "tier": "T2",
+  "status": "done",
+  "intent": {
+    "sources": [
+      "intent/harness/request.md"
+    ],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/harness/request.md",
+        "text": "a harness so the correct intended software is built"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/harness/request.md",
+        "text": "Input can come from anywhere, it doesn't matter. The test harness should adapt"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/harness/request.md",
+        "text": "Approve the spec first"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/harness/request.md",
+        "text": "Readable proof report"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/harness/request.md",
+        "text": "Screenshots / app run"
+      },
+      {
+        "id": "Q6",
+        "source": "intent/harness/request.md",
+        "text": "LLM judge of test vs intent"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/harness/request.md",
+        "text": "Keep all, opt-in",
+        "out": "no change: the anti-cheat controls stay opt-in"
+      },
+      {
+        "id": "Q8",
+        "source": "intent/harness/request.md",
+        "text": "A new small app (a bill splitter)"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "quotes-real",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF a quote is not in its text source THE gate SHALL name it QUOTE NOT FOUND, unless the quote is marked as a paraphrase of a source that is not text"
+    },
+    {
+      "id": "intent-covered",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "THE trace SHALL map every quote to what answers it and name each quote nothing answers and each rule, fact or write that cites no quote"
+    },
+    {
+      "id": "approve-shows",
+      "from": [
+        "Q3"
+      ],
+      "ears": "WHEN attest approve runs without a name THE cli SHALL show what will be built with the quotes it answers, what the person sees, what was left out and how to approve"
+    },
+    {
+      "id": "approve-records",
+      "from": [
+        "Q3"
+      ],
+      "ears": "WHEN attest approve gets a person's name THE cli SHALL record what they approved, and SHALL refuse while a quote is unanswered, a rule is unsourced or a case has no sees"
+    },
+    {
+      "id": "built-after-approval",
+      "from": [
+        "Q3"
+      ],
+      "ears": "WHILE a spec with intent is being built or done THE gate SHALL fail it until a person approved it, and SHALL name each change to rules, facts, writes, quotes or sees made since"
+    },
+    {
+      "id": "next-step",
+      "from": [
+        "Q1"
+      ],
+      "ears": "THE next command SHALL give one step per feature, from a saved request to a proven spec, and SHALL say when the step is the person's"
+    },
+    {
+      "id": "stop-asks-person",
+      "from": [
+        "Q1",
+        "Q3"
+      ],
+      "ears": "WHEN only a person's step is left THE stop hook SHALL let the agent stop so it can ask the person"
+    },
+    {
+      "id": "reference-app",
+      "from": [
+        "Q8"
+      ],
+      "ears": "THE repo SHALL hold a bill splitter under examples/split-bill whose spec traces to its brief"
+    },
+    {
+      "id": "judge-tasks",
+      "from": [
+        "Q6"
+      ],
+      "ears": "THE judge command SHALL list each case of a judged spec that names a test, with what the case asks, the person's words, what the person sees and the source of each test"
+    },
+    {
+      "id": "judge-verdicts",
+      "from": [
+        "Q6"
+      ],
+      "ears": "WHEN a verdict is recorded THE judge command SHALL stamp it with what was judged, and SHALL treat it as stale once the case, its quotes or its test change"
+    },
+    {
+      "id": "judge-gate",
+      "from": [
+        "Q6"
+      ],
+      "ears": "WHERE requireJudge names a spec THE gate SHALL fail a merge on each case not judged, judged stale, partial or mismatched"
+    },
+    {
+      "id": "judge-subagent",
+      "from": [
+        "Q6"
+      ],
+      "ears": "THE repo SHALL ship a test-judge Claude Code subagent that cannot edit files and records verdicts only through attest"
+    },
+    {
+      "id": "evidence",
+      "from": [
+        "Q5"
+      ],
+      "ears": "WHEN a test records what it saw, as text or as a screenshot, THE jest adapter SHALL keep it on that test's receipt, and SHALL keep nothing recorded outside the test's own function"
+    },
+    {
+      "id": "report",
+      "from": [
+        "Q4",
+        "Q5"
+      ],
+      "ears": "THE report command SHALL write one page per feature that shows, for every case, the person's own words, what they were promised, each test's result with its evidence, the judge's verdict and the gate's reasons, headed Proven, Tests pass with the judge's doubts, or Not proven yet"
+    }
+  ],
+  "cases": {
+    "R:quotes-real": {
+      "sees": "QUOTE NOT FOUND for an altered quote; a paraphrase of a picture passes",
+      "tests": [
+        "test/harness.test.js > the spec traces back to what the person asked for > names a quote nothing answers, a rule nobody asked for, and a quote not in its source",
+        "test/harness.test.js > the spec traces back to what the person asked for > reads a quote loosely across line breaks and curly quotes, and trusts a paraphrase of a picture",
+        "test/harness.test.js > the spec traces back to what the person asked for > still checks a quote marked as a paraphrase when its source is text"
+      ]
+    },
+    "R:intent-covered": {
+      "sees": "one line per quote with every rule, fact and write that answers it; UNADDRESSED for a quote nothing answers and UNSOURCED for each rule, fact or write that cites no quote",
+      "tests": [
+        "test/harness.test.js > the spec traces back to what the person asked for > maps every quote to what answers it, and exits 0 when all is answered",
+        "test/harness.test.js > the spec traces back to what the person asked for > names a quote nothing answers, a rule nobody asked for, and a quote not in its source",
+        "test/harness.test.js > the spec traces back to what the person asked for > traces facts and writes as well as rules"
+      ]
+    },
+    "R:approve-shows": {
+      "sees": "the readable summary and the approve command",
+      "tests": [
+        "test/harness.test.js > a person approves the spec before it is built > shows the person what will be built, what they will see and what was left out, and how to approve"
+      ]
+    },
+    "R:approve-records": {
+      "sees": "\"approved <feature> by <name>\"; refusals list each gap",
+      "tests": [
+        "test/harness.test.js > a person approves the spec before it is built > records who approved what, and refuses while the spec has gaps"
+      ]
+    },
+    "R:built-after-approval": {
+      "sees": "starting from a spec that otherwise passes, NOT APPROVED is the only failure for a building or done spec nobody approved; once approved, each rule, fact, write or quote added, changed or removed, and each sees changed, is on its own enough to exit 1 with only CHANGED SINCE APPROVAL lines (a sees is added or removed only with its rule, fact or write, since approval needs a sees for every case)",
+      "tests": [
+        "test/harness.test.js > a person approves the spec before it is built > fails a spec being built that nobody approved, then names each change made after approval",
+        "test/harness.test.js > a person approves the spec before it is built > ignores test names and status when deciding what changed: those prove the spec, not what it promises",
+        "test/harness.test.js > a person approves the spec before it is built > names a fact, a write or a quote changed since approval",
+        "test/harness.test.js > a person approves the spec before it is built > names a fact, a write or a quote added since approval",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > passes once approved, and fails with NOT APPROVED as its only line before",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a fact changed",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a write changed",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a quote changed",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a promise changed",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a rule added",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a fact added",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a write added",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a quote added",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a rule removed",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a fact removed",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a write removed",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once a quote removed",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails a building spec that otherwise passes with NOT APPROVED as its only line",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once an approved rule is edited"
+      ]
+    },
+    "R:next-step": {
+      "sees": "one instruction per feature, from a saved request through approval, building while tests still fail, and the judge, to \"set status to done\"; ASK THE PERSON for approval",
+      "tests": [
+        "test/harness.test.js > attest next says the one thing to do next, and who does it > walks a feature from a saved request to a built spec",
+        "test/harness.test.js > attest next says the one thing to do next, and who does it > asks the person again, naming what moved, when an approved spec changes",
+        "test/harness.test.js > attest next says the one thing to do next, and who does it > gives exactly one step per feature when features are at different stages",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > tells the agent to run the judge once tests pass, then to fix what it found, then that the spec is done",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > tells the agent to build the feature while tests written first are still marked failing"
+      ]
+    },
+    "R:stop-asks-person": {
+      "sees": "no block while approving the spec is the only step left; a block naming the agent's next step once the person approved and work remains",
+      "tests": [
+        "test/guard.test.js > the stop hook keeps an agent working while the gate fails > lets the agent stop when the only step left is the person approving a spec"
+      ]
+    },
+    "R:reference-app": {
+      "sees": "attest trace on examples/split-bill exits 0",
+      "tests": [
+        "test/harness.test.js > the reference app > traces every sentence of its brief"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "starting from a spec that passes, each change is on its own enough to fail the gate: a spec edited after approval (CHANGED SINCE APPROVAL), the request edited so a quote is gone (QUOTE NOT FOUND), a judged test or promise changed (NOT JUDGED under --merge); and code, attest.json, any tracked app config or attest itself changed after the run makes every receipt NOT RUN and nothing else, so old test proof never passes",
+      "tests": [
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only CHANGED SINCE APPROVAL once an approved rule is edited",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with only QUOTE NOT FOUND once the request is edited so the quote is gone",
+        "test/isolation.test.js > each test-judge verdict is enough on its own to fail a merge that otherwise passes > fails with only NOT JUDGED once a judged test changes and runs again",
+        "test/isolation.test.js > each test-judge verdict is enough on its own to fail a merge that otherwise passes > fails with only NOT JUDGED once the promise behind a judged case changes",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts decide whether a named jest test really ran and passed > fails every jest proof when app code changed since the run, though no test file did",
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > makes receipts stale only when a file kind the project hashes changes outside its ignored folders",
+        "test/sync.test.js > tools/attest inside a project the gate judges > makes every receipt stale when a file in tools/attest changes, as an attest upgrade does",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with every receipt NOT RUN, and nothing else, once attest.json is edited after the run",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > fails with every receipt NOT RUN, and nothing else, once app.config.json is edited after the run"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "malformed or wrongly typed intent blocks, quote links, approval files and judgement files are refused as INVALID by name; a source outside the repo or never saved is MISSING SOURCE; a malformed approval is never read as approved, INVALID being the spec's only line",
+      "tests": [
+        "test/harness.test.js > the spec traces back to what the person asked for > refuses a rule citing a quote that does not exist as INVALID",
+        "test/harness.test.js > the spec traces back to what the person asked for > refuses a quote whose source is not listed as INVALID",
+        "test/harness.test.js > the spec traces back to what the person asked for > refuses a quote out of scope with no reason as INVALID",
+        "test/harness.test.js > the spec traces back to what the person asked for > names a source that was never saved",
+        "test/harness.test.js > the harness when proof goes stale, input is hostile, a run is partial, or it runs from elsewhere > refuses a quote whose text is a number as INVALID",
+        "test/harness.test.js > the harness when proof goes stale, input is hostile, a run is partial, or it runs from elsewhere > refuses quotes that are not a list as INVALID",
+        "test/harness.test.js > the harness when proof goes stale, input is hostile, a run is partial, or it runs from elsewhere > refuses a from that is not a list as INVALID",
+        "test/harness.test.js > the harness when proof goes stale, input is hostile, a run is partial, or it runs from elsewhere > names a source path that leaves the repo",
+        "test/harness.test.js > the harness when proof goes stale, input is hostile, a run is partial, or it runs from elsewhere > refuses an approval file that is not JSON by name, never reading it as approved or judged",
+        "test/harness.test.js > the harness when proof goes stale, input is hostile, a run is partial, or it runs from elsewhere > refuses a judgements file that is not JSON by name, never reading it as approved or judged",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > refuses a judgements file with a verdict attest does not know, never reading it as judged",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > refuses a judgements file with a verdict with no reason, never reading it as judged",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > refuses a judgements file with cases that are a list, never reading it as judged",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > never reads a malformed approval as approved: INVALID is the only line"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "an approval refused for gaps saves nothing; a cut-off approval file is refused, not read as approved; a judging run that recorded only some verdicts leaves the rest listed",
+      "tests": [
+        "test/harness.test.js > a person approves the spec before it is built > records who approved what, and refuses while the spec has gaps",
+        "test/harness.test.js > the harness when proof goes stale, input is hostile, a run is partial, or it runs from elsewhere > refuses an approval cut off before its content by name, never reading it as approved or judged",
+        "test/harness.test.js > the harness when proof goes stale, input is hostile, a run is partial, or it runs from elsewhere > keeps every case it did not judge listed after a partial judging run",
+        "test/isolation.test.js > each harness check is enough on its own to fail a spec that otherwise passes > never reads a malformed approval as approved: INVALID is the only line"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "an invented requirement is UNSOURCED, an invented quote is QUOTE NOT FOUND",
+      "tests": [
+        "test/harness.test.js > the spec traces back to what the person asked for > names a quote nothing answers, a rule nobody asked for, and a quote not in its source"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "a spec without intent gets the same gate lines as before intent existed, with no trace or approval lines; trace, approve and next print the same from another folder as from inside it, with options in any order or written as --option=value; agents get next as JSON",
+      "tests": [
+        "test/harness.test.js > a person approves the spec before it is built > never asks for approval of a spec with no intent block, as before",
+        "test/harness.test.js > attest next says the one thing to do next, and who does it > gives each step as JSON with who does it",
+        "test/harness.test.js > the harness when proof goes stale, input is hostile, a run is partial, or it runs from elsewhere > works the same from another folder with options in any order"
+      ]
+    },
+    "R:judge-tasks": {
+      "sees": "one block per case that names a test and is not waived, every such case listed and no other: the case, the person's words, what they see and the source of each test it names up to its closing brace; a table test with its own rows, even when two tables share a title",
+      "tests": [
+        "test/judge.test.js > the test judge: does each test check what the person sees? > hands the judge each case with what it asks, what the person sees and the source of its test",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > shows the person's own words, and asks again when a quote behind the case changes",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > reads the source of a table test from the title jest prints, rows included",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > shows the source of every test a case names",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > reads the right table when two tables share a title template",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > leaves out a case that names no test and a case that is waived"
+      ]
+    },
+    "R:judge-verdicts": {
+      "sees": "\"recorded partial for <feature> <case>\"; the case returns as stale after its test, a helper its test file relies on, its sees or a quote behind it changes, but not after the test is only re-wrapped or another test changes; a refused verdict records nothing",
+      "tests": [
+        "test/judge.test.js > the test judge: does each test check what the person sees? > records a verdict with what was judged, and asks again once the test or the promise changes",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > refuses a verdict it does not know, and records nothing",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > refuses an empty reason, and records nothing",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > shows the person's own words, and asks again when a quote behind the case changes",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > keeps a verdict when a formatter only re-wraps the test, and asks again when what it checks changes",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > asks again when a helper the tests share changes, but not when another test does"
+      ]
+    },
+    "R:judge-gate": {
+      "sees": "for a done spec under --merge, each of no verdict, partial, mismatch and stale is on its own enough to exit 1, with its line as the only failure; exit 0 once every case matches; plain gate still exits 0 with any verdict missing, partial, mismatched or stale",
+      "tests": [
+        "test/judge.test.js > the test judge: does each test check what the person sees? > fails a merge on a case not judged, judged stale, partial or mismatched, and passes once all match",
+        "test/isolation.test.js > each test-judge verdict is enough on its own to fail a merge that otherwise passes > passes with every case matched",
+        "test/isolation.test.js > each test-judge verdict is enough on its own to fail a merge that otherwise passes > fails with only the partial verdict",
+        "test/isolation.test.js > each test-judge verdict is enough on its own to fail a merge that otherwise passes > fails with only the mismatch verdict",
+        "test/isolation.test.js > each test-judge verdict is enough on its own to fail a merge that otherwise passes > fails with only NOT JUDGED once a judged test changes and runs again",
+        "test/isolation.test.js > each test-judge verdict is enough on its own to fail a merge that otherwise passes > fails with only NOT JUDGED once a case has no verdict, while plain gate still passes",
+        "test/isolation.test.js > each test-judge verdict is enough on its own to fail a merge that otherwise passes > leaves plain gate passing with a partial verdict: only a merge asks for the judge",
+        "test/isolation.test.js > each test-judge verdict is enough on its own to fail a merge that otherwise passes > leaves plain gate passing with a mismatch verdict: only a merge asks for the judge"
+      ]
+    },
+    "R:judge-subagent": {
+      "sees": "claude/agents/test-judge.md named test-judge, with Read, Grep, Glob and Bash but no Write or Edit",
+      "tests": [
+        "test/judge.test.js > the test judge: does each test check what the person sees? > ships a test-judge subagent that can read and run attest but not edit files"
+      ]
+    },
+    "R:evidence": {
+      "sees": "a test's text values and screenshots appear on its receipt; each screenshot file is named by a hash of its bytes, so the same screenshot recorded twice is stored once; a value recorded while the file loads is never kept",
+      "tests": [
+        "test/report.test.js > evidence a test records, and the proof report built from it > keeps what a test saw, text and screenshots, and only from inside the test"
+      ]
+    },
+    "R:report": {
+      "sees": "one page with each case's quotes, promise, test result and evidence (screenshots embedded), the judge's verdict and reason; headed Proven when the gate passes and every judged case matches, \"Tests pass; the judge has doubts about N\" when the gate passes but N judged cases do not match, and Not proven yet with the gate's reasons otherwise; --out writes that page where asked",
+      "tests": [
+        "test/report.test.js > evidence a test records, and the proof report built from it > puts the person's words, the promise, the test result, the evidence and the judge side by side",
+        "test/report.test.js > evidence a test records, and the proof report built from it > counts only the judged cases that do not match in the doubts heading",
+        "test/report.test.js > evidence a test records, and the proof report built from it > shows a failing test, a stale run and an unapproved spec as not proven, with the gate's reasons",
+        "test/report.test.js > evidence a test records, and the proof report built from it > writes the page where it is told, and says where"
+      ]
+    }
+  }
+}

@@ -1,0 +1,227 @@
+{
+  "feature": "split-bill",
+  "by": "Pratik",
+  "at": "2026-11-25T23:20:54.009Z",
+  "content": {
+    "feature": "split-bill",
+    "tier": "T2",
+    "intent": {
+      "sources": [
+        "intent/split-bill/brief.md",
+        "intent/split-bill/answers.md"
+      ],
+      "quotes": [
+        {
+          "id": "Q1",
+          "source": "intent/split-bill/brief.md",
+          "text": "I type the bill total and the tax, then pick a tip: 10, 15 or 20 percent, or type my own."
+        },
+        {
+          "id": "Q2",
+          "source": "intent/split-bill/brief.md",
+          "text": "Tip goes on the amount before tax, not after."
+        },
+        {
+          "id": "Q3",
+          "source": "intent/split-bill/brief.md",
+          "text": "I say how many people, and it shows what each person pays."
+        },
+        {
+          "id": "Q4",
+          "source": "intent/split-bill/brief.md",
+          "text": "Round each share up to the next cent so we're never short. Whoever pays the card keeps the spare cents, that's fine."
+        },
+        {
+          "id": "Q5",
+          "source": "intent/split-bill/brief.md",
+          "text": "I want to mark a person as paying a fixed amount and split the rest between everyone else."
+        },
+        {
+          "id": "Q6",
+          "source": "intent/split-bill/brief.md",
+          "text": "Show money like $12.34, always two decimals."
+        },
+        {
+          "id": "Q7",
+          "source": "intent/split-bill/brief.md",
+          "text": "It should remember my last 5 splits on this device so I can check later who owed what."
+        },
+        {
+          "id": "Q8",
+          "source": "intent/split-bill/brief.md",
+          "text": "Don't let me split between zero people or enter a negative bill. Just tell me what's wrong, don't crash."
+        },
+        {
+          "id": "Q9",
+          "source": "intent/split-bill/brief.md",
+          "text": "it doesn't need accounts or anything.",
+          "out": "a non-goal: there is nothing to build for it"
+        },
+        {
+          "id": "Q10",
+          "source": "intent/split-bill/brief.md",
+          "text": "works on my phone browser is enough."
+        },
+        {
+          "id": "A1",
+          "source": "intent/split-bill/answers.md",
+          "text": "The bill total I type is the receipt total incl. tax."
+        },
+        {
+          "id": "A2",
+          "source": "intent/split-bill/answers.md",
+          "text": "\"12,50\" means $12.50. Refuse bills over $1,000,000. Refuse more than 50 people."
+        },
+        {
+          "id": "A3",
+          "source": "intent/split-bill/answers.md",
+          "text": "Yes, show a note with the spare cents the payer keeps."
+        },
+        {
+          "id": "A4",
+          "source": "intent/split-bill/answers.md",
+          "text": "History: newest first, with each share."
+        }
+      ]
+    },
+    "rules": [
+      {
+        "id": "tip-choice",
+        "from": [
+          "Q1"
+        ],
+        "ears": "WHEN the person picks 10, 15 or 20 percent, or types a percent of their own THE page SHALL use that percent as the tip"
+      },
+      {
+        "id": "tip-before-tax",
+        "from": [
+          "Q1",
+          "Q2",
+          "A1"
+        ],
+        "ears": "THE page SHALL treat the bill total as the receipt total including tax, work out the tip on the bill total minus the tax, and add the tip to the bill total to get the amount to pay"
+      },
+      {
+        "id": "equal-shares",
+        "from": [
+          "Q3"
+        ],
+        "ears": "WHEN no one pays a fixed amount THE page SHALL show each person the amount to pay divided by the number of people"
+      },
+      {
+        "id": "round-up",
+        "from": [
+          "Q4",
+          "A3"
+        ],
+        "ears": "THE page SHALL round each share up to the next cent, so the shares together are never less than the amount to pay, and SHALL say how many spare cents the payer keeps"
+      },
+      {
+        "id": "fixed-amount",
+        "from": [
+          "Q5"
+        ],
+        "ears": "WHEN a person is marked as paying a fixed amount THE page SHALL charge them exactly that amount and split the rest equally between everyone else"
+      },
+      {
+        "id": "money-format",
+        "from": [
+          "Q6"
+        ],
+        "ears": "THE page SHALL show every amount as a dollar sign, whole dollars, a point and exactly two decimals, such as $12.34"
+      },
+      {
+        "id": "history",
+        "from": [
+          "Q7",
+          "A4"
+        ],
+        "ears": "WHEN a split is shown THE page SHALL save it on this device and list the last 5 splits, newest first, each with what every person pays"
+      },
+      {
+        "id": "refuse-bad-input",
+        "from": [
+          "Q8",
+          "A2"
+        ],
+        "ears": "IF the number of people is less than one or more than 50, the bill or tax is negative, the tax is more than the bill, or the bill is over $1,000,000 THE page SHALL say in words what is wrong and show no shares"
+      },
+      {
+        "id": "phone-width",
+        "from": [
+          "Q10"
+        ],
+        "ears": "THE page SHALL fit a 360 pixel wide phone browser with every control and share readable without zooming or scrolling sideways"
+      }
+    ],
+    "facts": [
+      {
+        "id": "shares",
+        "from": [
+          "Q3",
+          "Q8"
+        ],
+        "states": [
+          "empty",
+          "shown",
+          "refused"
+        ],
+        "surfaces": [
+          "page"
+        ]
+      },
+      {
+        "id": "saved-splits",
+        "from": [
+          "Q7"
+        ],
+        "states": [
+          "none",
+          "some",
+          "five"
+        ],
+        "surfaces": [
+          "page"
+        ]
+      }
+    ],
+    "dependencies": [],
+    "writes": [
+      {
+        "id": "save-split",
+        "from": [
+          "Q7"
+        ],
+        "store": "device",
+        "failures": [
+          "storage-full",
+          "storage-blocked"
+        ]
+      }
+    ],
+    "sees": {
+      "F:saved-splits@page:five": "exactly 5 rows; a sixth split pushes the oldest out",
+      "F:saved-splits@page:none": "the history area says \"No saved splits yet\"",
+      "F:saved-splits@page:some": "one row per saved split with its date, amount to pay and shares",
+      "F:shares@page:empty": "before a bill is typed, the shares area says \"Type the bill to see each share\"",
+      "F:shares@page:refused": "with an invalid value, the reason in words and no shares",
+      "F:shares@page:shown": "with a valid bill, one line per person with their name or number and their share",
+      "R:equal-shares": "a $108.00 bill with $8.00 tax and a 20% tip between 4 people shows $32.00 next to each person",
+      "R:fixed-amount": "a $108.00 bill with $8.00 tax and a 20% tip between 4 people, one fixed at $8.00, shows $8.00 for them and $40.00 for each of the other 3",
+      "R:history": "after 6 splits, the list shows the last 5, newest first, each with every person's share",
+      "R:money-format": "every amount reads like $1,234.50 or $0.07, never 0.1 or $12.3",
+      "R:phone-width": "at 360 pixels wide every field, button and share is readable and nothing scrolls sideways",
+      "R:refuse-bad-input": "0 people shows \"Split between at least 1 person\"; 51 people shows \"Split between at most 50 people\"; a bill of -5 shows \"The bill can't be negative\"; $10.00 tax on a $5.00 bill shows \"The tax can't be more than the bill\"; no shares are shown",
+      "R:round-up": "a $100.00 bill with no tax or tip between 3 people shows $33.34 each and the note \"The payer keeps $0.02\"",
+      "R:tip-before-tax": "a $108.00 bill that includes $8.00 tax, with a 20% tip, shows an amount to pay of $128.00 (the tip is $20.00, on the $100.00 before tax)",
+      "R:tip-choice": "picking 15% on a $100.00 bill with $0.00 tax and 1 person shows $115.00; typing 18 shows $118.00",
+      "W:save-split:storage-blocked": "the shares still show, and a note says history is off because the browser blocks storage",
+      "W:save-split:storage-full": "the shares still show, and a note says \"Couldn't save this split on this device\"",
+      "X:bad-input": "pasting \"12,50\" is read as $12.50; a bill over $1,000,000 shows \"The bill can't be over $1,000,000\" and no shares",
+      "X:not-stored": "closing the page right after a split keeps it in history the next time it opens",
+      "X:rounding": "for every bill from $0.01 to $1,000.00 and 1 to 50 people, the shares add up to at least the amount to pay and at most 1 cent per person more, and the note names exactly that difference",
+      "X:small-screen": "same as phone-width: nothing is cut off or overlapping at 360 pixels",
+      "X:unknown-state": "a half-typed or non-number field shows the shares area's empty or refused text, never NaN or $Infinity"
+    }
+  }
+}

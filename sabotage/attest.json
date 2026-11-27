@@ -1,0 +1,193 @@
+{
+  "feature": "attest",
+  "requirements": [
+    {
+      "id": "A-1",
+      "requirement": "A test that checked nothing never counts as proof",
+      "tier": "T2",
+      "impact": "an agent ships a feature whose tests assert nothing",
+      "blastRadius": "every spec judged by the gate",
+      "security": "faked proof passes review",
+      "ui": "none, a CLI",
+      "devops": "CI goes green on hollow tests",
+      "tests": {
+        "positive": [
+          "test/gate.mobile.test.js > fails a test that passed without checking anything"
+        ],
+        "edge": [
+          "test/gate.mobile.test.js > fails a test that failed in the last run"
+        ],
+        "negative": [
+          "test/gate.mobile.test.js > fails a test whose file changed since its receipt was written"
+        ]
+      }
+    },
+    {
+      "id": "A-2",
+      "requirement": "gate --merge refuses a spec still being grilled unless attest.json lists it in drafts",
+      "tier": "T2",
+      "impact": "an unfinished spec merges with zero proof",
+      "blastRadius": "every merge",
+      "security": "a one-word status edit bypasses the merge gate",
+      "ui": "none, a CLI",
+      "devops": "the merge check passes vacuously",
+      "tests": {
+        "positive": [
+          "test/gate.mobile.test.js > fails a spec still being grilled unless attest.json lists it as a draft"
+        ],
+        "edge": [
+          "test/gate.mobile.test.js > passes a finished spec next to one still being grilled that attest.json lists as a draft"
+        ],
+        "negative": [
+          "test/gate.mobile.test.js > fails a spec still being built, even when every case is proven"
+        ]
+      }
+    },
+    {
+      "id": "A-3",
+      "requirement": "A spec may waive at most 40 percent of its cases",
+      "tier": "T2",
+      "impact": "most of a feature ships unproven behind waivers",
+      "blastRadius": "one spec",
+      "security": "waivers become a quiet bypass",
+      "ui": "none, a CLI",
+      "devops": "none",
+      "tests": {
+        "positive": [
+          "test/gate.mobile.test.js > fails a building spec when over 40 percent of cases are waived"
+        ],
+        "edge": [
+          "test/gate.mobile.test.js > accepts a waiver that names a real export or a real test, and counts it"
+        ],
+        "negative": [
+          "test/gate.mobile.test.js > refuses a waiver whose export is only in a comment"
+        ]
+      }
+    },
+    {
+      "id": "A-4",
+      "requirement": "The command line refuses an option it does not know",
+      "tier": "T2",
+      "impact": "a typo such as --mrege silently runs the weaker gate",
+      "blastRadius": "every CI job that calls attest",
+      "security": "the merge gate is skipped without a trace",
+      "ui": "none, a CLI",
+      "devops": "CI passes a check it never ran",
+      "tests": {
+        "positive": [
+          "test/cli.test.js > puts a refused option in the JSON object when the gate runs with --json"
+        ],
+        "edge": [
+          "test/cli.test.js > refuses an option that is missing its value rather than run with a default"
+        ],
+        "negative": [
+          "test/cli.test.js > judges the same with options in any order and run from another folder"
+        ]
+      }
+    },
+    {
+      "id": "A-5",
+      "requirement": "Untracked build output never makes proof stale, and tracked changes always do",
+      "tier": "T2",
+      "impact": "coverage/ or reports make every receipt NOT RUN, or a tracked change slips by",
+      "blastRadius": "every receipt",
+      "security": "stale proof is accepted",
+      "ui": "none, a CLI",
+      "devops": "spurious CI failures",
+      "tests": {
+        "positive": [
+          "test/gate.mobile.test.js > keeps receipts fresh when untracked build output such as coverage/ appears"
+        ],
+        "edge": [
+          "test/gate.mobile.test.js > fails every jest proof when a new code file was added to git since the run"
+        ],
+        "negative": [
+          "test/gate.mobile.test.js > fails every jest proof when app code changed since the run, though no test file did"
+        ]
+      }
+    },
+    {
+      "id": "A-6",
+      "requirement": "The doctor and the vendored gate name an edited vendored file",
+      "tier": "T2",
+      "impact": "a hand-edited gate judges specs",
+      "blastRadius": "every project that vendors attest",
+      "security": "a patched gate passes everything",
+      "ui": "none, a CLI",
+      "devops": "none",
+      "tests": {
+        "positive": [
+          "test/sync.test.js > names an edited file, and the vendored gate refuses to judge any spec"
+        ],
+        "edge": [
+          "test/sync.test.js > names a file added to the vendored copy"
+        ],
+        "negative": [
+          "test/sync.test.js > passes the doctor and the vendored gate when nothing was touched"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a test with no assertion counts",
+      "requirement": "A-1",
+      "file": "core/proof.mjs",
+      "find": "if (test.assertions === 0) return { problem: 'no-assertion', test };",
+      "replace": "",
+      "test": "test/gate.mobile.test.js",
+      "testName": "fails a test that passed without checking anything",
+      "why": "a hollow test would prove a case"
+    },
+    {
+      "name": "grilling specs merge without drafts",
+      "requirement": "A-2",
+      "file": "core/gate.mjs",
+      "find": "!ctx.config.drafts.has(spec.feature)",
+      "replace": "false",
+      "test": "test/gate.mobile.test.js",
+      "testName": "fails a spec still being grilled unless attest.json lists it as a draft",
+      "why": "one status edit would skip the merge gate"
+    },
+    {
+      "name": "waivers have no limit",
+      "requirement": "A-3",
+      "file": "core/gate.mjs",
+      "find": "const WASTE_SHARE = 0.4;",
+      "replace": "const WASTE_SHARE = 1;",
+      "test": "test/gate.mobile.test.js",
+      "testName": "fails a building spec when over 40 percent of cases are waived",
+      "why": "a spec could waive every case"
+    },
+    {
+      "name": "unknown options are ignored",
+      "requirement": "A-4",
+      "file": "cli.mjs",
+      "find": "wrong ??= `UNKNOWN OPTION ${arg}${command ? ` for ${command}` : ''}`;",
+      "replace": "",
+      "test": "test/cli.test.js",
+      "testName": "puts a refused option in the JSON object when the gate runs with --json",
+      "why": "a typo would run the weaker gate"
+    },
+    {
+      "name": "untracked files enter the tree",
+      "requirement": "A-5",
+      "file": "core/receipts.cjs",
+      "find": "['ls-files', '-c', '-z']",
+      "replace": "['ls-files', '-co', '--exclude-standard', '-z']",
+      "test": "test/gate.mobile.test.js",
+      "testName": "keeps receipts fresh when untracked build output such as coverage/ appears",
+      "why": "build output would stale every receipt"
+    },
+    {
+      "name": "edited vendored files pass",
+      "requirement": "A-6",
+      "file": "core/vendor.mjs",
+      "find": "!present.has(p) || sha256(readFileSync(join(dir, p))) !== files[p],",
+      "replace": "!present.has(p),",
+      "test": "test/sync.test.js",
+      "testName": "names an edited file, and the vendored gate refuses to judge any spec",
+      "why": "a patched gate would judge specs"
+    }
+  ]
+}

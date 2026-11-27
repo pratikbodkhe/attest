@@ -1,0 +1,30 @@
+[
+  {
+    "id": "unknown-state",
+    "question": "What does the person see on every screen while each value this feature reads has not loaded, failed, or was never set?"
+  },
+  {
+    "id": "many-screens",
+    "question": "Which other screens, reads, pushes or shares show the same fact, and do they all say the same thing in every state?"
+  },
+  {
+    "id": "day-boundary",
+    "question": "What happens across local midnight, a time zone change, a phone zone that differs from the profile zone, a late entry, 29 Feb and month ends?"
+  },
+  {
+    "id": "two-writers",
+    "question": "What happens when two phones, two screens or a retry write the same thing at once, or a screen shows data older than the last save?"
+  },
+  {
+    "id": "not-stored",
+    "question": "For every save: what does the person see when it is refused, accepted but no row changed, or the app closes before it lands?"
+  },
+  {
+    "id": "offline-interrupted",
+    "question": "What does the person see and keep when they go offline, cancel, background the app or get a call halfway through?"
+  },
+  {
+    "id": "release-config",
+    "question": "What differs in the release build: fixtures, seed data, keys, flags, prompts, permissions or a missing migration?"
+  }
+]

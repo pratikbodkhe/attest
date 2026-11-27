@@ -1,0 +1,51 @@
+{
+  "name": "attest",
+  "version": "0.4.0",
+  "description": "Specs and runtime proof that AI-written code does what the person asked: intent, approval, receipts, sabotage and a test judge.",
+  "private": true,
+  "license": "MIT",
+  "author": "Pratik Bodkhe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pratikbodkhe/attest.git"
+  },
+  "homepage": "https://github.com/pratikbodkhe/attest#readme",
+  "bugs": {
+    "url": "https://github.com/pratikbodkhe/attest/issues"
+  },
+  "keywords": [
+    "testing",
+    "spec",
+    "ai-agents",
+    "claude-code",
+    "jest",
+    "mutation-testing",
+    "test-quality",
+    "ears"
+  ],
+  "type": "commonjs",
+  "bin": {
+    "attest": "cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "core/",
+    "adapters/",
+    "defaults/",
+    "claude/",
+    "docs/reference.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "jest",
+    "posttest": "node cli.mjs gate"
+  },
+  "devDependencies": {
+    "fast-check": "^4.11.0",
+    "jest": "~30.5.2"
+  }
+}

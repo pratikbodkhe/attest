@@ -1,0 +1,203 @@
+{
+  "feature": "jest-adapter",
+  "tier": "T3",
+  "status": "done",
+  "rules": [
+    {
+      "id": "body-only",
+      "ears": "THE adapter SHALL count only the checks and layers a test makes while its test function runs"
+    },
+    {
+      "id": "overlap-void",
+      "ears": "IF two tests run at the same time THE adapter SHALL give neither of them a layer"
+    },
+    {
+      "id": "status-true",
+      "ears": "THE adapter SHALL record a test.failing test as failing and mark every test failed when its file fails outside them"
+    },
+    {
+      "id": "invariant-ran",
+      "ears": "WHERE fast-check resolves from the project THE adapter SHALL record the invariant layer only after a property has run"
+    },
+    {
+      "id": "no-fast-check",
+      "ears": "IF the project has no fast-check THE adapter SHALL run its tests and write receipts without it"
+    },
+    {
+      "id": "events-root",
+      "ears": "THE adapter SHALL write events under RECEIPTS_ROOT or the jest rootDir, wherever jest was started from"
+    },
+    {
+      "id": "stamped",
+      "ears": "THE reporter SHALL stamp each file with the sha1 of its bytes and the tree of hashed code files"
+    },
+    {
+      "id": "partial-merge",
+      "ears": "WHEN a run covers only some files THE reporter SHALL keep the receipts of files it did not run"
+    },
+    {
+      "id": "fast-check-from-project",
+      "ears": "WHERE fast-check resolves from the project root THE adapter SHALL use it, wherever attest itself is kept, and never use attest's own"
+    },
+    {
+      "id": "reporter-in-test",
+      "ears": "WHEN a test builds a reporter of its own THE adapter SHALL keep that test's receipt in the run it belongs to"
+    },
+    {
+      "id": "needs-git",
+      "ears": "IF the jest rootDir is not a git repository THE reporter SHALL say receipts need one, fail the run and write no receipts"
+    },
+    {
+      "id": "needs-reporter",
+      "ears": "IF the jest setup runs without the attest reporter THE adapter SHALL fail the run and say to add it"
+    },
+    {
+      "id": "broken-receipts",
+      "ears": "IF the receipts file is not JSON THE reporter SHALL fail the run with the broken file named"
+    }
+  ],
+  "writes": [
+    {
+      "id": "receipts",
+      "store": "phone",
+      "failures": [
+        "suite-crashed",
+        "torn-line"
+      ]
+    }
+  ],
+  "cases": {
+    "R:body-only": {
+      "sees": "checks in hooks count 0; titles that join the same way stay apart",
+      "tests": [
+        "test/probe.test.js > receipts written by a real jest run > counts only the checks a test body makes, apart for titles that join the same way, and marks a failing test",
+        "test/probe.test.js > receipts written by a real jest run > does not count checks made in a describe-level afterEach or beforeEach",
+        "test/probe.test.js > receipts written by a real jest run > does not give the first test what a beforeAll recorded"
+      ]
+    },
+    "R:overlap-void": {
+      "sees": "both overlapping tests have no layer and no checks, even the one that recorded after the other ended",
+      "tests": [
+        "test/probe.test.js > receipts written by a real jest run > gives no layer and no checks to tests whose runs overlapped, even one that records after the other ended, and leaves the test that ran alone alone"
+      ]
+    },
+    "R:status-true": {
+      "sees": "failing true for test.failing; failed for every test in a file whose afterAll threw",
+      "tests": [
+        "test/probe.test.js > receipts written by a real jest run > marks a test failed when its file failed after it, in an afterAll",
+        "test/reporter.test.js > the jest adapter reporter > writes one receipt per test with what it recorded, and nothing for a test that recorded nothing"
+      ]
+    },
+    "R:invariant-ran": {
+      "sees": "invariant for a property that ran; none for numRuns 0",
+      "tests": [
+        "test/probe.test.js > receipts written by a real jest run > counts only the checks a test body makes, apart for titles that join the same way, and marks a failing test"
+      ]
+    },
+    "R:no-fast-check": {
+      "sees": "\"2 passed\" and receipts, and fast-check is still absent for the tests",
+      "tests": [
+        "test/probe.test.js > a vendored jest adapter in a project without fast-check > runs the tests and writes receipts instead of crashing on the missing fast-check"
+      ]
+    },
+    "R:events-root": {
+      "sees": "receipts in the rootDir with the real counts; nothing in the starting folder",
+      "tests": [
+        "test/probe.test.js > where a real jest run leaves its receipts > records what each test did under the jest rootDir, though jest was started from another folder",
+        "test/probe.test.js > receipts written by a real jest run > runs every probe file"
+      ]
+    },
+    "R:stamped": {
+      "sees": "the sha1 of the bytes and the tree, honouring attest.json",
+      "tests": [
+        "test/reporter.test.js > the jest adapter reporter > stamps each file with the sha1 of its bytes at the end of the run",
+        "test/reporter.test.js > the jest adapter reporter > stamps each file with a tree of every file git tracks, leaving out specs, docs, notes, receipts, untracked and ignored files",
+        "test/reporter.test.js > the jest adapter reporter > stamps the tree with the file kinds and ignored folders the project names in attest.json"
+      ]
+    },
+    "R:partial-merge": {
+      "sees": "other files keep their receipts; re-run files are replaced",
+      "tests": [
+        "test/reporter.test.js > the jest adapter reporter > keeps receipts of files this run did not touch and replaces those it ran"
+      ]
+    },
+    "W:receipts:suite-crashed": {
+      "sees": "every test in the crashed file is failed",
+      "tests": [
+        "test/reporter.test.js > the jest adapter reporter > marks every test failed in a file that could not run at all",
+        "test/reporter.test.js > the jest adapter reporter > marks every test failed in a file that failed outside its tests"
+      ]
+    },
+    "W:receipts:torn-line": {
+      "sees": "every readable event still lands",
+      "tests": [
+        "test/reporter.test.js > the jest adapter reporter > still writes receipts from every readable event when an events file has a torn line or is not JSON at all"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "the tree changes when any tracked file or snapshot changes, never for untracked build output",
+      "tests": [
+        "test/reporter.test.js > the jest adapter reporter > changes the tree when any tracked file changes, or a new one is added",
+        "test/reporter.test.js > the jest adapter reporter > changes the tree when a snapshot is added or edited"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a torn or non-JSON events file costs only its own lines",
+      "tests": [
+        "test/reporter.test.js > the jest adapter reporter > still writes receipts from every readable event when an events file has a torn line or is not JSON at all"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a new run starts with no events from the run before",
+      "tests": [
+        "test/reporter.test.js > the jest adapter reporter > starts every run with no events left from the run before"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a recording at module load or after the test ended lands on no test",
+      "tests": [
+        "test/probe.test.js > receipts written by a real jest run > does not give the first test what the file recorded while loading",
+        "test/probe.test.js > receipts written by a real jest run > drops a recording that lands after its test ended, so it never reaches the next test"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "a vendored adapter in a project laid out differently writes receipts in its own rootDir",
+      "tests": [
+        "test/probe.test.js > where a real jest run leaves its receipts > records what each test did under the jest rootDir, though jest was started from another folder",
+        "test/probe.test.js > a vendored jest adapter in a project without fast-check > runs the tests and writes receipts instead of crashing on the missing fast-check",
+        "test/probe.test.js > a jest adapter kept outside a project that has fast-check > finds the project's fast-check and records the invariant once a property ran"
+      ]
+    },
+    "R:fast-check-from-project": {
+      "sees": "invariant recorded with an adapter kept elsewhere; fast-check still absent for a project without it",
+      "tests": [
+        "test/probe.test.js > a jest adapter kept outside a project that has fast-check > finds the project's fast-check and records the invariant once a property ran",
+        "test/probe.test.js > the jest adapter used straight from attest in a project without fast-check > looks for fast-check in the project, never in attest's own folder"
+      ]
+    },
+    "R:reporter-in-test": {
+      "sees": "the test keeps its 2 checks; nothing lands in the other root",
+      "tests": [
+        "test/probe.test.js > a test that builds a reporter of its own > keeps that test's own receipt in its own run"
+      ]
+    },
+    "R:needs-git": {
+      "sees": "\"INVALID <root>: not a git repository\", a failed run, no receipts.json",
+      "tests": [
+        "test/probe.test.js > a jest run outside a git repository > says receipts need a git repository, fails the run and writes no receipts"
+      ]
+    },
+    "R:needs-reporter": {
+      "sees": "\"attest: add tools/attest/adapters/jest/reporter.cjs to jest reporters\", a failed run, no events",
+      "tests": [
+        "test/probe.test.js > the jest setup without the attest reporter > fails the run, says to add the reporter, and leaves no events anywhere"
+      ]
+    },
+    "R:broken-receipts": {
+      "sees": "\"INVALID .receipts/receipts.json: malformed\", a failed run, the file unchanged",
+      "tests": [
+        "test/probe.test.js > a jest run whose receipts file is not JSON > fails the run with the broken file named, and leaves it as it was"
+      ]
+    }
+  }
+}

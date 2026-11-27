@@ -1,0 +1,22 @@
+[
+  {
+    "id": "unknown-state",
+    "question": "What does the person see while a field is empty, half typed, or not a number?"
+  },
+  {
+    "id": "bad-input",
+    "question": "What happens with zero, negative, huge, comma-decimal or pasted values, and is every refusal explained in words?"
+  },
+  {
+    "id": "rounding",
+    "question": "Do the shares always add up to at least the total, with no share off by a cent, for awkward totals and people counts?"
+  },
+  {
+    "id": "not-stored",
+    "question": "What does the person see when saving history fails, storage is full or cleared, or the page closes before it saves?"
+  },
+  {
+    "id": "small-screen",
+    "question": "Can every control and every share be read and used on a narrow phone screen?"
+  }
+]

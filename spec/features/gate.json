@@ -1,0 +1,242 @@
+{
+  "feature": "gate",
+  "tier": "T3",
+  "status": "done",
+  "rules": [
+    {
+      "id": "cases-listed",
+      "ears": "THE cases command SHALL list every rule, every fact state on every surface, every dependency combination, every failed save and every hostile axis, in that order"
+    },
+    {
+      "id": "only-real-runs",
+      "ears": "WHEN a case names a jest test THE gate SHALL count it only if its receipt shows it passed with at least one assertion"
+    },
+    {
+      "id": "closed-list",
+      "ears": "THE gate SHALL fail every generated case that has no proof and every case the spec no longer generates"
+    },
+    {
+      "id": "waivers-prove",
+      "ears": "WHEN a case is waived THE gate SHALL accept the waiver only if it names a real export or a passing test and says why, and SHALL fail a spec with over 40 percent of cases waived"
+    },
+    {
+      "id": "invalid-named",
+      "ears": "IF a spec is malformed THE gate SHALL name it as INVALID and keep judging the other specs"
+    },
+    {
+      "id": "red-at-done",
+      "ears": "WHEN a spec is done THE gate SHALL fail every case whose test the run marked failing"
+    },
+    {
+      "id": "merge-strict",
+      "ears": "WHEN the gate runs with --merge THE gate SHALL fail every spec still being built and a repo with no specs"
+    },
+    {
+      "id": "drafts-listed",
+      "ears": "WHEN the gate runs with --merge THE gate SHALL fail every spec still being grilled that attest.json does not list in drafts"
+    },
+    {
+      "id": "json-same",
+      "ears": "WHEN the gate runs with --json THE gate SHALL print one JSON object holding every problem line and exit with the same code as line mode"
+    },
+    {
+      "id": "needs-git",
+      "ears": "IF the repo is not a git repository THE gate SHALL refuse to judge jest proof and say that receipts need one"
+    },
+    {
+      "id": "guard-receipted",
+      "ears": "THE forgery guard SHALL check every file that has a receipt as well as the guarded folders, and let listed recorders through"
+    },
+    {
+      "id": "broken-receipts",
+      "ears": "IF the receipts file is not JSON THE gate SHALL refuse to judge and name it"
+    }
+  ],
+  "facts": [
+    {
+      "id": "verdict",
+      "states": [
+        "pass",
+        "fail"
+      ],
+      "surfaces": [
+        "lines",
+        "json"
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "receipts",
+      "states": [
+        "fresh",
+        "stale",
+        "missing"
+      ]
+    }
+  ],
+  "cases": {
+    "R:cases-listed": {
+      "sees": "every case id in order, exit 0",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > listing the cases a spec must answer > lists every rule, every fact state on every screen, every failed save and every hostile axis, in that order",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > listing the cases a spec must answer > covers every pair of dependency states with fewer cases than every combination"
+      ]
+    },
+    "R:only-real-runs": {
+      "sees": "NO ASSERTION, FAILED TEST or SKIPPED TEST names the case and its test",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts decide whether a named jest test really ran and passed > fails a test that passed without checking anything",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts decide whether a named jest test really ran and passed > fails a test that failed in the last run",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > only tests that jest actually runs count > refuses a test the run reported as skipped"
+      ]
+    },
+    "R:closed-list": {
+      "sees": "UNCOVERED for each case with no test, STALE for each case the spec no longer has",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > the gate > fails a building spec for each case with no test, naming the case",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > the gate > fails a case the spec no longer generates, so the list stays closed"
+      ]
+    },
+    "R:waivers-prove": {
+      "sees": "a sound waiver is counted; a hollow one prints BAD WAIVER; over 40 percent prints TOO MANY WAIVERS",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > the gate > accepts a waiver that names a real export or a real test, and counts it",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > only tests that jest actually runs count > refuses a waiver whose export is only in a comment",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > the gate > fails a building spec when over 40 percent of cases are waived",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > only tests that jest actually runs count > refuses a waiver whose export is only inside a string",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > only tests that jest actually runs count > refuses a waiver whose export is only inside a template literal"
+      ]
+    },
+    "R:invalid-named": {
+      "sees": "INVALID with the file and reason, then the next spec judged as usual",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > a repo with several specs > reports every spec, keeps going past a broken one, and ignores grill files and other spec data"
+      ]
+    },
+    "R:red-at-done": {
+      "sees": "STILL RED for each case of a done spec whose test is marked failing",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > red tests while building, never at done > fails a finished feature for each case whose test the run marked failing, even under an alias the source never spells test.failing"
+      ]
+    },
+    "R:merge-strict": {
+      "sees": "NOT DONE for a spec still being built, NO SPECS for an empty repo, exit 1",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > the merge gate > fails a spec still being built, even when every case is proven",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > the merge gate > refuses a merge when there are no specs at all, while a plain gate still lets that through"
+      ]
+    },
+    "R:json-same": {
+      "sees": "one JSON object with every problem and the same exit code as the lines",
+      "tests": [
+        "test/json.test.js > the gate as one JSON object for agents > reports a passing repo with each spec counted, and exits 0 as the lines do",
+        "test/json.test.js > the gate as one JSON object for agents > reports every problem with its code, case and exact line, and exits 1 as the lines do"
+      ]
+    },
+    "F:verdict@lines:pass": {
+      "sees": "one summary line per spec, exit 0",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > the gate > passes a building spec when every case names a test that exists"
+      ]
+    },
+    "F:verdict@lines:fail": {
+      "sees": "one problem line per broken case, exit 1",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > the gate > fails a case whose named test is not in the file"
+      ]
+    },
+    "F:verdict@json:pass": {
+      "sees": "ok true, no problems, each spec counted, exit 0",
+      "tests": [
+        "test/json.test.js > the gate as one JSON object for agents > reports a passing repo with each spec counted, and exits 0 as the lines do"
+      ]
+    },
+    "F:verdict@json:fail": {
+      "sees": "ok false, each problem with code, case, ref and line, exit 1",
+      "tests": [
+        "test/json.test.js > the gate as one JSON object for agents > reports every problem with its code, case and exact line, and exits 1 as the lines do"
+      ]
+    },
+    "D:receipts=fresh": {
+      "sees": "cases proven by tests that ran since the last change pass",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts decide whether a named jest test really ran and passed > keeps receipts fresh when only specs, docs, notes or ignored files changed"
+      ]
+    },
+    "D:receipts=stale": {
+      "sees": "NOT RUN for every jest proof once code changed after the run",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts decide whether a named jest test really ran and passed > fails every jest proof when a new code file was added to git since the run"
+      ]
+    },
+    "D:receipts=missing": {
+      "sees": "NO RECEIPTS once, while a grilling spec still passes",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts decide whether a named jest test really ran and passed > says there are no receipts once, however many specs name jest tests",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts decide whether a named jest test really ran and passed > lets a spec still being grilled through with no receipts, even when it names jest tests"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "NOT RUN for every jest proof when app code changed though no test did",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts decide whether a named jest test really ran and passed > fails every jest proof when app code changed since the run, though no test file did",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts decide whether a named jest test really ran and passed > fails a test whose file changed since its receipt was written"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a ref leaving the repo is MISSING TEST ... is outside the repo; a spec that would hang is refused at once",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > proof that proves nothing is refused > refuses a test ref that leaves the repo",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > specs that would hang or crash > refuses a spec whose dependency states multiply past 20000 combinations, quickly",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > specs that would hang or crash > reports a test ref that is not text as INVALID and keeps going",
+        "test/config.test.js > the gate outside a git repository > refuses to judge jest proof, since receipts need the tree git lists"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a test written after the last run is NOT RUN",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts decide whether a named jest test really ran and passed > fails a test whose file has no receipt, so a test written after the last run does not count"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "FORGED RECEIPT for a test that writes receipts itself; a mocked renderApp earns no layer",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts only the recorders may write > names every test file that calls the recorder or writes receipts itself",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > each case is proven at a layer its receipt shows > does not count a flow test whose renderApp was mocked, or a database test whose harness was stubbed, though both read like the real thing",
+        "test/config.test.js > receipts that a test outside the guarded folders wrote > names any file with a receipt that writes receipts, wherever it lives, and lets a listed recorder through"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "the same verdict whatever order the options come in",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > specs that would hang or crash > reads options in any position"
+      ]
+    },
+    "R:needs-git": {
+      "sees": "\"INVALID <root>: not a git repository\", exit 1",
+      "tests": [
+        "test/config.test.js > the gate outside a git repository > refuses to judge jest proof, since receipts need the tree git lists"
+      ]
+    },
+    "R:guard-receipted": {
+      "sees": "FORGED RECEIPT for a receipted test outside the guarded folders, never for a listed recorder",
+      "tests": [
+        "test/config.test.js > receipts that a test outside the guarded folders wrote > names any file with a receipt that writes receipts, wherever it lives, and lets a listed recorder through"
+      ]
+    },
+    "R:broken-receipts": {
+      "sees": "\"INVALID .receipts/receipts.json: malformed\", exit 1",
+      "tests": [
+        "test/config.test.js > a receipts file that is not JSON > makes the gate refuse to judge"
+      ]
+    },
+    "R:drafts-listed": {
+      "sees": "DRAFT for a grilling spec not in drafts, exit 1; a listed one passes",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > the merge gate > fails a spec still being grilled unless attest.json lists it as a draft",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > the merge gate > passes a finished spec next to one still being grilled that attest.json lists as a draft"
+      ]
+    }
+  }
+}

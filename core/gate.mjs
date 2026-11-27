@@ -1,0 +1,352 @@
+import { existsSync, readdirSync, readFileSync } from 'fs';
+import { join } from 'path';
+import { approvalProblems } from './approval.mjs';
+import { weakenings } from './base.mjs';
+import { intentProblems } from './intent.mjs';
+import { judgeProblems } from './judge.mjs';
+import { loadAxes } from './config.mjs';
+import receipts from './receipts.cjs';
+import {
+  forgeries,
+  isFailing,
+  isJestRef,
+  layerNeeds,
+  layersOf,
+  refProblem,
+  waiverError,
+} from './proof.mjs';
+import { caseInputs, mapCases } from './sabotage.mjs';
+import { generateIds, loadSpec } from './spec.mjs';
+import { filled, invalidProblem, note, problem } from './util.mjs';
+
+const WASTE_SHARE = 0.4;
+
+const hasProof = (entry) => entry?.waiver || entry?.tests?.length;
+
+// requireSabotage: a rule is proven to notice broken code only by a sabotage case that was caught
+// at the current tree and names one of the rule's tests.
+const sabotageWanted = (ctx, spec) =>
+  ctx.config.requireSabotage.has(spec.tier) ||
+  ctx.config.requireSabotage.has(spec.feature);
+
+// A command case may name a test, but only a jest case shows that test failing on broken code.
+const caughtFor = (ctx, refs) =>
+  refs.some((ref) => {
+    const [file, ...names] = ref.split(' > ');
+    return ctx.sabotage.some(
+      (r) =>
+        r.verdict === 'caught' &&
+        !r.cmd &&
+        r.test === file &&
+        (r.testName === names.at(-1) || r.testName === names.join(' ')) &&
+        ctx.sabotageInputs.get(JSON.stringify([r.feature, r.name])) ===
+          r.inputs,
+    );
+  });
+
+function loadSabotage(ctx) {
+  let results;
+  try {
+    results = JSON.parse(
+      readFileSync(join(ctx.root, '.receipts', 'sabotage.json'), 'utf8'),
+    );
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(results?.cases)) return [];
+  if (ctx.key && !receipts.signed(ctx.key, results, 'cases')) return [];
+  return results.cases;
+}
+
+function gateSpec(ctx, spec, ids, merge) {
+  const { feature } = spec;
+  const cases = spec.cases ?? {};
+  const waived = ids.filter((id) => cases[id]?.waiver).length;
+  if (spec.status === 'grilling') {
+    const open = ids.filter((id) => !hasProof(cases[id])).length;
+    return {
+      entries: [
+        note(
+          `${feature}: grilling, ${ids.length} cases, ${open} without a test`,
+        ),
+      ],
+      proven: 0,
+      waived,
+    };
+  }
+  const lines = [];
+  const proven = new Set();
+  let provenCases = 0;
+  for (const id of ids) {
+    const entry = cases[id];
+    const start = lines.length;
+    if (!hasProof(entry)) {
+      lines.push(
+        problem('UNCOVERED', `UNCOVERED ${feature} ${id}`, feature, id),
+      );
+    } else if (entry.waiver) {
+      const reason = waiverError(ctx, entry.waiver);
+      if (reason)
+        lines.push(
+          problem(
+            'BAD WAIVER',
+            `BAD WAIVER ${feature} ${id}: ${reason}`,
+            feature,
+            id,
+          ),
+        );
+    } else {
+      const before = lines.length;
+      for (const ref of entry.tests) {
+        const found = refProblem(ctx, spec, id, ref);
+        if (found) lines.push(problem(found[0], found[1], feature, id, ref));
+      }
+      if (!filled(entry.sees))
+        lines.push(problem('NO SEES', `NO SEES ${feature} ${id}`, feature, id));
+      if (lines.length === before) {
+        const layers = new Set(
+          entry.tests.flatMap((ref) => layersOf(ctx, ref)),
+        );
+        layers.forEach((l) => proven.add(l));
+        if (spec.tier !== 'T1')
+          for (const { layers: any, text } of layerNeeds(ctx, spec, id))
+            if (!any.some((l) => layers.has(l)))
+              lines.push(
+                problem(
+                  'WRONG LAYER',
+                  `WRONG LAYER ${feature} ${id}: needs ${text}`,
+                  feature,
+                  id,
+                ),
+              );
+        const red =
+          (spec.status === 'done' || merge) &&
+          entry.tests.find((ref) => isFailing(ctx, ref));
+        if (red)
+          lines.push(
+            problem(
+              'STILL RED',
+              `STILL RED ${feature} ${id} ${red}`,
+              feature,
+              id,
+              red,
+            ),
+          );
+        if (
+          id.startsWith('R:') &&
+          merge &&
+          sabotageWanted(ctx, spec) &&
+          !caughtFor(ctx, entry.tests)
+        )
+          lines.push(
+            problem(
+              'NOT SABOTAGED',
+              `NOT SABOTAGED ${feature} ${id}: no sabotage case caught on the current code and test names one of its tests; run attest sabotage`,
+              feature,
+              id,
+            ),
+          );
+      }
+      if (lines.length === start) provenCases++;
+    }
+  }
+  if (spec.tier === 'T4')
+    for (const top of ctx.config.needs.top ?? []) {
+      const { layer, code, text } =
+        typeof top === 'string'
+          ? {
+              layer: top,
+              code: `NO ${top.toUpperCase()}`,
+              text: `a ${top} test`,
+            }
+          : top;
+      if (!proven.has(layer)) {
+        lines.push(
+          problem(
+            code,
+            `${code} ${feature}: a T4 feature needs ${text}`,
+            feature,
+          ),
+        );
+      }
+    }
+  for (const id of Object.keys(cases))
+    if (!ids.includes(id))
+      lines.push(
+        problem(
+          'STALE',
+          `STALE ${feature} ${id} is not a case of this spec`,
+          feature,
+          id,
+        ),
+      );
+  if (lines.length) return { entries: lines, proven: provenCases, waived };
+  if (waived / ids.length > WASTE_SHARE)
+    return {
+      entries: [
+        problem(
+          'TOO MANY WAIVERS',
+          `TOO MANY WAIVERS ${feature}: ${waived} of ${ids.length} cases waived (over ${Math.round(WASTE_SHARE * 100)}%)`,
+          feature,
+        ),
+      ],
+      proven: provenCases,
+      waived,
+    };
+  return {
+    entries:
+      merge && spec.status === 'building'
+        ? []
+        : [
+            note(
+              `${feature}: ${ids.length - waived} cases covered, ${waived} waived`,
+            ),
+          ],
+    proven: provenCases,
+    waived,
+  };
+}
+
+export function gate(ctx, merge, base, { acceptNew = false } = {}) {
+  const { root } = ctx;
+  const dir = join(root, 'spec', 'features');
+  const names = existsSync(dir)
+    ? readdirSync(dir)
+        .filter((n) => n.endsWith('.json'))
+        .sort()
+    : [];
+  const entries = [];
+  const specs = [];
+  if (!names.length)
+    entries.push(
+      merge
+        ? problem(
+            'NO SPECS',
+            'NO SPECS: a merge needs at least one spec in spec/features',
+          )
+        : note('no specs in spec/features'),
+    );
+  let noReceipts = false;
+  ctx.receipts = receipts.loadReceipts(root);
+  // With a receipt key, only receipts signed with it count; a merge that asks for signed
+  // receipts fails outright without the key, so a CI that lost its secret cannot pass quietly.
+  const key = receipts.signingKey();
+  ctx.key = key;
+  if (merge && ctx.config.signedReceipts && !key)
+    return {
+      entries: [
+        problem(
+          'NO RECEIPT KEY',
+          'NO RECEIPT KEY: attest.json asks for signed receipts; set ATTEST_RECEIPT_KEY',
+        ),
+      ],
+      specs,
+    };
+  if (key && ctx.receipts && !receipts.signed(key, ctx.receipts, 'files'))
+    return {
+      entries: [
+        problem(
+          'UNSIGNED RECEIPTS',
+          'UNSIGNED RECEIPTS .receipts/receipts.json: not signed with the receipt key, so a test run did not write it',
+        ),
+      ],
+      specs,
+    };
+  if (ctx.receipts) ctx.tree = receipts.treeOf(root, ctx.config.tree);
+  ctx.sabotage = ctx.config.requireSabotage.size ? loadSabotage(ctx) : [];
+  // A verdict counts while the case, its code and its test are as they were when it ran.
+  ctx.sabotageInputs = new Map(
+    ctx.sabotage.length
+      ? mapCases(root, ctx.config).map((c) => [
+          JSON.stringify([c.feature, c.name]),
+          caseInputs(root, c),
+        ])
+      : [],
+  );
+  for (const name of names) {
+    try {
+      const spec = loadSpec(root, `spec/features/${name}`);
+      const refs = Object.values(spec.cases ?? {}).flatMap((c) => [
+        ...(c?.tests ?? []),
+        c?.waiver?.test ?? '',
+      ]);
+      if (spec.status !== 'grilling' && !ctx.receipts && refs.some(isJestRef)) {
+        if (!noReceipts)
+          entries.push(
+            problem('NO RECEIPTS', 'NO RECEIPTS: run npm test first'),
+          );
+        noReceipts = true;
+        // Whether the spec traces to its request and was approved needs no test run.
+        if (spec.intent)
+          entries.push(
+            ...intentProblems(root, spec),
+            ...approvalProblems(root, spec),
+          );
+        continue;
+      }
+      const ids = generateIds(spec, loadAxes(ctx));
+      const judged = gateSpec(ctx, spec, ids, merge);
+      // A spec with intent is built only after a person approved it, and keeps tracing to it.
+      if (spec.intent && spec.status !== 'grilling')
+        entries.push(
+          ...intentProblems(root, spec),
+          ...approvalProblems(root, spec),
+        );
+      entries.push(...judged.entries);
+      if (merge && spec.status !== 'grilling')
+        entries.push(...judgeProblems(ctx, spec));
+      specs.push({
+        feature: spec.feature,
+        status: spec.status,
+        cases: ids.length,
+        proven: judged.proven,
+        waived: judged.waived,
+      });
+      // A spec still being grilled has no proof. A merge lets one through only when
+      // attest.json names it as a draft, so leaving a spec unfinished is a visible change.
+      if (
+        merge &&
+        spec.status === 'grilling' &&
+        !ctx.config.drafts.has(spec.feature)
+      )
+        entries.push(
+          problem(
+            'DRAFT',
+            `DRAFT ${spec.feature}: a merge needs every spec done, or still grilling and listed in drafts in attest.json`,
+            spec.feature,
+          ),
+        );
+      if (merge && spec.status === 'building')
+        entries.push(
+          problem(
+            'NOT DONE',
+            `NOT DONE ${spec.feature}: a merge needs every spec done or still grilling`,
+            spec.feature,
+          ),
+        );
+    } catch (error) {
+      entries.push(invalidProblem(error, `spec/features/${name}`));
+    }
+  }
+  // A name that matches no tier and no spec would quietly require nothing.
+  const known = new Set([
+    'T1',
+    'T2',
+    'T3',
+    'T4',
+    ...specs.map((s) => s.feature),
+  ]);
+  for (const key of ['requireSabotage', 'requireJudge'])
+    for (const name of ctx.config[key])
+      if (!known.has(name))
+        entries.push(
+          problem(
+            'UNKNOWN NAME',
+            `UNKNOWN NAME ${key} ${name}: no tier T1 to T4 and no spec has this feature, so it requires nothing`,
+          ),
+        );
+  for (const rel of forgeries(ctx))
+    entries.push(problem('FORGED RECEIPT', `FORGED RECEIPT ${rel}`));
+  if (base) entries.push(...weakenings(root, base, { acceptNew }));
+  return { entries, specs };
+}

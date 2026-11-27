@@ -1,0 +1,167 @@
+{
+  "feature": "sync",
+  "tier": "T3",
+  "status": "done",
+  "rules": [
+    {
+      "id": "tagged-tree",
+      "ears": "WHEN sync runs with a tag THE tool SHALL replace tools/attest with that tag's committed tree, leaving out tests, docs, git and node_modules"
+    },
+    {
+      "id": "version-file",
+      "ears": "THE tool SHALL record the tag, its commit and the sha256 of every vendored file in tools/attest/VERSION"
+    },
+    {
+      "id": "claude-copies",
+      "ears": "THE tool SHALL copy attest's skills and agents into .claude, remove the ones a newer tag dropped, and leave the project's own alone"
+    },
+    {
+      "id": "report-changes",
+      "ears": "THE tool SHALL print one line per file added, changed or removed, then the tag and commit it synced"
+    },
+    {
+      "id": "stays-inside",
+      "ears": "THE tool SHALL remove only files inside .claude/skills and .claude/agents and SHALL never write through a symlink in .claude"
+    },
+    {
+      "id": "all-or-nothing",
+      "ears": "IF any step of a sync fails THE tool SHALL leave the previous copy and its .claude files as they were and print why"
+    },
+    {
+      "id": "regular-files",
+      "ears": "IF the tag holds a symlink or a submodule THE tool SHALL refuse it and keep the copy it had"
+    },
+    {
+      "id": "tags-only",
+      "ears": "WHEN sync is given a tag and a source THE tool SHALL accept only a real tag and read the source as a path even when it starts with a dash"
+    },
+    {
+      "id": "runtime-only",
+      "ears": "THE tool SHALL vendor only cli.mjs, README.md, LICENSE, docs/reference.md and the core, adapters, defaults and claude folders, and SHALL remove anything else an older copy held"
+    }
+  ],
+  "writes": [
+    {
+      "id": "vendor",
+      "store": "phone",
+      "failures": [
+        "unknown-tag",
+        "step-failed"
+      ]
+    }
+  ],
+  "cases": {
+    "R:tagged-tree": {
+      "sees": "exactly the tagged files under tools/attest",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > vendors exactly the tagged tree without tests, docs, git or node_modules, records every hash, and installs the skill and agent"
+      ]
+    },
+    "R:version-file": {
+      "sees": "VERSION holds the tag, the commit and every file hash",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > vendors exactly the tagged tree without tests, docs, git or node_modules, records every hash, and installs the skill and agent",
+        "test/sync.test.js > syncing a tagged attest into a project > upgrades to a newer tag, naming each file added, changed or removed, and leaves the project's own skills alone"
+      ]
+    },
+    "R:claude-copies": {
+      "sees": "the skill and agent in .claude, the dropped agent gone, the project's own skill untouched",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > upgrades to a newer tag, naming each file added, changed or removed, and leaves the project's own skills alone"
+      ]
+    },
+    "R:report-changes": {
+      "sees": "added, changed and removed lines in path order, then \"synced attest <tag> at <commit>\"",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > upgrades to a newer tag, naming each file added, changed or removed, and leaves the project's own skills alone",
+        "test/sync.test.js > syncing a tagged attest into a project > names no file when the same tag is synced again"
+      ]
+    },
+    "W:vendor:unknown-tag": {
+      "sees": "\"SYNC FAILED: no tag v9.9.9 in <source>\" and the vendored copy as it was",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > leaves the vendored copy as it was when the tag does not exist"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "an upgraded tools/attest makes every receipt NOT RUN",
+      "tests": [
+        "test/sync.test.js > tools/attest inside a project the gate judges > makes every receipt stale when a file in tools/attest changes, as an attest upgrade does"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a tag that does not exist changes nothing",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > leaves the vendored copy as it was when the tag does not exist",
+        "test/sync.test.js > syncing a tagged attest into a project > never removes a file outside .claude/skills or .claude/agents, whatever the old VERSION lists",
+        "test/sync.test.js > a source whose path starts with a dash > is read as a path, never as a git option"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "syncing the same tag again names no file",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > names no file when the same tag is synced again",
+        "test/sync.test.js > syncing a tagged attest into a project > changes nothing when a step fails part way, and says why",
+        "test/sync.test.js > syncing a tagged attest into a project > removes the package, config, CI and spec files an older copy vendored, naming each"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a commit made after the tag and an uncommitted file are never vendored",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > vendors exactly the tagged tree without tests, docs, git or node_modules, records every hash, and installs the skill and agent",
+        "test/sync.test.js > a tag that holds more than regular files > refuses a tag holding a symlink and keeps the copy it had",
+        "test/sync.test.js > syncing a tagged attest into a project > refuses a branch that only shares a tag's name",
+        "test/sync.test.js > syncing a tagged attest into a project > never deletes a dropped agent through a symlinked .claude folder"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "sync from a local repo into another project root works the same",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > vendors exactly the tagged tree without tests, docs, git or node_modules, records every hash, and installs the skill and agent"
+      ]
+    },
+    "R:stays-inside": {
+      "sees": "files a doctored VERSION names elsewhere survive; a symlinked skill is refused",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > never removes a file outside .claude/skills or .claude/agents, whatever the old VERSION lists",
+        "test/sync.test.js > syncing a tagged attest into a project > never writes through a symlink in the project's .claude",
+        "test/sync.test.js > syncing a tagged attest into a project > never deletes a dropped agent through a symlinked .claude folder"
+      ]
+    },
+    "R:all-or-nothing": {
+      "sees": "one exact SYNC FAILED line naming the path, and every file byte-identical to before",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > changes nothing when a step fails part way, and says why",
+        "test/sync.test.js > syncing a tagged attest into a project > refuses to replace a .claude copy the project made read-only, and changes nothing"
+      ]
+    },
+    "R:regular-files": {
+      "sees": "\"SYNC FAILED: <path> is not a regular file\", exit 1",
+      "tests": [
+        "test/sync.test.js > a tag that holds more than regular files > refuses a tag holding a symlink and keeps the copy it had",
+        "test/sync.test.js > a tag that holds more than regular files > refuses a tag holding a submodule and keeps the copy it had"
+      ]
+    },
+    "R:tags-only": {
+      "sees": "a branch named like a tag is refused; a source path starting with a dash syncs",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > refuses a branch that only shares a tag's name",
+        "test/sync.test.js > a source whose path starts with a dash > is read as a path, never as a git option"
+      ]
+    },
+    "W:vendor:step-failed": {
+      "sees": "nothing changed and the reason printed",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > changes nothing when a step fails part way, and says why",
+        "test/sync.test.js > syncing a tagged attest into a project > refuses to replace a .claude copy the project made read-only, and changes nothing"
+      ]
+    },
+    "R:runtime-only": {
+      "sees": "no package, jest, CI, attest.json, spec or dotfile under tools/attest or in VERSION; each one an older copy held is named as removed",
+      "tests": [
+        "test/sync.test.js > syncing a tagged attest into a project > vendors exactly the tagged tree without tests, docs, git or node_modules, records every hash, and installs the skill and agent",
+        "test/sync.test.js > syncing a tagged attest into a project > removes the package, config, CI and spec files an older copy vendored, naming each"
+      ]
+    }
+  }
+}

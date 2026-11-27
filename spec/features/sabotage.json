@@ -1,0 +1,161 @@
+{
+  "feature": "sabotage",
+  "tier": "T3",
+  "status": "done",
+  "rules": [
+    {
+      "id": "caught-on-assertion",
+      "ears": "WHEN a case breaks its code THE sabotage runner SHALL count it caught only if the named test fails on an assertion, twice, and passed before the change"
+    },
+    {
+      "id": "crash-not-caught",
+      "ears": "IF the named test fails by crashing, not loading or timing out THE sabotage runner SHALL report the case as INVALID, never as caught"
+    },
+    {
+      "id": "survivor-fails",
+      "ears": "IF the named test still passes on broken code THE sabotage runner SHALL report SURVIVED and exit 1"
+    },
+    {
+      "id": "anchors-exact",
+      "ears": "IF the code a case breaks is missing or appears more than once THE sabotage runner SHALL refuse the case by name"
+    },
+    {
+      "id": "copy-only",
+      "ears": "THE sabotage runner SHALL break code only in a fresh copy outside the working tree, never in the repo, outside it or through a link"
+    },
+    {
+      "id": "no-leftovers",
+      "ears": "WHEN a case ends, times out or the run is stopped THE sabotage runner SHALL leave no process running"
+    },
+    {
+      "id": "map-complete",
+      "ears": "IF a risk map leaves out a field, a test kind its tier requires, or a test that exists THE sabotage runner SHALL refuse the map before running any case"
+    },
+    {
+      "id": "equivalent-capped",
+      "ears": "WHERE a case is marked equivalent THE sabotage runner SHALL excuse it only if it truly survived, and SHALL fail when over one in five are excused"
+    },
+    {
+      "id": "changed-only",
+      "ears": "WHEN run with --changed THE sabotage runner SHALL run only the cases whose code, test or map changed since the base, and fail loudly when the base cannot be compared"
+    },
+    {
+      "id": "settings-checked",
+      "ears": "IF attest.json has a sabotage setting attest does not know or of the wrong kind THE sabotage runner SHALL refuse it as INVALID"
+    }
+  ],
+  "cases": {
+    "R:caught-on-assertion": {
+      "sees": "caught: <case>, and N of N caught, exit 0",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > counts a case as caught when the named test fails on an assertion, and never touches the real file",
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > counts a case only when the named test fails again on a second run of the broken code",
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > refuses to break anything when the test fails before the code is broken"
+      ]
+    },
+    "R:crash-not-caught": {
+      "sees": "INVALID with the reason, never caught",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > never counts a test that fails because the broken code no longer loads or crashes",
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > never counts code that stops the test file from running at all",
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > stops a case that runs too long and never counts it"
+      ]
+    },
+    "R:survivor-fails": {
+      "sees": "SURVIVED: <case>, exit 1",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > fails the run when the named test still passes on broken code"
+      ]
+    },
+    "R:anchors-exact": {
+      "sees": "ANCHOR MISSING or ANCHOR AMBIGUOUS with the case and file",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > finding the code to break > fails the run when the code a case breaks has moved or gone",
+        "test/sabotage.test.js > the sabotage runner > finding the code to break > fails the run when the code appears more than once, unless \"near\" picks one"
+      ]
+    },
+    "R:copy-only": {
+      "sees": "the real file and git status unchanged; cases outside the repo or through links refused",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > what a case may touch > never edits the real file, not even while a case is running",
+        "test/sabotage.test.js > the sabotage runner > what a case may touch > refuses a case aimed at a file outside the repo, and leaves that file alone",
+        "test/sabotage.test.js > the sabotage runner > what a case may touch > refuses a case whose file is a link, even one pointing back into the repo",
+        "test/sabotage.test.js > the sabotage runner > what a case may touch > breaks code only in a copy without the repo's git history, so the repo never shows a change"
+      ]
+    },
+    "R:no-leftovers": {
+      "sees": "no process from the case is alive afterwards",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > what a case may touch > leaves no process running after a case, even one its command started",
+        "test/sabotage.test.js > the sabotage runner > what a case may touch > stops the running case and its processes when the run itself is stopped"
+      ]
+    },
+    "R:map-complete": {
+      "sees": "MAP: lines naming each gap, no case run",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > the risk map > names every case kind a tier requires that has no test",
+        "test/sabotage.test.js > the sabotage runner > the risk map > fails a requirement that leaves out its impact, blast radius, security, UI or devops",
+        "test/sabotage.test.js > the sabotage runner > the risk map > stops a full run before any case when a map is incomplete"
+      ]
+    },
+    "R:equivalent-capped": {
+      "sees": "an excused survivor is listed; over a fifth fails the run",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > accepted survivors > lists a survivor marked equivalent with its reason, and allows exactly one in five",
+        "test/sabotage.test.js > the sabotage runner > accepted survivors > never excuses a case marked equivalent unless it truly survived",
+        "test/sabotage.test.js > the sabotage runner > accepted survivors > fails when more than a fifth of the cases are excused as equivalent"
+      ]
+    },
+    "R:changed-only": {
+      "sees": "only changed cases run; an unknown base fails loudly",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > with --changed > runs a case when its own code changes, every case when the case file changes, and a case on a new file",
+        "test/sabotage.test.js > the sabotage runner > with --changed > fails loudly when the base cannot be compared, instead of reporting nothing changed"
+      ]
+    },
+    "R:settings-checked": {
+      "sees": "INVALID attest.json: <reason>",
+      "tests": [
+        "test/sabotage.test.js > the sabotage settings in attest.json > refuses a setting attest does not know and names attest.json",
+        "test/sabotage.test.js > the sabotage settings in attest.json > refuses a maps folder outside the repo and names attest.json"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "a case whose code moved is refused, not passed on old anchors",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > finding the code to break > fails the run when the code a case breaks has moved or gone",
+        "test/sabotage.test.js > the sabotage runner > with --changed > selects a case whose file was renamed away, and reports its code as gone"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a shell-string command, a file outside the repo or a bad setting is refused",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > what a case may touch > refuses a command written as one shell string",
+        "test/sabotage.test.js > the sabotage runner > what a case may touch > refuses a case aimed at installed packages or through a link that leaves the repo",
+        "test/sabotage.test.js > the sabotage settings in attest.json > refuses an ignore list holding a number and names attest.json"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a run that matches nothing or is stopped part way says so",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > the risk map > fails when --case or --feature matches nothing, instead of reporting none caught",
+        "test/sabotage.test.js > the sabotage runner > what a case may touch > stops the running case and its processes when the run itself is stopped"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a crash, a failure in another test or an excused case is never counted as caught",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > never counts a failure in a different test than the one named",
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > never counts a crash hidden inside a resolves check, or an app error worded like a missing element",
+        "test/sabotage.test.js > the sabotage runner > accepted survivors > never excuses a case marked equivalent unless it truly survived"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "the copy works under a repo-local work folder and lets a case use git of its own",
+      "tests": [
+        "test/sabotage.test.js > the sabotage settings in attest.json > reads maps from its own folder, skips the ignored folders, keeps its work folder out of the copy and compares with its own base",
+        "test/sabotage.test.js > the sabotage runner > what a case may touch > lets a case make a git repo of its own elsewhere, with no git setting leaking from the copy"
+      ]
+    }
+  }
+}

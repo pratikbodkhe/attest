@@ -1,0 +1,137 @@
+{
+  "feature": "split-bill",
+  "cases": {
+    "F:saved-splits@page:five": {
+      "verdict": "match",
+      "reason": "Page test makes 5 splits and asserts exactly 5 rows (5..1), then a sixth and asserts exactly rows 6..2, so the oldest is pushed out and no sixth row shows.",
+      "hash": "0fb81659903262713c2b9ee2e44b2b1149083489",
+      "at": "2026-11-26T00:14:21.142Z"
+    },
+    "F:saved-splits@page:none": {
+      "verdict": "match",
+      "reason": "Page test asserts a fresh device's history area shows exactly 'No saved splits yet', no rows and no storage note.",
+      "hash": "21d755f0e0920d5e30bef86380e869a775352a4b",
+      "at": "2026-11-26T00:14:20.968Z"
+    },
+    "F:saved-splits@page:some": {
+      "verdict": "match",
+      "reason": "Page test asserts one shown split gives exactly one row with total $128.00 and 4 named shares of $32.00, a <time> whose visible text names today's year, day and month and whose datetime is the save moment, and that the row stays after New split.",
+      "hash": "a54a92d0c6449554903b2b5f3a6b4c26a1539cb5",
+      "at": "2026-11-26T00:14:21.055Z"
+    },
+    "F:shares@page:empty": {
+      "verdict": "match",
+      "reason": "Page test asserts the fresh page's shares area shows only 'Type the bill to see each share' (no shares, total or note), also after typing tax with no bill, and checks the fields start as the contract says.",
+      "hash": "f4ed3dab69b133c7c4587c474adb15b70bdcee96",
+      "at": "2026-11-26T00:14:20.724Z"
+    },
+    "F:shares@page:refused": {
+      "verdict": "match",
+      "reason": "Page test shows 4 shares, changes people to 0 and asserts the shares area shows only 'Split between at least 1 person' with no shares, total or note, then that shares return when fixed.",
+      "hash": "7cc5d9374a1a292b51ad1f05ef3c68c272e3eb6c",
+      "at": "2026-11-26T00:14:20.894Z"
+    },
+    "F:shares@page:shown": {
+      "verdict": "match",
+      "reason": "Page test asserts one line per person in order with the typed name or 'Person N' and the share (Ana, Person 2, Sam Lee at $30.00), and that the lines follow a change to 2 people.",
+      "hash": "8afd7eb9a1a8625aded6e6912643b1981e95abe2",
+      "at": "2026-11-26T00:14:20.815Z"
+    },
+    "R:equal-shares": {
+      "verdict": "match",
+      "reason": "Page test asserts exactly 4 share lines, Person 1-4, each $32.00, with total $128.00, for a $108.00 bill, $8.00 tax, 20% tip and 4 people; a wrong amount or missing line fails the toEqual.",
+      "hash": "d50c14a23091041a456359a9617a2c4fc6fb1539",
+      "at": "2026-11-26T00:14:20.113Z"
+    },
+    "R:fixed-amount": {
+      "verdict": "match",
+      "reason": "Page test fixes person 1 at $8.00 on $108.00/$8.00 tax/20%/4 people and asserts $8.00, $40.00, $40.00, $40.00 in person order with total $128.00; clearing the field returns to $32.00 each. Unit test also covers other positions, rounding of the rest and refusals.",
+      "hash": "b74cbab0f1b009fca6060753c16bc42cadb91068",
+      "at": "2026-11-26T00:14:20.293Z"
+    },
+    "R:history": {
+      "verdict": "match",
+      "reason": "Page test makes 6 splits and asserts the list is exactly splits 6,5,4,3,2 newest first, each row with its total and every person's name and share; the same rows and dates come back after reload, and a new split after reopening is a new top row.",
+      "hash": "7bd511c751a1180b374c02b20a1c056f574680c1",
+      "at": "2026-11-26T00:14:20.474Z"
+    },
+    "R:money-format": {
+      "verdict": "match",
+      "reason": "Page test asserts $1,234.50, $0.07 and $12.30 / $4.10 shown exactly, then scans every dollar amount in the page text (shares and saved splits, at least 13) against the $1,234.50 pattern and rejects any '0.1'- or '$12.3'-style amount. Unit test compares formatMoney to an independent formatter over 0 to $1,000,000.",
+      "hash": "626003d5063fda66dd30c3391acb3c2bcead95b4",
+      "at": "2026-11-26T00:14:20.389Z"
+    },
+    "R:phone-width": {
+      "verdict": "match",
+      "reason": "At 360px with 4 people, inspectLayout checks every visible field, button, label, share and saved split for sticking out, being covered, cut off or overlapping and for text under 16px (fields/buttons) or 14px (other text); the test asserts no problems, no sideways scroll, a zoomable device-width viewport, and that all named controls, labels and 4 share amounts were checked. Note for the person: sees says 'readable' without a measure; the test reads it as those minimum text sizes plus nothing covered or cut off.",
+      "hash": "6ffc04f82bb04984f134b81eb3061761cc9d2337",
+      "at": "2026-11-26T00:14:20.641Z"
+    },
+    "R:refuse-bad-input": {
+      "verdict": "match",
+      "reason": "Page test types 0 people, 51 people, a -5 bill and $10.00 tax on a $5.00 bill and asserts each shows exactly the spec's words, as an alert, with no share lines, no total and no note, and no script error. Unit test covers the same plus edges.",
+      "hash": "638afe8f2765ccdc6e35f135491a8933dcfa76a5",
+      "at": "2026-11-26T00:14:20.558Z"
+    },
+    "R:round-up": {
+      "verdict": "match",
+      "reason": "Page test asserts 3 lines of $33.34, total $100.00 and the note text exactly 'The payer keeps $0.02' for $100.00, no tax, 0% tip, 3 people; unit test checks shares 3334 and spareCents 2.",
+      "hash": "650b49c2f3fce5efa5a304de16de5fd444777b26",
+      "at": "2026-11-26T00:14:20.211Z"
+    },
+    "R:tip-before-tax": {
+      "verdict": "match",
+      "reason": "Page test asserts a $108.00 bill with $8.00 tax and a 20% tip shows $128.00 to pay (and one share of $128.00), which rules out $129.60 from tipping on the taxed total; unit test asserts beforeTaxCents 10000 and tipCents 2000. Note for the person: the page never shows the $20.00 tip itself, and sees treats it as an explanation in brackets, so only the logic test checks it.",
+      "hash": "8359e7691cf047b0368d3094b370e4b58e1726cb",
+      "at": "2026-11-26T00:14:20.025Z"
+    },
+    "R:tip-choice": {
+      "verdict": "match",
+      "reason": "Page test fills $100.00, $0.00 tax, 15%, 1 person and asserts the one share and total read $115.00 (note $0.00), then types 18 in Own tip % and asserts $118.00 with no radio checked; also checks 10% and 20% on screen. Unit test checks the same totals plus refusals.",
+      "hash": "f0fb71ad5e4b70cfc950d7a84e78bf35168fc1d2",
+      "at": "2026-11-26T00:14:19.947Z"
+    },
+    "W:save-split:storage-blocked": {
+      "verdict": "match",
+      "reason": "Page test makes localStorage throw on access and asserts the 4 shares still show, no rows are listed, and the storage note reads 'History is off because this browser blocks storage' (words chosen in the contract, since sees only describes them), with no script error.",
+      "hash": "e91c1006166917b0f8dff82c4789e88ee59a352a",
+      "at": "2026-11-26T00:14:21.315Z"
+    },
+    "W:save-split:storage-full": {
+      "verdict": "match",
+      "reason": "Page test makes localStorage.setItem throw QuotaExceededError and asserts the 4 shares, total and note still show, the storage note reads exactly \"Couldn't save this split on this device\", no row is listed, and no script error.",
+      "hash": "49323270b0ff479f512bb1b4b71b6f16fb906223",
+      "at": "2026-11-26T00:14:21.234Z"
+    },
+    "X:bad-input": {
+      "verdict": "match",
+      "reason": "Page test pastes '12,50' through the clipboard into Bill total and asserts $12.50 is shown as the share and total, then types 1000000.01 and asserts only \"The bill can't be over $1,000,000\" with no shares; $1,000,000 itself is still allowed. Unit test covers many more pasted and comma forms.",
+      "hash": "dd1338fea2ba4074592c48b40d40e043e5fffbd0",
+      "at": "2026-11-26T00:14:21.476Z"
+    },
+    "X:not-stored": {
+      "verdict": "match",
+      "reason": "Page test makes a split, closes the page at once, opens a new page in the same browser and asserts the split is listed with total $128.00 and its 4 shares. Note for the person: asks also names storage full or cleared, but sees only promises the close-and-reopen case (full storage is the W:save-split cases).",
+      "hash": "9be0d427eb13f6bbcc0c3d40d4fb2d8e7d986091",
+      "at": "2026-11-26T00:14:21.641Z"
+    },
+    "X:rounding": {
+      "verdict": "match",
+      "reason": "Unit test runs every bill from 1 cent to $1,000.00 for 1 to 50 people and asserts each share is the rounded-up quotient, the sum is at least the amount to pay and over it by less than the people count, and the note names exactly that difference; a property test extends this to tax, tip and fixed amounts, and the page test shows the expected amounts for awkward bills.",
+      "hash": "6972be56425e75eefea30a01c227ada8fa053d33",
+      "at": "2026-11-26T00:14:21.553Z"
+    },
+    "X:small-screen": {
+      "verdict": "match",
+      "reason": "At 360px with 2 saved splits, a 46-letter name, a $1,000,000.00 bill and 6 people, inspectLayout finds no cut-off, covered, overlapping or undersized item and no sideways scroll; the test asserts every field, label, the New split button, all 6 shares and both saved splits (9 names and amounts) were checked, and that names and amounts show in full.",
+      "hash": "370acf1cffed080c89ebd53c2c7428889e0a0a2d",
+      "at": "2026-11-26T00:14:21.737Z"
+    },
+    "X:unknown-state": {
+      "verdict": "match",
+      "reason": "Page test types empty, blank, '-', '.', '$', 'abc', '1e5', 'Infinity', 'NaN' and others in bill, tax, people, own tip and a fixed amount, and asserts each shows only the empty or the matching refusal text, never shares, and that the page text never contains NaN, Infinity or undefined; a 3000-run property test checks readForm the same way. Note for the person: 'half-typed' is not defined; by the contract a value like '12.' is read as $12.00 and shows shares, which the plain reading of sees could be taken to rule out.",
+      "hash": "4cfcb20d1eb87dbc97c430fc48c1dcb20ff2f3eb",
+      "at": "2026-11-26T00:14:21.394Z"
+    }
+  }
+}

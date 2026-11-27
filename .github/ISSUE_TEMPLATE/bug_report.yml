@@ -1,0 +1,44 @@
+name: Bug report
+description: attest printed the wrong verdict, crashed, or did something the README says it should not.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. If the bug lets a gate pass when it should fail, please report it privately instead: see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: attest version
+      description: Output of `node tools/attest/cli.mjs --version`
+      placeholder: attest v0.4.0
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Node version and OS
+      placeholder: node 22.11, macOS 15
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: What you ran
+      description: The command, and the smallest spec, test or attest.json that shows the problem.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What attest printed
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true

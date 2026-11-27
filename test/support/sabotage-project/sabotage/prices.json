@@ -1,0 +1,31 @@
+{
+  "feature": "prices",
+  "requirements": [
+    {
+      "id": "P-1",
+      "requirement": "Prices show tax",
+      "tier": "T1",
+      "impact": "The person sees a price without tax",
+      "blastRadius": "one screen",
+      "security": "none",
+      "ui": "a lower price",
+      "devops": "none",
+      "tests": {
+        "positive": ["price.spec.js > tax is added to a price"],
+        "edge": ["price.spec.js > a zero price is free"]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "tax is dropped",
+      "requirement": "P-1",
+      "file": "src/price.js",
+      "find": "return amount * 1.1;",
+      "replace": "return amount;",
+      "test": "price.spec.js",
+      "testName": "tax is added to a price",
+      "why": "a price without tax undercharges"
+    }
+  ]
+}

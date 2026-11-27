@@ -1,0 +1,330 @@
+#!/usr/bin/env node
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'fs';
+import { dirname, join, relative, resolve } from 'path';
+import { fileURLToPath } from 'url';
+import { approve } from './core/approval.mjs';
+import { collect } from './core/collect.mjs';
+import { intentProblems, traceLines } from './core/intent.mjs';
+import {
+  VERDICTS,
+  judged as isJudged,
+  judgeTasks,
+  recordVerdict,
+  taskLines,
+} from './core/judge.mjs';
+import { nextLines, nextSteps } from './core/next.mjs';
+import { writeReport } from './core/report.mjs';
+import { loadAxes, loadConfig } from './core/config.mjs';
+import { gate } from './core/gate.mjs';
+import { sabotage } from './core/sabotage.mjs';
+import { findings, generateIds, loadSpec } from './core/spec.mjs';
+import { invalidProblem, note, problem } from './core/util.mjs';
+import { DEFAULT_SOURCE, readVersion, sync, tampered } from './core/vendor.mjs';
+
+const USAGE =
+  'usage: attest cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
+
+// Every option a command takes, and whether it is followed by a value. An option a command
+// does not take is refused, so a typo such as --mrege can never quietly run a weaker gate.
+const VALUE = 'value';
+const OPTIONAL = 'optional';
+const OPTIONS = {
+  cases: {},
+  gate: {
+    '--merge': false,
+    '--json': false,
+    '--base': VALUE,
+    '--accept-new': false,
+  },
+  findings: {},
+  collect: {},
+  sync: { '--from': VALUE },
+  sabotage: {
+    '--check': false,
+    '--changed': OPTIONAL,
+    '--feature': VALUE,
+    '--case': VALUE,
+    '--work': VALUE,
+  },
+  doctor: {},
+  trace: {},
+  approve: { '--by': VALUE },
+  next: { '--json': false },
+  report: { '--out': VALUE, '--json': false },
+  judge: {
+    '--json': false,
+    '--feature': VALUE,
+    '--verdict': VALUE,
+    '--reason': VALUE,
+  },
+};
+const TARGETS = {
+  cases: 1,
+  findings: 1,
+  sync: 1,
+  trace: 1,
+  approve: 1,
+  judge: 2,
+  report: 1,
+};
+
+// Options may come before the command, so the command is the first word that is not an option's value.
+const TAKES_VALUE = new Set([
+  '--root',
+  ...Object.values(OPTIONS).flatMap((o) =>
+    Object.keys(o).filter((k) => o[k] === VALUE),
+  ),
+]);
+const commandAt = (argv) =>
+  argv.findIndex((a, i) => !a.startsWith('-') && !TAKES_VALUE.has(argv[i - 1]));
+
+function parseArgs(given) {
+  // --base=main is read as --base main.
+  const argv = given.flatMap((a) =>
+    a.startsWith('--') && a.includes('=')
+      ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]
+      : [a],
+  );
+  const at = commandAt(argv);
+  const command = at === -1 ? undefined : argv[at];
+  const known = { '--root': VALUE, ...(OPTIONS[command] ?? {}) };
+  const options = {};
+  const positional = [];
+  let wrong;
+  for (let i = 0; i < argv.length; i++) {
+    if (i === at) continue;
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') return { help: true };
+    if (arg === '--version') return { version: true };
+    if (!arg.startsWith('-')) {
+      positional.push(arg);
+      continue;
+    }
+    if (!Object.hasOwn(known, arg)) {
+      wrong ??= `UNKNOWN OPTION ${arg}${command ? ` for ${command}` : ''}`;
+      continue;
+    }
+    const next = argv[i + 1];
+    // A value may start with a dash (a path such as -repo), but never be another option.
+    // An empty value (--feature=) is no value: it must never widen a command to everything.
+    const hasValue =
+      next !== undefined &&
+      next !== '' &&
+      (known[arg] === VALUE
+        ? !Object.hasOwn(known, next) &&
+          !['--help', '-h', '--version'].includes(next)
+        : !next.startsWith('-'));
+    if (known[arg] === VALUE && !hasValue) {
+      wrong ??= `MISSING VALUE ${arg} needs a value`;
+      continue;
+    }
+    options[arg] =
+      known[arg] && hasValue && known[arg] !== false ? argv[++i] : true;
+  }
+  if (!wrong && positional.length > (TARGETS[command] ?? 0))
+    wrong = `UNEXPECTED ARGUMENT ${positional[TARGETS[command] ?? 0]}`;
+  return { command, target: positional[0], positional, options, wrong };
+}
+
+const args = process.argv.slice(2);
+const parsed = parseArgs(args);
+const option = (name) =>
+  typeof parsed.options?.[name] === 'string' ? parsed.options[name] : undefined;
+const flag = (name) => parsed.options?.[name] !== undefined;
+const { command, target } = parsed;
+let root;
+try {
+  root = realpathSync(resolve(option('--root') ?? process.cwd()));
+} catch {
+  parsed.wrong ??= `NO FOLDER ${option('--root')}`;
+}
+
+const here = dirname(fileURLToPath(import.meta.url));
+const NO_VERSION = 'NO VERSION tools/attest: run sync';
+const versionOf = () => {
+  try {
+    const vendored = readVersion(here);
+    if (vendored?.tag) return vendored.tag;
+  } catch {}
+  try {
+    return JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version;
+  } catch {
+    return 'unknown';
+  }
+};
+const tamperedProblems = (dir) =>
+  tampered(dir, root).map((p) => problem('TAMPERED', `TAMPERED ${p}`));
+
+let entries = [];
+let nextResult;
+let judgeResult;
+let reportResult;
+// Specs the judge looks at, skipping any that do not load (the gate names those).
+const judgedSpecs = (ctx) => {
+  const dir = join(root, 'spec', 'features');
+  return (
+    existsSync(dir)
+      ? readdirSync(dir)
+          .filter((n) => n.endsWith('.json'))
+          .sort()
+      : []
+  )
+    .flatMap((name) => {
+      try {
+        return [loadSpec(root, `spec/features/${name}`)];
+      } catch {
+        return [];
+      }
+    })
+    .filter((spec) => isJudged(ctx.config, spec));
+};
+let specs = [];
+let failed = false;
+try {
+  if (parsed.help) {
+    entries = [note(USAGE)];
+  } else if (parsed.version) {
+    entries = [note(`attest ${versionOf()}`)];
+  } else if (parsed.wrong) {
+    entries = [problem('USAGE', parsed.wrong), note(USAGE)];
+  } else if (
+    ['cases', 'findings', 'sync', 'trace', 'approve'].includes(command) &&
+    !target
+  ) {
+    entries = [problem('USAGE', USAGE)];
+  } else if (command === 'cases') {
+    const ctx = { root, config: loadConfig(root) };
+    entries = generateIds(loadSpec(root, target), loadAxes(ctx)).map(note);
+  } else if (command === 'findings') {
+    const ctx = { root, config: loadConfig(root) };
+    entries = findings(root, target, loadAxes(ctx)).map(note);
+  } else if (command === 'gate') {
+    const bad = readVersion(here)
+      ? tamperedProblems(here)
+      : here.endsWith(join('tools', 'attest'))
+        ? [problem('NO VERSION', NO_VERSION)]
+        : [];
+    if (bad.length) entries = bad;
+    else {
+      ({ entries, specs } = gate(
+        { root, config: loadConfig(root) },
+        flag('--merge'),
+        option('--base'),
+        { acceptNew: flag('--accept-new') },
+      ));
+    }
+  } else if (command === 'trace') {
+    const spec = loadSpec(root, target);
+    entries = intentProblems(root, spec).length
+      ? [
+          ...traceLines(root, spec)
+            .slice(0, (spec.intent?.quotes ?? []).length)
+            .map(note),
+          ...intentProblems(root, spec),
+        ]
+      : traceLines(root, spec).map(note);
+  } else if (command === 'approve') {
+    const ctx = { root, config: loadConfig(root) };
+    const spec = loadSpec(root, target);
+    entries = approve(
+      root,
+      target,
+      spec,
+      generateIds(spec, loadAxes(ctx)),
+      option('--by'),
+    );
+  } else if (command === 'judge') {
+    const ctx = { root, config: loadConfig(root) };
+    const specs = judgedSpecs(ctx);
+    if (target) {
+      const spec = specs.find((s) => s.feature === target);
+      entries = !spec
+        ? [
+            problem(
+              'JUDGE REFUSED',
+              `JUDGE REFUSED ${target}: no judged spec has this feature`,
+            ),
+          ]
+        : !parsed.positional[1]
+          ? [problem('USAGE', USAGE)]
+          : recordVerdict(
+              ctx,
+              spec,
+              parsed.positional[1],
+              option('--verdict'),
+              option('--reason'),
+            );
+    } else {
+      judgeResult = specs
+        .filter(
+          (s) => !option('--feature') || s.feature === option('--feature'),
+        )
+        .flatMap((s) => judgeTasks(ctx, s))
+        .filter((t) => !VERDICTS.includes(t.state));
+      entries = taskLines(judgeResult).map(note);
+    }
+  } else if (command === 'report') {
+    const spec = loadSpec(root, target);
+    const out = option('--out') ? resolve(root, option('--out')) : undefined;
+    const { data, file } = writeReport(
+      { root, config: loadConfig(root) },
+      spec,
+      out,
+    );
+    reportResult = data;
+    entries = [note(`wrote ${relative(root, file) || file}`)];
+  } else if (command === 'next') {
+    nextResult = nextSteps({ root, config: loadConfig(root) });
+    entries = nextLines(nextResult).map(note);
+  } else if (command === 'collect') {
+    entries = collect(root, loadConfig(root)).map(note);
+  } else if (command === 'sync') {
+    const { failed, lines } = sync(
+      root,
+      target,
+      option('--from') ?? DEFAULT_SOURCE,
+    );
+    entries = failed ? [problem('SYNC FAILED', failed)] : lines.map(note);
+  } else if (command === 'sabotage') {
+    const result = await sabotage(root, loadConfig(root), {
+      check: flag('--check'),
+      feature: option('--feature'),
+      case: option('--case'),
+      work: option('--work'),
+      changed: flag('--changed') ? (option('--changed') ?? true) : undefined,
+    });
+    entries = result.lines.map(note);
+    failed = result.code !== 0;
+  } else if (command === 'doctor') {
+    const dir = join(root, 'tools', 'attest');
+    const version = readVersion(dir);
+    const bad = version ? tamperedProblems(dir) : undefined;
+    entries = !version
+      ? [problem('NO VERSION', NO_VERSION)]
+      : bad.length
+        ? bad
+        : [note(`tools/attest matches ${version.tag}`)];
+  } else {
+    entries = [problem('USAGE', USAGE)];
+  }
+} catch (error) {
+  // A file attest could not read is named; anything else says what went wrong, never "undefined".
+  entries = [
+    error.invalidPath || target
+      ? invalidProblem(error, target)
+      : problem('FAILED', `FAILED ${command}: ${error.message}`),
+  ];
+}
+const problems = entries.filter((e) => e.code);
+if (problems.length || failed) process.exitCode = 1;
+console.log(
+  flag('--json') && command === 'gate'
+    ? JSON.stringify({ ok: !problems.length, problems, specs })
+    : flag('--json') && command === 'next' && nextResult
+      ? JSON.stringify({ steps: nextResult })
+      : flag('--json') && command === 'report' && reportResult
+        ? JSON.stringify(reportResult)
+        : flag('--json') && command === 'judge' && judgeResult
+          ? JSON.stringify({ tasks: judgeResult })
+          : entries.map((e) => e.line).join('\n'),
+);

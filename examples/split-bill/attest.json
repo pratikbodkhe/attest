@@ -1,0 +1,4 @@
+{
+  "tree": { "ignore": ["spec/", "docs/", ".receipts/", "intent/", "*.md"] },
+  "recorders": ["test/helpers/page.js"]
+}

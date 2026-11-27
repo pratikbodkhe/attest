@@ -1,0 +1,139 @@
+{
+  "feature": "collect",
+  "tier": "T3",
+  "status": "done",
+  "rules": [
+    {
+      "id": "one-receipt",
+      "ears": "WHEN collect runs THE tool SHALL write one receipt per file that has events, stamped with that file's sha1 and the tree"
+    },
+    {
+      "id": "keep-others",
+      "ears": "WHEN collect runs THE tool SHALL keep the receipts of files that had no events and replace those that did"
+    },
+    {
+      "id": "jsonl-only",
+      "ears": "THE tool SHALL read events only from .jsonl files and skip lines that are not whole JSON"
+    },
+    {
+      "id": "gate-accepts",
+      "ears": "THE receipts collect writes SHALL be judged by the gate exactly as jest receipts are"
+    },
+    {
+      "id": "no-declared-layers",
+      "ears": "THE tool SHALL keep the layers an event declares only for files that attest.json lists in collectLayers"
+    },
+    {
+      "id": "fresh-events",
+      "ears": "IF an event carries no sha1, its sha1 differs from its test file now, or its file is not a regular file THE tool SHALL drop the event"
+    },
+    {
+      "id": "needs-git",
+      "ears": "IF the repo is not a git repository THE tool SHALL refuse to collect and write no receipts"
+    },
+    {
+      "id": "broken-input",
+      "ears": "IF the receipts file is not JSON or the events folder holds a folder THE tool SHALL refuse, name the broken path and change nothing"
+    }
+  ],
+  "writes": [
+    {
+      "id": "receipts",
+      "store": "phone",
+      "failures": [
+        "torn-line"
+      ]
+    }
+  ],
+  "cases": {
+    "R:one-receipt": {
+      "sees": "\"collected 3 tests from 2 files\" and one receipt per file",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > writes one receipt per file that ran, keeps files that did not run, and skips torn lines and files that are not jsonl"
+      ]
+    },
+    "R:keep-others": {
+      "sees": "the untouched file's receipt is unchanged; the re-run file's old receipt is gone",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > writes one receipt per file that ran, keeps files that did not run, and skips torn lines and files that are not jsonl"
+      ]
+    },
+    "R:jsonl-only": {
+      "sees": "an event in stray.txt and a torn line leave no trace",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > writes one receipt per file that ran, keeps files that did not run, and skips torn lines and files that are not jsonl"
+      ]
+    },
+    "R:gate-accepts": {
+      "sees": "the gate passes the cases those receipts prove",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > gives the gate receipts it accepts, and a file edited after the run counts as not run"
+      ]
+    },
+    "W:receipts:torn-line": {
+      "sees": "every whole event still lands; the torn line is skipped",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > writes one receipt per file that ran, keeps files that did not run, and skips torn lines and files that are not jsonl"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "a test file edited after collect is NOT RUN",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > gives the gate receipts it accepts, and a file edited after the run counts as not run",
+        "test/collect.test.js > collecting receipts written by any runner > drops an event whose test file changed since it ran, or that carries no sha1"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a torn line is skipped without failing the rest",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > writes one receipt per file that ran, keeps files that did not run, and skips torn lines and files that are not jsonl",
+        "test/collect.test.js > collecting from receipts or events that are broken > refuses a receipts file that is not JSON and leaves it as it was"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "files that did not run keep their receipts",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > writes one receipt per file that ran, keeps files that did not run, and skips torn lines and files that are not jsonl"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "an event file that no adapter would write (not .jsonl) proves nothing",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > writes one receipt per file that ran, keeps files that did not run, and skips torn lines and files that are not jsonl",
+        "test/collect.test.js > collecting receipts written by any runner > trusts no layer an event declares unless attest.json names that file"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "collect run against another repo with --root gives receipts the gate accepts there",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > gives the gate receipts it accepts, and a file edited after the run counts as not run"
+      ]
+    },
+    "R:no-declared-layers": {
+      "sees": "declared layers dropped by default; kept only for the trusted file pattern",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > trusts no layer an event declares unless attest.json names that file"
+      ]
+    },
+    "R:fresh-events": {
+      "sees": "only events for unchanged regular files are collected, and one \"dropped <n> events: <reason>\" line per reason",
+      "tests": [
+        "test/collect.test.js > collecting receipts written by any runner > drops an event whose test file changed since it ran, or that carries no sha1",
+        "test/collect.test.js > collecting receipts written by any runner > drops an event that points at a folder"
+      ]
+    },
+    "R:needs-git": {
+      "sees": "\"INVALID <root>: not a git repository\", exit 1, no receipts.json",
+      "tests": [
+        "test/collect.test.js > collecting outside a git repository > refuses, since receipts need the tree git lists, and writes no receipts"
+      ]
+    },
+    "R:broken-input": {
+      "sees": "\"INVALID .receipts/receipts.json: malformed\" or \"INVALID .receipts/events/<name>: not a file\", exit 1",
+      "tests": [
+        "test/collect.test.js > collecting from receipts or events that are broken > refuses a receipts file that is not JSON and leaves it as it was",
+        "test/collect.test.js > collecting from receipts or events that are broken > refuses a folder inside the events folder and writes no receipts"
+      ]
+    }
+  }
+}

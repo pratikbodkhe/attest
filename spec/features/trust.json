@@ -1,0 +1,166 @@
+{
+  "feature": "trust",
+  "tier": "T3",
+  "status": "done",
+  "rules": [
+    {
+      "id": "base-weakened",
+      "ears": "WHEN the gate runs with --base THE gate SHALL name as WEAKENED every lowered status or tier, removed case, rewritten rule, changed promise, test that no longer proves a case, new waiver (also in a new spec), removed spec, loosened attest.json setting, and sabotage case removed, edited or excused, matching specs by feature"
+    },
+    {
+      "id": "base-unknown",
+      "ears": "IF the base ref is unknown to git THE gate SHALL print BASE FAILED and exit 1, never report nothing loosened"
+    },
+    {
+      "id": "signed-receipts",
+      "ears": "WHEN a receipt key is set THE gate SHALL refuse receipts that are not signed with it and judge no spec"
+    },
+    {
+      "id": "key-hidden",
+      "ears": "THE jest reporter and the sabotage runner SHALL take the receipt key before any test or case runs, deleting the key file and its variables"
+    },
+    {
+      "id": "no-key-merge",
+      "ears": "WHERE attest.json asks for signed receipts THE gate SHALL fail a merge that has no receipt key"
+    },
+    {
+      "id": "require-sabotage",
+      "ears": "WHEN the gate runs with --merge and requireSabotage names a spec's tier or feature THE gate SHALL fail each rule with no jest sabotage case caught on the rule's current test and the code the case breaks, and the sabotage runner SHALL refuse a case that breaks a test file"
+    },
+    {
+      "id": "guard",
+      "ears": "THE guard hook SHALL deny an edit, or a shell command that writes, moves or deletes, aimed at a protected path in any letter case or through a link, SHALL let reads and attest's own commands through, and SHALL follow attest.json protect unless the person started Claude with ATTEST_GUARD=off"
+    },
+    {
+      "id": "stop",
+      "ears": "WHILE attest next has a step for the agent THE stop hook SHALL block the agent from stopping with the gate lines and those steps, once per stop, and SHALL let it stop when only the person's step is left"
+    },
+    {
+      "id": "base-accept",
+      "ears": "WHEN a WEAKENED line is listed in spec/weakened.json with why THE gate SHALL pass it as accepted, and SHALL fail each entry new since the base as NEW ACCEPTANCE unless run with --accept-new"
+    },
+    {
+      "id": "names-checked",
+      "ears": "IF requireSabotage or requireJudge names neither a tier nor a spec's feature THE gate SHALL name it as UNKNOWN NAME"
+    }
+  ],
+  "cases": {
+    "R:base-weakened": {
+      "sees": "one WEAKENED line per loosening, including edits in place and waivers in new specs; a renamed spec file is not removed; stricter rules are not named",
+      "tests": [
+        "test/base.test.js > gate --base names everything loosened since the base branch > names a status or tier lowered, a case removed, a new waiver and a spec deleted",
+        "test/base.test.js > gate --base names everything loosened since the base branch > names each attest.json change that asks for less proof",
+        "test/base.test.js > gate --base names everything loosened since the base branch > names a sabotage map, case or requirement removed, and a case newly excused",
+        "test/base.test.js > gate --base names everything loosened since the base branch > matches specs by feature, so a renamed spec file is not removed, and names waivers in a new spec",
+        "test/base.test.js > gate --base names everything loosened since the base branch > names a rule rewritten, a promise changed and a test that no longer proves a case",
+        "test/base.test.js > gate --base names everything loosened since the base branch > names a sabotage case edited in place and a proof turned into a pending card",
+        "test/base.test.js > gate --base names everything loosened since the base branch > names layer rules that ask for less and guard settings that protect less, but not stricter ones"
+      ]
+    },
+    "R:base-unknown": {
+      "sees": "BASE FAILED <ref>: git does not know it; fetch it, never skip the check",
+      "tests": [
+        "test/base.test.js > gate --base names everything loosened since the base branch > fails loudly when the base is unknown, instead of finding nothing loosened"
+      ]
+    },
+    "R:signed-receipts": {
+      "sees": "UNSIGNED RECEIPTS .receipts/receipts.json, exit 1",
+      "tests": [
+        "test/signing.test.js > receipts signed with a key only CI holds > refuses receipts a script wrote by hand, even with the right tree and shape",
+        "test/signing.test.js > receipts signed with a key only CI holds > signs the receipts it writes, and the gate with the key accepts them"
+      ]
+    },
+    "R:key-hidden": {
+      "sees": "the key file gone, and no test or case sees the key",
+      "tests": [
+        "test/signing.test.js > receipts signed with a key only CI holds > takes the key before any test runs: the key file is gone and no test sees the key",
+        "test/require-sabotage.test.js > requireSabotage: a rule needs a sabotage case caught on its current code and test > takes the key before any case runs, so a case cannot read it and sign forged results",
+        "test/signing.test.js > receipts signed with a key only CI holds > deletes the key file even when the key also came in a variable"
+      ]
+    },
+    "R:no-key-merge": {
+      "sees": "NO RECEIPT KEY: attest.json asks for signed receipts; set ATTEST_RECEIPT_KEY",
+      "tests": [
+        "test/signing.test.js > receipts signed with a key only CI holds > fails a merge outright when attest.json asks for signed receipts and the key is missing"
+      ]
+    },
+    "R:require-sabotage": {
+      "sees": "NOT SABOTAGED until a jest case naming the rule's test is caught on its current code and test; a case breaking a test file is REFUSED; a command case never counts; unrelated changes keep the verdict",
+      "tests": [
+        "test/require-sabotage.test.js > requireSabotage: a rule needs a sabotage case caught on its current code and test > fails a rule with no sabotage run, then passes it once a case naming its test is caught",
+        "test/require-sabotage.test.js > requireSabotage: a rule needs a sabotage case caught on its current code and test > never counts a case that survived, or one caught before the code changed",
+        "test/require-sabotage.test.js > requireSabotage: a rule needs a sabotage case caught on its current code and test > refuses a case that breaks a test instead of the code, and never counts a command case",
+        "test/require-sabotage.test.js > requireSabotage: a rule needs a sabotage case caught on its current code and test > keeps a verdict through unrelated changes, so sabotage --changed is enough"
+      ]
+    },
+    "R:guard": {
+      "sees": "a deny naming the protected path for writes, moves and deletes in any spelling; reads and attest's own commands pass",
+      "tests": [
+        "test/guard.test.js > the guard hook keeps agents off the files the gate trusts > denies writing receipts, the vendored tool, attest.json, CI or .claude, in any spelling of the path",
+        "test/guard.test.js > the guard hook keeps agents off the files the gate trusts > denies a shell command that writes a protected file, and lets one that only reads it through",
+        "test/guard.test.js > the guard hook keeps agents off the files the gate trusts > follows attest.json: its own protected paths, and paths a named agent may change",
+        "test/guard.test.js > the guard hook keeps agents off the files the gate trusts > lets through attest's own gate with its output joined",
+        "test/guard.test.js > the guard hook keeps agents off the files the gate trusts > lets through a copy of attest.json to somewhere else",
+        "test/guard.test.js > the guard hook keeps agents off the files the gate trusts > denies a write through a variable",
+        "test/guard.test.js > the guard hook keeps agents off the files the gate trusts > denies a script run from inside a protected folder",
+        "test/guard.test.js > the guard hook keeps agents off the files the gate trusts > denies an edit in another letter case, or through a link into a protected folder"
+      ]
+    },
+    "R:stop": {
+      "sees": "decision block with the gate lines and the agent's next steps; no block when only the person's step is left, on a repeated stop, or from a cli.mjs that is not attest",
+      "tests": [
+        "test/guard.test.js > the stop hook keeps an agent working while the gate fails > blocks the stop with the gate lines when the gate fails",
+        "test/guard.test.js > the stop hook keeps an agent working while the gate fails > lets the agent stop when nothing is left for it, or when it already blocked this stop once",
+        "test/guard.test.js > the stop hook keeps an agent working while the gate fails > keeps the agent working when the gate passes but steps are left, such as a draft not listed",
+        "test/guard.test.js > the stop hook keeps an agent working while the gate fails > never runs a cli.mjs that is not attest"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "a sabotage catch from before the code changed no longer counts",
+      "tests": [
+        "test/require-sabotage.test.js > requireSabotage: a rule needs a sabotage case caught on its current code and test > never counts a case that survived, or one caught before the code changed"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a broken spec or map at either side is skipped, not read as emptied; an unknown base fails",
+      "tests": [
+        "test/base.test.js > gate --base names everything loosened since the base branch > reads a broken spec or map at either side without crashing, and judges the rest",
+        "test/base.test.js > gate --base names everything loosened since the base branch > fails loudly when the base is unknown, instead of finding nothing loosened",
+        "test/base.test.js > gate --base names everything loosened since the base branch > reads an axes file broken at the base as having no axes, instead of crashing"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a planted unsigned receipts file is dropped, not merged and signed",
+      "tests": [
+        "test/signing.test.js > receipts signed with a key only CI holds > never signs entries it did not write: a planted unsigned file starts over"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "hand-written receipts and hand-written sabotage results are refused with a key",
+      "tests": [
+        "test/signing.test.js > receipts signed with a key only CI holds > refuses receipts a script wrote by hand, even with the right tree and shape",
+        "test/require-sabotage.test.js > requireSabotage: a rule needs a sabotage case caught on its current code and test > with a receipt key, signs its results and ignores results written by hand"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "collect signs for other adapters; the guard reads any spelling of a path",
+      "tests": [
+        "test/signing.test.js > receipts signed with a key only CI holds > signs receipts that collect writes for other adapters",
+        "test/guard.test.js > the guard hook keeps agents off the files the gate trusts > lets ordinary code, tests and files outside the project through"
+      ]
+    },
+    "R:base-accept": {
+      "sees": "an accepted line prints as accepted; a new entry fails as NEW ACCEPTANCE until --accept-new; a malformed file is INVALID",
+      "tests": [
+        "test/base.test.js > gate --base names everything loosened since the base branch > passes a weakening a person accepted line by line, and holds back a new acceptance until approved",
+        "test/base.test.js > gate --base names everything loosened since the base branch > refuses an acceptance file that is not a list of lines with reasons"
+      ]
+    },
+    "R:names-checked": {
+      "sees": "UNKNOWN NAME requireSabotage price: no tier T1 to T4 and no spec has this feature, so it requires nothing",
+      "tests": [
+        "test/require-sabotage.test.js > requireSabotage: a rule needs a sabotage case caught on its current code and test > names a requireSabotage or requireJudge entry that matches no tier and no spec"
+      ]
+    }
+  }
+}

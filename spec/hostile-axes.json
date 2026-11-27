@@ -1,0 +1,22 @@
+[
+  {
+    "id": "stale-proof",
+    "question": "What does the user see when code, a test, the config or attest itself changed after the proof was recorded?"
+  },
+  {
+    "id": "hostile-input",
+    "question": "What happens with malformed JSON, a path that leaves the repo, a value of the wrong type or a name that does not exist?"
+  },
+  {
+    "id": "partial-run",
+    "question": "What happens when a run, a file or a config is only partly there: a partial test run, a crashed suite, a torn line, a config with only some keys, a repeated run?"
+  },
+  {
+    "id": "faked-proof",
+    "question": "How could a test, a model or a person make something look proven that is not (no assertion, skipped, mocked recorder, hand-written receipt, edited vendored copy), and is each caught?"
+  },
+  {
+    "id": "elsewhere",
+    "question": "Does it behave the same when run from another folder, with options in any order, or in a project laid out differently from the one it was built in?"
+  }
+]

@@ -1,0 +1,87 @@
+{
+  "feature": "cli",
+  "tier": "T2",
+  "status": "done",
+  "rules": [
+    {
+      "id": "strict-options",
+      "ears": "IF an option is not one the command takes, an argument is extra or an option is missing its value THE cli SHALL name what is wrong, print the usage, judge nothing and exit 1"
+    },
+    {
+      "id": "help",
+      "ears": "WHEN --help or -h is given THE cli SHALL print the usage and exit 0, whatever else is given"
+    },
+    {
+      "id": "version",
+      "ears": "WHEN --version is given THE cli SHALL print the tag of its vendored copy, or the package version, and exit 0"
+    },
+    {
+      "id": "clear-errors",
+      "ears": "IF a command fails without naming a file THE cli SHALL say which command failed and why"
+    }
+  ],
+  "cases": {
+    "R:strict-options": {
+      "sees": "UNKNOWN OPTION, UNEXPECTED ARGUMENT or MISSING VALUE, then the usage, exit 1",
+      "tests": [
+        "test/cli.test.js > the command line refuses what it does not understand > refuses a misspelt --merge instead of running a weaker gate",
+        "test/cli.test.js > the command line refuses what it does not understand > refuses an extra argument a command does not take",
+        "test/cli.test.js > the command line refuses what it does not understand > refuses an option that is missing its value rather than run with a default",
+        "test/cli.test.js > the command line refuses what it does not understand > reads --option=value as --option value"
+      ]
+    },
+    "R:help": {
+      "sees": "the usage line, exit 0",
+      "tests": [
+        "test/cli.test.js > help, version and errors that say what went wrong > prints the usage and exits 0 for --help or -h, whatever else is given"
+      ]
+    },
+    "R:version": {
+      "sees": "\"attest <version>\", exit 0",
+      "tests": [
+        "test/cli.test.js > help, version and errors that say what went wrong > prints the version and exits 0",
+        "test/cli.test.js > help, version and errors that say what went wrong > prints the tag of a vendored copy, so a stale copy shows"
+      ]
+    },
+    "R:clear-errors": {
+      "sees": "\"FAILED sabotage: <reason>\", never undefined",
+      "tests": [
+        "test/cli.test.js > help, version and errors that say what went wrong > says what failed when an error names no file, never \"undefined\""
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "a vendored copy prints its own tag, so an old copy is visible",
+      "tests": [
+        "test/cli.test.js > help, version and errors that say what went wrong > prints the tag of a vendored copy, so a stale copy shows"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "an unknown option, an extra argument or a missing --root folder is refused by name",
+      "tests": [
+        "test/cli.test.js > the command line refuses what it does not understand > refuses an option of another command instead of running a weaker gate",
+        "test/cli.test.js > the command line refuses what it does not understand > refuses an option with no command instead of running a weaker gate",
+        "test/cli.test.js > the command line refuses what it does not understand > refuses a --root folder that does not exist"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "an option without its value is refused, not run with a default",
+      "tests": [
+        "test/cli.test.js > the command line refuses what it does not understand > refuses an option that is missing its value rather than run with a default"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a typo in --merge or --json fails instead of passing a weaker gate, in lines and in JSON",
+      "tests": [
+        "test/cli.test.js > the command line refuses what it does not understand > refuses a misspelt --merge instead of running a weaker gate",
+        "test/cli.test.js > the command line refuses what it does not understand > refuses a misspelt --json instead of running a weaker gate",
+        "test/cli.test.js > the command line refuses what it does not understand > puts a refused option in the JSON object when the gate runs with --json"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "the same verdict with options in any order and from another folder",
+      "tests": [
+        "test/cli.test.js > the command line refuses what it does not understand > judges the same with options in any order and run from another folder"
+      ]
+    }
+  }
+}

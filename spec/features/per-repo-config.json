@@ -1,0 +1,198 @@
+{
+  "feature": "per-repo-config",
+  "tier": "T2",
+  "status": "done",
+  "rules": [
+    {
+      "id": "spec-only",
+      "ears": "WHERE a repo has no attest.json THE gate SHALL apply no layer rules and still check receipts, waivers, forged receipts and merge mode"
+    },
+    {
+      "id": "own-layers",
+      "ears": "WHERE attest.json names proofs and needs THE gate SHALL ask each case for those layers and name a missing one in the project's own words"
+    },
+    {
+      "id": "mobile-parity",
+      "ears": "WHERE attest.json is the mobile app's THE gate SHALL print what that app's own gate printed, line for line"
+    },
+    {
+      "id": "top-layers",
+      "ears": "WHERE attest.json lists top layers THE gate SHALL fail a T4 spec that shows none of a listed layer, with that layer's own code and text"
+    },
+    {
+      "id": "axes-match",
+      "ears": "WHEN attest.json gives axis rules THE gate SHALL refuse an axes file that leaves one out, adds one or lists one twice"
+    },
+    {
+      "id": "default-axes",
+      "ears": "IF a repo has no axes file THE gate SHALL use the default axes for cases and findings"
+    },
+    {
+      "id": "own-tree",
+      "ears": "THE gate SHALL treat receipts as stale when any file git tracks changes outside the ignored folders and patterns, or only a listed file kind when attest.json names extensions, and never because of an untracked file"
+    },
+    {
+      "id": "own-guard",
+      "ears": "THE forgery guard SHALL walk only the folders attest.json names and SHALL let its listed recorders through"
+    },
+    {
+      "id": "file-proofs",
+      "ears": "WHERE attest.json lists file proofs THE gate SHALL count a matching file only when it passes its kind's content check, and none otherwise"
+    },
+    {
+      "id": "typos-fail",
+      "ears": "IF attest.json has a key attest does not know or a needs entry naming a proof it does not define THE gate SHALL refuse it as INVALID and judge nothing else"
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "attestJson",
+      "states": [
+        "absent",
+        "mobile",
+        "custom",
+        "broken"
+      ]
+    }
+  ],
+  "cases": {
+    "R:spec-only": {
+      "sees": "a T2 spec proven by unit tests passes; NOT RUN, MISSING TEST, NO ASSERTION, FAILED TEST and FORGED RECEIPT still print",
+      "tests": [
+        "test/config.test.js > a repo with no attest.json gets the spec-only gate > passes a T2 spec proven only by unit tests, which mobile rules would call the wrong layer",
+        "test/config.test.js > a repo with no attest.json gets the spec-only gate > still refuses tests that never ran, are missing, checked nothing or failed, and receipts written by hand",
+        "test/config.test.js > a repo with no attest.json gets the spec-only gate > still fails a merge while a spec is being built",
+        "test/config.test.js > a repo with no attest.json gets the spec-only gate > still judges waivers"
+      ]
+    },
+    "R:own-layers": {
+      "sees": "WRONG LAYER lines read \"needs a browser test (e2e)\" and the like",
+      "tests": [
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > names the missing layer in the project's own words, and a mobile layer counts for nothing",
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > asks a T3 server save and its axis for the extra proofs the project lists",
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > asks nothing of a fact the project marks read, and a browser test of each dependency state"
+      ]
+    },
+    "R:mobile-parity": {
+      "sees": "the mobile app's exact WRONG LAYER lines for a server save",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > each case is proven at a layer its receipt shows > needs both a screen test and a database proof for a refused server save in a T3 feature",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > each case is proven at a layer its receipt shows > needs a Maestro journey and a database proof somewhere in a T4 feature, and a stubbed harness is no database proof"
+      ]
+    },
+    "R:top-layers": {
+      "sees": "\"NO AUDIT TRAIL daily-recap: a T4 feature needs an audit log test (tests/audit)\" until a test shows that layer; nothing when no top layers are listed",
+      "tests": [
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > asks a T4 spec for each top layer in the project's own words, and a bare layer name gets a plain line",
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > asks a T4 spec for no journey or database proof when the project lists no top layers"
+      ]
+    },
+    "R:axes-match": {
+      "sees": "INVALID spec/hostile-axes.json: missing axis, has no layer rule, or listed twice",
+      "tests": [
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > refuses an axes file that leaves out an axis the project has a rule for",
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > refuses an axes file that lists an axis only the mobile config has a rule for",
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > refuses an axes file that lists an axis twice"
+      ]
+    },
+    "R:default-axes": {
+      "sees": "the default axes in cases and in findings",
+      "tests": [
+        "test/config.test.js > hostile axes in a repo with no attest.json > uses the default axes when the repo has no axes file",
+        "test/config.test.js > hostile axes in a repo with no attest.json > checks grill findings against the default axes when the repo has no axes file"
+      ]
+    },
+    "R:own-tree": {
+      "sees": "a stylesheet change is NOT RUN; a change to an unhashed kind, an ignored folder or untracked build output such as coverage/ is not",
+      "tests": [
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > makes receipts stale only when a file kind the project hashes changes outside its ignored folders",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > receipts decide whether a named jest test really ran and passed > keeps receipts fresh when untracked build output such as coverage/ appears"
+      ]
+    },
+    "R:own-guard": {
+      "sees": "FORGED RECEIPT only inside the named folders, never for the listed recorder",
+      "tests": [
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > guards only the folders the project names, and lets its own recorder through"
+      ]
+    },
+    "R:file-proofs": {
+      "sees": "a real Maestro flow or pgTAP file counts with the mobile config; an empty or commented one does not; with no file proofs none counts",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > the gate > accepts a Maestro journey or SQL proof named by its file",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > a proof must really be what its receipt shows > does not count a pgTAP file whose only checks sit in a block comment",
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > counts no Maestro or SQL file when the project lists no file proofs",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > a proof must really be what its receipt shows > does not count a pgTAP file whose only checks sit in a dollar-quoted string",
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > a proof must really be what its receipt shows > does not count a pgTAP file whose only checks sit in a tagged dollar-quoted string"
+      ]
+    },
+    "D:attestJson=absent": {
+      "sees": "the spec-only gate: no layer is asked anywhere, even in T4",
+      "tests": [
+        "test/config.test.js > a repo with no attest.json gets the spec-only gate > passes a T4 spec with no journey and no database proof, since no layer is required anywhere"
+      ]
+    },
+    "D:attestJson=mobile": {
+      "sees": "the mobile app's layer lines",
+      "tests": [
+        "test/gate.mobile.test.js > spec cases and the coverage gate, with a mobile app's attest.json > each case is proven at a layer its receipt shows > fails a release difference with no release test"
+      ]
+    },
+    "D:attestJson=custom": {
+      "sees": "the project's own layers pass when proven",
+      "tests": [
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > passes a T2 spec whose cases are proven at the layers the project asks for"
+      ]
+    },
+    "D:attestJson=broken": {
+      "sees": "INVALID attest.json: not JSON, and nothing else judged",
+      "tests": [
+        "test/config.test.js > a repo with no attest.json gets the spec-only gate > refuses an attest.json that is not JSON and judges nothing else"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "a hashed file kind changing makes every receipt NOT RUN",
+      "tests": [
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > makes receipts stale only when a file kind the project hashes changes outside its ignored folders"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "attest.json that is not JSON is INVALID and stops the gate",
+      "tests": [
+        "test/config.test.js > a repo with no attest.json gets the spec-only gate > refuses an attest.json that is not JSON and judges nothing else",
+        "test/config.test.js > an attest.json with a typo > refuses a top-level key attest does not know and judges nothing else"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "an attest.json naming only the tree keeps the default guard folders and asks no layer",
+      "tests": [
+        "test/config.test.js > nested attest.json entries > keeps every default the project leaves out when attest.json names only some keys"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a receipt with a mobile layer counts for nothing in a web project",
+      "tests": [
+        "test/config.test.js > a web project whose attest.json names its own layers and rules > names the missing layer in the project's own words, and a mobile layer counts for nothing"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "Maestro and SQL files are no proof in a project that lists no file proofs",
+      "tests": [
+        "test/config.test.js > a repo with no attest.json gets the spec-only gate > counts no Maestro or SQL file as proof, since no file proofs are configured"
+      ]
+    },
+    "R:typos-fail": {
+      "sees": "\"INVALID attest.json: unknown key guardRoot\" and the like, exit 1; every key the contract names is accepted",
+      "tests": [
+        "test/config.test.js > an attest.json with a typo > refuses a top-level key attest does not know and judges nothing else",
+        "test/config.test.js > an attest.json with a typo > refuses a needs key attest does not know and judges nothing else",
+        "test/config.test.js > an attest.json with a typo > refuses a needs entry naming a proof that is not in proofs and judges nothing else",
+        "test/config.test.js > an attest.json with a typo > refuses a drafts entry that is not a feature name and judges nothing else",
+        "test/config.test.js > an attest.json with a typo > accepts every key the contract names",
+        "test/config.test.js > nested attest.json entries > refuses a file proof with a key attest does not know and names attest.json",
+        "test/config.test.js > nested attest.json entries > refuses a file proof that is not an object and names attest.json",
+        "test/config.test.js > nested attest.json entries > refuses a file proof whose pattern is broken and names attest.json",
+        "test/config.test.js > nested attest.json entries > refuses a collectLayers pattern that is broken and names attest.json"
+      ]
+    }
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "feature": "doctor",
+  "tier": "T3",
+  "status": "done",
+  "rules": [
+    {
+      "id": "intact",
+      "ears": "WHEN no vendored file changed THE doctor SHALL print that tools/attest matches its tag and exit 0"
+    },
+    {
+      "id": "tampered",
+      "ears": "IF a vendored file was edited, added or deleted THE doctor SHALL name each one in path order and exit 1"
+    },
+    {
+      "id": "vendored-gate",
+      "ears": "WHILE the gate runs from a vendored copy THE gate SHALL check the copy first and judge no spec when it was tampered with"
+    },
+    {
+      "id": "claude-copies",
+      "ears": "IF a .claude copy that attest installed was edited or deleted THE doctor and the vendored gate SHALL name it"
+    },
+    {
+      "id": "no-version",
+      "ears": "IF a vendored copy has no VERSION THE vendored gate SHALL refuse to judge until it is synced"
+    },
+    {
+      "id": "broken-version",
+      "ears": "IF tools/attest/VERSION is not JSON THE doctor and the vendored gate SHALL refuse and name it"
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "copy",
+      "states": [
+        "intact",
+        "edited",
+        "added",
+        "deleted"
+      ]
+    }
+  ],
+  "cases": {
+    "R:intact": {
+      "sees": "\"tools/attest matches v0.1.0\", exit 0",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > passes the doctor and the vendored gate when nothing was touched"
+      ]
+    },
+    "R:tampered": {
+      "sees": "one TAMPERED line per file, in path order, exit 1",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > names every edited, added and deleted file at once, in path order"
+      ]
+    },
+    "R:vendored-gate": {
+      "sees": "only the TAMPERED lines, no spec verdict, exit 1",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > names an edited file, and the vendored gate refuses to judge any spec"
+      ]
+    },
+    "D:copy=intact": {
+      "sees": "the doctor and the vendored gate both pass",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > passes the doctor and the vendored gate when nothing was touched"
+      ]
+    },
+    "D:copy=edited": {
+      "sees": "TAMPERED tools/attest/cli.mjs",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > names an edited file, and the vendored gate refuses to judge any spec"
+      ]
+    },
+    "D:copy=added": {
+      "sees": "TAMPERED for the added file",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > names a file added to the vendored copy"
+      ]
+    },
+    "D:copy=deleted": {
+      "sees": "TAMPERED for the deleted file",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > names a file deleted from the vendored copy"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "editing a vendored file also makes every receipt NOT RUN",
+      "tests": [
+        "test/sync.test.js > tools/attest inside a project the gate judges > makes every receipt stale when a file in tools/attest changes, as an attest upgrade does"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a VERSION that is not JSON is refused by name",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > refuses a VERSION that is not JSON, in the doctor and the vendored gate"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a copy missing a file is named, not passed",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > names a file deleted from the vendored copy",
+        "test/sync.test.js > a vendored copy with no VERSION > makes the vendored gate refuse to judge until it is synced"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a gate edited by hand refuses to judge",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > names an edited file, and the vendored gate refuses to judge any spec",
+        "test/sync.test.js > a vendored copy that was edited by hand > names an edited or deleted .claude copy that attest installed, and leaves the project's own alone"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "the vendored gate run from the project folder passes when intact",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > passes the doctor and the vendored gate when nothing was touched"
+      ]
+    },
+    "R:claude-copies": {
+      "sees": "TAMPERED .claude/<path> for each, the project's own files ignored",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > names an edited or deleted .claude copy that attest installed, and leaves the project's own alone"
+      ]
+    },
+    "R:no-version": {
+      "sees": "\"NO VERSION tools/attest: run sync\", exit 1",
+      "tests": [
+        "test/sync.test.js > a vendored copy with no VERSION > makes the vendored gate refuse to judge until it is synced"
+      ]
+    },
+    "R:broken-version": {
+      "sees": "\"INVALID tools/attest/VERSION: malformed\", exit 1",
+      "tests": [
+        "test/sync.test.js > a vendored copy that was edited by hand > refuses a VERSION that is not JSON, in the doctor and the vendored gate"
+      ]
+    }
+  }
+}

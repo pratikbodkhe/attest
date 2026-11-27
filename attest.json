@@ -1,0 +1,17 @@
+{
+  "recorders": [
+    "test/base.test.js",
+    "test/collect.test.js",
+    "test/config.test.js",
+    "test/guard.test.js",
+    "test/probe.test.js",
+    "test/reporter.test.js",
+    "test/signing.test.js",
+    "test/support/repo.js",
+    "test/sync.test.js"
+  ],
+  "requireSabotage": [
+    "trust",
+    "cli"
+  ]
+}

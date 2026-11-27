@@ -1,0 +1,273 @@
+{
+  "feature": "trust",
+  "requirements": [
+    {
+      "id": "T-1",
+      "requirement": "The command line refuses what it does not understand and says what failed",
+      "tier": "T2",
+      "impact": "a typo or bad call runs a weaker check",
+      "blastRadius": "every gate run that relies on it",
+      "security": "a model can make unproven work pass",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when it should not",
+      "tests": {
+        "positive": [
+          "test/cli.test.js > refuses an extra argument a command does not take"
+        ],
+        "edge": [
+          "test/cli.test.js > prints the usage and exits 0 for --help or -h, whatever else is given"
+        ],
+        "negative": [
+          "test/cli.test.js > prints the version and exits 0",
+          "test/cli.test.js > says what failed when an error names no file, never \"undefined\""
+        ]
+      }
+    },
+    {
+      "id": "T-2",
+      "requirement": "gate --base names every loosening and refuses an unknown base",
+      "tier": "T2",
+      "impact": "a spec, waiver or config is quietly loosened",
+      "blastRadius": "every gate run that relies on it",
+      "security": "a model can make unproven work pass",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when it should not",
+      "tests": {
+        "positive": [
+          "test/base.test.js > names a status or tier lowered, a case removed, a new waiver and a spec deleted"
+        ],
+        "edge": [
+          "test/base.test.js > fails loudly when the base is unknown, instead of finding nothing loosened"
+        ],
+        "negative": [
+          "test/base.test.js > passes when nothing was loosened, and never flags a stronger spec"
+        ]
+      }
+    },
+    {
+      "id": "T-3",
+      "requirement": "Receipts count only when signed with the key, which no test can read",
+      "tier": "T2",
+      "impact": "hand-written receipts pass the gate",
+      "blastRadius": "every gate run that relies on it",
+      "security": "a model can make unproven work pass",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when it should not",
+      "tests": {
+        "positive": [
+          "test/signing.test.js > refuses receipts a script wrote by hand, even with the right tree and shape"
+        ],
+        "edge": [
+          "test/signing.test.js > takes the key before any test runs: the key file is gone and no test sees the key"
+        ],
+        "negative": [
+          "test/signing.test.js > fails a merge outright when attest.json asks for signed receipts and the key is missing"
+        ]
+      }
+    },
+    {
+      "id": "T-4",
+      "requirement": "A rule named by requireSabotage needs a caught sabotage case",
+      "tier": "T2",
+      "impact": "a test that cannot fail proves a rule",
+      "blastRadius": "every gate run that relies on it",
+      "security": "a model can make unproven work pass",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when it should not",
+      "tests": {
+        "positive": [
+          "test/require-sabotage.test.js > fails a rule with no sabotage run, then passes it once a case naming its test is caught"
+        ],
+        "edge": [
+          "test/require-sabotage.test.js > never counts a case that survived, or one caught before the code changed"
+        ],
+        "negative": [
+          "test/require-sabotage.test.js > asks nothing of a feature requireSabotage does not name"
+        ]
+      }
+    },
+    {
+      "id": "T-5",
+      "requirement": "The guard and stop hooks hold an agent to the gate",
+      "tier": "T2",
+      "impact": "an agent edits what the gate trusts or stops while it fails",
+      "blastRadius": "every gate run that relies on it",
+      "security": "a model can make unproven work pass",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when it should not",
+      "tests": {
+        "positive": [
+          "test/guard.test.js > denies writing receipts, the vendored tool, attest.json, CI or .claude, in any spelling of the path"
+        ],
+        "edge": [
+          "test/guard.test.js > blocks the stop with the gate lines when the gate fails"
+        ],
+        "negative": [
+          "test/guard.test.js > lets ordinary code, tests and files outside the project through"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "extra arguments are run",
+      "requirement": "T-1",
+      "file": "cli.mjs",
+      "find": "wrong = `UNEXPECTED ARGUMENT ${positional[TARGETS[command] ?? 0]}`;",
+      "replace": "",
+      "test": "test/cli.test.js",
+      "testName": "refuses an extra argument a command does not take",
+      "why": "a stray word would be ignored"
+    },
+    {
+      "name": "--help is not understood",
+      "requirement": "T-1",
+      "file": "cli.mjs",
+      "find": "if (arg === '--help' || arg === '-h') return { help: true };",
+      "replace": "if (arg === '-h') return { help: true };",
+      "test": "test/cli.test.js",
+      "testName": "prints the usage and exits 0 for --help or -h, whatever else is given",
+      "why": "--help would fail as an unknown option"
+    },
+    {
+      "name": "--version prints no version",
+      "requirement": "T-1",
+      "file": "cli.mjs",
+      "find": "entries = [note(`attest ${versionOf()}`)];",
+      "replace": "entries = [note('attest')];",
+      "test": "test/cli.test.js",
+      "testName": "prints the version and exits 0",
+      "why": "a stale copy would not show"
+    },
+    {
+      "name": "errors say undefined again",
+      "requirement": "T-1",
+      "file": "cli.mjs",
+      "find": ": problem('FAILED', `FAILED ${command}: ${error.message}`),",
+      "replace": ": invalidProblem(error, target),",
+      "test": "test/cli.test.js",
+      "testName": "says what failed when an error names no file, never \"undefined\"",
+      "why": "the cause of a failure would be hidden"
+    },
+    {
+      "name": "a lowered status passes",
+      "requirement": "T-2",
+      "file": "core/base.mjs",
+      "find": "if (STATUS[after.status] < STATUS[before.status])",
+      "replace": "if (false)",
+      "test": "test/base.test.js",
+      "testName": "names a status or tier lowered, a case removed, a new waiver and a spec deleted",
+      "why": "done could quietly become grilling"
+    },
+    {
+      "name": "an unknown base finds nothing",
+      "requirement": "T-2",
+      "file": "core/base.mjs",
+      "find": "if (commit.status !== 0)",
+      "replace": "if (false)",
+      "test": "test/base.test.js",
+      "testName": "fails loudly when the base is unknown, instead of finding nothing loosened",
+      "why": "a missing fetch would skip the check"
+    },
+    {
+      "name": "unsigned receipts count",
+      "requirement": "T-3",
+      "file": "core/gate.mjs",
+      "find": "if (key && ctx.receipts && !receipts.signed(key, ctx.receipts, 'files'))",
+      "replace": "if (false)",
+      "test": "test/signing.test.js",
+      "testName": "refuses receipts a script wrote by hand, even with the right tree and shape",
+      "why": "a script could write passing receipts"
+    },
+    {
+      "name": "the key file is left for tests",
+      "requirement": "T-3",
+      "file": "core/receipts.cjs",
+      "find": "if (consume) rmSync(file, { force: true });",
+      "replace": "",
+      "test": "test/signing.test.js",
+      "testName": "takes the key before any test runs: the key file is gone and no test sees the key",
+      "why": "a test could read the key and sign forged receipts"
+    },
+    {
+      "name": "a merge passes without the key",
+      "requirement": "T-3",
+      "file": "core/gate.mjs",
+      "find": "if (merge && ctx.config.signedReceipts && !key)",
+      "replace": "if (false)",
+      "test": "test/signing.test.js",
+      "testName": "fails a merge outright when attest.json asks for signed receipts and the key is missing",
+      "why": "a CI that lost its secret would pass quietly"
+    },
+    {
+      "name": "rules need no sabotage",
+      "requirement": "T-4",
+      "file": "core/gate.mjs",
+      "find": "!caughtFor(ctx, entry.tests)",
+      "replace": "false",
+      "test": "test/require-sabotage.test.js",
+      "testName": "fails a rule with no sabotage run, then passes it once a case naming its test is caught",
+      "why": "a test that cannot fail would prove a rule"
+    },
+    {
+      "name": "the guard lets edits through",
+      "requirement": "T-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (found) deny(why(found.rel));",
+      "replace": "",
+      "test": "test/guard.test.js",
+      "testName": "denies writing receipts, the vendored tool, attest.json, CI or .claude, in any spelling of the path",
+      "why": "an agent could edit receipts or attest.json"
+    },
+    {
+      "name": "the stop hook never blocks",
+      "requirement": "T-5",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "if (!mine.length) process.exit(0);",
+      "replace": "process.exit(0);",
+      "test": "test/guard.test.js",
+      "testName": "blocks the stop with the gate lines when the gate fails",
+      "why": "an agent could stop while the gate fails"
+    },
+    {
+      "name": "new acceptances pass unapproved",
+      "requirement": "T-2",
+      "file": "core/base.mjs",
+      "find": "if (!acceptedBefore.has(a.line) && !acceptNew)",
+      "replace": "if (false)",
+      "test": "test/base.test.js",
+      "testName": "passes a weakening a person accepted line by line, and holds back a new acceptance until approved",
+      "why": "an agent could accept its own weakenings"
+    },
+    {
+      "name": "a renamed spec reads as removed",
+      "requirement": "T-2",
+      "file": "core/base.mjs",
+      "find": "if (spec) specs.set(spec.feature ?? name, spec);",
+      "replace": "if (spec) specs.set(name, spec);",
+      "test": "test/base.test.js",
+      "testName": "matches specs by feature, so a renamed spec file is not removed, and names waivers in a new spec",
+      "why": "renaming a file would hide a new spec's waivers"
+    },
+    {
+      "name": "unknown names require nothing silently",
+      "requirement": "T-4",
+      "file": "core/gate.mjs",
+      "find": "if (!known.has(name))",
+      "replace": "if (false)",
+      "test": "test/require-sabotage.test.js",
+      "testName": "names a requireSabotage or requireJudge entry that matches no tier and no spec",
+      "why": "a typo would switch the check off"
+    },
+    {
+      "name": "a case may break its own test",
+      "requirement": "T-4",
+      "file": "core/sabotage.mjs",
+      "find": "if (breaksATest(c, testFiles, guardRoots))",
+      "replace": "if (false)",
+      "test": "test/require-sabotage.test.js",
+      "testName": "refuses a case that breaks a test instead of the code, and never counts a command case",
+      "why": "breaking the test proves nothing about the code"
+    }
+  ]
+}

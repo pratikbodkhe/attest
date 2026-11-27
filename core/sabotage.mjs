@@ -1,0 +1,905 @@
+import { spawn, spawnSync } from 'child_process';
+import { createHash } from 'crypto';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+  writeSync,
+} from 'fs';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'path';
+import { fileURLToPath } from 'url';
+import receipts from './receipts.cjs';
+import { invalid, readJson } from './util.mjs';
+
+const KINDS = [
+  'positive',
+  'edge',
+  'negative',
+  'persistence',
+  'failure',
+  'database',
+  'abuse',
+  'config',
+  'journey',
+];
+const KINDS_BY_TIER = { T1: 2, T2: 3, T3: 6, T4: 9 };
+const FIELDS = ['impact', 'blastRadius', 'security', 'ui', 'devops'];
+const JEST_TIMEOUT_MS = 300000;
+const EQUIVALENT_SHARE = 5;
+const ALWAYS_SKIPPED = ['.git', 'node_modules'];
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+const unquote = (text) => text.replace(/\\(.)/g, '$1');
+
+/** Titles of the tests in a file as written, a table test's with its %s placeholders. */
+function testTitles(path) {
+  const source = readFileSync(path, 'utf8');
+  return [
+    ...source.matchAll(
+      /\b(?:it|test)(?:\.(?:only|skip|concurrent|failing))?(\.each\([\s\S]*?\))?\(\s*(['"`])((?:\\.|(?!\2)[^\\])*)\2/g,
+    ),
+  ].map(([, table, , title]) => ({ table: !!table, title: unquote(title) }));
+}
+
+/** A map ref names a test by its title as written; a run names a table test by the title jest prints. */
+function testExists(root, ref, { printed = false } = {}) {
+  const [file, ...name] = ref.split(' > ');
+  const path = join(root, file);
+  if (!existsSync(path)) return false;
+  const title = name.join(' > ');
+  if (!title) return /\.(ya?ml|sql)$/.test(file);
+  return testTitles(path).some(
+    (t) =>
+      t.title === title ||
+      (printed &&
+        t.table &&
+        t.title.replace(/%[sdifjop#]/g, '').trim() &&
+        new RegExp(
+          `^${t.title
+            .split(/%[sdifjop#]/)
+            .map(escapeRegExp)
+            .join('.+?')}$`,
+        ).test(title)),
+  );
+}
+
+/** Map errors and pending proofs for one feature, in the order a reader goes through the map. */
+function checkMap(root, feature) {
+  const errors = [];
+  const pending = [];
+  const ids = new Set();
+  for (const req of feature.requirements ?? []) {
+    ids.add(req.id);
+    const where = `MAP: ${feature.feature} ${req.id}`;
+    const missingFields = FIELDS.filter(
+      (field) => !String(req[field] ?? '').trim(),
+    );
+    if (missingFields.length)
+      errors.push(`${where}: missing ${missingFields.join(', ')}`);
+    const required = KINDS.slice(0, KINDS_BY_TIER[req.tier] ?? KINDS.length);
+    if (!(req.tier in KINDS_BY_TIER))
+      errors.push(`${where}: tier must be T1, T2, T3 or T4`);
+    const tests = req.tests ?? {};
+    const missingKinds = required.filter(
+      (kind) =>
+        !tests[kind] || (Array.isArray(tests[kind]) && !tests[kind].length),
+    );
+    if (missingKinds.length)
+      errors.push(`${where}: missing ${missingKinds.join(', ')}`);
+    for (const kind of KINDS) {
+      const proof = tests[kind];
+      if (!proof) continue;
+      if (Array.isArray(proof)) {
+        for (const ref of proof)
+          if (!testExists(root, ref))
+            errors.push(`${where} ${kind}: test not found: ${ref}`);
+      } else if (/^[A-Z]+-\d+$/.test(proof.pending ?? '')) {
+        pending.push(
+          `pending: ${feature.feature} ${req.id} ${kind} (${proof.pending})`,
+        );
+      } else {
+        errors.push(
+          `${where} ${kind}: needs a list of tests or { "pending": "<card>" }`,
+        );
+      }
+    }
+    if (!(feature.cases ?? []).some((c) => c.requirement === req.id))
+      errors.push(`${where}: no sabotage case`);
+  }
+  for (const c of feature.cases ?? []) {
+    if (!ids.has(c.requirement))
+      errors.push(
+        `MAP: ${feature.feature} case ${c.name}: unknown requirement ${c.requirement}`,
+      );
+  }
+  return { errors, pending };
+}
+
+/** The real path of a file or, while it does not exist, of its nearest folder that does. */
+function realTarget(path) {
+  return existsSync(path)
+    ? realpathSync(path)
+    : join(realTarget(dirname(path)), basename(path));
+}
+
+// A test file is never the code a case breaks: breaking the test makes it fail without proving
+// anything about the code it guards.
+const TEST_FILE = /(^|\/)(__tests__|__mocks__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
+function breaksATest(c, testFiles, guardRoots = []) {
+  const file = (c.file ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
+  return (
+    file === c.test ||
+    testFiles.has(file) ||
+    TEST_FILE.test(file) ||
+    guardRoots.some(
+      (r) => file === r || file.startsWith(`${r.replace(/\/$/, '')}/`),
+    )
+  );
+}
+
+function refusal(root, c, testFiles = new Set(), guardRoots = []) {
+  const target = resolve(root, c.file ?? '');
+  if (
+    !c.file ||
+    isAbsolute(c.file) ||
+    !target.startsWith(root + sep) ||
+    c.file.split(/[\\/]/).includes('node_modules')
+  )
+    return 'file is outside the repo';
+  // The copy keeps links as links, so writing through one would reach the real file.
+  if (realTarget(target) !== target) return 'file is a link';
+  if (
+    c.cmd !== undefined &&
+    !(
+      Array.isArray(c.cmd) &&
+      c.cmd.length &&
+      c.cmd.every((a) => typeof a === 'string')
+    )
+  ) {
+    return 'cmd must be a list of arguments';
+  }
+  if (breaksATest(c, testFiles, guardRoots))
+    return 'file is a test: break the code it checks, not the test';
+  if (c.cmd === undefined && !c.test) return 'needs a test or a cmd';
+  if (c.cmd === undefined && !c.testName)
+    return 'a jest case needs the name of the test that must fail';
+  if (c.cmd !== undefined && !c.expect)
+    return 'a cmd needs the message it must fail with';
+  if (c.inPlace !== undefined && typeof c.inPlace !== 'boolean')
+    return 'inPlace must be true or false';
+  if (c.inPlace === true && c.cmd === undefined) return 'inPlace needs a cmd';
+  if (
+    c.inPlace === true &&
+    (process.env.ATTEST_PLATFORM ?? process.platform) === 'win32'
+  )
+    return 'inPlace runs on macOS and Linux only';
+  if (c.settleMs !== undefined) {
+    if (c.inPlace !== true) return 'settleMs needs inPlace';
+    if (!Number.isInteger(c.settleMs) || c.settleMs < 0)
+      return 'settleMs must be a whole number of milliseconds';
+  }
+  return null;
+}
+
+// Whitespace is loose, so a formatter rewrapping the code keeps the case alive.
+// In bytes (latin1), only ASCII whitespace is loose: 0xA0 and 0x85 are parts of characters.
+function locate(text, c, bytes = false) {
+  const space = bytes ? '[ \\t\\n\\r\\f\\v]+' : '\\s+';
+  const pattern = c.find
+    .split(new RegExp(space))
+    .filter(Boolean)
+    .map(escapeRegExp)
+    .join(space);
+  let from = 0;
+  if (c.near) {
+    from = text.indexOf(c.near);
+    if (from === -1) return { missing: true };
+  }
+  const matches = [...text.slice(from).matchAll(new RegExp(pattern, 'g'))];
+  if (!matches.length) return { missing: true };
+  if (matches.length > 1 && !c.near) return { ambiguous: matches.length };
+  return {
+    start: from + matches[0].index,
+    end: from + matches[0].index + matches[0][0].length,
+  };
+}
+
+function anchorLine(c, found) {
+  if (found.missing) return `ANCHOR MISSING: ${c.name} (${c.file})`;
+  if (found.ambiguous)
+    return `ANCHOR AMBIGUOUS: ${c.name} (${found.ambiguous} matches in ${c.file})`;
+  return null;
+}
+
+const killGroup = (child) => {
+  try {
+    process.kill(-child.pid, 'SIGKILL');
+  } catch {}
+};
+
+// Input closed and its own process group, killed whole when it ends, times out or the run is stopped.
+function runProcess(run, command, commandArgs, cwd, timeoutMs, gitEnv) {
+  return new Promise((done) => {
+    const child = spawn(command, commandArgs, {
+      cwd,
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, ...gitEnv, FORCE_COLOR: '0' },
+    });
+    run.active = child;
+    let text = '';
+    child.stdout.on('data', (chunk) => (text += chunk));
+    child.stderr.on('data', (chunk) => (text += chunk));
+    const timer = setTimeout(() => {
+      killGroup(child);
+      done({ code: null, text, timedOut: true });
+    }, timeoutMs);
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      killGroup(child);
+      done({ code, text, timedOut: false });
+    });
+  });
+}
+
+const RUNNER_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+async function runTest(run, c, copy) {
+  const timeoutMs = c.timeoutMs ?? JEST_TIMEOUT_MS;
+  if (c.cmd) {
+    const r = await runProcess(
+      run,
+      c.cmd[0],
+      c.cmd.slice(1),
+      copy,
+      timeoutMs,
+      c.inPlace ? {} : run.gitEnv,
+    );
+    return { ...r, passed: r.code === 0 };
+  }
+  const jestBin = [
+    join(run.root, 'node_modules', 'jest', 'bin', 'jest.js'),
+    join(RUNNER_ROOT, 'node_modules', 'jest', 'bin', 'jest.js'),
+  ].find(existsSync);
+  const report = join(copy, '..', 'report.json');
+  rmSync(report, { force: true });
+  const jestArgs = [
+    jestBin,
+    '--runTestsByPath',
+    c.test,
+    '--json',
+    '--outputFile',
+    report,
+    '--cacheDirectory',
+    join(run.work, 'jest-cache'),
+    '--watchman=false',
+    ...(!c.runAll ? ['-t', escapeRegExp(c.testName)] : []),
+  ];
+  const r = await runProcess(
+    run,
+    process.execPath,
+    jestArgs,
+    copy,
+    timeoutMs,
+    run.gitEnv,
+  );
+  const json = existsSync(report)
+    ? JSON.parse(readFileSync(report, 'utf8'))
+    : null;
+  const suite = json?.testResults?.[0];
+  const ran =
+    json &&
+    !json.numRuntimeErrorTestSuites &&
+    suite &&
+    suite.assertionResults.length > 0;
+  const failed = ran
+    ? suite.assertionResults.filter((a) => a.status === 'failed')
+    : [];
+  return { ...r, passed: !!ran && json.success, ran, failed };
+}
+
+const label = (c) => (c.cmd ? c.cmd.join(' ') : `jest ${c.test}`);
+
+// Only an expect, an assert or a screen query that found nothing is a failed assertion; a crash is not.
+// Query misses and resolves/rejects failures keep no fields when jest writes them out, so they are known by
+// their message, and a query miss also by the query in its stack.
+const CRASH_IN_PROMISE =
+  /Rejected to value: \[(Type|Reference|Syntax|Range)Error/;
+const isAssertion = (a) =>
+  a.failureDetails?.length > 0 &&
+  a.failureDetails.every((d, i) => {
+    const message = a.failureMessages?.[i] ?? '';
+    return (
+      d?.matcherResult ||
+      d?.code === 'ERR_ASSERTION' ||
+      (/^Error: expect\(/.test(message) && !CRASH_IN_PROMISE.test(message)) ||
+      (/^Error: (Unable to find an? |Found multiple elements )/.test(message) &&
+        /\bat \S*(get|find)(All)?By[A-Z]\w* \(/.test(message))
+    );
+  });
+
+function verdict(c, r) {
+  if (r.timedOut)
+    return `TIMEOUT: ${c.name} (after ${c.timeoutMs ?? JEST_TIMEOUT_MS} ms)`;
+  if (c.cmd) {
+    if (r.code === 0) return null;
+    return new RegExp(c.expect).test(r.text)
+      ? 'caught'
+      : `INVALID: ${c.name} (failed for another reason)`;
+  }
+  if (!r.ran) return `INVALID: ${c.name} (the test file did not run)`;
+  const named = r.failed.filter(
+    (a) => a.title === c.testName || a.fullName === c.testName,
+  );
+  if (named.length)
+    return named.every(isAssertion)
+      ? 'caught'
+      : `INVALID: ${c.name} (the test crashed instead of failing an assertion)`;
+  if (r.failed.length)
+    return `INVALID: ${c.name} (a different test failed: ${r.failed[0].title})`;
+  return null;
+}
+
+function changedFiles(root, base) {
+  const git = (...gitArgs) => {
+    const r = spawnSync('git', gitArgs, {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    if (r.status !== 0) return null;
+    return r.stdout;
+  };
+  const diff = git(
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '--end-of-options',
+    base,
+    '--',
+  );
+  const untracked = git('ls-files', '--others', '--exclude-standard');
+  if (diff === null || untracked === null) return null;
+  return new Set(
+    [...diff.split('\n'), ...untracked.split('\n')]
+      .map((line) => line.trim())
+      .filter(Boolean),
+  );
+}
+
+// Copies a folder the way rsync -a did, with no rsync: links stay links, modes and times are kept,
+// and skipped paths (relative, with / separators) are left out, even when the copy lies inside them.
+function copyTree(from, to, skip, rel = '') {
+  mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(from)) {
+    const path = rel ? `${rel}/${name}` : name;
+    if (skip(path)) continue;
+    const source = join(from, name);
+    const target = join(to, name);
+    const stat = lstatSync(source);
+    if (stat.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
+    else if (stat.isDirectory()) copyTree(source, target, skip, path);
+    else if (stat.isFile()) copyFileSync(source, target);
+    else continue;
+    if (!stat.isSymbolicLink()) {
+      chmodSync(target, stat.mode & 0o7777);
+      utimesSync(target, stat.atime, stat.mtime);
+    }
+  }
+}
+
+// A fresh folder per run, so two runs at once never share a copy or a report.
+function makeCopy(run) {
+  const { root, work, config } = run;
+  // Compared by real path: on macOS the temp folder is reached through a link (/var is
+  // /private/var), and a work folder inside the repo must never be copied into itself.
+  const inRepo = relative(root, realTarget(work));
+  const skipped = [
+    ...ALWAYS_SKIPPED,
+    ...config.ignore,
+    ...(inRepo && !inRepo.startsWith('..') && !isAbsolute(inRepo)
+      ? [inRepo]
+      : []),
+  ];
+  const copy = join(mkdtempSync(join(work, 'run-')), 'copy');
+  try {
+    copyTree(root, copy, (rel) =>
+      skipped.some((s) => rel === s || rel.startsWith(`${s}/`)),
+    );
+  } catch (error) {
+    throw new Error(`could not copy the repo: ${error.message}`);
+  }
+  // Attest receipts list files through git. The copy gets its own empty history through a .git
+  // file, never the repo's, and no GIT_DIR in the environment, so a test that makes a repo of its
+  // own elsewhere still talks to that repo.
+  const init = spawnSync(
+    'git',
+    ['init', '-q', `--separate-git-dir=${join(dirname(copy), 'git')}`, copy],
+    { encoding: 'utf8' },
+  );
+  if (init.status !== 0)
+    throw new Error(
+      `could not start git in the copy: ${init.error?.message ?? init.stderr}`,
+    );
+  const modules = join(root, 'node_modules');
+  if (existsSync(modules) && !existsSync(join(copy, 'node_modules'))) {
+    symlinkSync(realpathSync(modules), join(copy, 'node_modules'));
+  }
+  return copy;
+}
+
+function loadFeatures(root, config, wanted) {
+  const folder = join(root, config.mapsDir);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => name.endsWith('.json'))
+    .sort()
+    .map((name) => {
+      const path = `${config.mapsDir}/${name}`;
+      return { path, ...readJson(root, path) };
+    })
+    .filter((feature) => !wanted || feature.feature === wanted);
+}
+
+const sha1Of = (root, rel) => {
+  try {
+    return createHash('sha1')
+      .update(readFileSync(join(root, rel)))
+      .digest('hex');
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * What a sabotage verdict depends on: the case as written, the code it breaks and the test it
+ * names. A verdict counts while these are unchanged, so sabotage --changed keeps earlier verdicts
+ * for cases it did not need to run again.
+ */
+export function caseInputs(root, c) {
+  const {
+    feature,
+    name,
+    file,
+    find,
+    replace,
+    near,
+    test,
+    testName,
+    cmd,
+    expect,
+    runAll,
+  } = c;
+  return createHash('sha1')
+    .update(
+      JSON.stringify({
+        case: {
+          feature,
+          name,
+          file,
+          find,
+          replace,
+          near,
+          test,
+          testName,
+          cmd,
+          expect,
+          runAll,
+        },
+        code: file ? sha1Of(root, file) : null,
+        test: test ? sha1Of(root, test) : null,
+      }),
+    )
+    .digest('hex');
+}
+
+/** Every case in the sabotage maps, with its feature. */
+export function mapCases(root, config) {
+  try {
+    return loadFeatures(root, config.sabotage, undefined).flatMap((feature) =>
+      (feature.cases ?? []).map((c) => ({ ...c, feature: feature.feature })),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Runs the curated cases of every feature map and returns the verdict lines and the exit code.
+ * Code decides each verdict; people or models write the cases and maps.
+ */
+export async function sabotage(root, config, opts = {}) {
+  const run = {
+    root,
+    config: config.sabotage,
+    work: resolve(opts.work ?? config.sabotage.workDir),
+    active: null,
+    restore: null,
+    gitEnv: {},
+  };
+  const out = [];
+  const say = (line) => out.push(line);
+  const done = (code) => ({ lines: out, code });
+
+  const features = loadFeatures(root, run.config, opts.feature);
+  const cases = features.flatMap((feature) =>
+    (feature.cases ?? [])
+      .filter((c) => !opts.case || c.name === opts.case)
+      .map((c) => ({
+        ...c,
+        feature: feature.feature,
+        featurePath: feature.path,
+      })),
+  );
+
+  for (const [name, wanted, found] of [
+    ['--feature', opts.feature, features],
+    ['--case', opts.case, cases],
+  ])
+    if (wanted && !found.length) {
+      say(`NO MATCH: ${name} ${wanted}`);
+      return done(1);
+    }
+
+  run.testFiles = new Set(cases.map((c) => c.test).filter(Boolean));
+  run.guardRoots = config.guardRoots ?? [];
+  const maps = features.map((feature) => checkMap(root, feature));
+  const mapErrors = maps.flatMap((m) => m.errors);
+
+  if (opts.check) {
+    const problems = [...mapErrors];
+    for (const c of cases) {
+      const why = refusal(root, c, run.testFiles, run.guardRoots);
+      if (why) {
+        problems.push(`REFUSED: ${c.name} (${why})`);
+        continue;
+      }
+      const path = join(root, c.file);
+      const line = existsSync(path)
+        ? anchorLine(c, locate(readFileSync(path, 'utf8'), c))
+        : `ANCHOR MISSING: ${c.name} (${c.file})`;
+      if (line) problems.push(line);
+      if (
+        c.test &&
+        !testExists(root, `${c.test} > ${c.testName}`, { printed: true })
+      )
+        problems.push(
+          `MAP: ${c.feature} case ${c.name}: test not found: ${c.test} > ${c.testName}`,
+        );
+      const twins =
+        c.test && existsSync(join(root, c.test))
+          ? testTitles(join(root, c.test)).filter((t) => t.title === c.testName)
+          : [];
+      if (twins.length > 1)
+        problems.push(
+          `MAP: ${c.feature} case ${c.name}: test name matches ${twins.length} tests in ${c.test}`,
+        );
+    }
+    for (const m of maps) m.pending.forEach(say);
+    problems.forEach(say);
+    if (!problems.length)
+      say(
+        `checked ${plural(cases.length, 'case')} in ${plural(features.length, 'feature')}`,
+      );
+    return done(problems.length ? 1 : 0);
+  }
+
+  try {
+    mkdirSync(run.work, { recursive: true });
+  } catch {
+    throw invalid(run.work, 'the work folder cannot be made');
+  }
+
+  if (mapErrors.length) {
+    mapErrors.forEach(say);
+    return done(1);
+  }
+
+  let selected = cases;
+  if (opts.changed !== undefined) {
+    const base = opts.changed === true ? run.config.base : opts.changed;
+    const changed = changedFiles(root, base);
+    if (!changed) {
+      say(`CHANGED FAILED: git could not compare with ${base}`);
+      return done(1);
+    }
+    selected = cases.filter(
+      (c) =>
+        changed.has(c.file) ||
+        changed.has(c.test) ||
+        changed.has(c.featurePath),
+    );
+    if (!selected.length) {
+      say('nothing changed that a case covers');
+      return done(0);
+    }
+  }
+
+  // Taken before any case runs, so no test or command a case starts can read the key.
+  run.key = receipts.signingKey({ consume: true });
+  run.results = [];
+  const copy = makeCopy(run);
+  const stop = () => {
+    if (run.active) killGroup(run.active);
+    const failed = run.restore?.();
+    if (failed) out.push(failed);
+    rmSync(dirname(copy), { recursive: true, force: true, maxRetries: 3 });
+    if (out.length) writeSync(1, `${out.join('\n')}\n`);
+    process.exit(1);
+  };
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  for (const signal of signals) process.on(signal, stop);
+  try {
+    // Outside git there is no tree, and the results can then never satisfy requireSabotage.
+    try {
+      run.tree = receipts.treeOf(root);
+    } catch {
+      run.tree = null;
+    }
+    const code = await runCases(run, selected, copy, say);
+    writeResults(run);
+    return done(code);
+  } finally {
+    for (const signal of signals) process.off(signal, stop);
+    rmSync(dirname(copy), { recursive: true, force: true });
+  }
+}
+
+// What each case ended as, for the gate: requireSabotage asks for a caught case per spec rule.
+function record(run, c, verdict) {
+  run.results.push({
+    feature: c.feature,
+    name: c.name,
+    test: c.test ?? null,
+    testName: c.testName ?? null,
+    cmd: c.cmd !== undefined,
+    verdict,
+    inputs: caseInputs(run.root, c),
+    tree: run.tree,
+  });
+}
+
+function writeResults(run) {
+  const file = join(run.root, '.receipts', 'sabotage.json');
+  let old;
+  try {
+    old = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {}
+  // With a key, results it did not sign are dropped, never blessed.
+  const kept =
+    Array.isArray(old?.cases) &&
+    (!run.key || receipts.signed(run.key, old, 'cases'))
+      ? old.cases
+      : [];
+  const ran = new Set(
+    run.results.map((r) => JSON.stringify([r.feature, r.name])),
+  );
+  const cases = [
+    ...kept.filter((r) => !ran.has(JSON.stringify([r.feature, r.name]))),
+    ...run.results,
+  ];
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(
+    file,
+    JSON.stringify(
+      run.key
+        ? { cases, sig: receipts.signatureOf(run.key, cases) }
+        : { cases },
+    ),
+  );
+}
+
+function gitRefusal(root, file) {
+  const git = (...gitArgs) =>
+    spawnSync('git', [...gitArgs, '--', `:(literal)${file}`], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  const status = git('status', '--porcelain');
+  if (status.status !== 0) return `${file} is not in a git repository`;
+  if (status.stdout.trim()) return `${file} has uncommitted changes`;
+  const listed = git('ls-files', '-v', '-z')
+    .stdout.split('\0')
+    .filter((entry) => entry.slice(2) === file);
+  if (!listed.length) return `${file} is not tracked by git`;
+  if (listed.some((entry) => /^[a-zS]/.test(entry)))
+    return `${file} is marked assume-unchanged or skip-worktree`;
+  return null;
+}
+
+const sleep = (ms) =>
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+// A rename, so a dev server reading mid-restore sees the whole old or the whole new file.
+// The wait lets a process the command left behind write again before the bytes are compared.
+function restoreFile(path, bytes, mode) {
+  const temp = join(dirname(path), `.${basename(path)}.attest-${process.pid}`);
+  let created = false;
+  try {
+    writeFileSync(temp, bytes, { flag: 'wx' });
+    created = true;
+    chmodSync(temp, mode);
+    renameSync(temp, path);
+  } catch {
+    if (created) rmSync(temp, { force: true });
+    try {
+      writeFileSync(path, bytes);
+    } catch {}
+  }
+  sleep(500);
+  return sameBytes(path, bytes);
+}
+
+const changedSince = (path, bytes) => {
+  try {
+    return !readFileSync(path).equals(bytes);
+  } catch {
+    return false;
+  }
+};
+
+const sameBytes = (path, bytes) => {
+  try {
+    return readFileSync(path).equals(bytes);
+  } catch {
+    return false;
+  }
+};
+
+async function runCases(run, selected, copy, say) {
+  const baselines = new Map();
+  let caught = 0;
+  let counted = 0;
+  let excused = 0;
+  for (const c of selected) {
+    const why = refusal(run.root, c, run.testFiles, run.guardRoots);
+    if (why) {
+      counted++;
+      record(run, c, 'refused');
+      say(`REFUSED: ${c.name} (${why})`);
+      continue;
+    }
+    const inPlace = c.inPlace === true;
+    if (inPlace) {
+      const dirty = gitRefusal(run.root, c.file);
+      if (dirty) {
+        counted++;
+        say(`INVALID: ${c.name} (${dirty})`);
+        continue;
+      }
+    }
+    const base = inPlace ? run.root : copy;
+    const path = join(base, c.file);
+    // Bytes are searched as latin1 so offsets are byte offsets and nothing is re-encoded.
+    const enc = inPlace ? 'latin1' : 'utf8';
+    const as = (text) => Buffer.from(text).toString(enc);
+    const bytes = existsSync(path) ? readFileSync(path) : null;
+    const mode = inPlace && bytes ? statSync(path).mode & 0o7777 : 0;
+    const original = bytes === null ? null : bytes.toString(enc);
+    const found =
+      original === null
+        ? { missing: true }
+        : locate(
+            original,
+            { ...c, find: as(c.find), near: c.near && as(c.near) },
+            inPlace,
+          );
+    const missing = anchorLine(c, found);
+    if (missing) {
+      counted++;
+      record(run, c, 'anchor');
+      say(missing);
+      continue;
+    }
+    if (inPlace && statSync(path).nlink > 1) {
+      counted++;
+      say(`INVALID: ${c.name} (${c.file} has other hard links)`);
+      continue;
+    }
+    const key = JSON.stringify([c.cmd, c.test, c.testName, c.runAll, inPlace]);
+    if (!baselines.has(key))
+      baselines.set(key, (await runTest(run, c, base)).passed);
+    if (!baselines.get(key)) {
+      counted++;
+      record(run, c, 'baseline');
+      say(`BASELINE FAILED: ${c.name} (${label(c)} fails before any change)`);
+      continue;
+    }
+    if (
+      inPlace &&
+      (!sameBytes(path, bytes) || (statSync(path).mode & 0o7777) !== mode)
+    ) {
+      counted++;
+      say(`INVALID: ${c.name} (${c.file} changed while the baseline ran)`);
+      continue;
+    }
+    const broken = Buffer.from(
+      original.slice(0, found.start) +
+        as(c.replace) +
+        original.slice(found.end),
+      enc,
+    );
+    const restore = () =>
+      changedSince(path, broken)
+        ? `INVALID: ${c.name} (${c.file} changed while the case ran${
+            readFileSync(path).toString(enc).includes(as(c.replace))
+              ? ` and still holds the break; compare with git diff -- ${c.file}`
+              : ''
+          })`
+        : restoreFile(path, bytes, mode)
+          ? null
+          : `RESTORE FAILED: ${c.name} (${c.file} differs from the original)`;
+    let result;
+    let failure = null;
+    try {
+      writeFileSync(path, broken);
+      if (inPlace) run.restore = restore;
+      if (c.settleMs) await new Promise((r) => setTimeout(r, c.settleMs));
+      result = verdict(c, await runTest(run, c, base));
+      // A flaky test fails at random; a real catch fails again on the same broken code.
+      if (
+        result === 'caught' &&
+        verdict(c, await runTest(run, c, base)) !== 'caught'
+      )
+        result = `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
+    } finally {
+      if (inPlace) failure = restore();
+      else writeFileSync(path, bytes);
+      run.restore = null;
+    }
+    if (failure) {
+      counted++;
+      say(failure);
+      break;
+    }
+    if (result === null && c.equivalent) {
+      excused++;
+      record(run, c, 'equivalent');
+      say(`equivalent: ${c.name} (${c.equivalent})`);
+      continue;
+    }
+    counted++;
+    if (result === 'caught') {
+      caught++;
+      record(run, c, 'caught');
+      say(`caught: ${c.name}`);
+    } else {
+      record(
+        run,
+        c,
+        result === null ? 'survived' : result.split(':')[0].toLowerCase(),
+      );
+      say(result ?? `SURVIVED: ${c.name}`);
+    }
+  }
+  say(`${caught} of ${counted} caught`);
+  const tooMany = excused * EQUIVALENT_SHARE > selected.length;
+  if (tooMany)
+    say(
+      `TOO MANY EQUIVALENT: ${excused} of ${selected.length} cases (at most 1 in ${EQUIVALENT_SHARE})`,
+    );
+  return caught === counted && !tooMany ? 0 : 1;
+}

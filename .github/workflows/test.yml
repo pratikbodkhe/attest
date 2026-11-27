@@ -1,0 +1,86 @@
+name: tests and self gate
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.os }}, node ${{ matrix.node }}
+    env:
+      # Set the ATTEST_RECEIPT_KEY repository secret to sign receipts. Forks get no secrets, so
+      # their runs are unsigned; attest.json turns on signedReceipts once the secret exists.
+      HAS_KEY: ${{ secrets.ATTEST_RECEIPT_KEY != '' }}
+    steps:
+      # The runner context is not available in job-level env, so the key path is set here.
+      - name: Where the receipt key file goes
+        run: echo "ATTEST_RECEIPT_KEY_FILE=$RUNNER_TEMP/attest.key" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # The reporter reads the key file and deletes it before any test runs.
+      - name: Receipt key for the test run
+        if: env.HAS_KEY == 'true'
+        run: printf '%s' "$KEY" > "$ATTEST_RECEIPT_KEY_FILE"
+        env:
+          KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
+      - run: npm test
+      # Sabotage also reads and deletes the key before any case runs.
+      - name: Receipt key for sabotage
+        if: env.HAS_KEY == 'true'
+        run: printf '%s' "$KEY" > "$ATTEST_RECEIPT_KEY_FILE"
+        env:
+          KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
+      - name: Every sabotage case is caught
+        run: node cli.mjs sabotage
+      - name: Merge gate
+        run: node cli.mjs gate --merge
+        env:
+          ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
+      # Anything that asks for less proof than the base branch fails here, line by line. A meant
+      # weakening is listed in spec/weakened.json with why; a newly listed one passes only while a
+      # person's attest-weakening-approved label is on the pull request, and every new push drops
+      # the label, so an approval covers exactly the lines the person read.
+      - name: A new push needs a fresh approval
+        if: github.event_name == 'pull_request' && github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'attest-weakening-approved') && matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: gh pr edit "$PR" --repo "$REPO" --remove-label attest-weakening-approved || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+      - name: Nothing loosened since the base branch
+        if: github.event_name == 'pull_request'
+        run: node cli.mjs gate --merge --base "origin/$BASE" $ACCEPT
+        env:
+          BASE: ${{ github.base_ref }}
+          ACCEPT: ${{ (contains(github.event.pull_request.labels.*.name, 'attest-weakening-approved') && github.event.action != 'synchronize') && '--accept-new' || '' }}
+          ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
+      - name: The last released attest also judges this change
+        run: |
+          tag=$(git describe --tags --abbrev=0 origin/main 2>/dev/null || true)
+          if [ -z "$tag" ]; then echo "no released attest yet"; exit 0; fi
+          git worktree add -q "$RUNNER_TEMP/released" "$tag"
+          set +e
+          out=$(node "$RUNNER_TEMP/released/cli.mjs" gate --merge --root "$PWD")
+          code=$?
+          set -e
+          echo "$out"
+          if echo "$out" | grep -q '^INVALID attest.json: unknown key'; then
+            echo "::notice::attest $tag predates a key this attest.json uses; it cannot judge this change"
+            exit 0
+          fi
+          exit $code

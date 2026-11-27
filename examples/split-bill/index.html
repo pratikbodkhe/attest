@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Split the bill</title>
+<style>
+  :root { --bg: #fbfaf7; --fg: #1f2328; --muted: #5d6670; --card: #ffffff; --line: #ddd8cc; --accent: #2b6cb0; --bad: #b42318; --on-accent: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #15171a; --fg: #ecebe7; --muted: #a7adb3; --card: #1f2226; --line: #363a40; --accent: #79b0ef; --bad: #ff8a7a; --on-accent: #0f1720; color-scheme: dark; }
+  }
+  :root[data-theme="dark"] { --bg: #15171a; --fg: #ecebe7; --muted: #a7adb3; --card: #1f2226; --line: #363a40; --accent: #79b0ef; --bad: #ff8a7a; --on-accent: #0f1720; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding-block: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  h1 { font-size: 1.5rem; margin: 0 0 12px; }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  section, form { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 0 0 14px; }
+  label { display: block; font-size: 15px; color: var(--muted); }
+  input[type="text"] { display: block; width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+  fieldset { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+  legend { font-size: 15px; color: var(--muted); padding: 0; margin-bottom: 6px; }
+  .tips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tips label { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; color: var(--fg); padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
+  .person { border-top: 1px dashed var(--line); padding-top: 10px; }
+  button { font: inherit; font-size: 16px; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [data-testid="shares-message"] { margin: 0; font-size: 16px; }
+  [data-testid="shares-message"][role="alert"] { color: var(--bad); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
+  .line:last-child { border-bottom: 0; }
+  .who { min-width: 0; overflow-wrap: anywhere; }
+  .amount { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .summary { margin-top: 10px; font-size: 16px; }
+  .summary p { margin: 4px 0; overflow-wrap: anywhere; }
+  .saved { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .saved:last-child { border-bottom: 0; }
+  .saved-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+  .saved .line { font-size: 15px; padding: 2px 0; border: 0; }
+  [data-testid="history-empty"], [data-testid="storage-note"] { margin: 0; font-size: 15px; color: var(--muted); }
+  [data-testid="storage-note"]:empty { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Split the bill</h1>
+  <form id="form" autocomplete="off" novalidate>
+    <label for="bill">Bill total</label>
+    <input type="text" id="bill" inputmode="decimal" placeholder="Receipt total, tax included">
+    <label for="tax">Tax</label>
+    <input type="text" id="tax" inputmode="decimal" placeholder="0.00">
+    <fieldset>
+      <legend>Tip</legend>
+      <div class="tips">
+        <label><input type="radio" name="tip" value="10"> 10%</label>
+        <label><input type="radio" name="tip" value="15" checked> 15%</label>
+        <label><input type="radio" name="tip" value="20"> 20%</label>
+      </div>
+    </fieldset>
+    <label for="own-tip">Own tip %</label>
+    <input type="text" id="own-tip" inputmode="decimal">
+    <label for="people">People</label>
+    <input type="text" id="people" inputmode="numeric" value="2">
+    <div id="persons"></div>
+    <button type="button" id="new-split">New split</button>
+  </form>
+
+  <section aria-label="Shares" data-testid="shares">
+    <h2>Each person pays</h2>
+    <div id="shares-body"></div>
+  </section>
+  <div class="summary" id="summary"></div>
+
+  <section aria-label="Saved splits" data-testid="history">
+    <h2>Saved splits</h2>
+    <div id="history-body"></div>
+    <p data-testid="storage-note" role="status"></p>
+  </section>
+</main>
+<script src="src/split.js"></script>
+<script>
+  (function () {
+    const { readForm, formatMoney } = SplitBill;
+    const KEY = 'split-bill-history';
+    const KEEP = 5;
+    const BLOCKED = 'History is off because this browser blocks storage';
+    const FULL = "Couldn't save this split on this device";
+    const $ = (id) => document.getElementById(id);
+    const el = (tag, attrs = {}, text) => {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+
+    // Typed names and fixed amounts survive the people count going down and back up.
+    const typed = { name: {}, fixed: {} };
+    let rowId = null; // the history row the split on screen is saved in
+
+    function storage() {
+      try {
+        const s = window.localStorage;
+        s.getItem(KEY);
+        return s;
+      } catch {
+        return null;
+      }
+    }
+    function loadRows() {
+      const s = storage();
+      if (!s) return [];
+      try {
+        const rows = JSON.parse(s.getItem(KEY) || '[]');
+        return Array.isArray(rows) ? rows : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function peopleCount() {
+      const read = SplitBill.parseAmount($('people').value);
+      if (!read.ok || read.cents % 100 !== 0) return 0;
+      const n = read.cents / 100;
+      return n >= 1 && n <= 50 ? n : 0;
+    }
+
+    function renderPersons() {
+      const n = peopleCount();
+      const box = $('persons');
+      if (box.children.length === n) return;
+      box.replaceChildren();
+      for (let i = 1; i <= n; i++) {
+        const wrap = el('div', { class: 'person' });
+        const nameId = `name-${i}`;
+        const fixedId = `fixed-${i}`;
+        wrap.append(
+          el('label', { for: nameId }, `Name of person ${i}`),
+          Object.assign(el('input', { type: 'text', id: nameId, 'data-person': i, 'data-kind': 'name' }), { value: typed.name[i] ?? '' }),
+          el('label', { for: fixedId }, `Fixed amount for person ${i}`),
+          Object.assign(el('input', { type: 'text', id: fixedId, inputmode: 'decimal', 'data-person': i, 'data-kind': 'fixed' }), { value: typed.fixed[i] ?? '' }),
+        );
+        box.append(wrap);
+      }
+    }
+
+    const tipText = () => {
+      const own = $('own-tip').value;
+      if (own.trim() !== '') return own;
+      return document.querySelector('input[name="tip"]:checked')?.value ?? '';
+    };
+    const who = (i) => (typed.name[i] ?? '').trim() || `Person ${i}`;
+
+    function line(whoText, amountText, ids) {
+      const li = el('li', { class: 'line', 'data-testid': ids.row });
+      li.append(
+        el('span', { class: 'who', 'data-testid': ids.who }, whoText),
+        el('span', { class: 'amount', 'data-testid': ids.amount }, amountText),
+      );
+      return li;
+    }
+
+    function renderHistory(note) {
+      const body = $('history-body');
+      body.replaceChildren();
+      const rows = loadRows();
+      if (!rows.length) body.append(el('p', { 'data-testid': 'history-empty' }, 'No saved splits yet'));
+      for (const row of rows) {
+        const item = el('div', { class: 'saved', 'data-testid': 'saved-split' });
+        const head = el('div', { class: 'saved-head' });
+        const when = el('time', { datetime: row.at, 'data-testid': 'saved-date' }, new Date(row.at).toLocaleString());
+        head.append(when, el('span', { class: 'amount', 'data-testid': 'saved-total' }, formatMoney(row.totalCents)));
+        const list = el('ul');
+        for (const share of row.shares)
+          list.append(line(share.who, formatMoney(share.cents), { row: 'saved-share', who: 'saved-who', amount: 'saved-amount' }));
+        item.append(head, list);
+        body.append(item);
+      }
+      $('history-body').parentElement.querySelector('[data-testid="storage-note"]').textContent = note ?? (storage() ? '' : BLOCKED);
+    }
+
+    // The split on screen is saved at once, in its own row, updated in place while it is edited.
+    function save(result) {
+      const s = storage();
+      if (!s) return BLOCKED;
+      const rows = loadRows();
+      const shares = result.shares.map((cents, i) => ({ who: who(i + 1), cents }));
+      const existing = rows.find((r) => r.id === rowId);
+      let next;
+      if (existing) {
+        next = rows.map((r) => (r.id === rowId ? { ...r, totalCents: result.totalCents, shares } : r));
+      } else {
+        const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        next = [{ id, at: new Date().toISOString(), totalCents: result.totalCents, shares }, ...rows].slice(0, KEEP);
+        try {
+          s.setItem(KEY, JSON.stringify(next));
+        } catch {
+          return FULL;
+        }
+        rowId = id;
+        return null;
+      }
+      try {
+        s.setItem(KEY, JSON.stringify(next));
+      } catch {
+        return FULL;
+      }
+      return null;
+    }
+
+    function update() {
+      renderPersons();
+      const fixed = {};
+      for (const [i, text] of Object.entries(typed.fixed)) fixed[i] = text;
+      const result = readForm({ bill: $('bill').value, tax: $('tax').value, tip: tipText(), people: $('people').value, fixed });
+      const body = $('shares-body');
+      const summary = $('summary');
+      body.replaceChildren();
+      summary.replaceChildren();
+      if (result.state !== 'shown') {
+        const attrs = { 'data-testid': 'shares-message' };
+        if (result.state === 'refused') attrs.role = 'alert';
+        body.append(el('p', attrs, result.message));
+        renderHistory();
+        return;
+      }
+      const list = el('ul');
+      result.shares.forEach((cents, i) =>
+        list.append(line(who(i + 1), formatMoney(cents), { row: 'share', who: 'share-who', amount: 'share-amount' })),
+      );
+      body.append(list);
+      const total = el('p', {}, 'Amount to pay: ');
+      total.append(el('strong', { 'data-testid': 'total' }, formatMoney(result.totalCents)));
+      summary.append(total, el('p', { 'data-testid': 'spare-note' }, result.note));
+      renderHistory(save(result));
+    }
+
+    $('form').addEventListener('input', (event) => {
+      const t = event.target;
+      if (t.dataset.kind) typed[t.dataset.kind][t.dataset.person] = t.value;
+      if (t.id === 'own-tip' && t.value.trim() !== '')
+        for (const r of document.querySelectorAll('input[name="tip"]')) r.checked = false;
+      if (t.name === 'tip') $('own-tip').value = '';
+      update();
+    });
+    $('form').addEventListener('change', (event) => {
+      if (event.target.name === 'tip') {
+        $('own-tip').value = '';
+        update();
+      }
+    });
+    $('new-split').addEventListener('click', () => {
+      $('form').reset();
+      $('own-tip').value = '';
+      typed.name = {};
+      typed.fixed = {};
+      $('persons').replaceChildren();
+      rowId = null;
+      update();
+    });
+    update();
+  })();
+</script>
+</body>
+</html>

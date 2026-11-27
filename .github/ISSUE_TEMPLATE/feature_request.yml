@@ -1,0 +1,22 @@
+name: Feature request
+description: A case attest should catch, a new adapter, or a step the harness is missing.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What went wrong or was hard without this? A real example helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: sees
+    attributes:
+      label: What a person would see
+      description: The verdict line, report or command output you would expect, as attest would print it.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried instead
