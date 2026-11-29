@@ -1,0 +1,83 @@
+{
+  "side": "for",
+  "findings": [
+    {
+      "axis": "partial-run",
+      "scenario": "An agent follows the work skill and one step is its own but cannot be completed (a failing check, a missing tool), so next returns the same step again.",
+      "missing": "A retry cap and what the agent reports when it stops; \"until only the person steps are left\" can loop forever.",
+      "severity": "high",
+      "routeTo": "fable",
+      "citedBy": "R:work-skill"
+    },
+    {
+      "axis": "hostile-input",
+      "scenario": "A step in next --json carries text taken from a spec, intent file or test name that tells the agent to do something else.",
+      "missing": "Whether the skill treats step text as data and only runs the named command kinds; and the action when the JSON is malformed or names an unknown step.",
+      "severity": "high",
+      "routeTo": "fable",
+      "citedBy": "R:work-skill"
+    },
+    {
+      "axis": "elsewhere",
+      "scenario": "Codex, Cursor or Gemini CLI follow AGENTS.md or the skill in a repo with no vendored attest, and the plugin bin/ is on no PATH.",
+      "missing": "The exact command a non-Claude agent runs (an npx pinned call) and from which folder; \"run attest next --json\" assumes attest is on PATH, which only Claude Code gives.",
+      "severity": "high",
+      "routeTo": "fable",
+      "citedBy": "R:agents-md, R:work-skill"
+    },
+    {
+      "axis": "faked-proof",
+      "scenario": "A non-Claude agent has no guard hook, so it edits attest.json or the pin, or marks a step done without doing it.",
+      "missing": "That only CI enforces on those agents, and that the skill says so; pin-protected and the guard are Claude Code only.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "citedBy": "R:work-skill, pinned-run R:ci-exact"
+    },
+    {
+      "axis": "stale-proof",
+      "scenario": "The skill is installed from plugin v0.6.0 while the repo pins CLI v0.5.0, so the JSON shape the skill expects differs from what next prints.",
+      "missing": "Whether the skill carries a minimum CLI version or checks the pin; and whether the AGENTS.md snippet can drift from the docs.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "citedBy": "R:agents-md"
+    },
+    {
+      "axis": "hostile-input",
+      "scenario": "A skill has a name that does not match its folder, a description over the format limit, or extra frontmatter keys.",
+      "missing": "Which parts of the Agent Skills format CI checks; the case names only a missing description.",
+      "severity": "low",
+      "routeTo": "fable",
+      "citedBy": "R:skills-format"
+    }
+  ],
+  "covered": [
+    {
+      "axis": "hostile-input",
+      "answeredBy": [
+        "R:skills-format"
+      ],
+      "why": "CI fails a skill that breaks the format and names it."
+    },
+    {
+      "axis": "faked-proof",
+      "answeredBy": [
+        "R:work-skill"
+      ],
+      "why": "next is rerun by code each loop, so a claimed step that was not done still shows as the next step."
+    },
+    {
+      "axis": "stale-proof",
+      "answeredBy": [
+        "R:agents-md"
+      ],
+      "why": "The section points at next --json, which is computed fresh each time rather than a stored list."
+    },
+    {
+      "axis": "elsewhere",
+      "answeredBy": [
+        "R:agents-md"
+      ],
+      "why": "One pasted section serves every agent that reads AGENTS.md."
+    }
+  ]
+}

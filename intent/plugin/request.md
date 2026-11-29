@@ -20,3 +20,21 @@ On other coding agents:
 > I am ok to lock. just one thing to confirm, is it compatible with other coding agents? like skills? Or should be package it as skill?
 
 The answer the owner accepted: the skills are the shared part (the Agent Skills format), and each agent gets a thin manifest. Hooks and subagents are Claude Code extras for now.
+
+## Answers from the spec grill (2026-11-29)
+
+When the plugin's version differs from a repository's pin, which attest runs on the person's machine? Chosen:
+
+- The plugin's version
+
+How does a project's Jest connect to attest with no attest folder in the repository? Chosen:
+
+- Tiny dev dependency
+
+Does a pull request that changes the pinned version need the approval label? Chosen:
+
+- Only a downgrade
+
+On a coding agent that cannot start a separate helper agent, may the same agent write and judge the tests? Answer:
+
+> No, hand off but explain why it is important. If the user allows it, give a continue anyway options and allow it.
