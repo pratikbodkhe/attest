@@ -3,6 +3,18 @@
     {
       "line": "WEAKENED sync R:runtime-only: rule text changed",
       "why": "docs/reference.md split into pages in docs/; sync now vendors every Markdown page directly in docs, so links from the vendored README keep working; docs/design stays out; nothing vendored before is dropped"
+    },
+    {
+      "line": "WEAKENED attest.json: drafts adds plugin",
+      "why": "the plugin spec is new and still grilling; a draft lets the spec merge for review before any test or code exists, and the gate still fails it if its status moves to building without tests"
+    },
+    {
+      "line": "WEAKENED attest.json: drafts adds pinned-run",
+      "why": "the pinned-run spec is new and still grilling; a draft lets the spec merge for review before any test or code exists, and the gate still fails it if its status moves to building without tests"
+    },
+    {
+      "line": "WEAKENED attest.json: drafts adds portable",
+      "why": "the portable spec is new and still grilling; a draft lets the spec merge for review before any test or code exists, and the gate still fails it if its status moves to building without tests"
     }
   ]
 }

@@ -1,0 +1,46 @@
+{
+  "feature": "portable",
+  "tier": "T2",
+  "status": "grilling",
+  "intent": {
+    "sources": ["intent/plugin/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/plugin/request.md",
+        "text": "is it compatible with other coding agents? like skills?"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "skills-format",
+      "from": ["Q1"],
+      "ears": "THE skills attest ships SHALL follow the Agent Skills format, and CI SHALL fail when a skill breaks it"
+    },
+    {
+      "id": "work-skill",
+      "from": ["Q1"],
+      "ears": "THE plugin SHALL ship a skill that tells any agent to run attest next --json and do each step that is its own until only the person's steps are left"
+    },
+    {
+      "id": "agents-md",
+      "from": ["Q1"],
+      "ears": "THE docs SHALL give an AGENTS.md section that points any coding agent at attest next --json and the skill"
+    }
+  ],
+  "cases": {
+    "R:skills-format": {
+      "sees": "a skill without a description fails CI with the skill's name",
+      "tests": []
+    },
+    "R:work-skill": {
+      "sees": "an agent that loads the skill runs attest next --json and stops only when the next step is the person's",
+      "tests": []
+    },
+    "R:agents-md": {
+      "sees": "the AGENTS.md section in the docs, ready to paste",
+      "tests": []
+    }
+  }
+}

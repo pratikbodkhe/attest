@@ -1,0 +1,124 @@
+{
+  "feature": "pinned-run",
+  "tier": "T3",
+  "status": "grilling",
+  "intent": {
+    "sources": ["intent/plugin/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/plugin/request.md",
+        "text": "winwin on local and CI"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/plugin/request.md",
+        "text": "People would not like some other code in their repo"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/plugin/request.md",
+        "text": "intent and tests in the repo (along with other relevant files)"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/plugin/request.md",
+        "text": "its output like intent and rules should be commited"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "pin-recorded",
+      "from": ["Q1"],
+      "ears": "THE attest.json SHALL record the attest release tag and the commit it points at"
+    },
+    {
+      "id": "pin-command",
+      "from": ["Q1"],
+      "ears": "WHEN a person runs attest pin with a tag THE cli SHALL record that tag and its commit in attest.json and print the old and the new version"
+    },
+    {
+      "id": "pin-protected",
+      "from": ["Q1"],
+      "ears": "IF an agent tries to change the pin THE guard SHALL deny it, so only a person changes the attest version"
+    },
+    {
+      "id": "ci-exact",
+      "from": ["Q1"],
+      "ears": "WHEN CI runs attest THE run SHALL use exactly the pinned commit, and SHALL fail with PIN MISMATCH when the code it got is from another commit"
+    },
+    {
+      "id": "ci-offline",
+      "from": ["Q1"],
+      "ears": "IF CI cannot get the pinned attest THE run SHALL fail and say it could not get the pinned version"
+    },
+    {
+      "id": "local-mismatch",
+      "from": ["Q1"],
+      "ears": "WHILE the plugin version differs from the pin THE stop hook and each attest command SHALL name both versions and the command that aligns them"
+    },
+    {
+      "id": "stale-on-pin",
+      "from": ["Q1"],
+      "ears": "WHEN the pin changes THE gate SHALL treat every receipt as NOT RUN"
+    },
+    {
+      "id": "jest-no-path",
+      "from": ["Q2", "Q3"],
+      "ears": "THE Jest adapter SHALL load without a path to attest in the project's Jest config, so the same config works on every machine and in CI"
+    },
+    {
+      "id": "outputs-committed",
+      "from": ["Q3", "Q4"],
+      "ears": "THE tool SHALL keep every file it writes for the person (intent, specs, approvals, judgements, sabotage maps) inside the project, and SHALL write its own code and caches outside it"
+    },
+    {
+      "id": "vendored-still-works",
+      "from": ["Q2"],
+      "ears": "WHILE a project still has tools/attest THE gate, the hooks and doctor SHALL keep working, and doctor SHALL say how to move to a pin"
+    }
+  ],
+  "cases": {
+    "R:pin-recorded": {
+      "sees": "attest.json holds the tag and the commit, for example v0.5.0 and its 40-character commit",
+      "tests": []
+    },
+    "R:pin-command": {
+      "sees": "\"pinned attest v0.5.0 (was v0.4.0)\" and attest.json updated",
+      "tests": []
+    },
+    "R:pin-protected": {
+      "sees": "the agent's edit of the pin in attest.json is denied with the guard's reason",
+      "tests": []
+    },
+    "R:ci-exact": {
+      "sees": "a pin whose tag was moved to another commit fails CI with PIN MISMATCH and both commits",
+      "tests": []
+    },
+    "R:ci-offline": {
+      "sees": "CI with no network fails with the line that says it could not get attest v0.5.0, never a pass",
+      "tests": []
+    },
+    "R:local-mismatch": {
+      "sees": "\"attest plugin is v0.6.0, this repository pins v0.5.0\" and the command to align them",
+      "tests": []
+    },
+    "R:stale-on-pin": {
+      "sees": "after attest pin, every receipt shows NOT RUN until the tests run again",
+      "tests": []
+    },
+    "R:jest-no-path": {
+      "sees": "a Jest config with no tools/attest path still writes receipts, locally and in CI",
+      "tests": []
+    },
+    "R:outputs-committed": {
+      "sees": "after a full run, git status shows only intent, spec and receipt files, and no attest code",
+      "tests": []
+    },
+    "R:vendored-still-works": {
+      "sees": "a project with tools/attest still passes the gate, and doctor names the command that moves it to a pin",
+      "tests": []
+    }
+  }
+}

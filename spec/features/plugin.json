@@ -1,0 +1,129 @@
+{
+  "feature": "plugin",
+  "tier": "T3",
+  "status": "grilling",
+  "intent": {
+    "sources": ["intent/plugin/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/plugin/request.md",
+        "text": "Package the agents, the skill and the hooks as a Claude Code plugin, so install is one marketplace command"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/plugin/request.md",
+        "text": "People would not like some other code in their repo"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/plugin/request.md",
+        "text": "make it claude global config and keep the repo relevant files in the repo"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/plugin/request.md",
+        "text": "attest code lives outside repo known to global claude with per repo enable toggle"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/plugin/request.md",
+        "text": "winwin on local and CI"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "marketplace",
+      "from": ["Q1"],
+      "ears": "THE attest repository SHALL be a Claude Code marketplace that holds one plugin named attest, so a person installs it with one marketplace command"
+    },
+    {
+      "id": "validated",
+      "from": ["Q1"],
+      "ears": "WHEN CI runs THE build SHALL fail if claude plugin validate --strict reports an error or a warning for the marketplace or the plugin"
+    },
+    {
+      "id": "one-version",
+      "from": ["Q5"],
+      "ears": "IF the plugin version, the marketplace version, the package version or the version that init pins differ THE build SHALL fail and name each version"
+    },
+    {
+      "id": "components",
+      "from": ["Q1", "Q4"],
+      "ears": "WHILE the plugin is enabled THE session SHALL have the test-architect and test-judge agents, the spec-grill skill, the guard hook before each tool call and the stop hook when the session or a subagent stops"
+    },
+    {
+      "id": "architect-stop",
+      "from": ["Q1"],
+      "ears": "WHEN the test-architect agent stops with steps of its own left THE stop hook SHALL keep it working, as the hook in its frontmatter does when it is a project agent"
+    },
+    {
+      "id": "silent-without-config",
+      "from": ["Q4"],
+      "ears": "WHILE the project has no attest.json THE guard and stop hooks SHALL allow every action and print nothing"
+    },
+    {
+      "id": "init-writes",
+      "from": ["Q3", "Q4"],
+      "ears": "WHEN a person runs the init skill in a project without attest.json THE plugin SHALL write attest.json with the pinned version and print the next step"
+    },
+    {
+      "id": "init-keeps",
+      "from": ["Q4"],
+      "ears": "IF attest.json already exists THE init skill SHALL leave it unchanged and print the version it pins"
+    },
+    {
+      "id": "teammates",
+      "from": ["Q3"],
+      "ears": "WHEN the init skill runs THE plugin SHALL add the attest marketplace and plugin to .claude/settings.json and keep every other key"
+    },
+    {
+      "id": "no-attest-code",
+      "from": ["Q2"],
+      "ears": "THE init skill SHALL write no attest code into the project, only attest.json and .claude/settings.json"
+    }
+  ],
+  "cases": {
+    "R:marketplace": {
+      "sees": "\"/plugin marketplace add pratikbodkhe/attest\" then \"/plugin install attest@attest\" installs attest",
+      "tests": []
+    },
+    "R:validated": {
+      "sees": "a plugin.json with an unknown key fails CI",
+      "tests": []
+    },
+    "R:one-version": {
+      "sees": "plugin.json at 0.5.0 and package.json at 0.4.0 fail CI with both versions named",
+      "tests": []
+    },
+    "R:components": {
+      "sees": "attest:test-judge, attest:test-architect and /attest:spec-grill are listed, and the guard denies an edit of attest.json",
+      "tests": []
+    },
+    "R:architect-stop": {
+      "sees": "the test-architect agent is told the next step instead of stopping while attest next lists one of its steps",
+      "tests": []
+    },
+    "R:silent-without-config": {
+      "sees": "in a repository without attest.json, editing .github/workflows/ci.yml works and stopping works",
+      "tests": []
+    },
+    "R:init-writes": {
+      "sees": "attest.json with the pinned version, and the line that says what to do next",
+      "tests": []
+    },
+    "R:init-keeps": {
+      "sees": "attest.json byte for byte as it was, and the version it pins",
+      "tests": []
+    },
+    "R:teammates": {
+      "sees": "a teammate who opens the repository is offered the attest plugin, and the project's own settings are still there",
+      "tests": []
+    },
+    "R:no-attest-code": {
+      "sees": "git status after init lists only attest.json and .claude/settings.json",
+      "tests": []
+    }
+  }
+}
