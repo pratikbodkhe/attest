@@ -4,24 +4,30 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)
 
-attest is a command-line gate for code that an AI agent writes. It checks that each case in a spec has a test that ran, passed and checked something on the current code. A person approves the spec before the agent builds it.
+**Your AI agent says "done, all tests pass." attest checks.**
+
+attest is a ready-made harness for AI coding agents that combines spec-driven and test-driven development. You approve a spec that quotes what you actually asked for, the agent writes tests before code, and attest checks the result instead of taking the agent's word for it. A test that was deleted, skipped, ran against stale code or asserts nothing fails the gate. So does one that keeps passing after attest breaks the code on purpose.
+
+Already using another spec-driven tool? Keep it. attest can quote the spec that tool writes, prove the result, and give you a one-page report per feature to read before you merge. Point Claude Code at it for agents and hooks. Other harnesses can use it from the command line (support coming).
 
 <p align="center">
   <img src="docs/images/proof-report.png" width="680" alt="The proof report for the example bill splitter. Verdict: Proven. 22 of 22 cases proven. 22 of 22 tests judged to check the promise.">
 </p>
 <p align="center"><sub>The proof report for <a href="https://github.com/pratikbodkhe/attest/tree/main/examples/split-bill">the example bill splitter</a>.</sub></p>
 
-## Why
+## What attest catches
 
 When an agent writes the code and the tests, a green test run is weak evidence:
 
-| Problem | What attest does |
+| The agent | What attest does |
 |---|---|
-| A test passes but checks nothing. | The test run writes receipts. The gate fails a test with zero assertions. |
-| A test ran before the last change, or did not run. | The gate fails a receipt that is older than the code. |
-| A test passes on broken code. | `sabotage` breaks the code on purpose. The test must fail. |
-| A test checks the wrong thing. | A judge agent compares each test with the request. |
-| The agent builds something nobody asked for. | Each rule in the spec must quote the request. |
+| says that all tests pass. | The test run writes receipts. The gate checks that each named test ran, passed and asserted on the current code. |
+| deletes or skips a failing test. | The gate fails the case. If the agent also deletes the case, `gate --base` prints `WEAKENED`, and only a person can accept it. |
+| writes a test that checks nothing. | The gate fails a test with zero assertions. |
+| writes a test that passes on broken code. | `sabotage` breaks the code on purpose. The test must fail. |
+| tests the wrong thing. | A judge agent compares each test with your request. |
+| builds something that nobody asked for. | Each rule in the spec must quote your request. You approve the spec before the build. |
+| stops before the work is done. | The Claude Code stop hook sends the agent back to its open steps, such as failing tests. |
 
 ## How it works
 
@@ -36,6 +42,15 @@ flowchart LR
 ```
 
 The agent writes the spec, the tests and the code. attest is code, and it gives every pass or fail. The person decides what to build and when to merge. [How it works](docs/how-it-works.md) has the details.
+
+## How it differs
+
+| If you use | It helps you | attest adds |
+|---|---|---|
+| A spec-driven tool | turn a request into a spec and a plan | rules that quote the request, your approval, and proof of each case at merge |
+| A TDD guard | keep the agent in the red-green cycle | proof that each test ran, passed and asserted on the latest code |
+| Mutation testing | see how many generated bugs your tests catch | planned breaks for each rule, required at merge |
+| Code review | read the diff | a one-page proof report, and a `WEAKENED` line for every check that got looser |
 
 ## Quick start
 
