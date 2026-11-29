@@ -20,7 +20,7 @@ You should get a first answer within 7 days. Once the bug is confirmed, a fix an
 
 ## What counts
 
-attest catches an AI agent's mistakes. It does not stop a determined attacker who controls the repo. The [threat model](docs/reference.md#threat-model) lists what must stay out of an agent's reach (the spec, `attest.json`, the receipts, the vendored copy, the CI workflow).
+attest catches an AI agent's mistakes. It does not stop a determined attacker who controls the repo. The [threat model](docs/trust.md#threat-model) lists what must stay out of an agent's reach (the spec, `attest.json`, the receipts, the vendored copy, the CI workflow).
 
 | In scope | Out of scope |
 |---|---|

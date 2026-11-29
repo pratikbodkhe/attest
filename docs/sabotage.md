@@ -1,0 +1,197 @@
+# Sabotage
+
+`attest sabotage` proves that a test fails when its code is wrong. This is mutation testing with planned breaks.
+
+Each feature has one map file in `sabotage/` (or in `sabotage.mapsDir`). The map has a risk entry for each requirement and the planned breaks for its code. A case counts only when the named test fails on an assertion.
+
+## Run sabotage
+
+```bash
+attest sabotage --changed          # cases whose code, test or map changed since sabotage.base
+attest sabotage                    # all cases
+attest sabotage --check            # maps and anchors only. Runs no tests.
+attest sabotage --feature prices   # all cases of one feature
+attest sabotage --case "tax is dropped"
+```
+
+- `--changed` accepts a ref (`--changed main`). Without a ref, it uses `sabotage.base`.
+- `--work <dir>` sets the work folder for one run.
+- The exit code is 0 only when each selected case is caught.
+
+## A feature map
+
+```json
+{
+  "feature": "prices",
+  "requirements": [
+    {
+      "id": "P-1",
+      "requirement": "Prices show tax",
+      "tier": "T1",
+      "impact": "The person sees a price without tax",
+      "blastRadius": "one screen",
+      "security": "none",
+      "ui": "a lower price",
+      "devops": "none",
+      "tests": {
+        "positive": ["price.spec.js > tax is added to a price"],
+        "edge": ["price.spec.js > a zero price is free"]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "tax is dropped",
+      "requirement": "P-1",
+      "file": "src/price.js",
+      "find": "return amount * 1.1;",
+      "replace": "return amount;",
+      "test": "price.spec.js",
+      "testName": "tax is added to a price",
+      "why": "a price without tax undercharges"
+    }
+  ]
+}
+```
+
+### requirements
+
+Each requirement has `id`, `requirement` and `tier` (`T1` to `T4`). It also has a text for `impact`, `blastRadius`, `security`, `ui` and `devops`.
+
+`tests` lists the test kinds that the tier needs. Each tier adds kinds to the tier before it:
+
+| Tier | Kinds that it adds |
+|---|---|
+| T1 | positive, edge |
+| T2 | negative |
+| T3 | persistence, failure, database |
+| T4 | abuse, config, journey |
+
+Each kind is a list. An entry is one of these:
+
+- `"path > test title"`, with the title exactly as written. A table test keeps its `%s`.
+- A `.yaml` or `.sql` path, for a journey or an SQL proof.
+- `{ "pending": "ABC-12" }`, which names the work item that adds the proof.
+
+### cases
+
+Each case has `name`, `requirement`, `file`, `find`, `replace`, `test`, `testName` (the title that Jest prints) and `why`. Whitespace in `find` does not need to match exactly.
+
+| Optional field | Meaning |
+|---|---|
+| `near` | Selects one of several matches for `find`. |
+| `cmd` | Runs this command, not Jest. It is a list of arguments, not a shell string. Use it for any language. |
+| `expect` | A pattern that the failure output of `cmd` must match. |
+| `runAll` | Runs the full test file. |
+| `timeoutMs` | The time limit for the case. |
+| `inPlace`, `settleMs` | For device cases. Read [Device cases](#device-cases). |
+| `equivalent` | Excuses a surviving case, with a reason. One case in five is the maximum. |
+
+## Sabotage lines
+
+| Line | Meaning |
+|---|---|
+| `caught` | The named test failed an assertion on the broken code, two times. |
+| `SURVIVED` | The named test still passes. Make it stronger. |
+| `INVALID` | The file did not run, the test crashed, or a different test failed. |
+| `FLAKY` | The test failed one time, then passed on the same broken code. |
+| `ANCHOR MISSING` | The code moved. Update `find`. Do not delete the case to get a pass. |
+| `ANCHOR AMBIGUOUS` | The code occurs more than one time. Add `near`. |
+| `BASELINE FAILED` | The test fails before attest breaks the code. |
+| `TIMEOUT` | The run took too long. A timeout never counts. |
+| `CHANGED FAILED` | git cannot compare with the base. Run `git fetch` for the base. Do not skip the check. |
+| `NO MATCH` | `--case` or `--feature` names nothing. |
+| `REFUSED` | The case points outside the repository, through a link, or into `node_modules`. |
+| `TOO MANY EQUIVALENT` | More than one case in five is excused. |
+
+`--check` reports map errors as `MAP: <feature> <id>: <what is missing>`.
+
+## How a run works
+
+Code gives each verdict. People or models write the maps.
+
+- Each run breaks a new copy of the repository in `sabotage.workDir`. It never breaks the working tree, except for `inPlace` device cases.
+- It never breaks a file in `node_modules` or a file behind a link out of the repository.
+- The copy has its own empty git history through a `.git` file. `GIT_DIR` is not set, so a test that makes its own git repository still works.
+- Node makes the copy. `rsync` is not necessary.
+- Jest comes from the `node_modules` of the project, or from attest.
+
+One gap stays open. A press handler that crashes leaves the screen the same. A query that then finds nothing counts as an assertion. Examine cases for handlers carefully.
+
+## Device cases
+
+Some cases drive an app, for example Maestro on an iOS simulator or Playwright on a dev server. The app usually loads code from a dev server such as Metro. That server reads the real work tree, not the copy from attest. Thus a break in the copy does not reach the device. The case can show `SURVIVED` for a good test, or `caught` for a reason that is not the break. The break is visible only in files that the command reads itself, for example a script or a Maestro YAML file.
+
+For those cases, set `"inPlace": true`. Then attest breaks the real file, runs `cmd` from the repository root and restores the file.
+
+```json
+{
+  "name": "pay button hidden from VoiceOver",
+  "requirement": "C-4",
+  "file": "components/PayButton.tsx",
+  "find": "accessible={true}",
+  "replace": "accessible={false}",
+  "cmd": ["maestro", "test", ".maestro/checkout.yaml"],
+  "expect": "Assertion is false",
+  "inPlace": true,
+  "settleMs": 3000,
+  "why": "a VoiceOver user cannot pay"
+}
+```
+
+Use `inPlace` only for a `cmd` case whose app reads code from the real work tree. All other cases use the copy.
+
+### Safety rules for device cases
+
+**attest does not overwrite your edits.** It edits a file in place only when git tracks the file and the file is clean. If not, attest refuses the case with one of these lines:
+
+| Line | Cause |
+|---|---|
+| `INVALID: <name> (<file> has uncommitted changes)` | The file has unsaved, staged or untracked changes. Commit or stash them first. |
+| `INVALID: <name> (<file> is not tracked by git)` | git ignores the file, for example through `.gitignore`. |
+| `INVALID: <name> (<file> is marked assume-unchanged or skip-worktree)` | git does not show edits to the file, so attest cannot prove that it is clean. |
+| `INVALID: <name> (<file> is not in a git repository)` | The file is outside git. |
+| `INVALID: <name> (<file> has other hard links)` | The break would also change the other names of the file. |
+
+attest asks git about the file by its exact name. attest checks a name with pattern characters, such as `app/[id].tsx`, as a literal name.
+
+**attest keeps a save during the baseline.** attest reads the file and its mode before the baseline run. It reads them again immediately before it writes the break. If the content or the mode changed, attest keeps the new file and prints `INVALID: <name> (<file> changed while the baseline ran)`. A `chmod` alone counts as a change.
+
+**Each case gets its own baseline.** A device case and a copy case with the same `cmd` each run a baseline. One runs in the repository and one runs in the copy.
+
+**The code must match one time.** `ANCHOR MISSING` and `ANCHOR AMBIGUOUS` stop the case before attest changes the file.
+
+**attest keeps a save while the case runs.** Before attest restores the file, it checks that the file contains exactly the broken bytes. If the file changed, attest does not overwrite it. attest stops the run, exits 1 and prints one of these lines:
+
+- `INVALID: <name> (<file> changed while the case ran and still holds the break; compare with git diff -- <file>)`. A formatter or the command changed the file, and the break is still there. Repair the file manually or with git.
+- `INVALID: <name> (<file> changed while the case ran)`. Your save replaced the break, and attest keeps your save.
+
+The same rule applies when you stop attest with Ctrl-C, SIGTERM or SIGHUP.
+
+**attest restores the full file.** attest writes back the original bytes, with the same encoding, line endings and mode. It does this after the command passes, fails, crashes or times out. It also does this after Ctrl-C (SIGINT), SIGTERM or SIGHUP, for example when you close the terminal.
+
+- attest writes the bytes to a new file in the same folder. Then it renames the new file over the broken file. A dev server that reads at that time sees the full broken file or the full original file.
+- No temporary file stays in the folder.
+- If the rename is not possible, for example in a read-only folder, attest writes the original bytes directly into the file. It reports `RESTORE FAILED` only if that also fails.
+- If a file already exists at the temporary path, attest does not overwrite or delete it. attest writes the original bytes directly into the file.
+
+**attest matches text that is not ASCII byte for byte.** Text such as `voilà` or `价格无` in `find` or `replace` matches as UTF-8 bytes. A copy case does the same.
+
+**attest proves that the file is back.** After each restore, attest waits half a second, so a process that the command left running can show itself. Then attest compares the file with the original bytes. If they are different, attest prints `RESTORE FAILED: <name> (<file> differs from the original)` and stops the run. No later case runs on a changed tree. attest also checks a restore after Ctrl-C, SIGTERM or SIGHUP, and then exits with code 1. Restore the file with git.
+
+**The limit.** SIGKILL, a crash of Node or a power loss can stop attest before the restore. Then the file can stay broken. Restore it with `git checkout -- <file>`. For this reason, the file must be committed first. attest also cannot see a process that changes the file more than half a second after the restore.
+
+**`settleMs`** is the wait, in milliseconds, between the write of the break and the start of `cmd`. It gives the dev server time to reload. The default is 0. It is permitted only with `inPlace`.
+
+**`--check`** checks `inPlace` and `settleMs`. It does not change a file, run a command or make the work folder. It prints one of these lines:
+
+- `REFUSED: <name> (inPlace needs a cmd)`
+- `REFUSED: <name> (settleMs needs inPlace)`
+- `REFUSED: <name> (settleMs must be a whole number of milliseconds)`
+- `REFUSED: <name> (inPlace must be true or false)`
+
+### Platforms
+
+Device cases run on macOS and Linux only. They need process groups, `setsid`, SIGHUP and a rename that replaces a file in one step. On Windows, attest refuses an `inPlace` case with `REFUSED: <name> (inPlace runs on macOS and Linux only)`. This occurs in a run and in `--check`. The environment variable `ATTEST_PLATFORM` sets the platform, so you can test that refusal on any machine.
+
+Device cases print the same lines as other cases. Do not edit the file while a device case runs. Run device cases one at a time, on a dev server that nobody else uses.
