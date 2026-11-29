@@ -13,5 +13,6 @@
   "requireSabotage": [
     "trust",
     "cli"
-  ]
+  ],
+  "signedReceipts": true
 }
