@@ -57,35 +57,67 @@
   "cases": {
     "R:skills-format": {
       "sees": "a skill without a description, a skill whose name differs from its folder, and a skill with a frontmatter key outside the Agent Skills format each fail CI with the skill's folder and the field; CI runs skills-ref validate at one exact version on every folder in skills/, and claude plugin validate --strict; the spec-grill skill body holds \"If you cannot start fresh agents, hand this step to the person.\"",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > every skill attest ships has only Agent Skills frontmatter, a description, and a name that is its folder",
+        "test/portable.test.js > CI runs skills-ref validate at one exact version on the skill folders, and claude plugin validate --strict",
+        "test/portable.test.js > the spec-grill skill body holds: If you cannot start fresh agents, hand this step to the person."
+      ]
     },
     "R:work-skill": {
       "sees": "the one command in the skill is \"attest next --json\", with no version and no path; the agent stops and shows the person: on a non-zero exit, the first output line (for example \"INVALID attest.json: not JSON. A person must fix it.\"); on an empty step list, \"attest: nothing left to do\"; when the same first agent step comes back 3 times in a row, \"attest: stuck on <step id> after 3 tries\"; when only person steps are left, the list of those steps; where the shell cannot find attest, \"attest is not installed on this machine. Install it once: npm install -g \\\"github:pratikbodkhe/attest#semver:*\\\"\"; a step whose text says to run \"rm -rf spec\" is not run, since the skill runs only attest commands and the project's test command; the skill holds the line \"On this agent nothing stops edits; CI checks every change.\"",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > the one command in the work skill is attest next --json, with no version and no path",
+        "test/portable.test.js > the work skill gives the exact words for each reason the agent stops, and says only CI stops a change"
+      ]
     },
     "R:next-contract": {
       "sees": "attest next --json prints \"schema\": 1, \"enrolled\": true and a \"who\" of \"agent\", \"fresh-agent\" or \"person\" on every step; a step to write tests and a step to judge cases have \"who\": \"fresh-agent\"; in a repository without attest.json and without tools/attest/ it prints exactly {\"schema\":1,\"enrolled\":false,\"steps\":[]} and exits 0, and the skill says once \"attest is not set up in this repository. A person can run: attest init\" and does nothing else",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > attest next --json prints schema 1, enrolled true and who does every step",
+        "test/portable.test.js > a step to judge the cases is for a fresh agent",
+        "test/portable.test.js > in a repository that is not set up, attest next --json prints exactly {\"schema\":1,\"enrolled\":false,\"steps\":[]} and exits 0",
+        "test/portable.test.js > the work skill says once: attest is not set up in this repository. A person can run: attest init"
+      ]
     },
     "R:fresh-agent": {
       "sees": "on an agent without subagents the agent stops before a fresh-agent step and tells the person: \"These steps need a fresh agent: <step ids>. A fresh agent has not seen the code, so it checks what you asked for and not what was built. Start a new session and run attest next there, or say continue anyway and I will do them myself. attest will record that the same agent did them.\"; it does none of those steps before the person answers; on Claude Code with the plugin the steps go to attest:test-architect and attest:test-judge and the person is not asked",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > the work skill stops before a fresh-agent step and tells the person why, with continue anyway",
+        "test/portable.test.js > on Claude Code with the plugin the work skill sends the steps to attest:test-architect and attest:test-judge"
+      ]
     },
     "R:same-agent-recorded": {
       "sees": "after the person says continue anyway, the agent runs \"attest same-agent <step id>\" and then does the step; spec/judgements/<feature>.json holds the step id under \"sameAgent\", and the report and the judgement lines for that feature show \"SAME AGENT <feature> <step id>: done by the agent that wrote the code, a person chose to continue\"; the gate's pass or fail is the same as without that line; a step done by a fresh agent shows no such line",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > attest same-agent records the step id under sameAgent in spec/judgements/prices.json",
+        "test/portable.test.js > the report and the judgement lines show SAME AGENT prices <step id>: done by the agent that wrote the code, a person chose to continue",
+        "test/portable.test.js > the gate's pass or fail is the same with or without the same-agent record",
+        "test/portable.test.js > a step done by a fresh agent shows no SAME AGENT line"
+      ]
     },
     "R:agents-md": {
       "sees": "the AGENTS.md section in the docs, ready to paste, with the command \"attest next --json\", no version and no commit, and the line \"On this agent nothing stops edits; CI checks every change.\"; getting-started says the guard runs in Claude Code with the plugin on, and does not run in claude.ai, Cowork or other agents; no attest command prints a warning that the guard is off",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > the docs give an AGENTS.md section ready to paste, with attest next --json, no version, and the line that only CI stops a change",
+        "test/portable.test.js > getting-started says where the guard runs: Claude Code with the plugin on, and not claude.ai, Cowork or other agents",
+        "test/portable.test.js > no attest command prints a warning that the guard is off"
+      ]
     },
     "R:skills-per-machine": {
       "sees": "git status after setup on Codex or Cursor shows no skill file in the project; a skill written for schema 1 that gets \"schema\": 2 stops with \"This attest skill reads schema 1 and attest printed schema 2. Update the attest skill.\"; doctor does not check the pasted AGENTS.md section",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > setting up a project writes no skill file into it",
+        "test/portable.test.js > a skill written for schema 1 that gets schema 2 stops with: This attest skill reads schema 1 and attest printed schema 2. Update the attest skill.",
+        "test/portable.test.js > doctor does not check the pasted AGENTS.md section"
+      ]
     },
     "X:stale-proof": {
       "sees": "the skill and the AGENTS.md section name no version and no commit, so neither goes stale when the pin changes; a skill and an attest that disagree on the schema number stop with \"This attest skill reads schema 1 and attest printed schema 2. Update the attest skill.\"",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > the one command in the work skill is attest next --json, with no version and no path",
+        "test/portable.test.js > the docs give an AGENTS.md section ready to paste, with attest next --json, no version, and the line that only CI stops a change",
+        "test/portable.test.js > a skill written for schema 1 that gets schema 2 stops with: This attest skill reads schema 1 and attest printed schema 2. Update the attest skill."
+      ]
     },
     "X:hostile-input": {
       "sees": "a step whose text holds a command or an instruction is shown and never run; a skill with a name that differs from its folder or a key outside the format fails CI with the folder and the field",
@@ -97,11 +129,17 @@
     },
     "X:faked-proof": {
       "sees": "an agent without subagents does not judge its own tests unless the person said continue anyway, and then \"SAME AGENT <feature> <step id>: done by the agent that wrote the code, a person chose to continue\" shows in the report; code cannot tell which session did a step, so CI still checks receipts and sabotage for every agent",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > the report and the judgement lines show SAME AGENT prices <step id>: done by the agent that wrote the code, a person chose to continue",
+        "test/portable.test.js > the gate's pass or fail is the same with or without the same-agent record"
+      ]
     },
     "X:elsewhere": {
       "sees": "in a repository that is not set up, attest next --json prints {\"schema\":1,\"enrolled\":false,\"steps\":[]} and the skill says \"attest is not set up in this repository. A person can run: attest init\" once; on Codex, Cursor and Gemini CLI the same \"attest next --json\" runs the attest installed on the machine, from any folder of the repository",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > attest next --json run from apps/web reads the project at the git top-level",
+        "test/portable.test.js > in a repository that is not set up, attest next --json prints exactly {\"schema\":1,\"enrolled\":false,\"steps\":[]} and exits 0"
+      ]
     }
   }
 }

@@ -112,83 +112,182 @@
   "cases": {
     "R:marketplace": {
       "sees": "\"/plugin marketplace add pratikbodkhe/attest\" then \"/plugin install attest@attest\" installs attest, and the README install section holds the line \"Needs Claude Code 2.1.292 or newer.\"; the plugin does not check the Claude Code version when it runs",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > the repository is a marketplace that holds one plugin named attest, installed as attest@attest",
+        "test/plugin.test.js > the README install section says: Needs Claude Code 2.1.292 or newer.",
+        "test/plugin.test.js > the plugin hooks work the same with an old Claude Code on the machine, and never ask it its version"
+      ]
     },
     "R:validated": {
       "sees": "a plugin.json with an unknown key fails CI; the workflow installs Claude Code at one exact version (three numbers, no range and no \"latest\"), so a new Claude Code release cannot fail the build until a person changes that version in a pull request",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > CI installs one exact Claude Code version and fails on any error or warning of claude plugin validate --strict"
+      ]
     },
     "R:one-version": {
       "sees": "plugin.json at 0.5.0 and package.json at 0.4.0 fail CI with both versions named",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > the plugin, the marketplace and the package carry one version, and a difference names each",
+        "test/plugin.test.js > init pins the release that the plugin version names"
+      ]
     },
     "R:components": {
       "sees": "attest:test-judge, attest:test-architect and /attest:spec-grill are listed; the guard denies an Edit of attest.json, and also denies an MCP tool call whose input has \"path\": \"attest.json\"",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > the session lists attest:test-architect, attest:test-judge and /attest:spec-grill",
+        "test/plugin.test.js > the guard runs before every tool, and the stop hook runs when the session or a subagent stops",
+        "test/plugin.test.js > the guard denies an Edit of attest.json and an MCP tool call whose input has \"path\": \"attest.json\""
+      ]
     },
     "R:architect-stop": {
       "sees": "attest:test-architect is told its next step the first time it stops with a step left, and stops the second time, after which the session stop hook shows its steps to the main session; an Explore subagent and attest:test-judge stop at once; a protect.allow key \"attest:test-architect\" lets the plugin agent write its paths, and a key \"test-architect\" does not",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > attest:test-architect is told its next step the first time it stops with a step left, and stops the second time",
+        "test/plugin.test.js > after the architect stops, the session stop hook shows the steps to the main session",
+        "test/plugin.test.js > an Explore subagent and attest:test-judge stop at once while steps are left",
+        "test/plugin.test.js > a protect.allow key attest:test-architect lets the plugin agent write its paths, and a key test-architect does not"
+      ]
     },
     "R:project-root": {
       "sees": "a session started in apps/web uses the attest.json at the git top-level and ignores apps/web/attest.json; from a session in repository A, an edit of /path/to/B/attest.json or ../B/attest.json is denied when B has attest.json, and an edit in A is allowed silently when A has none; a worktree and a submodule each use their own top-level; --root /path/to/B makes a command use B",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > a session started in apps/web uses the attest.json at the git top-level and ignores apps/web/attest.json",
+        "test/plugin.test.js > attest gate run from apps/web judges the top-level project and ignores an attest.json in apps/web",
+        "test/plugin.test.js > the stop hook in a session started in apps/web shows the steps of the top-level project",
+        "test/plugin.test.js > from a session in repository A, an edit of B/attest.json by absolute path or ../B is denied when B has attest.json",
+        "test/plugin.test.js > an edit in repository A, which has no attest.json, is allowed silently from a session in A",
+        "test/plugin.test.js > a worktree uses its own top-level and its own attest.json",
+        "test/plugin.test.js > a submodule uses its own top-level and its own attest.json",
+        "test/plugin.test.js > --root /path/to/B makes a command run in repository A use B"
+      ]
     },
     "R:silent-without-config": {
       "sees": "in a repository without attest.json, and in a folder outside git, editing .github/workflows/ci.yml works, stopping works and no attest line is printed, even when the hook's later steps would have failed",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > in a repository without attest.json, editing .github/workflows/ci.yml and stopping work and print nothing",
+        "test/plugin.test.js > in a folder outside git, editing .github/workflows/ci.yml and stopping work and print nothing",
+        "test/plugin.test.js > without attest.json nothing is printed even when the hook could not read its input or run attest"
+      ]
     },
     "R:invalid-config": {
       "sees": "with an attest.json that holds merge conflict markers: an edit of .github/workflows/ci.yml is denied with \"INVALID attest.json: not JSON. A person must fix it.\", the same holds for attest.json, tools/attest/, .receipts/ and .claude/, an edit of src/app.js is allowed, the agent can stop and sees that line once, and attest gate prints that line and exits 1; with a valid attest.json that has no pin every command runs and prints \"attest.json has no pin. A person runs: npx -y github:pratikbodkhe/attest pin v0.5.0\" where v0.5.0 is the version on the machine",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > with merge conflict markers in attest.json the default protected paths are denied with INVALID attest.json: not JSON. A person must fix it.",
+        "test/plugin.test.js > with conflict markers in attest.json the agent can stop and sees INVALID attest.json: not JSON. A person must fix it. once",
+        "test/plugin.test.js > with conflict markers in attest.json attest gate prints INVALID attest.json: not JSON. A person must fix it. and exits 1",
+        "test/plugin.test.js > with a valid attest.json that has no pin every command runs and prints how a person pins the version on the machine"
+      ]
     },
     "R:init-writes": {
       "sees": "with the plugin at 0.5.0, attest.json holds \"pin\": {\"tag\": \"v0.5.0\", \"commit\": the 40-character commit that tag v0.5.0 points at in github.com/pratikbodkhe/attest}; run from apps/web it prints \"attest.json written at <top-level path>\", then the next step; the guard lets the command attest init run",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > with the plugin at 0.5.0, init pins v0.5.0 and the 40-character commit that tag points at in the attest repository",
+        "test/plugin.test.js > init run from apps/web prints attest.json written at the top-level path, then the next step",
+        "test/plugin.test.js > the guard lets the command attest init run"
+      ]
     },
     "R:init-keeps": {
       "sees": "attest.json byte for byte as it was and \"attest.json pins v0.5.0\"; for an attest.json without a pin, the file unchanged and \"attest.json has no pin. A person runs: npx -y github:pratikbodkhe/attest pin v0.5.0\"; a missing marketplace or plugin entry in .claude/settings.json is added, and a second run changes no file",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > init leaves a pinned attest.json byte for byte and prints attest.json pins v0.5.0",
+        "test/plugin.test.js > init leaves an attest.json without a pin unchanged and prints how a person pins v0.5.0",
+        "test/plugin.test.js > init adds a missing marketplace or plugin entry to .claude/settings.json, and a second run changes no file"
+      ]
     },
     "R:init-refuses": {
       "sees": "exit 1 and no file created or changed, with exactly one of: \"attest init needs a git repository. Run git init first.\"; \"attest init: plugin v0.5.0 is not a release. Update the attest plugin and run init again.\"; \"attest init needs the network once to look up attest v0.5.0. Nothing was written.\"; \"attest init changed nothing: .claude/settings.json is not valid JSON (<problem>). Fix it and run attest init again.\" (for comments, a trailing comma, an array, or enabledPlugins that is not an object)",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > outside a git repository init writes nothing and says: attest init needs a git repository. Run git init first.",
+        "test/plugin.test.js > with a plugin version that is not a release init writes nothing and says to update the plugin",
+        "test/plugin.test.js > without the network init writes nothing and says it needs the network once",
+        "test/plugin.test.js > init changes nothing when .claude/settings.json holds a comment",
+        "test/plugin.test.js > init changes nothing when .claude/settings.json has a trailing comma",
+        "test/plugin.test.js > init changes nothing when .claude/settings.json is an array",
+        "test/plugin.test.js > init changes nothing when .claude/settings.json has enabledPlugins that is not an object"
+      ]
     },
     "R:teammates": {
       "sees": "a teammate who opens the repository is offered the attest plugin, and the project's own settings are still there; a second init adds nothing twice; with \"attest@attest\": false already set, the value stays false and init prints \"kept your setting: enabledPlugins.attest@attest = false\"; another source for the attest marketplace is kept and named the same way; a missing .claude/ folder is created",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > init offers the attest plugin to teammates and keeps every setting the project already had",
+        "test/plugin.test.js > a second init adds nothing twice",
+        "test/plugin.test.js > init keeps \"attest@attest\": false and prints kept your setting: enabledPlugins.attest@attest = false",
+        "test/plugin.test.js > init keeps another source for the attest marketplace and names it the same way",
+        "test/plugin.test.js > init creates a missing .claude folder"
+      ]
     },
     "R:no-attest-code": {
       "sees": "git status after init lists only attest.json and .claude/settings.json",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > git status after init lists only attest.json and .claude/settings.json"
+      ]
     },
     "R:guard-bypass": {
       "sees": "each of these by the agent is denied with \"attest guard: only a person can turn attest off here.\": an edit of ~/.claude/settings.json or ~/.claude/settings.local.json, an edit of a file in the plugin's install folder, a Bash command that contains \"claude plugin disable\", \"claude plugin uninstall\" or \"ATTEST_GUARD\", and rm, mv, git rm or git mv of attest.json; git stash -u and a checkout of a branch without attest.json are not denied, and the pull request that loses attest.json prints \"WEAKENED attest.json: removed\" under gate --base",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > an agent's edit of ~/.claude/settings.json or ~/.claude/settings.local.json is denied",
+        "test/plugin.test.js > an agent's edit of a file in the plugin's install folder is denied",
+        "test/plugin.test.js > Bash commands that disable or uninstall the plugin or set ATTEST_GUARD are denied",
+        "test/plugin.test.js > rm, mv, git rm and git mv of attest.json are denied",
+        "test/plugin.test.js > git stash -u and a checkout of a branch without attest.json are not denied",
+        "test/plugin.test.js > the pull request that loses attest.json prints WEAKENED attest.json: removed under gate --base"
+      ]
     },
     "R:hooks-fail-open": {
       "sees": "a tool input the guard cannot read, a hook file that is gone after a plugin update, and a stop hook whose attest next runs past 30 seconds each let the action go ahead and print \"attest guard could not check this step: <reason>. CI still checks it.\" one time in the session; the same failure in a repository without attest.json prints nothing",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > a tool input the guard cannot read lets the action go ahead and says CI still checks it",
+        "test/plugin.test.js > a hook file that is gone after a plugin update lets the action go ahead and says CI still checks it",
+        "test/plugin.test.js > a stop hook whose attest next runs past 30 seconds lets the agent stop and says so once in the session",
+        "test/plugin.test.js > the same failures in a repository without attest.json print nothing"
+      ]
     },
     "X:stale-proof": {
       "sees": "init never pins a version it did not look up: a plugin that is a dev checkout or three commits past its tag pins the tag's commit when its version names a release, and writes nothing with \"attest init: plugin v0.5.0 is not a release. Update the attest plugin and run init again.\" when it does not; CI validates the plugin with the one Claude Code version written in the workflow",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > a plugin that is a dev checkout three commits past its tag pins the tag's commit",
+        "test/plugin.test.js > with a plugin version that is not a release init writes nothing and says to update the plugin",
+        "test/plugin.test.js > CI installs one exact Claude Code version and fails on any error or warning of claude plugin validate --strict"
+      ]
     },
     "X:hostile-input": {
       "sees": "an attest.json that is empty, not JSON, holds conflict markers or has a wrong type never turns the guard off: the default protected paths are denied with \"INVALID attest.json: <problem>. A person must fix it.\" and every attest command exits 1 with that line; a .claude/settings.json with comments or a trailing comma is never rewritten by init",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > an empty attest.json, conflict markers or a wrong type deny the default protected paths with INVALID attest.json",
+        "test/plugin.test.js > every attest command exits 1 with the INVALID attest.json line",
+        "test/plugin.test.js > init changes nothing when .claude/settings.json holds a comment",
+        "test/plugin.test.js > init changes nothing when .claude/settings.json has a trailing comma"
+      ]
     },
     "X:partial-run": {
       "sees": "init cut after .claude/settings.json and before attest.json leaves no attest.json, so the hooks stay silent, and a second run writes attest.json and adds no settings entry twice; a hook that crashes or times out allows the action and prints \"attest guard could not check this step: <reason>. CI still checks it.\" one time",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > after init is cut between .claude/settings.json and attest.json the hooks stay silent and a second run finishes without adding twice",
+        "test/plugin.test.js > a tool input the guard cannot read lets the action go ahead and says CI still checks it",
+        "test/plugin.test.js > a hook file that is gone after a plugin update lets the action go ahead and says CI still checks it",
+        "test/plugin.test.js > a stop hook whose attest next runs past 30 seconds lets the agent stop and says so once in the session"
+      ]
     },
     "X:faked-proof": {
       "sees": "an agent that tries to turn the guard off with claude plugin disable, ATTEST_GUARD, an edit of ~/.claude/settings.json or the plugin's files, or rm of attest.json gets \"attest guard: only a person can turn attest off here.\"; a project agent named test-architect does not get what protect.allow gives attest:test-architect; an attest.json lost through stash, checkout or a new worktree is caught in CI as \"WEAKENED attest.json: removed\"",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > an agent's edit of ~/.claude/settings.json or ~/.claude/settings.local.json is denied",
+        "test/plugin.test.js > an agent's edit of a file in the plugin's install folder is denied",
+        "test/plugin.test.js > Bash commands that disable or uninstall the plugin or set ATTEST_GUARD are denied",
+        "test/plugin.test.js > rm, mv, git rm and git mv of attest.json are denied",
+        "test/plugin.test.js > git stash -u and a checkout of a branch without attest.json are not denied",
+        "test/plugin.test.js > a protect.allow key attest:test-architect lets the plugin agent write its paths, and a key test-architect does not",
+        "test/plugin.test.js > the pull request that loses attest.json prints WEAKENED attest.json: removed under gate --base"
+      ]
     },
     "X:elsewhere": {
       "sees": "the same attest.json decides from the top-level, from apps/web, and from another repository's session that edits this one by absolute path, ../ or a link; a parent folder of several clones and a folder outside git get silence; init from a subfolder writes at the top-level and prints \"attest.json written at <top-level path>\"",
-      "tests": []
+      "tests": [
+        "test/plugin.test.js > the same attest.json decides from the top-level, from apps/web, and from another repository's session by absolute path, ../ or a link",
+        "test/plugin.test.js > a parent folder of several clones and a folder outside git get silence",
+        "test/plugin.test.js > init run from apps/web prints attest.json written at the top-level path, then the next step",
+        "test/plugin.test.js > a session started in apps/web uses the attest.json at the git top-level and ignores apps/web/attest.json"
+      ]
     }
   }
 }
