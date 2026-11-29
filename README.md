@@ -6,9 +6,9 @@
 
 **Your AI agent says "done, all tests pass." attest checks.**
 
-attest is a ready-made harness for AI coding agents. It combines spec-driven and test-driven development, and it proves the result before you merge. The agent writes a spec that quotes your request, and you approve it. Then the agent writes the tests first and the code second. The gate fails when a test was deleted, skipped or ran on old code. It also fails when a test asserts nothing, or still passes when attest breaks the code on purpose.
+attest is a ready-made harness for AI coding agents that combines spec-driven and test-driven development. You approve a spec that quotes what you actually asked for, the agent writes tests before code, and attest checks the result instead of taking the agent's word for it. A test that was deleted, skipped, ran against stale code or asserts nothing fails the gate. So does one that keeps passing after attest breaks the code on purpose.
 
-Spec tools such as GitHub Spec Kit and Kiro plan the work. attest proves that the work is done, and you read the proof on one page for each feature. Claude Code gets agents, a skill and hooks. Other agents use the command line.
+Spec Kit and Kiro help you plan the work. attest proves it got done, and gives you a one-page report per feature to read before you merge. Point Claude Code at it for agents and hooks. Other harnesses can use it from the command line (support coming).
 
 <p align="center">
   <img src="docs/images/proof-report.png" width="680" alt="The proof report for the example bill splitter. Verdict: Proven. 22 of 22 cases proven. 22 of 22 tests judged to check the promise.">
