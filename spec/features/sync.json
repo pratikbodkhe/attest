@@ -37,7 +37,7 @@
     },
     {
       "id": "runtime-only",
-      "ears": "THE tool SHALL vendor only cli.mjs, README.md, LICENSE, docs/reference.md and the core, adapters, defaults and claude folders, and SHALL remove anything else an older copy held"
+      "ears": "THE tool SHALL vendor only cli.mjs, README.md, LICENSE, the Markdown pages directly in docs and the core, adapters, defaults and claude folders, and SHALL remove anything else an older copy held"
     }
   ],
   "writes": [

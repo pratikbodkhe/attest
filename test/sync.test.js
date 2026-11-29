@@ -81,7 +81,7 @@ const V1 = {
   LICENSE: 'MIT License\n',
   'package.json': '{"name":"attest"}\n',
   'test/cli.test.js': "test('x', () => {});\n",
-  'docs/contract.md': '# contract\n',
+  'docs/design/contract.md': '# contract\n',
   'docs/reference.md': '# reference\n',
   'package-lock.json': '{"lockfileVersion":3}\n',
   'jest.config.js': 'module.exports = {};\n',

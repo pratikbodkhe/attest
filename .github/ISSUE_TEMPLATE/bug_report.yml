@@ -1,5 +1,5 @@
 name: Bug report
-description: attest printed the wrong verdict, crashed, or did something the README says it should not.
+description: attest printed the wrong verdict, crashed, or did something the documentation says it should not.
 labels: [bug]
 body:
   - type: markdown

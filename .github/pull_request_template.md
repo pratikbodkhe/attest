@@ -13,4 +13,4 @@
 - [ ] `node cli.mjs sabotage` catches every case, if I touched mapped code
 - [ ] `node cli.mjs gate --merge` passes
 - [ ] `node cli.mjs gate --base origin/main` prints no new `WEAKENED` line, or each one is in `spec/weakened.json` with a true reason
-- [ ] README updated if behaviour or output changed
+- [ ] Docs in `docs/` updated if behaviour or output changed

@@ -1,6 +1,6 @@
 # Contributing to attest
 
-Thanks for helping. attest is built with attest: every change goes through the same spec, receipts, sabotage and gate it asks of other repos. This page shows that loop from the simplest step to the strictest.
+attest uses attest for its own development. Each change goes through the same spec, receipts, sabotage and gate that attest asks of other repositories. This page shows the steps, from the simplest to the strictest.
 
 ## 1. Set up
 
@@ -29,7 +29,9 @@ node cli.mjs cases spec/features/gate.json   # every case the spec must answer
 
 ## 3. Write the test first
 
-Name tests by what a person sees, not by the function they call. A test that cannot fail is worse than no test: attest refuses tests that ran no assertion, were skipped, failed, or ran before your last edit.
+Name tests by what a person sees, not by the function they call. A test that cannot fail is worse than no test. attest refuses a test that ran no assertion, did not run, failed, or ran before your last edit.
+
+`test/gate.mobile.test.js` runs the gate with the configuration of the mobile app that attest came from (`MOBILE_CONFIG` in `test/support/repo.js`). attest must print the same lines as the original gate of that app. The one difference: `--merge` fails a `grilling` spec that `drafts` does not list.
 
 ## 4. Prove the tests catch breakage
 
@@ -48,7 +50,7 @@ node cli.mjs gate --merge             # every spec done, approved where it must 
 node cli.mjs gate --base origin/main  # nothing loosened since main
 ```
 
-`--base` prints a `WEAKENED` line for every rule, case or proof that got weaker than on main. If a weakening is meant (a test renamed, a rule reworded), add the exact line to `spec/weakened.json` with a true reason. A maintainer accepts it by adding the `attest-weakening-approved` label; CI removes the label on every new push, so each push is looked at again.
+`--base` prints a `WEAKENED` line for every rule, case or proof that got weaker than on main. If a weakening is meant (a test renamed, a rule reworded), add the exact line to `spec/weakened.json` with a true reason. A maintainer accepts it with the `attest-weakening-approved` label. CI removes the label on each new push, so a person examines each push again.
 
 ## 6. Open a pull request
 

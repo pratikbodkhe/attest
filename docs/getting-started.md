@@ -1,0 +1,185 @@
+# Getting started
+
+This page adds attest to a repository and proves one small feature. In a project that uses attest, each command is `node tools/attest/cli.mjs <command>`.
+
+## Requirements
+
+- Node 22 or newer
+- git
+- macOS or Linux
+
+The project can use any language. attest has no runtime dependencies.
+
+## 1. Install
+
+Run this command from the repository root:
+
+```bash
+npx github:pratikbodkhe/attest#v0.4.0 sync v0.4.0
+```
+
+`npx` gets the tag from GitHub and runs its `sync` command. Nothing comes from the npm registry. Use the newest tag from the [releases](https://github.com/pratikbodkhe/attest/releases).
+
+`sync` writes these files:
+
+- a copy of attest in `tools/attest/`
+- `tools/attest/VERSION`, with the sha256 of each file
+- the agents and the skill in `.claude/`
+
+Commit `tools/attest/` and `.claude/`.
+
+### Why a committed copy
+
+attest is a committed copy, not a package in `node_modules`:
+
+- A repository in any language can run it with `node tools/attest/cli.mjs`. It needs no `package.json`.
+- An upgrade, or an edit to attest, shows in the pull request.
+- `doctor` and the vendored `gate` fail when a file in the copy changes.
+- Claude Code reads the agents, the skill and the hooks from `.claude/`.
+
+### Upgrade
+
+Run `sync` from the vendored copy with the new tag:
+
+```bash
+node tools/attest/cli.mjs sync <tag>
+```
+
+`sync` prints one line for each file that it adds, changes or removes. [Commands](commands.md#sync) gives the full behavior.
+
+## 2. Connect Jest
+
+Add the adapter to your Jest configuration. Put the attest setup file before the setup file of your project:
+
+```js
+setupFilesAfterEnv: ['<rootDir>/tools/attest/adapters/jest/setup.js', '<rootDir>/test/jest.setup.ts'],
+reporters: ['default', '<rootDir>/tools/attest/adapters/jest/reporter.cjs'],
+testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tools/'],
+```
+
+For other test runners, read [Adapters](adapters.md).
+
+## 3. Save the request
+
+Put the request in `intent/prices/brief.md`:
+
+```text
+Add 10% tax to every price.
+Round to the cent.
+```
+
+A request can be a brief, a ticket, a chat or a screenshot. Paste text into a `.md` file. Keep pictures as they are.
+
+## 4. Write the spec
+
+Write `spec/features/prices.json`. Each rule quotes the request. Each case gives what the person sees and names its test.
+
+```json
+{
+  "feature": "prices",
+  "tier": "T1",
+  "status": "building",
+  "intent": {
+    "sources": ["intent/prices/brief.md"],
+    "quotes": [
+      { "id": "Q1", "source": "intent/prices/brief.md", "text": "Add 10% tax to every price." },
+      { "id": "Q2", "source": "intent/prices/brief.md", "text": "Round to the cent." }
+    ]
+  },
+  "rules": [
+    { "id": "tax", "from": ["Q1"], "ears": "THE app SHALL add 10 percent tax to every price" },
+    { "id": "round", "from": ["Q2"], "ears": "THE app SHALL round every price to the cent" }
+  ],
+  "cases": {
+    "R:tax": { "sees": "a $10.00 price shows $11.00", "tests": ["price.test.js > adds 10 percent tax"] },
+    "R:round": { "sees": "a $0.05 price shows $0.06", "tests": ["price.test.js > rounds up to the cent"] }
+  }
+}
+```
+
+Rules use EARS: `WHEN <event> THE <system> SHALL <response>`. The [glossary](glossary.md) defines the terms.
+
+## 5. List the cases
+
+attest makes the list of cases from the spec:
+
+```console
+$ node tools/attest/cli.mjs cases spec/features/prices.json
+R:tax
+R:round
+X:unknown-state
+X:many-screens
+X:day-boundary
+X:two-writers
+X:not-stored
+X:offline-interrupted
+X:release-config
+```
+
+The `X:` cases are hostile cases. They are questions that features often get wrong, for example data that did not load, two writers at the same time, or local midnight. Answer each hostile case with a test. To use your own list, write `spec/hostile-axes.json`. An empty list `[]` removes the hostile cases.
+
+## 6. Trace and approve
+
+`trace` shows which part of the spec answers each quote:
+
+```console
+$ node tools/attest/cli.mjs trace spec/features/prices.json
+Q1 "Add 10% tax to every price." -> R:tax
+Q2 "Round to the cent." -> R:round
+```
+
+`approve` shows the spec as the person reads it:
+
+```console
+$ node tools/attest/cli.mjs approve spec/features/prices.json
+prices (T1, building), from intent/prices/brief.md
+What will be built:
+  tax: THE app SHALL add 10 percent tax to every price
+      asked for in Q1: "Add 10% tax to every price."
+  round: THE app SHALL round every price to the cent
+      asked for in Q2: "Round to the cent."
+What the person sees:
+  R:tax: a $10.00 price shows $11.00
+  R:round: a $0.05 price shows $0.06
+To approve, the person runs: attest approve spec/features/prices.json --by "<their name>"
+```
+
+Only a person approves. The agent shows the summary and asks the person.
+
+```console
+$ node tools/attest/cli.mjs approve spec/features/prices.json --by "Sam"
+approved prices by Sam on 2026-11-26; saved spec/approvals/prices.json
+```
+
+## 7. Run the tests and the gate
+
+In this example, the hostile list is empty. The `round` test exists, but it checks nothing:
+
+```console
+$ npx jest && node tools/attest/cli.mjs gate
+NO ASSERTION prices R:round price.test.js > rounds up to the cent
+
+$ node tools/attest/cli.mjs next
+prices: make price.test.js > rounds up to the cent assert what the person sees: a $0.05 price shows $0.06
+```
+
+The gate fails until each case has proof. `next` tells you what to fix. [Commands](commands.md#gate-lines) lists each gate line.
+
+## 8. Add attest to CI
+
+Run these commands in CI:
+
+```bash
+npm test
+node tools/attest/cli.mjs sabotage
+node tools/attest/cli.mjs gate --merge
+node tools/attest/cli.mjs gate --merge --base origin/main
+```
+
+The workflow of this repository, [`.github/workflows/test.yml`](https://github.com/pratikbodkhe/attest/blob/main/.github/workflows/test.yml), is a full example.
+
+## Next steps
+
+- Read [How it works](how-it-works.md) for the full workflow.
+- Add [sabotage](sabotage.md) cases for the code that matters most.
+- Read [Trust and hardening](trust.md) before an agent works without a person present.
