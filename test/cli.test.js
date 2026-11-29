@@ -1,4 +1,4 @@
-const { mkdirSync, rmSync, symlinkSync } = require('fs');
+const { mkdirSync, rmSync, symlinkSync, unlinkSync } = require('fs');
 const { join } = require('path');
 const {
   USAGE,
@@ -260,7 +260,7 @@ describe('help, version and errors that say what went wrong', () => {
       });
       expect(out.lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
     } finally {
-      rmSync(link, { force: true });
+      unlinkSync(link);
     }
   });
 });
