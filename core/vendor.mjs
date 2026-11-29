@@ -18,7 +18,7 @@ import { tmpdir } from 'os';
 import { dirname, join, relative, resolve, sep } from 'path';
 import { invalid, isFile } from './util.mjs';
 
-const SHIPPED = /^(cli\.mjs|README\.md|LICENSE|docs\/reference\.md|(core|adapters|defaults|claude)\/)/;
+const SHIPPED = /^(cli\.mjs|README\.md|LICENSE|docs\/[^/]+\.md$|(core|adapters|defaults|claude)\/)/;
 
 export const DEFAULT_SOURCE = 'https://github.com/pratikbodkhe/attest.git';
 

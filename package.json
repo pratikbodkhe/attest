@@ -33,7 +33,7 @@
     "adapters/",
     "defaults/",
     "claude/",
-    "docs/reference.md",
+    "docs/*.md",
     "README.md",
     "LICENSE"
   ],

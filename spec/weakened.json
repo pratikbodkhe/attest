@@ -1,3 +1,8 @@
 {
-  "accepted": []
+  "accepted": [
+    {
+      "line": "WEAKENED sync R:runtime-only: rule text changed",
+      "why": "docs/reference.md split into pages in docs/; sync now vendors every Markdown page directly in docs, so links from the vendored README keep working; docs/design stays out; nothing vendored before is dropped"
+    }
+  ]
 }
