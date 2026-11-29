@@ -43,7 +43,11 @@ const alive = (pid) => {
     const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
     return stat.slice(stat.lastIndexOf(')') + 2)[0] !== 'Z';
   } catch {
-    return true;
+    // macOS has no /proc; ps shows a zombie as state Z.
+    const ps = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], {
+      encoding: 'utf8',
+    });
+    return ps.status === 0 && !ps.stdout.trim().startsWith('Z');
   }
 };
 
@@ -467,7 +471,7 @@ if (!fs.readFileSync('src/price.js', 'utf8').includes('1.1')) { require('fs').wr
       }
     });
 
-    it('leaves no process running after a case, even one its command started', () => {
+    it('leaves no process running after a case, even one its command started', async () => {
       const pidFile = join(work, '..', `pid-${Date.now()}`);
       writeFileSync(
         join(dir, 'spawner.js'),
@@ -489,6 +493,7 @@ process.exit(1);
         ]);
         run();
         const pid = Number(readFileSync(pidFile, 'utf8'));
+        await until(() => !alive(pid), 5000);
         expect(alive(pid)).toBe(false);
       } finally {
         rmSync(pidFile, { force: true });
