@@ -45,12 +45,12 @@ The agent writes the spec, the tests and the code. attest is code, and it gives 
 
 ## How it differs
 
-| Tool type | Examples | Focus | What attest adds |
-|---|---|---|---|
-| Spec-driven development | GitHub Spec Kit, Kiro, Tessl | Turn a request into a spec and a task plan. | Each rule quotes the request. A person approves. The gate proves each case at merge. |
-| TDD enforcement | TDD Guard | Block edits that skip the red-green cycle. | Proof that each test ran, passed and asserted on the current code. |
-| Mutation testing | Stryker, PIT | Measure how many generated bugs the tests catch. | Planned breaks for each rule, required at merge. |
-| Code review | A person | Read the diff. | A one-page proof report, and a `WEAKENED` line for each looser check. |
+| If you use | It helps you | attest adds |
+|---|---|---|
+| A spec-driven tool | turn a request into a spec and a plan | rules that quote the request, your approval, and proof of each case at merge |
+| A TDD guard | keep the agent in the red-green cycle | proof that each test ran, passed and asserted on the latest code |
+| Mutation testing | see how many generated bugs your tests catch | planned breaks for each rule, required at merge |
+| Code review | read the diff | a one-page proof report, and a `WEAKENED` line for every check that got looser |
 
 ## Quick start
 
