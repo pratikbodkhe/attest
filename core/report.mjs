@@ -71,7 +71,7 @@ export function reportData(ctx, spec) {
   const axes = loadAxes(ctx);
   const judged = new Map(judgeTasks(ctx, spec).map((t) => [t.id, t]));
   const problems = gate(ctx, false).entries.filter(
-    (e) => e.code && e.feature === spec.feature,
+    (e) => (e.code || e.ref) && e.feature === spec.feature,
   );
   let approval = null;
   try {
@@ -81,10 +81,14 @@ export function reportData(ctx, spec) {
     const entry = spec.cases?.[id] ?? {};
     const tests = (entry.tests ?? []).map((ref) => {
       const state = testState(ctx, ref);
+      const unproven =
+        state.ok && problems.some((p) => p.id === id && p.ref === ref);
       return {
         ref,
-        ok: state.ok,
-        status: state.text,
+        ok: state.ok && !unproven,
+        status: unproven
+          ? 'passed, but not shown to fail when broken'
+          : state.text,
         evidence: (state.test?.evidence ?? []).map((e) =>
           e.image ? { label: e.label, image: image(root, e.image) } : e,
         ),

@@ -26,6 +26,7 @@ const TEST_EVENTS = [
   'testEnded',
   'testSkipped',
   'testCancelled',
+  'testCaseCancelled',
   'issueRecorded',
 ];
 // valueAttached and the test case records carry nothing a receipt needs.
@@ -282,20 +283,25 @@ export async function run(args) {
     const stream = readStream(text ?? '');
     if (!stream.hasStart) return { lines: [STOPPED_EARLY], code: code || 1 };
     const after = snapshot(top);
+    const staleRun = (changed) =>
+      refuse(
+        `STALE RUN: ${changed} changed while the tests ran. Run attest run again.`,
+      );
     const changed = [...new Set([...before.keys(), ...after.keys()])]
       .sort()
       .find((path) => before.get(path) !== after.get(path));
-    if (changed)
-      return refuse(
-        `STALE RUN: ${changed} changed while the tests ran. Run attest run again.`,
-      );
+    if (changed) return staleRun(changed);
     if (stream.error) return unreadable(stream.error);
     const { error, fresh } = receiptsOf(top, stream);
     if (error) return unreadable(error);
     if (!Object.keys(fresh).length)
       return { lines: [NOTHING_RAN], code: code || 1 };
     try {
-      receipts.mergeReceipts(top, fresh, key, { partial: true });
+      const moved = receipts.mergeReceipts(top, fresh, key, {
+        partial: true,
+        after: new Map([...after].map(([path, v]) => [path, v.slice(0, 40)])),
+      });
+      if (moved) return staleRun(moved);
     } catch (failure) {
       return refuse(
         `attest run: could not write .receipts/receipts.json: ${failure.message}`,
@@ -308,13 +314,16 @@ export async function run(args) {
   }
 }
 
-// The test targets of the package at <root>/<dir>, from swift package describe (no build).
+// The test targets of the package at <root>/<dir>, from swift package describe (no build), with its scratch
+// folder outside the repository so nothing is created in the project.
 function describePackage(root, dir) {
-  const out = spawnSync('swift', ['package', 'describe', '--type', 'json'], {
-    cwd: join(root, dir),
-    encoding: 'utf8',
-    maxBuffer: 1 << 26,
-  });
+  const scratch = mkdtempSync(join(tmpdir(), 'attest-describe-'));
+  const out = spawnSync(
+    'swift',
+    ['package', '--scratch-path', scratch, 'describe', '--type', 'json'],
+    { cwd: join(root, dir), encoding: 'utf8', maxBuffer: 1 << 26 },
+  );
+  rmSync(scratch, { recursive: true, force: true });
   try {
     return out.status === 0
       ? JSON.parse(out.stdout)
@@ -352,5 +361,5 @@ export function swiftPackage(run, c) {
   const target = targets.find((t) => inFolder(t.folder, resolve(root, c.test)));
   if (!target) return { invalid: 'the test file is in no test target' };
   const id = `${target.module}.${c.testName.split(' > ').join('/')}`;
-  return { dir, filter: `${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/` };
+  return { dir, filter: `^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/` };
 }

@@ -111,7 +111,9 @@ function gateSpec(ctx, spec, ids, merge) {
           // Swift Testing reports no passing checks, so only a caught sabotage case proves a passing test.
           const line = `UNVERIFIED ${feature} ${id} ${ref}: passed, but nothing shows it fails when the code is broken. Add a sabotage case.`;
           lines.push(
-            merge ? problem('UNVERIFIED', line, feature, id, ref) : note(line),
+            merge
+              ? problem('UNVERIFIED', line, feature, id, ref)
+              : { ...note(line), feature, id, ref },
           );
         }
       }

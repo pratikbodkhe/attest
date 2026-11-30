@@ -123,7 +123,7 @@ One gap stays open. A press handler that crashes leaves the screen the same. A q
 A case whose `test` ends in `.swift` breaks code under a Swift Testing test.
 
 - `testName` is `<suite> > ... > <test>`: every suite from the outermost in by its type name, then the function name as Swift prints it (such as `adds()`). Never a display name. A test outside any suite is the function name alone.
-- attest runs `attest run -- swift test` in the folder of the nearest `Package.swift` above the test file, in the copy, with only `--filter` set to the escaped id `<module>.<suite>/.../<function>/`. The copy never holds `.build` or `.swiftpm` from the repository, so the first case builds from the sources of the copy and later cases reuse that build.
+- attest runs `attest run -- swift test` in the folder of the nearest `Package.swift` above the test file, in the copy, with only `--filter` set to `^` and the escaped id `<module>.<suite>/.../<function>/`. The copy never holds `.build` or `.swiftpm` from the repository, so the first case builds from the sources of the copy and later cases reuse that build.
 - The case is `caught` only when exactly one test ran each time, it passed before the break, and with the break it failed twice with a failed `#expect` or `#require`. A test that throws, a crash and a break that does not build are `INVALID`.
 - The limit is `timeoutMs`, or 900000 ms. It counts the baseline and both broken runs together.
 - A break in a test target of the package is `REFUSED: <name> (the break is in test code)`, in a run and in `--check`.

@@ -395,7 +395,7 @@ describe('Swift sabotage with a fake swift', () => {
       status: 0,
       lines: ['caught: adds is broken', '1 of 1 caught'],
       calls: [1, 2, 3].map(() => ({
-        typed: ['test', '--filter', 'CoreTests\\.Totals/adds\\(\\)/'],
+        typed: ['test', '--filter', '^CoreTests\\.Totals/adds\\(\\)/'],
         inPackage: true,
         inRepo: false,
       })),
@@ -549,107 +549,94 @@ describe('Swift sabotage with a fake swift', () => {
   const runFolders = (tmp) =>
     readdirSync(tmp).filter((name) => name.startsWith('attest-run-'));
 
-  test.failing(
-    'a case over its time limit leaves no swift test running and no attest run temporary folder',
-    async () => {
-      writeMap(dir, [swiftCase('adds is broken', { timeoutMs: 3000 })]);
-      fake.set({ honorFilter: true, steps: [HANG] });
-      const tmp = scratchTmp();
-      try {
-        const out = attest(dir, ['sabotage', '--work', work], {
-          env: { ...fake.env, TMPDIR: tmp },
-        });
-        expect(out.lines).toEqual([
-          'TIMEOUT: adds is broken (after 3000 ms)',
-          '0 of 1 caught',
-        ]);
-        expect({
-          swiftTestRuns: fake.testCalls().length,
-          running: await leftRunning(),
-          endedOnItsOwn: fake.endedOnTheirOwn(),
-          folders: runFolders(tmp),
-        }).toEqual({
-          swiftTestRuns: 1,
-          running: [],
-          endedOnItsOwn: [],
-          folders: [],
-        });
-      } finally {
-        await leftRunning();
-        rmSync(tmp, { recursive: true, force: true });
-      }
-    },
-  );
+  test('a case over its time limit leaves no swift test running and no attest run temporary folder', async () => {
+    writeMap(dir, [swiftCase('adds is broken', { timeoutMs: 3000 })]);
+    fake.set({ honorFilter: true, steps: [HANG] });
+    const tmp = scratchTmp();
+    try {
+      const out = attest(dir, ['sabotage', '--work', work], {
+        env: { ...fake.env, TMPDIR: tmp },
+      });
+      expect(out.lines).toEqual([
+        'TIMEOUT: adds is broken (after 3000 ms)',
+        '0 of 1 caught',
+      ]);
+      expect({
+        swiftTestRuns: fake.testCalls().length,
+        running: await leftRunning(),
+        endedOnItsOwn: fake.endedOnTheirOwn(),
+        folders: runFolders(tmp),
+      }).toEqual({
+        swiftTestRuns: 1,
+        running: [],
+        endedOnItsOwn: [],
+        folders: [],
+      });
+    } finally {
+      await leftRunning();
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 
-  test.failing(
-    'Ctrl-C during a Swift case leaves no swift test running and no attest run temporary folder',
-    async () => {
-      writeMap(dir, [swiftCase('adds is broken')]);
-      fake.set({ honorFilter: true, steps: [HANG] });
-      const tmp = scratchTmp();
-      try {
-        // Its own process group, so Ctrl-C reaches sabotage the way a terminal sends it.
-        const child = spawn(
-          process.execPath,
-          [CLI, 'sabotage', '--work', work],
-          {
-            cwd: dir,
-            detached: true,
-            stdio: 'ignore',
-            env: { ...process.env, ...fake.env, TMPDIR: tmp },
-          },
-        );
-        const exited = new Promise((r) => child.on('close', r));
-        expect(await until(() => fake.testCalls().length === 1, 30000)).toBe(
-          true,
-        );
-        process.kill(-child.pid, 'SIGINT');
-        await exited;
-        expect({
-          running: await leftRunning(),
-          endedOnItsOwn: fake.endedOnTheirOwn(),
-          folders: runFolders(tmp),
-        }).toEqual({ running: [], endedOnItsOwn: [], folders: [] });
-      } finally {
-        await leftRunning();
-        rmSync(tmp, { recursive: true, force: true });
-      }
-    },
-  );
+  test('Ctrl-C during a Swift case leaves no swift test running and no attest run temporary folder', async () => {
+    writeMap(dir, [swiftCase('adds is broken')]);
+    fake.set({ honorFilter: true, steps: [HANG] });
+    const tmp = scratchTmp();
+    try {
+      // Its own process group, so Ctrl-C reaches sabotage the way a terminal sends it.
+      const child = spawn(process.execPath, [CLI, 'sabotage', '--work', work], {
+        cwd: dir,
+        detached: true,
+        stdio: 'ignore',
+        env: { ...process.env, ...fake.env, TMPDIR: tmp },
+      });
+      const exited = new Promise((r) => child.on('close', r));
+      expect(await until(() => fake.testCalls().length === 1, 30000)).toBe(
+        true,
+      );
+      process.kill(-child.pid, 'SIGINT');
+      await exited;
+      expect({
+        running: await leftRunning(),
+        endedOnItsOwn: fake.endedOnTheirOwn(),
+        folders: runFolders(tmp),
+      }).toEqual({ running: [], endedOnItsOwn: [], folders: [] });
+    } finally {
+      await leftRunning();
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 
-  test.failing(
-    'a second broken run that crashes or does not build prints INVALID for the run with the break, never FLAKY',
-    () => {
-      const cut = records(BROKEN.stream.split('\n').filter(Boolean));
-      const crash = {
-        stream: toText(
-          asLines(
-            cut.slice(
-              0,
-              cut.findIndex((r) => isEvent(r, 'testStarted', TEST.adds)) + 1,
-            ),
+  test('a second broken run that crashes or does not build prints INVALID for the run with the break, never FLAKY', () => {
+    const cut = records(BROKEN.stream.split('\n').filter(Boolean));
+    const crash = {
+      stream: toText(
+        asLines(
+          cut.slice(
+            0,
+            cut.findIndex((r) => isEvent(r, 'testStarted', TEST.adds)) + 1,
           ),
         ),
-        exit: 1,
-      };
-      const noBuild = { stderr: 'error: fake build failed\n', exit: 1 };
-      writeMap(dir, [swiftCase('adds is broken')]);
-      const seen = [crash, noBuild].map((second) => {
-        rmSync(`${fake.env.FAKE_SWIFT_LOG}.count`, { force: true });
-        fake.set({ honorFilter: true, steps: [CLEAN, BROKEN, second] });
-        const out = sabotage();
-        return { status: out.status, lines: out.lines };
-      });
-      const invalid = {
-        status: 1,
-        lines: [
-          'INVALID: adds is broken (swift test gave no result for the test with the break)',
-          '0 of 1 caught',
-        ],
-      };
-      expect(seen).toEqual([invalid, invalid]);
-    },
-  );
+      ),
+      exit: 1,
+    };
+    const noBuild = { stderr: 'error: fake build failed\n', exit: 1 };
+    writeMap(dir, [swiftCase('adds is broken')]);
+    const seen = [crash, noBuild].map((second) => {
+      rmSync(`${fake.env.FAKE_SWIFT_LOG}.count`, { force: true });
+      fake.set({ honorFilter: true, steps: [CLEAN, BROKEN, second] });
+      const out = sabotage();
+      return { status: out.status, lines: out.lines };
+    });
+    const invalid = {
+      status: 1,
+      lines: [
+        'INVALID: adds is broken (swift test gave no result for the test with the break)',
+        '0 of 1 caught',
+      ],
+    };
+    expect(seen).toEqual([invalid, invalid]);
+  });
 
   test('a second broken run that times out prints TIMEOUT, never FLAKY', async () => {
     writeMap(dir, [swiftCase('adds is broken', { timeoutMs: 6000 })]);
@@ -665,34 +652,31 @@ describe('Swift sabotage with a fake swift', () => {
     }
   });
 
-  test.failing(
-    'a baseline that timed out is not reused: a later case on the same test runs its own baseline under its own limit',
-    async () => {
-      writeMap(dir, [
-        swiftCase('first try', { timeoutMs: 3000 }),
-        swiftCase('second try', { timeoutMs: 60000 }),
-      ]);
-      fake.set({ honorFilter: true, steps: [HANG, CLEAN, BROKEN, BROKEN] });
-      try {
-        const out = sabotage();
-        expect({
-          status: out.status,
-          lines: out.lines,
-          swiftTestRuns: fake.testCalls().length,
-        }).toEqual({
-          status: 1,
-          lines: [
-            'TIMEOUT: first try (after 3000 ms)',
-            'caught: second try',
-            '1 of 2 caught',
-          ],
-          swiftTestRuns: 4,
-        });
-      } finally {
-        await leftRunning();
-      }
-    },
-  );
+  test('a baseline that timed out is not reused: a later case on the same test runs its own baseline under its own limit', async () => {
+    writeMap(dir, [
+      swiftCase('first try', { timeoutMs: 3000 }),
+      swiftCase('second try', { timeoutMs: 60000 }),
+    ]);
+    fake.set({ honorFilter: true, steps: [HANG, CLEAN, BROKEN, BROKEN] });
+    try {
+      const out = sabotage();
+      expect({
+        status: out.status,
+        lines: out.lines,
+        swiftTestRuns: fake.testCalls().length,
+      }).toEqual({
+        status: 1,
+        lines: [
+          'TIMEOUT: first try (after 3000 ms)',
+          'caught: second try',
+          '1 of 2 caught',
+        ],
+        swiftTestRuns: 4,
+      });
+    } finally {
+      await leftRunning();
+    }
+  });
 
   test('a baseline that fails on a check prints BASELINE FAILED with the outcome swift test gave', () => {
     writeMap(dir, [swiftCase('adds is broken')]);
@@ -827,49 +811,46 @@ describe('Swift sabotage with a fake swift', () => {
     ]);
   });
 
-  test.failing(
-    'a case whose filter runs only a test of another module with the same suite and function never counts',
-    () => {
-      // Swift filters by a regular expression over the whole id, so CoreTests\.Totals/adds\(\)/ also matches
-      // AppCoreTests.Totals/adds()/... (measured on Swift 6.4.2). Here CoreTests has no Totals > adds() at all.
-      write(
-        dir,
-        'Tests/AppCoreTests/TotalsTests.swift',
-        readFileSync(join(dir, TOTALS)),
+  test('a case whose filter runs only a test of another module with the same suite and function never counts', () => {
+    // Swift filters by a regular expression over the whole id, so CoreTests\.Totals/adds\(\)/ also matches
+    // AppCoreTests.Totals/adds()/... (measured on Swift 6.4.2). Here CoreTests has no Totals > adds() at all.
+    write(
+      dir,
+      'Tests/AppCoreTests/TotalsTests.swift',
+      readFileSync(join(dir, TOTALS)),
+    );
+    const appId = TEST.adds.replace('CoreTests.', 'AppCoreTests.');
+    const made = (text) =>
+      withTwin(
+        text,
+        twin(
+          records(text.split('\n').filter(Boolean)),
+          TEST.adds,
+          appId,
+          { id: 'AppCoreTests.Totals', name: 'Totals' },
+          '@ROOT@/Tests/AppCoreTests/TotalsTests.swift',
+        ),
+        { replace: true },
       );
-      const appId = TEST.adds.replace('CoreTests.', 'AppCoreTests.');
-      const made = (text) =>
-        withTwin(
-          text,
-          twin(
-            records(text.split('\n').filter(Boolean)),
-            TEST.adds,
-            appId,
-            { id: 'AppCoreTests.Totals', name: 'Totals' },
-            '@ROOT@/Tests/AppCoreTests/TotalsTests.swift',
-          ),
-          { replace: true },
-        );
-      writeMap(dir, [swiftCase('adds is broken')]);
-      fake.set({
-        honorFilter: true,
-        bySource: {
-          file: SOURCE,
-          contains: 'a - b',
-          broken: { ...BROKEN, stream: made(BROKEN.stream) },
-          clean: { stream: made(CLEAN.stream) },
-        },
-      });
-      const out = sabotage();
-      expect({ status: out.status, lines: out.lines }).toEqual({
-        status: 1,
-        lines: [
-          'INVALID: adds is broken (the filter ran 0 tests)',
-          '0 of 1 caught',
-        ],
-      });
-    },
-  );
+    writeMap(dir, [swiftCase('adds is broken')]);
+    fake.set({
+      honorFilter: true,
+      bySource: {
+        file: SOURCE,
+        contains: 'a - b',
+        broken: { ...BROKEN, stream: made(BROKEN.stream) },
+        clean: { stream: made(CLEAN.stream) },
+      },
+    });
+    const out = sabotage();
+    expect({ status: out.status, lines: out.lines }).toEqual({
+      status: 1,
+      lines: [
+        'INVALID: adds is broken (the filter ran 0 tests)',
+        '0 of 1 caught',
+      ],
+    });
+  });
 
   test('a package that cannot be described makes the case INVALID', () => {
     writeMap(dir, [swiftCase('adds is broken')]);
@@ -886,42 +867,39 @@ describe('Swift sabotage with a fake swift', () => {
 });
 
 describe('finding the test targets of a real package', () => {
-  test.failing(
-    'attest sabotage --check and a sabotage run create no .build, .swiftpm or Package.resolved in the project',
-    () => {
-      expect(toolchain([6, 0])).toBe('ok');
-      const dir = swiftRepo({ '.': 'core' });
-      const work = join(dir, '..', `${basename(dir)}-work`);
-      mkdirSync(work, { recursive: true });
-      const made = () =>
-        ['.build', '.swiftpm', 'Package.resolved'].filter((p) =>
-          existsSync(join(dir, p)),
-        );
-      const helper = swiftCase('fixture is broken', {
-        file: 'Tests/CoreTests/Support/Fixtures.swift',
-        find: 'static let ok = true',
-        replace: 'static let ok = false',
-        testName: 'Totals > usesFixture()',
+  test('attest sabotage --check and a sabotage run create no .build, .swiftpm or Package.resolved in the project', () => {
+    expect(toolchain([6, 0])).toBe('ok');
+    const dir = swiftRepo({ '.': 'core' });
+    const work = join(dir, '..', `${basename(dir)}-work`);
+    mkdirSync(work, { recursive: true });
+    const made = () =>
+      ['.build', '.swiftpm', 'Package.resolved'].filter((p) =>
+        existsSync(join(dir, p)),
+      );
+    const helper = swiftCase('fixture is broken', {
+      file: 'Tests/CoreTests/Support/Fixtures.swift',
+      find: 'static let ok = true',
+      replace: 'static let ok = false',
+      testName: 'Totals > usesFixture()',
+    });
+    try {
+      writeMap(dir, [swiftCase('adds is broken'), helper]);
+      attest(dir, ['sabotage', '--check']);
+      const afterCheck = made();
+      // A case that breaks test code is refused after the package is described, so nothing is built.
+      writeMap(dir, [helper]);
+      const run = attest(dir, ['sabotage', '--work', work]);
+      expect({ afterCheck, afterRun: made(), run: run.lines }).toEqual({
+        afterCheck: [],
+        afterRun: [],
+        run: [
+          'REFUSED: fixture is broken (the break is in test code)',
+          '0 of 1 caught',
+        ],
       });
-      try {
-        writeMap(dir, [swiftCase('adds is broken'), helper]);
-        attest(dir, ['sabotage', '--check']);
-        const afterCheck = made();
-        // A case that breaks test code is refused after the package is described, so nothing is built.
-        writeMap(dir, [helper]);
-        const run = attest(dir, ['sabotage', '--work', work]);
-        expect({ afterCheck, afterRun: made(), run: run.lines }).toEqual({
-          afterCheck: [],
-          afterRun: [],
-          run: [
-            'REFUSED: fixture is broken (the break is in test code)',
-            '0 of 1 caught',
-          ],
-        });
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-        rmSync(work, { recursive: true, force: true });
-      }
-    },
-  );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
 });

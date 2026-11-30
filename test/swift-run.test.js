@@ -220,7 +220,7 @@ describe('attest run on a real Swift package', () => {
     });
   });
 
-  test.failing(
+  test(
     'a test whose second argument calls Test.cancel gets one skipped receipt, and the run prints no UNREADABLE line',
     () => {
       expect(toolchain([6, 3])).toBe('ok');
@@ -453,7 +453,7 @@ describe('attest run on a real Swift package', () => {
     });
   });
 
-  test.failing(
+  test(
     'after a full run and an edit of the code, a filtered run of adds() alone leaves doubles() NOT RUN with the attest run hint, never MISSING TEST or UNVERIFIED',
     () => {
       expect(toolchain([6, 0])).toBe('ok');

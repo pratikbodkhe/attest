@@ -1,5 +1,10 @@
 const { spawnSync } = require('child_process');
-const { createHash, createHmac, timingSafeEqual } = require('crypto');
+const {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} = require('crypto');
 const {
   existsSync,
   mkdirSync,
@@ -64,12 +69,18 @@ const treeFiles = (root, { extensions, ignore } = readTree(root)) => {
     .sort();
 };
 
-const treeOf = (root, config) =>
-  sha1(
-    treeFiles(root, config)
-      .map((path) => `${path}\0${sha1(readFileSync(join(root, path)))}\n`)
-      .join(''),
+const shas = (root, config) =>
+  new Map(
+    treeFiles(root, config).map((path) => [
+      path,
+      sha1(readFileSync(join(root, path))),
+    ]),
   );
+
+const hashOf = (map) =>
+  sha1([...map].map(([path, sum]) => `${path}\0${sum}\n`).join(''));
+
+const treeOf = (root, config) => hashOf(shas(root, config));
 
 const isFile = (path) =>
   statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
@@ -135,15 +146,17 @@ const sleep = (ms) =>
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 // Every writer of receipts.json holds .receipts/.lock: created exclusively, waited for up to 10 seconds,
-// taken over when older than 60 seconds, removed after the write.
+// taken over when older than 60 seconds, removed after the write. The lock holds an owner token, and only
+// its owner removes it.
 const withLock = (root, write) => {
   const dir = join(root, '.receipts');
   const lock = join(dir, '.lock');
+  const token = `${process.pid}:${randomBytes(8).toString('hex')}`;
   mkdirSync(dir, { recursive: true });
   const giveUp = Date.now() + 10000;
   for (;;) {
     try {
-      writeFileSync(lock, String(process.pid), { flag: 'wx' });
+      writeFileSync(lock, token, { flag: 'wx' });
       break;
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
@@ -151,41 +164,68 @@ const withLock = (root, write) => {
       if (held && Date.now() - held.mtimeMs > 60000)
         rmSync(lock, { force: true });
       else if (Date.now() > giveUp)
-        throw new Error('another attest command holds .receipts/.lock');
+        throw Object.assign(
+          new Error('another attest command holds .receipts/.lock'),
+          { lockHeld: true },
+        );
       else sleep(50);
     }
   }
+  // A signal during the write is held until it ends (the write cannot be interrupted midway anyway), so
+  // the default kill never leaves the lock behind.
+  const hold = () => {};
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+    process.on(signal, hold);
   try {
     return write(dir);
   } finally {
-    rmSync(lock, { force: true });
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+      process.off(signal, hold);
+    try {
+      if (readFileSync(lock, 'utf8') === token) rmSync(lock, { force: true });
+    } catch {}
   }
 };
 
-// A partial merge (a Swift run) replaces only the tests it ran, by id, and keeps the other tests and files
-// while their test file and the tree are as they were.
-const mergeReceipts = (root, fresh, key, { partial = false } = {}) =>
+// A partial merge (a Swift run) replaces only the tests it ran, by id. Kept tests whose test file or tree
+// changed stay in the file marked stale, which the gate reads as not run. With `after`, the stamps come from
+// the snapshot taken when the tests ended, and the first path that differs now is returned: nothing is written.
+const mergeReceipts = (root, fresh, key, { partial = false, after } = {}) =>
   withLock(root, (dir) => {
-    const tree = treeOf(root);
+    const now = shas(root);
+    if (after) {
+      const changed = [...new Set([...after.keys(), ...now.keys()])]
+        .sort()
+        .find((path) => after.get(path) !== now.get(path));
+      if (changed) return changed;
+    }
+    const tree = hashOf(after ?? now);
     const old = loadReceipts(root);
     // A signer never blesses entries it did not sign itself: an unsigned or forged file starts over.
     const files = !key || signed(key, old, 'files') ? (old?.files ?? {}) : {};
-    const current = (name, sum) => {
-      const path = join(root, name);
-      return isFile(path) && sum === sha1(readFileSync(path));
-    };
+    const shaOf = (name) =>
+      after?.get(name) ?? sha1(readFileSync(join(root, name)));
+    const stale = new Set();
     if (partial)
       for (const [name, entry] of Object.entries(files))
-        if (entry.tree !== tree || !current(name, entry.sha1))
-          delete files[name];
+        if (
+          entry.tree !== tree ||
+          !isFile(join(root, name)) ||
+          entry.sha1 !== shaOf(name)
+        ) {
+          stale.add(name);
+          if (!fresh[name]) delete files[name];
+        }
     for (const [name, tests] of Object.entries(fresh)) {
       const ran = new Set(tests.map((t) => t.id));
       files[name] = {
-        sha1: sha1(readFileSync(join(root, name))),
+        sha1: shaOf(name),
         tree,
         tests: partial
           ? [
-              ...(files[name]?.tests ?? []).filter((t) => !ran.has(t.id)),
+              ...(files[name]?.tests ?? [])
+                .filter((t) => !ran.has(t.id))
+                .map((t) => (stale.has(name) ? { ...t, stale: true } : t)),
               ...tests,
             ]
           : tests,

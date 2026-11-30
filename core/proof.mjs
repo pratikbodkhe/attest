@@ -71,6 +71,7 @@ export function lookup(ctx, ref) {
     const swift = receipt.tests.filter(swiftMatches(name));
     if (!swift.length) return { problem: 'missing' };
     if (swift.length > 1) return { problem: 'ambiguous', count: swift.length };
+    if (swift[0].stale) return { problem: 'not-run' };
     const test = { ...swift[0], status: swift[0].outcome, layers: [] };
     return test.status === 'passed' ? { test } : { problem: 'skipped', test };
   }

@@ -103,7 +103,9 @@ An independent review of v0.2.0 found each bypass below. A test now covers each 
 | Someone edits the vendored copy and calculates the `VERSION` hashes again. | The guard hook denies edits to `tools/attest/`. | in Claude Code only |
 | Code reads the receipt key before the reporter takes it. | Protect `jest.config.js`, `globalSetup` files and `package.json` with `protect.paths`. | the project lists them |
 | A test records a layer through a computed recorder name. | **Open.** The forgery guard reads source text. | |
-| Test code writes records into the Swift event stream. | **Open.** The stream file lives in a temporary folder that the test process can reach, so a Swift test can write its own records before attest reads them. | |
+| Test code writes records into the Swift event stream. | **Open.** The stream file lives in a temporary folder that the test process can reach, so a Swift test can write its own records before attest reads them. A written record never proves a test: a passing Swift test counts only through a caught sabotage case, and a case is caught only when the test passes on the real code and fails on the broken code, which is a check of the code. The same holds for the receipts the sabotage copy writes. What is left is a test that reads the source text and looks for the break, the same gap Jest has. | |
+| A Swift source file is not added to git. | **Open.** The stamps cover the files git tracks, for Swift as for Jest, so an untracked Swift source is not in them. Run `git add` for each new file. | |
+| SwiftPM does not rebuild a source whose content changed while its modification time was set back (measured on Swift 6.4). | **Open.** `attest run` in the repo can test an older build. A sabotage run is not affected, because its copy builds from nothing. | |
 | Someone changes the CI workflow. | The guard hook protects `.github/`. Branch protection. | the hook is registered, and branch protection is on |
 
 Code cannot tell an edit by a person from an edit by a model. Thus the controls make a weakening visible and give the decision to a person. They do not make a weakening impossible.

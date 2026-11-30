@@ -237,15 +237,30 @@ function anchorLine(c, found) {
   return null;
 }
 
-const killGroup = (child) => {
+const GRACE_MS = 3000;
+const killGroup = (child, signal = 'SIGKILL') => {
   try {
-    process.kill(-child.pid, 'SIGKILL');
+    process.kill(-child.pid, signal);
   } catch {}
 };
 
+// SIGTERM first, so an attest run in the group kills its own swift group and removes its temporary folder;
+// SIGKILL when the group has not exited after the grace.
+const terminate = (child) =>
+  new Promise((done) => {
+    if (child.exitCode !== null || child.signalCode !== null) return done();
+    const timer = setTimeout(done, GRACE_MS);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      done();
+    });
+    killGroup(child, 'SIGTERM');
+  }).then(() => killGroup(child));
+
 // Input closed and its own process group, killed whole when it ends, times out or the run is stopped.
 function runProcess(run, command, commandArgs, cwd, timeoutMs, gitEnv) {
-  return new Promise((done) => {
+  return new Promise((resolveRun) => {
+    const done = (result) => run.stopping || resolveRun(result);
     const child = spawn(command, commandArgs, {
       cwd,
       detached: true,
@@ -254,16 +269,18 @@ function runProcess(run, command, commandArgs, cwd, timeoutMs, gitEnv) {
     });
     run.active = child;
     let text = '';
+    let timedOut = false;
     child.stdout.on('data', (chunk) => (text += chunk));
     child.stderr.on('data', (chunk) => (text += chunk));
-    const timer = setTimeout(() => {
-      killGroup(child);
-      done({ code: null, text, timedOut: true });
+    const timer = setTimeout(async () => {
+      timedOut = true;
+      await terminate(child);
+      done({ code: null, text, timedOut });
     }, timeoutMs);
     child.on('close', (code) => {
       clearTimeout(timer);
       killGroup(child);
-      done({ code, text, timedOut: false });
+      done({ code, text, timedOut });
     });
   });
 }
@@ -304,7 +321,9 @@ async function runSwiftTest(run, c, copy) {
     ).files;
   } catch {}
   const ran = files
-    ? Object.values(files).flatMap((f) => f.tests)
+    ? Object.entries(files).flatMap(([file, f]) =>
+        f.tests.map((t) => ({ ...t, file })),
+      )
     : r.text.includes(NOTHING_RAN)
       ? []
       : null;
@@ -390,10 +409,19 @@ const isAssertion = (a) =>
     );
   });
 
-// Why a Swift case has no verdict yet, or null when exactly one test ran.
-function swiftInvalid(r, when) {
+// Why a Swift case has no verdict yet, or null when exactly one test ran and it is the named one (by file,
+// suite type names and function name): the filter is a regular expression over the id, so it can also match
+// a test of another module.
+function swiftInvalid(c, r, when) {
   if (!r.ran) return `swift test gave no result for the test ${when}`;
-  return r.ran.length === 1 ? null : `the filter ran ${r.ran.length} tests`;
+  const parts = c.testName.split(' > ');
+  const [test] = r.ran;
+  const named =
+    test?.file === c.test &&
+    test.name === parts.at(-1) &&
+    test.suites.join(' > ') === parts.slice(0, -1).join(' > ');
+  const count = r.ran.length === 1 && !named ? 0 : r.ran.length;
+  return count === 1 ? null : `the filter ran ${count} tests`;
 }
 
 // The word kept for a baseline that did not pass, and the line that says why.
@@ -404,7 +432,7 @@ function baselineLine(c, r) {
       `BASELINE FAILED: ${c.name} (${label(c)} fails before any change)`,
     ];
   if (r.timedOut) return ['timeout', verdict(c, r)];
-  const why = swiftInvalid(r, 'before the break');
+  const why = swiftInvalid(c, r, 'before the break');
   return why
     ? ['invalid', `INVALID: ${c.name} (${why})`]
     : [
@@ -416,7 +444,7 @@ function baselineLine(c, r) {
 function verdict(c, r) {
   if (r.timedOut) return `TIMEOUT: ${c.name} (after ${limitOf(c)} ms)`;
   if (isSwift(c)) {
-    const why = swiftInvalid(r, 'with the break');
+    const why = swiftInvalid(c, r, 'with the break');
     if (why) return `INVALID: ${c.name} (${why})`;
     const [test] = r.ran;
     if (test.outcome === 'passed') return null;
@@ -735,8 +763,9 @@ export async function sabotage(root, config, opts = {}) {
   run.key = receipts.signingKey({ consume: true });
   run.results = [];
   const copy = makeCopy(run);
-  const stop = () => {
-    if (run.active) killGroup(run.active);
+  const stop = async () => {
+    run.stopping = true;
+    if (run.active) await terminate(run.active);
     const failed = run.restore?.();
     if (failed) out.push(failed);
     rmSync(dirname(copy), { recursive: true, force: true, maxRetries: 3 });
@@ -924,8 +953,11 @@ async function runCases(run, selected, copy, say) {
     const key = JSON.stringify([c.cmd, c.test, c.testName, c.runAll, inPlace]);
     // One limit for the baseline and both broken runs of a Swift case together.
     run.deadline = Date.now() + limitOf(c);
-    if (!baselines.has(key)) baselines.set(key, await runTest(run, c, base));
-    const baseline = baselines.get(key);
+    let baseline = baselines.get(key);
+    if (!baseline) {
+      baseline = await runTest(run, c, base);
+      if (!(isSwift(c) && baseline.timedOut)) baselines.set(key, baseline);
+    }
     if (!baseline.passed) {
       counted++;
       const [word, line] = baselineLine(c, baseline);
@@ -969,7 +1001,7 @@ async function runCases(run, selected, copy, say) {
         const again = verdict(c, await runTest(run, c, base));
         if (again !== 'caught')
           result =
-            isSwift(c) && again?.startsWith('TIMEOUT')
+            isSwift(c) && again !== null
               ? again
               : `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
       }

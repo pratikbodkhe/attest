@@ -43,13 +43,21 @@ export function collect(root, config) {
     });
     byFile.set(file, tests);
   }
-  receipts.mergeReceipts(
-    root,
-    Object.fromEntries(
-      [...byFile].map(([file, tests]) => [file, [...tests.values()]]),
-    ),
-    receipts.signingKey(),
-  );
+  try {
+    receipts.mergeReceipts(
+      root,
+      Object.fromEntries(
+        [...byFile].map(([file, tests]) => [file, [...tests.values()]]),
+      ),
+      receipts.signingKey(),
+    );
+  } catch (error) {
+    if (!error.lockHeld) throw error;
+    process.exitCode = 1;
+    return [
+      `attest: could not write .receipts/receipts.json: ${error.message}`,
+    ];
+  }
   const count = [...byFile.values()].reduce((n, tests) => n + tests.size, 0);
   return [
     `collected ${count} tests from ${byFile.size} files`,

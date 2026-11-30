@@ -624,7 +624,7 @@ describe('a stream attest cannot read in full', () => {
     }).toEqual({ status: 1, said: [], doubles: [['failed', 'other']] });
   });
 
-  test.failing(
+  test(
     'the real stream of a test whose second argument was cancelled gives one skipped receipt and no UNREADABLE line',
     () => {
       const played = stream('cancel');
@@ -956,7 +956,7 @@ describe('writing the receipts file', () => {
     }
   });
 
-  test.failing(
+  test(
     'a file edited while attest waits for the lock after the tests ended gives STALE RUN naming it, exit 1, receipts as they were',
     async () => {
       const before = seedReceipts(dir);
@@ -985,7 +985,7 @@ describe('writing the receipts file', () => {
     },
   );
 
-  test.failing(
+  test(
     'Ctrl-C while attest writes the receipts leaves no lock and no temporary file',
     async () => {
       // receipts.json is a pipe, so attest stays inside its write, holding its lock, until the test feeds it.
@@ -1039,7 +1039,7 @@ describe('writing the receipts file', () => {
     }).toEqual({ lock: String(process.pid), kept: true, others: [] });
   });
 
-  test.failing(
+  test(
     'the Jest reporter and attest collect, finding the lock held for 10 seconds, print the could not write line with attest, exit 1, and no stack trace',
     async () => {
       write(dir, 'price.test.js', "test('kept', () => {});\n");
@@ -1191,7 +1191,7 @@ describe('the gate', () => {
     });
   });
 
-  test.failing(
+  test(
     'attest report shows a passing Swift test that is UNVERIFIED as not proven, with the UNVERIFIED line, never as passed',
     () => {
       const ref = `${TOTALS} > Totals > checksNothing()`;

@@ -67,6 +67,7 @@ The tiers `T1` to `T4` set the depth of the checks. `T3` and `T4` add rules for 
 - A run replaces only the receipts of the tests it ran. It keeps the receipts of other tests, other packages and Jest while their test file and the code are unchanged.
 - A Swift receipt has no count of checks, because Swift Testing does not report passing checks. A passing test counts as proven only when a [sabotage case](sabotage.md#swift-cases) caught on the current code and test names it.
 - The run needs Swift 6.0 or newer, and `TMPDIR` outside the repository.
+- attest is checked against Swift 6.4 event streams. An older stream that lacks a field attest reads gives `UNREADABLE RUN` for `attest run` and `INVALID` for a sabotage case, never a pass.
 
 A spec names a Swift test as `<test file> > <suite> > ... > <test>`. List each suite from the outermost in. Spell each suite by its type name or its display name, and the test by its function name (such as `adds()`) or its display name. A test outside any suite is `<test file> > <function>`.
 
