@@ -1197,7 +1197,7 @@ for (const name of ['statSync', 'lstatSync']) {
     }).toEqual({ lock: String(process.pid), kept: true, others: [] });
   });
 
-  test.failing('a takeover claim a killed command left next to a lock older than 60 seconds is abandoned after 10 seconds: the run takes the lock over or prints the could not write line, and never waits 25 seconds', () => {
+  test('a takeover claim a killed command left next to a lock older than 60 seconds is abandoned after 10 seconds: the run takes the lock over or prints the could not write line, and never waits 25 seconds', () => {
     const before = seedReceipts(dir);
     holdLock(120);
     // The claim a command makes before it removes an old lock, named after that lock, as a command
@@ -1555,7 +1555,7 @@ if (process.env.CTRL_C_AT === 'stream') {
     kept: true,
   });
 
-  test.failing('a Ctrl-C that lands while attest is about to print the stopped early, STALE RUN, UNREADABLE RUN, no test ran or could not write line still prints the stopped line and exits 130', async () => {
+  test('a Ctrl-C that lands while attest is about to print the stopped early, STALE RUN, UNREADABLE RUN, no test ran or could not write line still prints the stopped line and exits 130', async () => {
     const seen = {
       earlyAtStream: await pressedAt('stream', () => fake.set({ exit: 0 })),
       early: await pressedAt('print', () => fake.set({ exit: 0 })),
@@ -1664,7 +1664,7 @@ describe('a run that covers part of the tests', () => {
     said: [notRun('totals', 'R:doubles', DOUBLES)],
   };
 
-  test.failing('-s, --specifier and --specifier= make the run filtered: a kept test of a changed file that did not run prints NOT RUN, never MISSING TEST', () => {
+  test('-s, --specifier and --specifier= make the run filtered: a kept test of a changed file that did not run prints NOT RUN, never MISSING TEST', () => {
     expect({
       short: doublesAfter(['-s', 'Totals']),
       long: doublesAfter(['--specifier', 'Totals']),
@@ -1679,7 +1679,7 @@ describe('a run that covers part of the tests', () => {
     }).toEqual({ filter: filtered, skip: filtered });
   });
 
-  test.failing('a ref by display name that matches a kept receipt of a changed test file and a fresh receipt of a renamed test prints AMBIGUOUS TEST or NOT RUN, never proves the fresh one alone', () => {
+  test('a ref by display name that matches a kept receipt of a changed test file and a fresh receipt of a renamed test prints AMBIGUOUS TEST or NOT RUN, never proves the fresh one alone', () => {
     const ref = `${TOTALS} > Totals > adds two prices`;
     expect(run([]).status).toBe(0);
     appendFileSync(join(dir, TOTALS), '\n// edited\n');

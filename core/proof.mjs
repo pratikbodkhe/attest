@@ -68,10 +68,7 @@ export function lookup(ctx, ref) {
   )
     return { problem: 'not-run' };
   if (isSwiftRef(ref)) {
-    const named = receipt.tests.filter(swiftMatches(name));
-    const swift = named.some((t) => !t.stale)
-      ? named.filter((t) => !t.stale)
-      : named;
+    const swift = receipt.tests.filter(swiftMatches(name));
     if (!swift.length) return { problem: 'missing' };
     if (swift.length > 1) return { problem: 'ambiguous', count: swift.length };
     if (swift[0].stale) return { problem: 'not-run' };

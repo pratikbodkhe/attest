@@ -732,7 +732,7 @@ describe('attest run on a real Swift package', () => {
       });
     });
 
-    test.failing('after checksNothing() is renamed checksNothingElse(), a filtered run of the new name and then a full run leave adds() and checksNothingElse() but no checksNothing(), whose ref prints MISSING TEST', () => {
+    test('after checksNothing() is renamed checksNothingElse(), a filtered run of the new name and then a full run leave adds() and checksNothingElse() but no checksNothing(), whose ref prints MISSING TEST', () => {
       const refs = {
         renamed: `${TOTALS} > Totals > checksNothing()`,
         adds: `${TOTALS} > Totals > adds()`,

@@ -146,15 +146,19 @@ const sleep = (ms) =>
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 // Of the commands that find the same old lock, one makes the claim file named after that lock and removes
-// the lock; the others find the claim made and keep waiting. The lock is removed only while it is still the
+// the lock; the others find the claim made and keep waiting, and a claim older than 10 seconds is abandoned. The lock is removed only while it is still the
 // one that was found old, so a command that comes late cannot remove a lock another has made since.
 const takeOver = (dir, lock, held) => {
   const claim = join(dir, `.lock.takeover-${held.ino}-${held.mtimeMs}`);
   try {
     writeFileSync(claim, '', { flag: 'wx' });
   } catch (error) {
-    if (error.code === 'EEXIST') return sleep(50);
-    throw error;
+    if (error.code !== 'EEXIST') throw error;
+    const made = statSync(claim, { throwIfNoEntry: false });
+    if (made && Date.now() - made.mtimeMs > 10000)
+      rmSync(claim, { force: true });
+    else sleep(50);
+    return;
   }
   try {
     const now = statSync(lock, { throwIfNoEntry: false });
@@ -181,7 +185,8 @@ const withLock = (root, write) => {
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
       const held = statSync(lock, { throwIfNoEntry: false });
-      if (held && Date.now() - held.mtimeMs > 60000) takeOver(dir, lock, held);
+      if (held && Date.now() - held.mtimeMs > 60000 && Date.now() <= giveUp)
+        takeOver(dir, lock, held);
       else if (Date.now() > giveUp)
         throw Object.assign(
           new Error('another attest command holds .receipts/.lock'),
@@ -209,8 +214,8 @@ const withLock = (root, write) => {
 // A partial merge (a Swift run) replaces only the tests it ran. A Swift test is the same test across runs by
 // its suites and function name, never by the position in its id, and all fresh receipts with one key replace
 // all kept ones with that key. Kept tests whose test file or tree changed stay in the file marked stale, which
-// the gate reads as not run, unless the run ran every test (`full`): then none of them is left, since a test
-// that did not run in it is gone. With `after`, the stamps come from the snapshot taken when the tests ended,
+// the gate reads as not run, unless the run ran every test (`full`): then none of them is left, nor any kept receipt already marked stale in a
+// file it ran, since a test that did not run in it is gone. With `after`, the stamps come from the snapshot taken when the tests ended,
 // and the first path that differs now is returned: nothing is written.
 const swiftKey = (t) => JSON.stringify([t.suites, t.name]);
 
@@ -253,7 +258,7 @@ const mergeReceipts = (
         tests: partial
           ? [
               ...(full && stale.has(name) ? [] : (files[name]?.tests ?? []))
-                .filter((t) => !ran.has(swiftKey(t)))
+                .filter((t) => !ran.has(swiftKey(t)) && !(full && t.stale))
                 .map((t) => (stale.has(name) ? { ...t, stale: true } : t)),
               ...tests,
             ]

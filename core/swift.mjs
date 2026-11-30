@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'child_process';
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -214,7 +215,7 @@ const snapshot = (top) =>
   );
 
 const ranEverything = (args) =>
-  !args.some((a) => /^--(?:filter|skip)(?:=|$)/.test(a));
+  !args.some((a) => /^(?:--filter|--skip|-s|--specifier)(?:=|$)/.test(a));
 
 export async function run(args) {
   if (args[0] !== 'swift' || args[1] !== 'test')
@@ -270,7 +271,7 @@ export async function run(args) {
       await new Promise((resolveTimer) => setTimeout(resolveTimer, 5));
     }
   };
-  try {
+  const attempt = async () => {
     const before = await read();
     let errors = '';
     child = spawn(
@@ -326,8 +327,15 @@ export async function run(args) {
       );
     }
     written = true;
-    await new Promise((resolveTimer) => setTimeout(resolveTimer, 5));
     return { lines: [], code };
+  };
+  try {
+    const result = await attempt();
+    // A signal that arrived while the line was being chosen is handled before it is shown.
+    if (result.lines.length)
+      process.stdout.write(`${result.lines.join('\n')}\n`);
+    await new Promise((resolveTimer) => setTimeout(resolveTimer, 5));
+    return { lines: [], code: result.code };
   } finally {
     for (const signal of SIGNALS) process.off(signal, stop);
     rmSync(folder, { recursive: true, force: true });
@@ -363,8 +371,9 @@ function describePackage(root, dir) {
 const inFolder = (folder, path) =>
   !/^\.\.(?:[\\/]|$)/.test(relative(folder, path));
 
-// A test-support target is no product and has dependents, all of them test targets or test-support targets.
-function supportTargets(targets, test) {
+// A production target is neither a test target nor a test-support target: no product, with dependents, all
+// of them test targets or test-support targets.
+function productionFolders(targets) {
   const memo = new Map();
   const support = (t) => {
     if (!memo.has(t.name)) {
@@ -379,25 +388,14 @@ function supportTargets(targets, test) {
     }
     return memo.get(t.name);
   };
-  const reached = new Set();
-  const walk = (t) => {
-    for (const name of t.deps) {
-      const dep = targets.find((u) => u.name === name);
-      if (dep && support(dep) && !reached.has(dep)) {
-        reached.add(dep);
-        walk(dep);
-      }
-    }
-  };
-  walk(test);
-  return [...reached];
+  return targets.filter((t) => !t.test && !support(t)).map((t) => t.folder);
 }
 
 /**
  * Where a Swift sabotage case runs: the folder of the nearest Package.swift above its test file, and the
  * --filter that selects exactly its test. A break inside a test target is refused. support names the package
- * and every folder the case's proof can depend on besides the code it breaks: its test target and the
- * test-support targets that target uses.
+ * folder and the folders of its production targets, which is all the gate needs to list the files the
+ * case's proof depends on.
  */
 export function swiftPackage(run, c) {
   const { root } = run;
@@ -421,33 +419,49 @@ export function swiftPackage(run, c) {
     filter: `^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/`,
     support: {
       dir,
-      folders: [target, ...supportTargets(targets, target)].map(
-        (t) => relative(root, t.folder) || '.',
+      production: productionFolders(targets).map(
+        (folder) => relative(root, folder) || '.',
       ),
     },
   };
 }
 
-/** Every file, relative to the repository, that a Swift case's proof depends on besides the code it breaks. */
-export function supportFiles(root, support) {
-  if (!support) return [];
-  const { dir, folders } = support;
-  const listed = spawnSync(
-    'git',
-    [
-      'ls-files',
-      '-c',
-      '-o',
-      '--exclude-standard',
-      '-z',
-      '--',
-      ...folders,
-      join(dir, 'Package.swift'),
-      join(dir, 'Package.resolved'),
-    ],
-    { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 },
-  );
-  return listed.status === 0
-    ? [...new Set(listed.stdout.split('\0').filter(Boolean))].sort()
-    : [];
+const NOT_PROOF = ['.build', '.swiftpm', '.git'];
+
+/** Whether a file, relative to the repository, is in the proof of the Swift cases of a package. */
+export const inSupport = (root, { dir, production }, rel) =>
+  inFolder(dir, rel) &&
+  !receipts.ignored(receipts.readTree(root).ignore, rel) &&
+  !production.some((folder) => inFolder(folder, rel)) &&
+  !rel.split(/[\\/]/).some((name) => NOT_PROOF.includes(name));
+
+/**
+ * Every file, relative to the repository, that a Swift case's proof depends on besides the code it breaks:
+ * every file on disk under the package folder (links followed to what they point at), except the folders
+ * of production targets and the paths the tree ignores (spec/, docs/, .receipts/, *.md by default).
+ */
+export function supportFiles(root, { dir, production }) {
+  const { ignore } = receipts.readTree(root);
+  const skipped = production.map((folder) => resolve(root, folder));
+  const found = [];
+  const walk = (path, chain) => {
+    let real;
+    try {
+      real = realpathSync(path);
+    } catch {
+      return;
+    }
+    if (chain.includes(real)) return;
+    for (const entry of readdirSync(path)) {
+      const full = join(path, entry);
+      const stat = statSync(full, { throwIfNoEntry: false });
+      if (NOT_PROOF.includes(entry) || skipped.includes(full) || !stat)
+        continue;
+      if (stat.isDirectory()) walk(full, [...chain, real]);
+      else if (stat.isFile() && !receipts.ignored(ignore, relative(root, full)))
+        found.push(relative(root, full));
+    }
+  };
+  walk(resolve(root, dir), []);
+  return found.sort();
 }

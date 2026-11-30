@@ -30,7 +30,12 @@ import {
 } from 'path';
 import { fileURLToPath } from 'url';
 import receipts from './receipts.cjs';
-import { NOTHING_RAN, supportFiles, swiftPackage } from './swift.mjs';
+import {
+  NOTHING_RAN,
+  inSupport,
+  supportFiles,
+  swiftPackage,
+} from './swift.mjs';
 import { invalid, readJson } from './util.mjs';
 
 const KINDS = [
@@ -625,9 +630,11 @@ export function caseInputs(root, c, support) {
         },
         code: file ? sha1Of(root, file) : null,
         test: test ? sha1Of(root, test) : null,
-        support: support
+        support: Array.isArray(support?.production)
           ? supportFiles(root, support).map((rel) => [rel, sha1Of(root, rel)])
-          : undefined,
+          : isSwift(c)
+            ? null
+            : undefined,
       }),
     )
     .digest('hex');
@@ -755,8 +762,9 @@ export async function sabotage(root, config, opts = {}) {
         changed.has(c.test) ||
         changed.has(c.featurePath) ||
         (isSwift(c) &&
-          supportFiles(root, swiftPackage(run, c).support).some((rel) =>
-            changed.has(rel),
+          swiftPackage(run, c).support &&
+          [...changed].some((rel) =>
+            inSupport(root, swiftPackage(run, c).support, rel),
           )),
     );
     if (!selected.length) {
@@ -806,7 +814,7 @@ function record(run, c, verdict) {
     cmd: c.cmd !== undefined,
     verdict,
     support: c.pkg?.support,
-    inputs: caseInputs(run.root, c, c.pkg?.support),
+    inputs: c.inputs,
     tree: run.tree,
   });
 }
@@ -904,9 +912,17 @@ async function runCases(run, selected, copy, say) {
   let caught = 0;
   let counted = 0;
   let excused = 0;
+  // Hashed now, with the copy just made, so an edit of the repository while a case runs leaves the recorded
+  // inputs different from the current ones.
+  for (const c of selected) {
+    c.pkg =
+      !refusal(run.root, c, run.testFiles, run.guardRoots) && isSwift(c)
+        ? swiftPackage(run, c)
+        : null;
+    c.inputs = caseInputs(run.root, c, c.pkg?.support);
+  }
   for (const c of selected) {
     let why = refusal(run.root, c, run.testFiles, run.guardRoots);
-    c.pkg = !why && isSwift(c) ? swiftPackage(run, c) : null;
     why ??= c.pkg?.refused;
     if (why) {
       counted++;
