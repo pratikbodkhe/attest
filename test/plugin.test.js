@@ -188,7 +188,7 @@ describe('R:validated: CI validates the plugin with one exact Claude Code versio
 });
 
 describe('R:one-version: one version everywhere', () => {
-  test.failing(
+  test(
     'the plugin, the marketplace and the package carry one version, and a difference names each',
     () => {
       const market = marketplace();
