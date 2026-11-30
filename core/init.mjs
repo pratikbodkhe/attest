@@ -5,6 +5,7 @@ import { spawnSync } from 'child_process';
 import { randomBytes } from 'crypto';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -12,6 +13,7 @@ import {
   writeFileSync,
 } from 'fs';
 import { dirname, join } from 'path';
+import { loadConfig } from './config.mjs';
 import { note, problem } from './util.mjs';
 import { DEFAULT_SOURCE } from './vendor.mjs';
 
@@ -88,6 +90,12 @@ export function init(start, version) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) return notRelease(tag);
 
   const settingsFile = join(root, '.claude', 'settings.json');
+  // A linked .claude would carry the write out of the repository, into ~/.claude or anywhere.
+  for (const path of [join(root, '.claude'), settingsFile])
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
+      return refuse(
+        `attest init changed nothing: ${path.slice(root.length + 1)} is a link to somewhere else. Replace it with a real ${path === settingsFile ? 'file' : 'folder'} and run attest init again.`,
+      );
   const before = existsSync(settingsFile)
     ? readFileSync(settingsFile, 'utf8')
     : undefined;
@@ -105,16 +113,15 @@ export function init(start, version) {
   if (existsSync(configFile)) {
     let config;
     try {
-      config = JSON.parse(readFileSync(configFile, 'utf8'));
-    } catch {
-      return invalid('not JSON');
+      config = loadConfig(root);
+    } catch (error) {
+      return invalid(error.invalidPath ? error.message : 'not JSON');
     }
-    if (!isObject(config)) return invalid('must be an object');
     if (changed) writeAtomic(settingsFile, after);
     return [
       ...kept.map(note),
       note(
-        typeof config.pin?.tag === 'string'
+        config.pin
           ? `attest.json pins ${config.pin.tag}`
           : `attest.json has no pin. A person runs: npx -y github:pratikbodkhe/attest pin ${tag}`,
       ),

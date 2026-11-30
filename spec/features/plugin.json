@@ -196,7 +196,8 @@
         "test/plugin.test.js > init leaves a pinned attest.json byte for byte and prints attest.json pins v0.5.0",
         "test/plugin.test.js > init leaves an attest.json without a pin unchanged and prints how a person pins v0.5.0",
         "test/plugin.test.js > init adds a missing marketplace or plugin entry to .claude/settings.json, and a second run changes no file",
-        "test/plugin.test.js > init leaves an attest.json that is not JSON byte for byte, exits 1 and says INVALID attest.json: not JSON. A person must fix it."
+        "test/plugin.test.js > init leaves an attest.json that is not JSON byte for byte, exits 1 and says INVALID attest.json: not JSON. A person must fix it.",
+        "test/plugin.test.js > init checks an existing attest.json the way every command does: drafts that is not a list, a pin tag that is not v1.2.3, or a tag with a second line gives only the INVALID line and writes nothing"
       ]
     },
     "R:init-refuses": {
@@ -212,7 +213,8 @@
         "test/plugin.test.js > a plugin version that is not x.y.z, such as 0.5.0-dev, is refused as not a release even when that tag exists",
         "test/plugin.test.js > init changes nothing when .claude/settings.json is null and says it is not an object",
         "test/plugin.test.js > init changes nothing when .claude/settings.json has extraKnownMarketplaces that is not an object",
-        "test/plugin.test.js > with .claude/settings.json missing, an attest.json that is not JSON or is an array makes init exit 1 with only the INVALID line and create nothing"
+        "test/plugin.test.js > with .claude/settings.json missing, an attest.json that is not JSON or is an array makes init exit 1 with only the INVALID line and create nothing",
+        "test/plugin.test.js > init changes nothing when .claude or .claude/settings.json is a link to somewhere else, and leaves the linked file as it was"
       ]
     },
     "R:teammates": {
@@ -272,7 +274,8 @@
         "test/plugin.test.js > init changes nothing when .claude/settings.json holds a comment",
         "test/plugin.test.js > init changes nothing when .claude/settings.json has a trailing comma",
         "test/plugin.test.js > init leaves an attest.json that is not JSON byte for byte, exits 1 and says INVALID attest.json: not JSON. A person must fix it.",
-        "test/plugin.test.js > init with an attest.json that is an array leaves it byte for byte and exits 1 with only the INVALID attest.json line"
+        "test/plugin.test.js > init with an attest.json that is an array leaves it byte for byte and exits 1 with only the INVALID attest.json line",
+        "test/plugin.test.js > init checks an existing attest.json the way every command does: drafts that is not a list, a pin tag that is not v1.2.3, or a tag with a second line gives only the INVALID line and writes nothing"
       ]
     },
     "X:partial-run": {
