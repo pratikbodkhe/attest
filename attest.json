@@ -14,5 +14,10 @@
     "trust",
     "cli"
   ],
-  "signedReceipts": true
+  "signedReceipts": true,
+  "drafts": [
+    "plugin",
+    "pinned-run",
+    "portable"
+  ]
 }

@@ -1,0 +1,194 @@
+{
+  "side": "judge",
+  "dropped": 1,
+  "findings": [
+    {
+      "rank": 1,
+      "score": 9,
+      "axis": "elsewhere",
+      "scenario": "A session starts in apps/web of a monorepo, in a parent folder of several clones, in a worktree or submodule, or outside git; or the agent edits a file in another repository by absolute path, ../ segments or a symlink; or a person runs init from a subfolder.",
+      "missing": "The lookup rule for attest.json (current folder, CLAUDE_PROJECT_DIR, git top-level of the session, or of each target path) and how the guard compares aliased paths. R:silent-without-config is only stated for a repository opened at its root.",
+      "severity": "high",
+      "routeTo": "fable",
+      "question": "Which folder is the project for attest.json, the hooks, init and every attest command?",
+      "recommended": "The git top-level folder. (a) Every attest command, init and the stop hook use the git top-level of the current folder; --root still overrides; an attest.json in any other folder is ignored, so one repository has one attest.json and a monorepo package cannot have its own. (b) The guard resolves each target path (../ segments and symlinks resolved, the Bash tool's working folder applied) and uses the git top-level that contains it: if that folder has attest.json its protect rules apply, otherwise the edit is allowed silently. An edit in enrolled repo B from a session in repo A is guarded; an edit in unenrolled A from a session in B is not. (c) A worktree or a submodule is its own project. (d) Outside any git repository the hooks allow everything and print nothing, and init writes nothing and prints `attest init needs a git repository. Run git init first.` (e) init run from a subfolder writes at the top-level and prints `attest.json written at <top-level path>`.",
+      "options": [
+        "The git top-level of the current folder for commands, and of each target path for the guard",
+        "The nearest attest.json found walking up from the current folder, so monorepo packages can each have one"
+      ],
+      "alsoTouches": [
+        "R:silent-without-config",
+        "R:init-writes",
+        "R:components",
+        "pinned-run R:outputs-committed",
+        "portable R:agents-md"
+      ],
+      "from": [
+        "for#3",
+        "for#6",
+        "for#7",
+        "against#4",
+        "against#13",
+        "pinned-run.for#8",
+        "portable.glm#2"
+      ]
+    },
+    {
+      "rank": 2,
+      "score": 6,
+      "axis": "hostile-input",
+      "scenario": "attest.json exists but is empty, not JSON after a bad merge, holds conflict markers, has a wrong type, has no pin (every vendored-era file), or has a key the running attest does not know.",
+      "missing": "Whether the guard and stop hook deny everything, fall back to default protected paths, or go silent, and whether an attest.json without a pin is on. Only the missing-file case is decided.",
+      "severity": "high",
+      "routeTo": "fable",
+      "question": "What do the hooks and commands do when attest.json exists but cannot be used?",
+      "recommended": "A repository with an attest.json file is enrolled, whatever the file holds. When it is empty, not JSON (conflict markers included) or has a wrong type, the guard denies writes to the default protected paths (attest.json, tools/attest/, .receipts/, .github/, .claude/) with the reason `INVALID attest.json: <problem>. A person must fix it.`; the stop hook lets the agent stop and prints that line once; every attest command prints it and exits 1, as the gate does today. An attest.json without a pin runs with the plugin's version, and every command prints `attest.json has no pin. A person runs: attest pin v<plugin version>`.",
+      "options": [
+        "Enrolled; deny the default protected paths with the INVALID line; stop hook lets the agent stop",
+        "Enrolled; deny every write until a person fixes attest.json"
+      ],
+      "alsoTouches": [
+        "R:silent-without-config",
+        "R:components",
+        "pinned-run R:pin-recorded"
+      ],
+      "from": ["for#1", "against#3", "pinned-run.glm#2"]
+    },
+    {
+      "rank": 3,
+      "score": 6,
+      "axis": "partial-run",
+      "scenario": "init is cut between its two writes, is run twice, meets a .claude/settings.json that has comments, a trailing comma, is an array or sets attest@attest to false on purpose, or runs where attest.json already exists so the guard protects .claude/.",
+      "missing": "Whether init is one deterministic command or free-form agent edits, whether a rerun finishes the missing half without duplicates, what happens to a settings file it cannot parse, and whether a deliberate false or a fork marketplace is overwritten.",
+      "severity": "high",
+      "routeTo": "fable",
+      "question": "Is init one command that a rerun can finish, and what does it do with a settings file it cannot safely change?",
+      "recommended": "The init skill runs one command, `attest init`, and makes no free-form edits. It writes .claude/settings.json first and attest.json last, each through a temporary file and a rename, so attest.json exists only once init has finished and a rerun after a cut does both. On a rerun with attest.json present it leaves attest.json byte for byte, adds the marketplace and plugin entries only when they are missing (never twice), and prints `attest.json pins v0.5.0`. If .claude/settings.json is not a JSON object (comments, trailing comma, an array, enabledPlugins not an object) it changes nothing, prints `attest init changed nothing: .claude/settings.json is not valid JSON (<problem>). Fix it and run attest init again.` and exits 1. An existing attest@attest set to false, or another source for the attest marketplace, is kept and init prints `kept your setting: <key> = <value>`. A missing .claude/ folder is created. An existing attest.json without a pin stays unchanged and init prints `attest.json has no pin. A person runs: attest pin v0.5.0`. The guard lets the command `attest init` run, since it only adds entries.",
+      "options": [
+        "One command, settings first and attest.json last, idempotent, refuses unparseable settings",
+        "A skill that edits both files freely and asks the person when something looks wrong"
+      ],
+      "alsoTouches": [
+        "R:init-writes",
+        "R:init-keeps",
+        "R:teammates",
+        "R:no-attest-code"
+      ],
+      "from": ["for#2", "for#4", "against#6", "against#13", "glm#3", "glm#4"]
+    },
+    {
+      "rank": 4,
+      "score": 6,
+      "axis": "stale-proof",
+      "scenario": "The person's plugin is a dev checkout, three commits past a tag, or a version whose tag does not exist yet, or the person is offline when running init. A release commit cannot hold its own hash.",
+      "missing": "Where init gets the tag and the 40-character commit, and what it does offline or for a plugin version with no tag. R:one-version only proves four strings agree inside one commit.",
+      "severity": "high",
+      "routeTo": "fable",
+      "question": "Where does init get the tag and the commit it pins?",
+      "recommended": "From the installed plugin's version: init looks up tag v<plugin version> in github.com/pratikbodkhe/attest with git ls-remote and pins that tag and the commit it points at. If the tag does not exist (a dev checkout or an untagged build) init writes nothing and prints `attest init: plugin v0.5.0 is not a release. Update the attest plugin and run init again.` Offline it writes nothing and prints `attest init needs the network once to look up attest v0.5.0. Nothing was written.`",
+      "options": [
+        "The tag named by the plugin's version, looked up online",
+        "The latest release tag, looked up online, whatever the plugin's version"
+      ],
+      "alsoTouches": [
+        "R:init-writes",
+        "R:one-version",
+        "pinned-run R:pin-recorded"
+      ],
+      "from": ["against#7"]
+    },
+    {
+      "rank": 5,
+      "score": 4,
+      "axis": "faked-proof",
+      "scenario": "The agent, blocked by the guard, runs `claude plugin disable attest`, writes enabledPlugins false or ATTEST_GUARD into ~/.claude/settings.json, edits the hook file in the plugin cache, or makes attest.json vanish with rm, git mv, git stash -u, a checkout of another branch or a new worktree. R:silent-without-config then allows everything.",
+      "missing": "Which of these the guard itself blocks and which are left to CI, and how a vanished attest.json in an enrolled repository is caught. The design admits the cost, but no rule states the boundary.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "Which ways of turning the guard off does the guard block, and which are left to CI?",
+      "recommended": "The guard adds to its protected paths, as absolute paths outside the repository: ~/.claude/settings.json, ~/.claude/settings.local.json and the attest plugin's install folder. It denies Bash commands that contain `claude plugin disable`, `claude plugin uninstall` or `ATTEST_GUARD`, and rm, mv, git rm or git mv of attest.json, each with the reason `attest guard: only a person can turn attest off here.` It does not try to catch git stash, a checkout of another branch or a new worktree; CI is the check for those: a pull request whose attest.json is missing or looser than the base prints `WEAKENED attest.json: removed` under gate --base and needs a person's label, as every weakening does today.",
+      "options": [
+        "Block the plain bypasses listed; leave stash, checkout and worktree to WEAKENED in CI",
+        "Block nothing outside the repository; CI alone is the check"
+      ],
+      "alsoTouches": [
+        "R:components",
+        "R:silent-without-config",
+        "pinned-run R:pin-protected"
+      ],
+      "from": ["for#5", "against#1", "against#2"]
+    },
+    {
+      "rank": 6,
+      "score": 4,
+      "axis": "partial-run",
+      "scenario": "A hook throws on an unexpected tool input (an MCP tool that writes files), the plugin updated mid-session so the cached hook path is gone, or the stop hook's attest next runs past the hook timeout. Claude Code does not block on a hook exit other than 2.",
+      "missing": "Fail open or closed for a crashed, missing or timed-out hook, in an enrolled and in an unrelated repository, and which tools the guard matches.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "When the guard or stop hook cannot run, does it allow or block, and what does the person see?",
+      "recommended": "Allow, and say so. The hooks look for attest.json before anything else and exit 0 with no output when there is none, so an unrelated repository never sees an attest error. In an enrolled repository any error inside a hook (unexpected tool input, missing pinned code, the stop hook's attest next past 30 seconds) allows the action and prints `attest guard could not check this step: <reason>. CI still checks it.` once per session. The guard matches every tool and reads file_path, path, notebook_path and command from its input, so MCP tools that write files are checked too.",
+      "options": [
+        "Fail open with one visible line per session; match every tool",
+        "Fail closed: deny the action in an enrolled repository when the hook errors"
+      ],
+      "alsoTouches": ["R:components", "R:silent-without-config"],
+      "from": ["against#8"]
+    },
+    {
+      "rank": 7,
+      "score": 4,
+      "axis": "faked-proof",
+      "scenario": "The SubagentStop hook fires for every subagent (Explore, general-purpose, test-judge, executors). The plugin agent is now named attest:test-architect, so an existing protect.allow key test-architect no longer matches it, and a project agent someone names test-architect would inherit the allowance.",
+      "missing": "Which subagents the stop hook holds, how the agent is identified, whether protect.allow keys are namespaced, and what the main session learns when the architect stops with steps left.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "Which subagents does the SubagentStop hook hold, and how are protect.allow names matched?",
+      "recommended": "It holds only the subagent whose agent type is attest:test-architect, and only while attest next lists a step for it; it blocks the same stop once, like the session stop hook. Every other subagent stops freely. protect.allow keys match the agent type exactly: attest:test-architect for the plugin agent; a bare test-architect key matches only a project agent of that name, and the move to a pin rewrites those keys. When the architect stops anyway, the session stop hook shows its remaining steps to the main session. Verify against the Claude Code docs that SubagentStop input carries the agent type before building.",
+      "options": [
+        "Hold only attest:test-architect; exact, namespaced allow keys",
+        "Hold every subagent that has steps in attest next"
+      ],
+      "alsoTouches": ["R:architect-stop", "R:components"],
+      "from": ["against#9"]
+    },
+    {
+      "rank": 8,
+      "score": 4,
+      "axis": "elsewhere",
+      "scenario": "A teammate opens an enrolled repository where the plugin is not active: offer declined, folder not trusted, claude.ai or Cowork (which refuse a plugin with a top-level bin/), Cursor or Codex, or a local disable forgotten months ago. Nothing says the guard is absent, and a skills-only agent can claim a step is done.",
+      "missing": "Whether an enrolled repository ever tells the person that local enforcement is off, or whether 'CI is the only check, local is best effort' is the stated product behaviour.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "Does an enrolled repository tell a person when local enforcement is off?",
+      "recommended": "No new warning; this follows the owner's accepted rule that the local guard is a speed bump and CI is the wall. Two existing places say it: the work skill and the AGENTS.md section state `On this agent nothing stops edits; CI checks every change.`, and getting-started lists where the guard runs (Claude Code with the plugin on) and where it does not (claude.ai, Cowork, other agents). The CI gate gives the same result for every agent.",
+      "options": [
+        "No warning; the skill, AGENTS.md and getting-started state it; CI decides",
+        "Every attest command prints `local guard is off in this session` when it runs without the plugin's hooks"
+      ],
+      "alsoTouches": [
+        "R:components",
+        "portable R:work-skill",
+        "portable R:agents-md"
+      ],
+      "from": ["against#10", "glm#6", "portable.for#4", "portable.glm#1"]
+    },
+    {
+      "rank": 9,
+      "score": 2,
+      "axis": "stale-proof",
+      "scenario": "A new Claude Code release adds a validation warning and attest's main goes red with no attest change, or CI has an older Claude Code than a manifest field needs; a person on a Claude Code older than 2.1.292 tries the one-line install.",
+      "missing": "Which Claude Code version R:validated runs, who bumps it, and where the minimum version a person needs is stated.",
+      "severity": "low",
+      "routeTo": "fable",
+      "question": "Which Claude Code version does attest's CI validate with, and where is the minimum a person needs?",
+      "recommended": "CI installs one exact Claude Code version written in the workflow, and a person bumps it in a pull request, so a newer Claude Code cannot turn main red on its own. The minimum, 2.1.292, is stated in the README install section. The plugin does not check the version at run time.",
+      "options": [
+        "One exact version in the workflow, bumped by pull request; minimum stated in the README",
+        "Latest Claude Code in CI, so new warnings surface at once"
+      ],
+      "alsoTouches": ["R:validated", "R:marketplace"],
+      "from": ["against#12", "for#7"]
+    }
+  ]
+}
