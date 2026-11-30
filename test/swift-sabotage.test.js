@@ -1136,49 +1136,37 @@ describe('a caught Swift case counts only while every file its proof depends on 
     });
   });
 
-  test.failing(
-    'editing Tests/CoreTests/Support/Fixtures.swift so the helper the test calls returns true brings UNVERIFIED back for that ref, and gate --merge exits 1',
-    () => {
-      expect(at.helper).toEqual({
-        run: 0,
-        status: 1,
-        said: unverifiedFor('helpers'),
-      });
-    },
-  );
+  test('editing Tests/CoreTests/Support/Fixtures.swift so the helper the test calls returns true brings UNVERIFIED back for that ref, and gate --merge exits 1', () => {
+    expect(at.helper).toEqual({
+      run: 0,
+      status: 1,
+      said: unverifiedFor('helpers'),
+    });
+  });
 
-  test.failing(
-    'editing a test-support target in Sources that only test targets depend on brings UNVERIFIED back for the ref whose test uses it',
-    () => {
-      expect(at.supportTarget).toEqual({
-        run: 0,
-        status: 1,
-        said: unverifiedFor('support'),
-      });
-    },
-  );
+  test('editing a test-support target in Sources that only test targets depend on brings UNVERIFIED back for the ref whose test uses it', () => {
+    expect(at.supportTarget).toEqual({
+      run: 0,
+      status: 1,
+      said: unverifiedFor('support'),
+    });
+  });
 
-  test.failing(
-    'editing a JSON fixture in the test target folder brings UNVERIFIED back for the ref whose test reads it',
-    () => {
-      expect(at.jsonFile).toEqual({
-        run: 0,
-        status: 1,
-        said: unverifiedFor('file'),
-      });
-    },
-  );
+  test('editing a JSON fixture in the test target folder brings UNVERIFIED back for the ref whose test reads it', () => {
+    expect(at.jsonFile).toEqual({
+      run: 0,
+      status: 1,
+      said: unverifiedFor('file'),
+    });
+  });
 
-  test.failing(
-    'editing Package.swift brings UNVERIFIED back for every caught Swift ref of the package',
-    () => {
-      expect(at.manifest).toEqual({
-        run: 0,
-        status: 1,
-        said: unverifiedFor('helpers', 'support', 'file'),
-      });
-    },
-  );
+  test('editing Package.swift brings UNVERIFIED back for every caught Swift ref of the package', () => {
+    expect(at.manifest).toEqual({
+      run: 0,
+      status: 1,
+      said: unverifiedFor('helpers', 'support', 'file'),
+    });
+  });
 
   test('an edit of a production file no case breaks leaves every case caught once the tests run again', () => {
     expect(toolchain([6, 0])).toBe('ok');
@@ -1256,33 +1244,30 @@ describe('sabotage --changed and the files a Swift proof depends on', () => {
     nothing: false,
   });
 
-  test.failing(
-    'a change to a test helper, a test-support target, a JSON fixture, Package.swift or Package.resolved reruns exactly the cases whose proof depends on it',
-    () => {
-      expect({
-        helper: ranAfter(
-          'Tests/CoreTests/Support/Fixtures.swift',
-          replaceIn('    a == b\n', '    true\n'),
-        ),
-        supportTarget: ranAfter(
-          'Sources/TestSupport/Same.swift',
-          replaceIn('  a == b\n', '  true\n'),
-        ),
-        jsonFile: ranAfter(
-          'Tests/FileTests/prices.json',
-          replaceIn('true', 'false'),
-        ),
-        manifest: ranAfter('Package.swift', commentAt),
-        resolved: ranAfter('Package.resolved', replaceIn('seed', 'moved')),
-      }).toEqual({
-        helper: ran('the helper case'),
-        supportTarget: ran('the support case'),
-        jsonFile: ran('the file case'),
-        manifest: ran('the helper case', 'the support case', 'the file case'),
-        resolved: ran('the helper case', 'the support case', 'the file case'),
-      });
-    },
-  );
+  test('a change to a test helper, a test-support target, a JSON fixture, Package.swift or Package.resolved reruns exactly the cases whose proof depends on it', () => {
+    expect({
+      helper: ranAfter(
+        'Tests/CoreTests/Support/Fixtures.swift',
+        replaceIn('    a == b\n', '    true\n'),
+      ),
+      supportTarget: ranAfter(
+        'Sources/TestSupport/Same.swift',
+        replaceIn('  a == b\n', '  true\n'),
+      ),
+      jsonFile: ranAfter(
+        'Tests/FileTests/prices.json',
+        replaceIn('true', 'false'),
+      ),
+      manifest: ranAfter('Package.swift', commentAt),
+      resolved: ranAfter('Package.resolved', replaceIn('seed', 'moved')),
+    }).toEqual({
+      helper: ran('the helper case'),
+      supportTarget: ran('the support case'),
+      jsonFile: ran('the file case'),
+      manifest: ran('the helper case', 'the support case', 'the file case'),
+      resolved: ran('the helper case', 'the support case', 'the file case'),
+    });
+  });
 
   test('a change to a production file no case breaks reruns no case', () => {
     expect(ranAfter('Sources/Core/Extra.swift', commentAt)).toEqual({

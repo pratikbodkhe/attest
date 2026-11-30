@@ -358,47 +358,44 @@ globalThis.__attestEvidence('at load', 'never kept');
       expect(html).toContain(reason);
   });
 
-  test.failing(
-    'a Jest test still marked failing in a finished spec keeps the wording it had, with the STILL RED reason, never passed but not shown to fail when broken',
-    () => {
-      write(
-        dir,
-        'spec/features/prices.json',
-        JSON.stringify(spec({ status: 'done' })),
-      );
-      write(
-        dir,
-        'price.test.js',
-        "test.failing('shows the taxed price', () => {\n  expect('$10.00').toBe('$11.00');\n});\n",
-      );
-      spawnSync('git', ['add', '-A'], { cwd: dir });
-      runJest(dir);
-      const data = JSON.parse(
-        runCli(['report', 'spec/features/prices.json', '--json'], {
-          cwd: dir,
-        }).lines.join('\n'),
-      );
-      expect({
-        test: data.cases[0].tests.map(({ ref, ok, status }) => ({
-          ref,
-          ok,
-          status,
-        })),
-        caseProblems: data.cases[0].problems,
-      }).toEqual({
-        test: [
-          {
-            ref: 'price.test.js > shows the taxed price',
-            ok: true,
-            status: 'passed, 1 check',
-          },
-        ],
-        caseProblems: [
-          'STILL RED prices R:tax price.test.js > shows the taxed price',
-        ],
-      });
-    },
-  );
+  test('a Jest test still marked failing in a finished spec keeps the wording it had, with the STILL RED reason, never passed but not shown to fail when broken', () => {
+    write(
+      dir,
+      'spec/features/prices.json',
+      JSON.stringify(spec({ status: 'done' })),
+    );
+    write(
+      dir,
+      'price.test.js',
+      "test.failing('shows the taxed price', () => {\n  expect('$10.00').toBe('$11.00');\n});\n",
+    );
+    spawnSync('git', ['add', '-A'], { cwd: dir });
+    runJest(dir);
+    const data = JSON.parse(
+      runCli(['report', 'spec/features/prices.json', '--json'], {
+        cwd: dir,
+      }).lines.join('\n'),
+    );
+    expect({
+      test: data.cases[0].tests.map(({ ref, ok, status }) => ({
+        ref,
+        ok,
+        status,
+      })),
+      caseProblems: data.cases[0].problems,
+    }).toEqual({
+      test: [
+        {
+          ref: 'price.test.js > shows the taxed price',
+          ok: true,
+          status: 'passed, 1 check',
+        },
+      ],
+      caseProblems: [
+        'STILL RED prices R:tax price.test.js > shows the taxed price',
+      ],
+    });
+  });
 
   it('writes the page where it is told, and says where', () => {
     runJest(dir);

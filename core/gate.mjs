@@ -46,8 +46,7 @@ const caughtFor = (ctx, refs) =>
         !r.cmd &&
         r.test === file &&
         accepted.includes(r.testName) &&
-        ctx.sabotageInputs.get(JSON.stringify([r.feature, r.name])) ===
-          r.inputs,
+        ctx.sabotageInputs.get(r) === r.inputs,
     );
   });
 
@@ -271,13 +270,19 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
   if (ctx.receipts) ctx.tree = receipts.treeOf(root, ctx.config.tree);
   ctx.sabotage = loadSabotage(ctx);
   // A verdict counts while the case, its code and its test are as they were when it ran.
-  ctx.sabotageInputs = new Map(
+  const mapped = new Map(
     ctx.sabotage.length
       ? mapCases(root, ctx.config).map((c) => [
           JSON.stringify([c.feature, c.name]),
-          caseInputs(root, c),
+          c,
         ])
       : [],
+  );
+  ctx.sabotageInputs = new Map(
+    ctx.sabotage.map((r) => {
+      const c = mapped.get(JSON.stringify([r.feature, r.name]));
+      return [r, c && caseInputs(root, c, r.support)];
+    }),
   );
   for (const name of names) {
     try {

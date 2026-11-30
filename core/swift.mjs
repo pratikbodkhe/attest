@@ -38,7 +38,7 @@ const EVENTS = new Set([
   'testCaseStarted',
   'testCaseEnded',
 ]);
-const NOTHING_RAN = 'attest run: no Swift Testing test ran';
+export const NOTHING_RAN = 'attest run: no Swift Testing test ran';
 const STOPPED_EARLY =
   'attest run: swift test stopped before any test ran. Its output above says why.';
 const refuse = (line) => ({ lines: [line], code: 1 });
@@ -120,7 +120,7 @@ function readStream(text) {
   const open = new Map();
   const state = new Map();
   for (const e of events) {
-    // An event for a test the stream never listed gets no receipt, which the gate reads as not run.
+    // An event for a test the stream never listed gets no receipt, which the gate prints as MISSING TEST once its file has receipts.
     if (tests.get(e.id)?.kind !== 'function') continue;
     const s = state.get(e.id) ?? { started: false, skipped: false, issues: [] };
     state.set(e.id, s);
@@ -213,6 +213,9 @@ const snapshot = (top) =>
     }),
   );
 
+const ranEverything = (args) =>
+  !args.some((a) => /^--(?:filter|skip)(?:=|$)/.test(a));
+
 export async function run(args) {
   if (args[0] !== 'swift' || args[1] !== 'test')
     return refuse('attest run supports swift test only');
@@ -243,16 +246,32 @@ export async function run(args) {
   const folder = mkdtempSync(join(tmpdir(), 'attest-run-'));
   const file = join(folder, 'events.jsonl');
   let child;
+  let written = false;
+  // Installed before the tree is first read and kept until attest run ends. The tree is read and the receipts
+  // are written without yielding, so a signal then runs this only afterwards, when `written` says which line is true.
   const stop = () => {
     try {
       process.kill(-child.pid, 'SIGKILL');
     } catch {}
     rmSync(folder, { recursive: true, force: true });
-    writeSync(1, 'attest run: stopped. No receipts written.\n');
+    writeSync(
+      1,
+      written
+        ? 'attest run: stopped after the receipts were written.\n'
+        : 'attest run: stopped. No receipts written.\n',
+    );
     process.exit(130);
   };
+  for (const signal of SIGNALS) process.on(signal, stop);
+  const read = async () => {
+    try {
+      return snapshot(top);
+    } finally {
+      await new Promise((resolveTimer) => setTimeout(resolveTimer, 5));
+    }
+  };
   try {
-    const before = snapshot(top);
+    const before = await read();
     let errors = '';
     child = spawn(
       args[0],
@@ -265,7 +284,6 @@ export async function run(args) {
       ],
       { detached: true, stdio: ['ignore', 'inherit', 'pipe'] },
     );
-    for (const signal of SIGNALS) process.on(signal, stop);
     const code = await new Promise((done, fail) => {
       child.on('error', fail);
       child.stderr.on('data', (chunk) => {
@@ -274,7 +292,6 @@ export async function run(args) {
       });
       child.on('close', (status) => done(status ?? 1));
     });
-    for (const signal of SIGNALS) process.off(signal, stop);
     const text = existsSync(file) ? readFileSync(file, 'utf8') : null;
     if (code !== 0 && text === null && OLD_TOOLCHAIN_ERROR.test(errors))
       return refuse(
@@ -282,7 +299,7 @@ export async function run(args) {
       );
     const stream = readStream(text ?? '');
     if (!stream.hasStart) return { lines: [STOPPED_EARLY], code: code || 1 };
-    const after = snapshot(top);
+    const after = await read();
     const staleRun = (changed) =>
       refuse(
         `STALE RUN: ${changed} changed while the tests ran. Run attest run again.`,
@@ -300,6 +317,7 @@ export async function run(args) {
       const moved = receipts.mergeReceipts(top, fresh, key, {
         partial: true,
         after: new Map([...after].map(([path, v]) => [path, v.slice(0, 40)])),
+        full: ranEverything(args),
       });
       if (moved) return staleRun(moved);
     } catch (failure) {
@@ -307,6 +325,8 @@ export async function run(args) {
         `attest run: could not write .receipts/receipts.json: ${failure.message}`,
       );
     }
+    written = true;
+    await new Promise((resolveTimer) => setTimeout(resolveTimer, 5));
     return { lines: [], code };
   } finally {
     for (const signal of SIGNALS) process.off(signal, stop);
@@ -314,7 +334,7 @@ export async function run(args) {
   }
 }
 
-// The test targets of the package at <root>/<dir>, from swift package describe (no build), with its scratch
+// The targets of the package at <root>/<dir>, from swift package describe (no build), with its scratch
 // folder outside the repository so nothing is created in the project.
 function describePackage(root, dir) {
   const scratch = mkdtempSync(join(tmpdir(), 'attest-describe-'));
@@ -326,12 +346,14 @@ function describePackage(root, dir) {
   rmSync(scratch, { recursive: true, force: true });
   try {
     return out.status === 0
-      ? JSON.parse(out.stdout)
-          .targets.filter((t) => t.type === 'test')
-          .map((t) => ({
-            module: t.c99name ?? t.name,
-            folder: join(root, dir, t.path),
-          }))
+      ? JSON.parse(out.stdout).targets.map((t) => ({
+          name: t.name,
+          module: t.c99name ?? t.name,
+          folder: join(root, dir, t.path),
+          test: t.type === 'test',
+          product: (t.product_memberships ?? []).length > 0,
+          deps: t.target_dependencies ?? [],
+        }))
       : null;
   } catch {
     return null;
@@ -341,9 +363,41 @@ function describePackage(root, dir) {
 const inFolder = (folder, path) =>
   !/^\.\.(?:[\\/]|$)/.test(relative(folder, path));
 
+// A test-support target is no product and has dependents, all of them test targets or test-support targets.
+function supportTargets(targets, test) {
+  const memo = new Map();
+  const support = (t) => {
+    if (!memo.has(t.name)) {
+      const users = targets.filter((u) => u.deps.includes(t.name));
+      memo.set(
+        t.name,
+        !t.test &&
+          !t.product &&
+          users.length > 0 &&
+          users.every((u) => u.test || support(u)),
+      );
+    }
+    return memo.get(t.name);
+  };
+  const reached = new Set();
+  const walk = (t) => {
+    for (const name of t.deps) {
+      const dep = targets.find((u) => u.name === name);
+      if (dep && support(dep) && !reached.has(dep)) {
+        reached.add(dep);
+        walk(dep);
+      }
+    }
+  };
+  walk(test);
+  return [...reached];
+}
+
 /**
  * Where a Swift sabotage case runs: the folder of the nearest Package.swift above its test file, and the
- * --filter that selects exactly its test. A break inside a test target is refused.
+ * --filter that selects exactly its test. A break inside a test target is refused. support names the package
+ * and every folder the case's proof can depend on besides the code it breaks: its test target and the
+ * test-support targets that target uses.
  */
 export function swiftPackage(run, c) {
   const { root } = run;
@@ -356,10 +410,44 @@ export function swiftPackage(run, c) {
   if (!run.packages.has(dir)) run.packages.set(dir, describePackage(root, dir));
   const targets = run.packages.get(dir);
   if (!targets) return { invalid: 'swift package describe failed' };
-  if (targets.some((t) => inFolder(t.folder, resolve(root, c.file))))
+  const tests = targets.filter((t) => t.test);
+  if (tests.some((t) => inFolder(t.folder, resolve(root, c.file))))
     return { refused: 'the break is in test code' };
-  const target = targets.find((t) => inFolder(t.folder, resolve(root, c.test)));
+  const target = tests.find((t) => inFolder(t.folder, resolve(root, c.test)));
   if (!target) return { invalid: 'the test file is in no test target' };
   const id = `${target.module}.${c.testName.split(' > ').join('/')}`;
-  return { dir, filter: `^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/` };
+  return {
+    dir,
+    filter: `^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/`,
+    support: {
+      dir,
+      folders: [target, ...supportTargets(targets, target)].map(
+        (t) => relative(root, t.folder) || '.',
+      ),
+    },
+  };
+}
+
+/** Every file, relative to the repository, that a Swift case's proof depends on besides the code it breaks. */
+export function supportFiles(root, support) {
+  if (!support) return [];
+  const { dir, folders } = support;
+  const listed = spawnSync(
+    'git',
+    [
+      'ls-files',
+      '-c',
+      '-o',
+      '--exclude-standard',
+      '-z',
+      '--',
+      ...folders,
+      join(dir, 'Package.swift'),
+      join(dir, 'Package.resolved'),
+    ],
+    { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 },
+  );
+  return listed.status === 0
+    ? [...new Set(listed.stdout.split('\0').filter(Boolean))].sort()
+    : [];
 }

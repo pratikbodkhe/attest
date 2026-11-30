@@ -82,7 +82,11 @@ export function reportData(ctx, spec) {
     const tests = (entry.tests ?? []).map((ref) => {
       const state = testState(ctx, ref);
       const unproven =
-        state.ok && problems.some((p) => p.id === id && p.ref === ref);
+        state.ok &&
+        problems.some(
+          (p) =>
+            p.id === id && p.ref === ref && p.line.startsWith('UNVERIFIED '),
+        );
       return {
         ref,
         ok: state.ok && !unproven,

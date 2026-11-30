@@ -126,6 +126,7 @@ A case whose `test` ends in `.swift` breaks code under a Swift Testing test.
 - attest runs `attest run -- swift test` in the folder of the nearest `Package.swift` above the test file, in the copy, with only `--filter` set to `^` and the escaped id `<module>.<suite>/.../<function>/`. The copy never holds `.build` or `.swiftpm` from the repository, so the first case builds from the sources of the copy and later cases reuse that build.
 - The case is `caught` only when exactly one test ran each time, it passed before the break, and with the break it failed twice with a failed `#expect` or `#require`. A test that throws, a crash and a break that does not build are `INVALID`.
 - The limit is `timeoutMs`, or 900000 ms. It counts the baseline and both broken runs together.
+- A Swift case counts only while its support files are unchanged. They are every file (of any kind) in the folder of the test's test target and of every test-support target that target uses, plus `Package.swift` and `Package.resolved` of the package. A test-support target is a target that is no product and that only test targets, or other test-support targets, depend on. A change to any of them brings back `UNVERIFIED` for the refs of the case, and `attest sabotage --changed` runs the case again. A change to a production file the case does not break leaves the case caught.
 - A break in a test target of the package is `REFUSED: <name> (the break is in test code)`, in a run and in `--check`.
 
 | Line | Meaning |
@@ -134,6 +135,7 @@ A case whose `test` ends in `.swift` breaks code under a Swift Testing test.
 | `INVALID: <name> (swift test gave no result for the test before the break)` | The package does not build or its dependencies cannot be got. |
 | `INVALID: <name> (swift test gave no result for the test with the break)` | The break crashes the test or does not build. |
 | `INVALID: <name> (the test failed on something other than a failed #expect or #require)` | The break throws or records an issue. |
+| `BASELINE FAILED: <name> (swift test: <outcome> before any change)` | The test did not pass on the unbroken code. |
 | `INVALID: <name> (swift package describe failed)` | attest could not read the test targets. |
 | `REFUSED: <name> (no Package.swift above <test file>)` | The test is not in a Swift package. |
 

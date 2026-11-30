@@ -30,7 +30,7 @@ import {
 } from 'path';
 import { fileURLToPath } from 'url';
 import receipts from './receipts.cjs';
-import { swiftPackage } from './swift.mjs';
+import { NOTHING_RAN, supportFiles, swiftPackage } from './swift.mjs';
 import { invalid, readJson } from './util.mjs';
 
 const KINDS = [
@@ -48,7 +48,6 @@ const KINDS_BY_TIER = { T1: 2, T2: 3, T3: 6, T4: 9 };
 const FIELDS = ['impact', 'blastRadius', 'security', 'ui', 'devops'];
 const JEST_TIMEOUT_MS = 300000;
 const SWIFT_TIMEOUT_MS = 900000;
-const NOTHING_RAN = 'attest run: no Swift Testing test ran';
 const EQUIVALENT_SHARE = 5;
 const ALWAYS_SKIPPED = ['.git', 'node_modules'];
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -594,7 +593,7 @@ const sha1Of = (root, rel) => {
  * names. A verdict counts while these are unchanged, so sabotage --changed keeps earlier verdicts
  * for cases it did not need to run again.
  */
-export function caseInputs(root, c) {
+export function caseInputs(root, c, support) {
   const {
     feature,
     name,
@@ -626,6 +625,9 @@ export function caseInputs(root, c) {
         },
         code: file ? sha1Of(root, file) : null,
         test: test ? sha1Of(root, test) : null,
+        support: support
+          ? supportFiles(root, support).map((rel) => [rel, sha1Of(root, rel)])
+          : undefined,
       }),
     )
     .digest('hex');
@@ -751,7 +753,11 @@ export async function sabotage(root, config, opts = {}) {
       (c) =>
         changed.has(c.file) ||
         changed.has(c.test) ||
-        changed.has(c.featurePath),
+        changed.has(c.featurePath) ||
+        (isSwift(c) &&
+          supportFiles(root, swiftPackage(run, c).support).some((rel) =>
+            changed.has(rel),
+          )),
     );
     if (!selected.length) {
       say('nothing changed that a case covers');
@@ -799,7 +805,8 @@ function record(run, c, verdict) {
     testName: c.testName ?? null,
     cmd: c.cmd !== undefined,
     verdict,
-    inputs: caseInputs(run.root, c),
+    support: c.pkg?.support,
+    inputs: caseInputs(run.root, c, c.pkg?.support),
     tree: run.tree,
   });
 }
