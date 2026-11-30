@@ -215,6 +215,8 @@ const exists = (p) => fs.existsSync(path.resolve(p));
 if (args[0] === 'package') {
   log({ argv: args, cwd: process.cwd() });
   if (cfg.describeFails) { process.stderr.write('error: fake describe failed\\n'); process.exit(1); }
+  // A describe captured from real swift, played back with this package's own path.
+  if (cfg.describe) { process.stdout.write(JSON.stringify({ ...cfg.describe, path: process.cwd() }, null, 2) + '\\n'); process.exit(0); }
   const targets = [];
   for (const [kind, dir] of [['test', 'Tests'], ['library', 'Sources']])
     for (const name of exists(dir) ? fs.readdirSync(dir) : [])

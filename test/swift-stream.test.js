@@ -1007,6 +1007,183 @@ describe('writing the receipts file', () => {
     }).toEqual({ lock: false, others: [] });
   });
 
+  test.failing(
+    'Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results',
+    async () => {
+      // receipts.json is a pipe, so attest stays inside its write, holding its lock, until the test feeds it.
+      mkdirSync(join(dir, '.receipts'), { recursive: true });
+      execFileSync('mkfifo', [receiptsFile(dir)]);
+      const { child, done } = attestRunAsync(dir, ['swift', 'test'], {
+        env: fake.env,
+      });
+      const locked = await until(() => existsSync(lockFile()), 15000);
+      process.kill(-child.pid, 'SIGINT');
+      await pause(500);
+      let fed;
+      try {
+        const fd = openSync(
+          receiptsFile(dir),
+          constants.O_WRONLY | constants.O_NONBLOCK,
+        );
+        writeSync(fd, JSON.stringify({ files: {} }));
+        closeSync(fd);
+        fed = true;
+      } catch (error) {
+        // ENXIO: no reader left, attest is gone before its write ended.
+        fed = error.code;
+      }
+      const out = await done;
+      expect({
+        locked,
+        fed,
+        status: out.status,
+        lines: out.lines,
+        written: testsIn(receiptsOf(dir), TOTALS).length,
+        lock: existsSync(lockFile()),
+        others: readdirSync(join(dir, '.receipts')).filter(
+          (name) => name !== 'receipts.json',
+        ),
+      }).toEqual({
+        locked: true,
+        fed: true,
+        status: 130,
+        lines: ['attest run: stopped after the receipts were written.'],
+        written: 11,
+        lock: false,
+        others: [],
+      });
+    },
+  );
+
+  // Loaded into each attest command (NODE_OPTIONS --require): the moment a command finds the receipts lock older
+  // than 60 seconds, it waits for the other command to find the same; the first then goes on, and the second
+  // goes on only after the first has made its own lock, with the old lock's state it saw. A takeover that is
+  // not atomic then removes the first command's lock.
+  const BARRIER = `const fs = require('fs');
+const path = require('path');
+const dir = process.env.LOCK_BARRIER;
+const LOCK = path.join('.receipts', '.lock');
+const realStat = fs.statSync;
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+let held = false;
+const hold = (p, st) => {
+  if (held || !dir || !st || !String(p).endsWith(LOCK) || Date.now() - Number(st.mtimeMs) <= 60000) return;
+  held = true;
+  let first = true;
+  try { fs.writeFileSync(path.join(dir, 'first'), String(process.pid), { flag: 'wx' }); } catch { first = false; }
+  fs.writeFileSync(path.join(dir, 'arrived-' + process.pid), '');
+  const end = Date.now() + 10000;
+  while (fs.readdirSync(dir).filter((n) => n.startsWith('arrived-')).length < 2 && Date.now() < end) sleep(5);
+  if (first) return;
+  while (Date.now() < end) {
+    const now = realStat(p, { throwIfNoEntry: false });
+    if (now && Number(now.mtimeMs) !== Number(st.mtimeMs)) break;
+    sleep(5);
+  }
+};
+for (const name of ['statSync', 'lstatSync']) {
+  const real = fs[name];
+  fs[name] = function (p, ...rest) {
+    const st = real.call(this, p, ...rest);
+    hold(p, st);
+    return st;
+  };
+}
+`;
+
+  test.failing(
+    'when two commands find the same lock older than 60 seconds, exactly one takes it over: both results land in receipts.json and no lock is left',
+    async () => {
+      // As in the test above, each run leaves a result only it can give, and a receipts file of 40 MB keeps
+      // the first writer inside its write long after the second one finds the old lock.
+      const other = fakeSwift();
+      const barrier = scratch('attest-lock-barrier-');
+      const preload = join(other.home, 'barrier.cjs');
+      writeFileSync(preload, BARRIER);
+      try {
+        const issue = records(stream('outcomes')).find((r) =>
+          isEvent(r, 'issueRecorded', TEST.failsCheck),
+        );
+        const all = records(stream('full'));
+        const withoutAdds = all.filter(
+          (r) =>
+            (r.kind === 'test' ? r.payload.id : r.payload.testID) !== TEST.adds,
+        );
+        const addsFails = [...all];
+        addsFails.splice(
+          addsFails.findIndex((r) => isEvent(r, 'testEnded', TEST.adds)),
+          0,
+          { ...issue, payload: { ...issue.payload, testID: TEST.adds } },
+        );
+        fake.set({ stream: toText(asLines(withoutAdds)) });
+        other.set({
+          stream: toText(asLines(addsFails)),
+          honorFilter: true,
+          exit: 1,
+        });
+        const big = { sha1: 'old', tree: 'old', tests: [] };
+        seedReceipts(
+          dir,
+          Object.fromEntries(
+            Array.from({ length: 400000 }, (_, i) => [
+              `gone/${i}.test.js`,
+              big,
+            ]),
+          ),
+        );
+        holdLock();
+        const held = {
+          NODE_OPTIONS: `--require ${preload}`,
+          LOCK_BARRIER: barrier,
+        };
+        const a = attestRunAsync(dir, ['swift', 'test'], {
+          env: { ...fake.env, ...held },
+        });
+        const b = attestRunAsync(dir, ['swift', 'test', '--filter', 'Totals'], {
+          env: { ...other.env, ...held },
+        });
+        const ended = (f) =>
+          f.testCalls().length === 1 && !alive(f.testCalls()[0].pid);
+        const bothWaiting = await until(
+          () => ended(fake) && ended(other),
+          30000,
+        );
+        // Both now wait for the lock; aging it past 60 seconds lets both find it old at once.
+        await pause(1000);
+        const old = Date.now() / 1000 - 120;
+        utimesSync(lockFile(), old, old);
+        const [ra, rb] = await Promise.all([a.done, b.done]);
+        const files = receiptsOf(dir);
+        expect({
+          bothWaiting,
+          statuses: [ra.status, rb.status],
+          keys: Object.keys(files ?? {}).sort(),
+          adds: testsIn(files, TOTALS)
+            .filter((t) => t.name === 'adds()')
+            .map((t) => [t.outcome, t.failure]),
+          doubles: testsIn(files, TOTALS).filter((t) => t.name === 'doubles()')
+            .length,
+          lock: existsSync(lockFile()),
+        }).toEqual({
+          bothWaiting: true,
+          statuses: [0, 1],
+          keys: [
+            OUTCOMES,
+            'Tests/CoreTests/RawNameTests.swift',
+            'Tests/CoreTests/RunControlTests.swift',
+            TOTALS,
+          ],
+          adds: [['failed', 'check']],
+          doubles: 1,
+          lock: false,
+        });
+      } finally {
+        other.cleanup();
+        rmSync(barrier, { recursive: true, force: true });
+      }
+    },
+  );
+
   test('Ctrl-C while attest waits for a lock another command holds leaves that lock in place and receipts as they were', async () => {
     const before = seedReceipts(dir);
     holdLock();
@@ -1163,6 +1340,95 @@ describe('Ctrl-C', () => {
       streamFolderLeft: false,
     });
   });
+
+  // A git first on PATH that, the first time attest asks it for the tracked files before swift test started
+  // (or after it started, which attest asks only once it ended), leaves a mark and takes 10 seconds, so the
+  // test can press Ctrl-C while attest reads the tree. The same Ctrl-C stops this git, as a terminal's would.
+  const slowGit = (when) => {
+    const bin = scratch('attest-slow-git-');
+    const mark = join(bin, 'reading');
+    const real = execFileSync('sh', ['-c', 'command -v git'], {
+      encoding: 'utf8',
+    }).trim();
+    writeFileSync(
+      join(bin, 'git'),
+      `#!/bin/sh
+case " $* " in
+  *" ls-files "*)
+    if [ ! -e "$SLOW_GIT_MARK" ]; then
+      if { [ "$SLOW_GIT_WHEN" = before ] && [ ! -e "$FAKE_SWIFT_LOG.count" ]; } || { [ "$SLOW_GIT_WHEN" = after ] && [ -e "$FAKE_SWIFT_LOG.count" ]; }; then
+        : > "$SLOW_GIT_MARK"
+        sleep 10
+      fi
+    fi
+    ;;
+esac
+exec "${real}" "$@"
+`,
+    );
+    chmodSync(join(bin, 'git'), 0o755);
+    return {
+      env: {
+        PATH: `${bin}:${fake.env.PATH}`,
+        SLOW_GIT_MARK: mark,
+        SLOW_GIT_WHEN: when,
+      },
+      reading: () => existsSync(mark),
+      cleanup: () => rmSync(bin, { recursive: true, force: true }),
+    };
+  };
+  const stopWhileReading = async (when) => {
+    const before = seedReceipts(dir);
+    const tmp = scratch('attest-run-tmp-');
+    const git = slowGit(when);
+    try {
+      const { child, done } = attestRunAsync(dir, ['swift', 'test'], {
+        env: { ...fake.env, ...git.env, TMPDIR: tmp },
+      });
+      const reading = await until(git.reading, 15000);
+      process.kill(-child.pid, 'SIGINT');
+      const out = await done;
+      return {
+        reading,
+        status: out.status,
+        lines: out.lines,
+        swiftTestRuns: fake.testCalls().length,
+        leftInTemp: readdirSync(tmp),
+        kept: receiptsBytes(dir).equals(before),
+      };
+    } finally {
+      git.cleanup();
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  };
+
+  test.failing(
+    'Ctrl-C while attest reads the tree before swift test starts prints the stopped line, exits 130, starts no swift test and leaves no temporary folder',
+    async () => {
+      expect(await stopWhileReading('before')).toEqual({
+        reading: true,
+        status: 130,
+        lines: [STOPPED],
+        swiftTestRuns: 0,
+        leftInTemp: [],
+        kept: true,
+      });
+    },
+  );
+
+  test.failing(
+    'Ctrl-C while attest reads the tree after swift test ended prints the stopped line, exits 130, writes no receipts and leaves no temporary folder',
+    async () => {
+      expect(await stopWhileReading('after')).toEqual({
+        reading: true,
+        status: 130,
+        lines: [STOPPED],
+        swiftTestRuns: 1,
+        leftInTemp: [],
+        kept: true,
+      });
+    },
+  );
 });
 
 describe('the gate', () => {

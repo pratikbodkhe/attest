@@ -620,4 +620,235 @@ describe('attest run on a real Swift package', () => {
       );
     });
   });
+
+  describe('a test that moved, was renamed or was deleted', () => {
+    const ADDS_ONLY = ['--filter', 'CoreTests\\.Totals/adds\\(\\)/'];
+    const OVERLOADS = ['--filter', 'CoreTests\\.Totals/adds\\(_:\\)/'];
+    const EVERY_TOTALS_TEST = [
+      ' | doubles() | passed',
+      'Labels | labels() | passed',
+      'Parsing | parses() | passed',
+      'Totals > Rounding | keepsWholeNumbers() | passed',
+      'Totals | adds() | passed',
+      'Totals | adds(_:) | passed',
+      'Totals | adds(_:) | passed',
+      'Totals | checksNothing() | passed',
+      'Totals | knownOnly() | passed',
+      'Totals | later() | skipped',
+      'Totals | usesFixture() | passed',
+    ];
+    const everyTotalsTest = () =>
+      testsIn(receiptsOf(dir), TOTALS)
+        .map((t) => `${t.suites.join(' > ')} | ${t.name} | ${t.outcome}`)
+        .sort();
+    const totalsNamed = (name) =>
+      testsIn(receiptsOf(dir), TOTALS).filter(
+        (t) => t.suites.join(' > ') === 'Totals' && t.name === name,
+      ).length;
+    const lineOnTop = (path) =>
+      writeFileSync(path, `// a line on top\n${readFileSync(path, 'utf8')}`);
+    const replaceIn = (find, replace) => (path) =>
+      writeFileSync(path, readFileSync(path, 'utf8').replace(find, replace));
+    const verdict = (refs) => {
+      writeGateSpec(dir, refs);
+      const gate = attest(dir, ['gate']);
+      return { status: gate.status, said: attestSaid(gate.lines).sort() };
+    };
+
+    test.failing(
+      'after a line is added above adds(), a filtered run of adds() leaves exactly one adds() receipt that the gate finds, never AMBIGUOUS TEST, and a full run then leaves no stale entry',
+      () => {
+        const ref = `${TOTALS} > Totals > adds()`;
+        fresh();
+        const first = run(ADDS_ONLY).status;
+        const seen = editing(TOTALS, lineOnTop, () => {
+          const filtered = run(ADDS_ONLY).status;
+          const afterFiltered = {
+            adds: totalsNamed('adds()'),
+            gate: verdict({ adds: ref }),
+          };
+          const full = run([]).status;
+          return {
+            filtered,
+            afterFiltered,
+            full,
+            afterFull: {
+              tests: everyTotalsTest(),
+              gate: verdict({ adds: ref }),
+            },
+          };
+        });
+        const found = {
+          status: 0,
+          said: [unverified('totals', 'R:adds', ref)],
+        };
+        expect({ first, ...seen }).toEqual({
+          first: 0,
+          filtered: 0,
+          afterFiltered: { adds: 1, gate: found },
+          full: 0,
+          afterFull: { tests: EVERY_TOTALS_TEST, gate: found },
+        });
+      },
+    );
+
+    test.failing(
+      'after an unfiltered run, a renamed test and a deleted test leave no receipt behind: refs naming them print MISSING TEST, never a NOT RUN that no run can clear',
+      () => {
+        const refs = {
+          renamed: `${TOTALS} > Totals > checksNothing()`,
+          deleted: `${TOTALS} > Totals > usesFixture()`,
+        };
+        fresh();
+        const first = run([]).status;
+        const seen = editing(
+          TOTALS,
+          (path) => {
+            replaceIn('func checksNothing()', 'func checksNothingElse()')(path);
+            replaceIn(
+              '  @Test func usesFixture() {\n    #expect(Fixtures.ok)\n  }\n\n',
+              '',
+            )(path);
+          },
+          () => {
+            const full = run([]).status;
+            return {
+              full,
+              left: {
+                checksNothing: totalsNamed('checksNothing()'),
+                checksNothingElse: totalsNamed('checksNothingElse()'),
+                usesFixture: totalsNamed('usesFixture()'),
+              },
+              gate: verdict(refs),
+            };
+          },
+        );
+        expect({ first, ...seen }).toEqual({
+          first: 0,
+          full: 0,
+          left: { checksNothing: 0, checksNothingElse: 1, usesFixture: 0 },
+          gate: {
+            status: 1,
+            said: [
+              `MISSING TEST totals R:deleted ${refs.deleted}`,
+              `MISSING TEST totals R:renamed ${refs.renamed}`,
+            ],
+          },
+        });
+      },
+    );
+
+    test('a filtered run that does not run a kept test of a changed test file leaves that test NOT RUN until a run runs it again', () => {
+      expect(toolchain([6, 0])).toBe('ok');
+      const ref = `${TOTALS} > doubles()`;
+      fresh();
+      const first = run([]).status;
+      const seen = editing(
+        TOTALS,
+        (path) => appendFileSync(path, '\n// edited\n'),
+        () => {
+          const filtered = run(ADDS_ONLY).status;
+          const afterFiltered = verdict({ doubles: ref });
+          const full = run([]).status;
+          return {
+            filtered,
+            afterFiltered,
+            full,
+            afterFull: verdict({ doubles: ref }),
+          };
+        },
+      );
+      expect({ first, ...seen }).toEqual({
+        first: 0,
+        filtered: 0,
+        afterFiltered: {
+          status: 1,
+          said: [notRun('totals', 'R:doubles', ref)],
+        },
+        full: 0,
+        afterFull: {
+          status: 0,
+          said: [unverified('totals', 'R:doubles', ref)],
+        },
+      });
+    });
+
+    test('an unfiltered run drops the receipts of a test file that no longer exists', () => {
+      expect(toolchain([6, 0])).toBe('ok');
+      const RAW = 'Tests/CoreTests/RawNameTests.swift';
+      fresh();
+      const first = run([]).status;
+      const had = Object.keys(receiptsOf(dir)).includes(RAW);
+      const bytes = readFileSync(join(dir, RAW));
+      rmSync(join(dir, RAW));
+      let full;
+      try {
+        full = run([]).status;
+      } finally {
+        writeFileSync(join(dir, RAW), bytes);
+      }
+      expect({
+        first,
+        had,
+        full,
+        files: Object.keys(receiptsOf(dir)).sort(),
+      }).toEqual({
+        first: 0,
+        had: true,
+        full: 0,
+        files: [OUTCOMES, 'Tests/CoreTests/RunControlTests.swift', TOTALS],
+      });
+    });
+
+    test.failing(
+      'overloads come only from the fresh run: after lines move, a filtered run of adds(_:) leaves its two fresh receipts, and with one overload removed, exactly one',
+      () => {
+        const ref = `${TOTALS} > Totals > adds(_:)`;
+        fresh();
+        const first = run([]).status;
+        const seen = editing(TOTALS, lineOnTop, () => {
+          const moved = run(OVERLOADS).status;
+          const afterMove = {
+            receipts: totalsNamed('adds(_:)'),
+            gate: verdict({ overloads: ref }),
+          };
+          replaceIn(
+            '  @Test(arguments: ["1"]) func adds(_ x: String) throws {\n    #expect(try parse(x) == 1)\n  }\n\n',
+            '',
+          )(join(dir, TOTALS));
+          const removed = run(OVERLOADS).status;
+          return {
+            moved,
+            afterMove,
+            removed,
+            afterRemove: {
+              receipts: totalsNamed('adds(_:)'),
+              gate: verdict({ overloads: ref }),
+            },
+          };
+        });
+        expect({ first, ...seen }).toEqual({
+          first: 0,
+          moved: 0,
+          afterMove: {
+            receipts: 2,
+            gate: {
+              status: 1,
+              said: [
+                `AMBIGUOUS TEST totals R:overloads ${ref}: 2 tests have this title`,
+              ],
+            },
+          },
+          removed: 0,
+          afterRemove: {
+            receipts: 1,
+            gate: {
+              status: 0,
+              said: [unverified('totals', 'R:overloads', ref)],
+            },
+          },
+        });
+      },
+    );
+  });
 });

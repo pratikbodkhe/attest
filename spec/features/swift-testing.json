@@ -280,15 +280,20 @@
       ]
     },
     "R:partial-merge": {
-      "sees": "after a full run, \"attest run -- swift test --filter Totals\" on the same code rewrites only the receipts of the tests that ran; the other Swift tests, a second package's tests and the Jest tests stay proven at the gate; a full run in one package leaves the other package's and the Jest receipts in place; after any edit of code or a test file the kept receipts print NOT RUN",
+      "sees": "after a full run, \"attest run -- swift test --filter Totals\" on the same code rewrites only the receipts of the tests that ran; the other Swift tests, a second package's tests and the Jest tests stay proven at the gate; a full run in one package leaves the other package's and the Jest receipts in place; after any edit of code or a test file the kept receipts print NOT RUN; a Swift test is the same test across runs by its file, suites and function name, never its line and column: after a line is added above adds(), a filtered run of adds() leaves exactly one adds() receipt and the gate finds it, never AMBIGUOUS TEST; all kept receipts with one file, suites and name are replaced by all fresh receipts with that key, so overloads and parameterized tests come only from the fresh run; a run without --filter or --skip replaces every receipt of the test files of the test targets it ran, so a deleted or renamed test leaves no receipt behind, and drops the receipts of test files that no longer exist; kept tests of a changed file that a filtered run did not run print NOT RUN until they run again",
       "tests": [
         "test/swift-run.test.js > a full run in one package keeps the other package and the Jest receipts, and a filtered run on the same code rewrites only the receipts of the tests it ran",
         "test/swift-run.test.js > after an edit of the code the kept receipts of the other package and of Jest print NOT RUN",
-        "test/swift-run.test.js > after a full run and an edit of the code, a filtered run of adds() alone leaves doubles() NOT RUN with the attest run hint, never MISSING TEST or UNVERIFIED"
+        "test/swift-run.test.js > after a full run and an edit of the code, a filtered run of adds() alone leaves doubles() NOT RUN with the attest run hint, never MISSING TEST or UNVERIFIED",
+        "test/swift-run.test.js > after a line is added above adds(), a filtered run of adds() leaves exactly one adds() receipt that the gate finds, never AMBIGUOUS TEST, and a full run then leaves no stale entry",
+        "test/swift-run.test.js > after an unfiltered run, a renamed test and a deleted test leave no receipt behind: refs naming them print MISSING TEST, never a NOT RUN that no run can clear",
+        "test/swift-run.test.js > a filtered run that does not run a kept test of a changed test file leaves that test NOT RUN until a run runs it again",
+        "test/swift-run.test.js > an unfiltered run drops the receipts of a test file that no longer exists",
+        "test/swift-run.test.js > overloads come only from the fresh run: after lines move, a filtered run of adds(_:) leaves its two fresh receipts, and with one overload removed, exactly one"
       ]
     },
     "R:write-safe": {
-      "sees": "two runs that end at the same moment, one full and one with --filter Totals, leave a receipts.json that holds the results of both; killing attest during the write leaves the old file or the new one, never a mix, and no temporary file; a full disk or a .receipts that cannot be written prints \"attest run: could not write .receipts/receipts.json: <reason>\", exit 1, although the tests passed; a lock held for 10 seconds prints \"attest run: could not write .receipts/receipts.json: another attest command holds .receipts/.lock\", exit 1; a lock left by a killed run, older than 60 seconds, is taken over without a line; Ctrl-C during the write leaves no .lock and no temporary file; attest removes only a lock it created; the Jest reporter and attest collect, finding the lock held for 10 seconds, print the same could not write line (with attest in place of attest run) and exit 1, never a stack trace",
+      "sees": "two runs that end at the same moment, one full and one with --filter Totals, leave a receipts.json that holds the results of both; killing attest during the write leaves the old file or the new one, never a mix, and no temporary file; a full disk or a .receipts that cannot be written prints \"attest run: could not write .receipts/receipts.json: <reason>\", exit 1, although the tests passed; a lock held for 10 seconds prints \"attest run: could not write .receipts/receipts.json: another attest command holds .receipts/.lock\", exit 1; a lock left by a killed run, older than 60 seconds, is taken over without a line; Ctrl-C during the write leaves no .lock and no temporary file; attest removes only a lock it created; the Jest reporter and attest collect, finding the lock held for 10 seconds, print the same could not write line (with attest in place of attest run) and exit 1, never a stack trace; when two commands find the same lock older than 60 seconds, exactly one of them takes it over",
       "tests": [
         "test/swift-stream.test.js > a lock another attest command holds for 10 seconds stops the run with the could not write line, although the tests passed",
         "test/swift-stream.test.js > a lock older than 60 seconds is taken over without a line",
@@ -299,13 +304,17 @@
         "test/swift-stream.test.js > two runs that end while another attest command holds the lock, one full and one with --filter Totals in the same package, both land in receipts.json once the lock is released",
         "test/swift-stream.test.js > Ctrl-C while attest writes the receipts leaves no lock and no temporary file",
         "test/swift-stream.test.js > Ctrl-C while attest waits for a lock another command holds leaves that lock in place and receipts as they were",
-        "test/swift-stream.test.js > the Jest reporter and attest collect, finding the lock held for 10 seconds, print the could not write line with attest, exit 1, and no stack trace"
+        "test/swift-stream.test.js > the Jest reporter and attest collect, finding the lock held for 10 seconds, print the could not write line with attest, exit 1, and no stack trace",
+        "test/swift-stream.test.js > when two commands find the same lock older than 60 seconds, exactly one takes it over: both results land in receipts.json and no lock is left"
       ]
     },
     "R:stopped": {
-      "sees": "Ctrl-C during the run stops swift test, prints \"attest run: stopped. No receipts written.\", exit 130, receipts.json byte for byte as before and no folder left in the system temporary folder",
+      "sees": "Ctrl-C during the run stops swift test, prints \"attest run: stopped. No receipts written.\", exit 130, receipts.json byte for byte as before and no folder left in the system temporary folder; Ctrl-C at any moment of attest run, also while it reads the tree before or after swift test, prints the stopped line, exits 130 and leaves no temporary folder; Ctrl-C during the receipts write lets the write finish, then prints \"attest run: stopped after the receipts were written.\" and exits 130",
       "tests": [
-        "test/swift-stream.test.js > Ctrl-C stops swift test, prints the stopped line, exits 130, and leaves receipts and the temporary folder as they were"
+        "test/swift-stream.test.js > Ctrl-C stops swift test, prints the stopped line, exits 130, and leaves receipts and the temporary folder as they were",
+        "test/swift-stream.test.js > Ctrl-C while attest reads the tree before swift test starts prints the stopped line, exits 130, starts no swift test and leaves no temporary folder",
+        "test/swift-stream.test.js > Ctrl-C while attest reads the tree after swift test ended prints the stopped line, exits 130, writes no receipts and leaves no temporary folder",
+        "test/swift-stream.test.js > Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results"
       ]
     },
     "R:not-run-hint": {
@@ -317,14 +326,23 @@
       ]
     },
     "R:kill-proof": {
-      "sees": "a passing Swift test with no caught case prints \"UNVERIFIED <feature> <id> <ref>: passed, but nothing shows it fails when the code is broken. Add a sabotage case.\"; gate exit 0 without --merge and exit 1 with it; a case caught on the current code with testName \"Totals > adds()\" proves the spec ref \"... > Totals > adds two prices\" and the line is gone; after an edit of the code or the test the line is back; a test whose only issues are known issues cannot be caught and stays UNVERIFIED; a case caught for Totals > adds() never proves Other > adds() in the same file; attest report shows a passing Swift test that is UNVERIFIED as not proven, with the UNVERIFIED line, never as passed with a check mark",
+      "sees": "a passing Swift test with no caught case prints \"UNVERIFIED <feature> <id> <ref>: passed, but nothing shows it fails when the code is broken. Add a sabotage case.\"; gate exit 0 without --merge and exit 1 with it; a case caught on the current code with testName \"Totals > adds()\" proves the spec ref \"... > Totals > adds two prices\" and the line is gone; after an edit of the code or the test the line is back; a test whose only issues are known issues cannot be caught and stays UNVERIFIED; a case caught for Totals > adds() never proves Other > adds() in the same file; attest report shows a passing Swift test that is UNVERIFIED as not proven, with the UNVERIFIED line, never as passed with a check mark; a caught Swift case counts only while every file its proof depends on is unchanged: the file it breaks, the test file, every file (not only .swift, so JSON fixtures count) in the folder of the test target and of each target that only test targets depend on, directly or through other such targets, as swift package describe lists them, and Package.swift and Package.resolved; editing Tests/CoreTests/Support/Fixtures.swift so a helper the test calls returns true brings UNVERIFIED back, and so does editing a test-support target in Sources that only tests depend on; sabotage --changed reruns a case when any of those files changed. Stated gap, for docs/trust.md: a check delegated to a function in a production target is not in that set; attest report marks a test not proven only for an UNVERIFIED line, so a Jest test keeps the wording it had",
       "tests": [
         "test/swift-sabotage.test.js > a passing Swift test with no caught case prints UNVERIFIED: a note without --merge, a gate failure with it",
         "test/swift-sabotage.test.js > a case caught on the current code with testName Totals > adds() proves the ref spelled with the display name",
         "test/swift-sabotage.test.js > after an edit of the code and a new run, the UNVERIFIED line of the caught test is back",
         "test/swift-sabotage.test.js > a test whose only issues are known issues cannot be caught and stays UNVERIFIED",
         "test/swift-stream.test.js > attest report shows a passing Swift test that is UNVERIFIED as not proven, with the UNVERIFIED line, never as passed",
-        "test/swift-sabotage.test.js > a case caught for Totals > adds() does not prove Other > adds() in the same file, which stays UNVERIFIED"
+        "test/swift-sabotage.test.js > a case caught for Totals > adds() does not prove Other > adds() in the same file, which stays UNVERIFIED",
+        "test/swift-sabotage.test.js > three cases caught through a test helper, a test-support target and a JSON fixture prove their refs: gate --merge passes with no line",
+        "test/swift-sabotage.test.js > editing Tests/CoreTests/Support/Fixtures.swift so the helper the test calls returns true brings UNVERIFIED back for that ref, and gate --merge exits 1",
+        "test/swift-sabotage.test.js > editing a test-support target in Sources that only test targets depend on brings UNVERIFIED back for the ref whose test uses it",
+        "test/swift-sabotage.test.js > editing a JSON fixture in the test target folder brings UNVERIFIED back for the ref whose test reads it",
+        "test/swift-sabotage.test.js > editing Package.swift brings UNVERIFIED back for every caught Swift ref of the package",
+        "test/swift-sabotage.test.js > an edit of a production file no case breaks leaves every case caught once the tests run again",
+        "test/swift-sabotage.test.js > a change to a test helper, a test-support target, a JSON fixture, Package.swift or Package.resolved reruns exactly the cases whose proof depends on it",
+        "test/swift-sabotage.test.js > a change to a production file no case breaks reruns no case",
+        "test/report.test.js > a Jest test still marked failing in a finished spec keeps the wording it had, with the STILL RED reason, never passed but not shown to fail when broken"
       ]
     },
     "R:sabotage-name": {

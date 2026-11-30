@@ -903,3 +903,392 @@ describe('finding the test targets of a real package', () => {
     }
   });
 });
+
+// A package whose tests check through code that is not the code a case breaks: a helper in the test target
+// (Fixtures.same), a test-support target in Sources that only a test target depends on (TestSupport.same),
+// and a JSON file in a test target folder. Core is a product and TestSupport depends on it, so Core is
+// production code; Extra.swift is production code no case breaks.
+const SUPPORT_PACKAGE = {
+  'Package.swift': `// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+  name: "Core",
+  products: [.library(name: "Core", targets: ["Core"])],
+  targets: [
+    .target(name: "Core"),
+    .target(name: "TestSupport", dependencies: ["Core"]),
+    .testTarget(name: "CoreTests", dependencies: ["Core"]),
+    .testTarget(name: "LegacyTests", dependencies: ["Core"]),
+    .testTarget(name: "SupportTests", dependencies: ["Core", "TestSupport"]),
+    .testTarget(name: "FileTests", dependencies: ["Core"]),
+  ]
+)
+`,
+  'Sources/Core/Extra.swift':
+    'public func triple(_ a: Int) -> Int {\n  a * 3\n}\n',
+  'Sources/TestSupport/Same.swift':
+    'public func same(_ a: Int, _ b: Int) -> Bool {\n  a == b\n}\n',
+  'Tests/CoreTests/Support/Fixtures.swift':
+    'enum Fixtures {\n  static let ok = true\n\n  static func same(_ a: Int, _ b: Int) -> Bool {\n    a == b\n  }\n}\n',
+  'Tests/CoreTests/HelperTests.swift':
+    'import Testing\n@testable import Core\n\nstruct Helpers {\n  @Test func adds() {\n    #expect(Fixtures.same(add(2, 3), 5))\n  }\n}\n',
+  'Tests/SupportTests/SupportTests.swift':
+    'import Testing\nimport TestSupport\n@testable import Core\n\nstruct Support {\n  @Test func adds() {\n    #expect(same(add(2, 3), 5))\n  }\n}\n',
+  'Tests/FileTests/FileTests.swift': `import Foundation
+import Testing
+@testable import Core
+
+struct FromFile {
+  @Test func adds() throws {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("prices.json")
+    let check = try JSONDecoder().decode([String: Bool].self, from: Data(contentsOf: url))["check"] ?? true
+    #expect(check ? add(2, 3) == 5 : true)
+  }
+}
+`,
+  'Tests/FileTests/prices.json': '{"check": true}\n',
+};
+const HELPERS = 'Tests/CoreTests/HelperTests.swift';
+const SUPPORT = 'Tests/SupportTests/SupportTests.swift';
+const FROM_FILE = 'Tests/FileTests/FileTests.swift';
+const SUPPORT_REFS = {
+  helpers: `${HELPERS} > Helpers > adds()`,
+  support: `${SUPPORT} > Support > adds()`,
+  file: `${FROM_FILE} > FromFile > adds()`,
+};
+const SUPPORT_CASES = [
+  swiftCase('the helper case', { test: HELPERS, testName: 'Helpers > adds()' }),
+  swiftCase('the support case', {
+    test: SUPPORT,
+    testName: 'Support > adds()',
+  }),
+  swiftCase('the file case', {
+    test: FROM_FILE,
+    testName: 'FromFile > adds()',
+  }),
+];
+// swift package describe --type json of SUPPORT_PACKAGE on Swift 6.4.2, its path left out.
+const SUPPORT_DESCRIBE = {
+  dependencies: [],
+  manifest_display_name: 'Core',
+  name: 'Core',
+  platforms: [],
+  products: [
+    { name: 'Core', targets: ['Core'], type: { library: ['automatic'] } },
+  ],
+  targets: [
+    {
+      c99name: 'TestSupport',
+      module_type: 'SwiftTarget',
+      name: 'TestSupport',
+      path: 'Sources/TestSupport',
+      sources: ['Same.swift'],
+      target_dependencies: ['Core'],
+      type: 'library',
+    },
+    {
+      c99name: 'SupportTests',
+      module_type: 'SwiftTarget',
+      name: 'SupportTests',
+      path: 'Tests/SupportTests',
+      sources: ['SupportTests.swift'],
+      target_dependencies: ['Core', 'TestSupport'],
+      type: 'test',
+    },
+    {
+      c99name: 'LegacyTests',
+      module_type: 'SwiftTarget',
+      name: 'LegacyTests',
+      path: 'Tests/LegacyTests',
+      sources: ['LegacyTests.swift'],
+      target_dependencies: ['Core'],
+      type: 'test',
+    },
+    {
+      c99name: 'FileTests',
+      module_type: 'SwiftTarget',
+      name: 'FileTests',
+      path: 'Tests/FileTests',
+      sources: ['FileTests.swift'],
+      target_dependencies: ['Core'],
+      type: 'test',
+    },
+    {
+      c99name: 'CoreTests',
+      module_type: 'SwiftTarget',
+      name: 'CoreTests',
+      path: 'Tests/CoreTests',
+      sources: [
+        'HelperTests.swift',
+        'OutcomeTests.swift',
+        'RawNameTests.swift',
+        'RunControlTests.swift',
+        'Support/Fixtures.swift',
+        'TotalsTests.swift',
+      ],
+      target_dependencies: ['Core'],
+      type: 'test',
+    },
+    {
+      c99name: 'Core',
+      module_type: 'SwiftTarget',
+      name: 'Core',
+      path: 'Sources/Core',
+      product_memberships: ['Core'],
+      sources: ['Extra.swift', 'Totals.swift'],
+      type: 'library',
+    },
+  ],
+  tools_version: '6.0',
+};
+const replaceIn = (find, replace) => (path) =>
+  writeFileSync(path, readFileSync(path, 'utf8').replace(find, replace));
+const commentAt = (path) => appendFileSync(path, '\n// edited\n');
+
+describe('a caught Swift case counts only while every file its proof depends on is unchanged', () => {
+  let dir;
+  let work;
+  const at = {};
+  const gate = () => {
+    const out = attest(dir, ['gate', '--merge']);
+    return { status: out.status, said: attestSaid(out.lines).sort() };
+  };
+  // Edits one file, runs the tests the way the person would, asks the gate about the given refs, and puts
+  // the file back.
+  const afterEdit = (file, change, filter, refs) => {
+    const before = readFileSync(join(dir, file));
+    try {
+      change(join(dir, file));
+      writeGateSpec(dir, refs);
+      const run = attestRun(dir, ['swift', 'test', ...filter]);
+      return { run: run.status, ...gate() };
+    } finally {
+      writeFileSync(join(dir, file), before);
+    }
+  };
+  const only = (...ids) =>
+    Object.fromEntries(ids.map((id) => [id, SUPPORT_REFS[id]]));
+
+  beforeAll(() => {
+    dir = swiftRepo({ '.': 'core' }, SUPPORT_PACKAGE);
+    work = join(dir, '..', `${basename(dir)}-work`);
+    mkdirSync(work, { recursive: true });
+    writeMap(dir, SUPPORT_CASES);
+    writeGateSpec(dir, SUPPORT_REFS);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'map and spec');
+    at.firstRun = attestRun(dir, ['swift', 'test']);
+    at.sabotage = attest(dir, ['sabotage', '--work', work], {
+      timeout: 1800000,
+    });
+    at.caught = gate();
+    at.helper = afterEdit(
+      'Tests/CoreTests/Support/Fixtures.swift',
+      replaceIn('    a == b\n', '    true\n'),
+      ['--filter', 'CoreTests\\.Helpers/'],
+      only('helpers'),
+    );
+    at.supportTarget = afterEdit(
+      'Sources/TestSupport/Same.swift',
+      replaceIn('  a == b\n', '  true\n'),
+      ['--filter', 'SupportTests\\.Support/'],
+      only('support'),
+    );
+    at.jsonFile = afterEdit(
+      'Tests/FileTests/prices.json',
+      replaceIn('true', 'false'),
+      ['--filter', 'FileTests\\.FromFile/'],
+      only('file'),
+    );
+    at.manifest = afterEdit('Package.swift', commentAt, [], SUPPORT_REFS);
+    at.production = afterEdit(
+      'Sources/Core/Extra.swift',
+      commentAt,
+      [],
+      SUPPORT_REFS,
+    );
+  }, 1800000);
+
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  const unverifiedFor = (...ids) =>
+    ids.map((id) => unverified('totals', `R:${id}`, SUPPORT_REFS[id])).sort();
+
+  test('three cases caught through a test helper, a test-support target and a JSON fixture prove their refs: gate --merge passes with no line', () => {
+    expect(toolchain([6, 0])).toBe('ok');
+    expect({
+      run: at.firstRun.status,
+      sabotage: at.sabotage.lines,
+      gate: at.caught,
+    }).toEqual({
+      run: 0,
+      sabotage: [
+        'caught: the helper case',
+        'caught: the support case',
+        'caught: the file case',
+        '3 of 3 caught',
+      ],
+      gate: { status: 0, said: [] },
+    });
+  });
+
+  test.failing(
+    'editing Tests/CoreTests/Support/Fixtures.swift so the helper the test calls returns true brings UNVERIFIED back for that ref, and gate --merge exits 1',
+    () => {
+      expect(at.helper).toEqual({
+        run: 0,
+        status: 1,
+        said: unverifiedFor('helpers'),
+      });
+    },
+  );
+
+  test.failing(
+    'editing a test-support target in Sources that only test targets depend on brings UNVERIFIED back for the ref whose test uses it',
+    () => {
+      expect(at.supportTarget).toEqual({
+        run: 0,
+        status: 1,
+        said: unverifiedFor('support'),
+      });
+    },
+  );
+
+  test.failing(
+    'editing a JSON fixture in the test target folder brings UNVERIFIED back for the ref whose test reads it',
+    () => {
+      expect(at.jsonFile).toEqual({
+        run: 0,
+        status: 1,
+        said: unverifiedFor('file'),
+      });
+    },
+  );
+
+  test.failing(
+    'editing Package.swift brings UNVERIFIED back for every caught Swift ref of the package',
+    () => {
+      expect(at.manifest).toEqual({
+        run: 0,
+        status: 1,
+        said: unverifiedFor('helpers', 'support', 'file'),
+      });
+    },
+  );
+
+  test('an edit of a production file no case breaks leaves every case caught once the tests run again', () => {
+    expect(toolchain([6, 0])).toBe('ok');
+    expect(at.production).toEqual({ run: 0, status: 0, said: [] });
+  });
+});
+
+describe('sabotage --changed and the files a Swift proof depends on', () => {
+  let dir;
+  let work;
+  let fake;
+
+  beforeEach(() => {
+    dir = swiftRepo(
+      { '.': 'core' },
+      {
+        ...SUPPORT_PACKAGE,
+        'Package.resolved':
+          '{\n  "originHash" : "seed",\n  "pins" : [],\n  "version" : 3\n}\n',
+      },
+    );
+    work = join(dir, '..', `${basename(dir)}-work`);
+    mkdirSync(work, { recursive: true });
+    writeMap(dir, SUPPORT_CASES);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'map');
+    fake = fakeSwift({
+      describe: SUPPORT_DESCRIBE,
+      stream: toText(stream('full')),
+    });
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+    fake.cleanup();
+  });
+
+  // The cases sabotage --changed ran after one file changed, by the name each verdict line gives, and the
+  // filters swift test got; the file is put back after.
+  const ranAfter = (file, change) => {
+    rmSync(`${fake.env.FAKE_SWIFT_LOG}`, { force: true });
+    change(join(dir, file));
+    try {
+      const out = attest(
+        dir,
+        ['sabotage', '--changed', 'HEAD', '--work', work],
+        {
+          env: fake.env,
+        },
+      );
+      return {
+        ran: SUPPORT_CASES.map((c) => c.name).filter((name) =>
+          out.lines.some((l) => l.includes(`: ${name}`)),
+        ),
+        filters: [
+          ...new Set(
+            fake.testCalls().map((c) => c.argv[c.argv.indexOf('--filter') + 1]),
+          ),
+        ].sort(),
+        nothing: out.lines.includes('nothing changed that a case covers'),
+      };
+    } finally {
+      git(dir, 'checkout', '-q', '--', file);
+    }
+  };
+  const FILTER = {
+    'the helper case': '^CoreTests\\.Helpers/adds\\(\\)/',
+    'the support case': '^SupportTests\\.Support/adds\\(\\)/',
+    'the file case': '^FileTests\\.FromFile/adds\\(\\)/',
+  };
+  const ran = (...names) => ({
+    ran: names,
+    filters: names.map((n) => FILTER[n]).sort(),
+    nothing: false,
+  });
+
+  test.failing(
+    'a change to a test helper, a test-support target, a JSON fixture, Package.swift or Package.resolved reruns exactly the cases whose proof depends on it',
+    () => {
+      expect({
+        helper: ranAfter(
+          'Tests/CoreTests/Support/Fixtures.swift',
+          replaceIn('    a == b\n', '    true\n'),
+        ),
+        supportTarget: ranAfter(
+          'Sources/TestSupport/Same.swift',
+          replaceIn('  a == b\n', '  true\n'),
+        ),
+        jsonFile: ranAfter(
+          'Tests/FileTests/prices.json',
+          replaceIn('true', 'false'),
+        ),
+        manifest: ranAfter('Package.swift', commentAt),
+        resolved: ranAfter('Package.resolved', replaceIn('seed', 'moved')),
+      }).toEqual({
+        helper: ran('the helper case'),
+        supportTarget: ran('the support case'),
+        jsonFile: ran('the file case'),
+        manifest: ran('the helper case', 'the support case', 'the file case'),
+        resolved: ran('the helper case', 'the support case', 'the file case'),
+      });
+    },
+  );
+
+  test('a change to a production file no case breaks reruns no case', () => {
+    expect(ranAfter('Sources/Core/Extra.swift', commentAt)).toEqual({
+      ran: [],
+      filters: [],
+      nothing: true,
+    });
+  });
+});
