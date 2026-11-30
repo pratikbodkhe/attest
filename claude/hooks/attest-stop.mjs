@@ -6,6 +6,19 @@
 import { spawnSync } from 'child_process';
 import { existsSync, readFileSync } from 'fs';
 import { join, resolve } from 'path';
+import { fileURLToPath } from 'url';
+
+// As a plugin the hook runs in every project, so it stands down unless the project has
+// attest.json, and while a vendored copy in tools/attest/ brings its own hooks.
+const plugin = process.argv.includes('--plugin');
+if (plugin) {
+  const at = resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
+  if (
+    !existsSync(join(at, 'attest.json')) ||
+    existsSync(join(at, 'tools', 'attest'))
+  )
+    process.exit(0);
+}
 
 let input = {};
 try {
@@ -17,9 +30,11 @@ if (input.stop_hook_active || process.env.ATTEST_GUARD === 'off')
 const root = resolve(
   process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),
 );
-// The vendored attest, or attest's own repo; never some other cli.mjs that happens to be there.
+// The plugin's own attest, the vendored attest, or attest's own repo; never some other cli.mjs
+// that happens to be there.
 const cli = [
   process.env.ATTEST_CLI,
+  plugin ? fileURLToPath(new URL('../../cli.mjs', import.meta.url)) : null,
   join(root, 'tools', 'attest', 'cli.mjs'),
   existsSync(join(root, 'core', 'gate.mjs')) ? join(root, 'cli.mjs') : null,
 ].find((path) => path && existsSync(path));

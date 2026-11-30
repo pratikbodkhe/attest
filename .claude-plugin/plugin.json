@@ -1,0 +1,15 @@
+{
+  "name": "attest",
+  "version": "0.4.0",
+  "description": "Proof that AI-written code does what was asked: specs, tests written first, and a gate that checks what each test recorded while it ran.",
+  "author": { "name": "Pratik Bodkhe" },
+  "homepage": "https://github.com/pratikbodkhe/attest",
+  "repository": "https://github.com/pratikbodkhe/attest",
+  "license": "MIT",
+  "keywords": ["testing", "specs", "tdd", "agents", "gate"],
+  "agents": [
+    "./claude/agents/test-architect.md",
+    "./claude/agents/test-judge.md"
+  ],
+  "skills": "./claude/skills/"
+}
