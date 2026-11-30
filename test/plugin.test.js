@@ -92,68 +92,58 @@ afterAll(() => {
 });
 
 describe('R:marketplace: one marketplace command installs attest', () => {
-  test(
-    'the repository is a marketplace that holds one plugin named attest, installed as attest@attest',
-    () => {
-      const market = marketplace();
-      const entry = market.plugins.find((p) => p.name === 'attest');
-      expect({
-        marketplace: market.name,
-        plugins: market.plugins.map((p) => p.name),
-        source: entry?.source,
-        plugin: manifest().name,
-      }).toEqual({
-        marketplace: 'attest',
-        plugins: ['attest'],
-        source: expect.stringMatching(/^\.\/?$/),
-        plugin: 'attest',
-      });
-      const readme = read(REPO, 'README.md')
-        .split('\n')
-        .map((l) => l.trim());
-      expect(readme).toEqual(
-        expect.arrayContaining([
-          '/plugin marketplace add pratikbodkhe/attest',
-          '/plugin install attest@attest',
-        ]),
-      );
-    },
-  );
+  test('the repository is a marketplace that holds one plugin named attest, installed as attest@attest', () => {
+    const market = marketplace();
+    const entry = market.plugins.find((p) => p.name === 'attest');
+    expect({
+      marketplace: market.name,
+      plugins: market.plugins.map((p) => p.name),
+      source: entry?.source,
+      plugin: manifest().name,
+    }).toEqual({
+      marketplace: 'attest',
+      plugins: ['attest'],
+      source: expect.stringMatching(/^\.\/?$/),
+      plugin: 'attest',
+    });
+    const readme = read(REPO, 'README.md')
+      .split('\n')
+      .map((l) => l.trim());
+    expect(readme).toEqual(
+      expect.arrayContaining([
+        '/plugin marketplace add pratikbodkhe/attest',
+        '/plugin install attest@attest',
+      ]),
+    );
+  });
 
-  test(
-    'the README install section says: Needs Claude Code 2.1.292 or newer.',
-    () => {
-      const lines = read(REPO, 'README.md').split('\n');
-      const start = lines.findIndex((l) => /^#+ .*\binstall/i.test(l));
-      expect(start).toBeGreaterThanOrEqual(0);
-      const level = /^#+/.exec(lines[start])[0].length;
-      const end = lines.findIndex(
-        (l, i) =>
-          i > start && /^#+ /.test(l) && /^#+/.exec(l)[0].length <= level,
-      );
-      const section = lines
-        .slice(start + 1, end === -1 ? undefined : end)
-        .map((l) => l.trim());
-      expect(section).toContain('Needs Claude Code 2.1.292 or newer.');
-    },
-  );
+  test('the README install section says: Needs Claude Code 2.1.292 or newer.', () => {
+    const lines = read(REPO, 'README.md').split('\n');
+    const start = lines.findIndex((l) => /^#+ .*\binstall/i.test(l));
+    expect(start).toBeGreaterThanOrEqual(0);
+    const level = /^#+/.exec(lines[start])[0].length;
+    const end = lines.findIndex(
+      (l, i) => i > start && /^#+ /.test(l) && /^#+/.exec(l)[0].length <= level,
+    );
+    const section = lines
+      .slice(start + 1, end === -1 ? undefined : end)
+      .map((l) => l.trim());
+    expect(section).toContain('Needs Claude Code 2.1.292 or newer.');
+  });
 
-  test(
-    'the plugin hooks work the same with an old Claude Code on the machine, and never ask it its version',
-    () => {
-      const dir = track(withSteps());
-      const claude = spyBin('claude');
-      const env = { PATH: `${claude.dir}:${process.env.PATH}` };
-      expect(edit('attest.json', { cwd: dir, env })).toMatchObject({
-        decision: 'deny',
-        reason: protectedReason('attest.json'),
-      });
-      const stopped = stop({ cwd: dir, env });
-      expect(stopped.decision).toBe('block');
-      expect(stepLines(stopped.reason)).toContain(STEP);
-      expect(existsSync(claude.marker)).toBe(false);
-    },
-  );
+  test('the plugin hooks work the same with an old Claude Code on the machine, and never ask it its version', () => {
+    const dir = track(withSteps());
+    const claude = spyBin('claude');
+    const env = { PATH: `${claude.dir}:${process.env.PATH}` };
+    expect(edit('attest.json', { cwd: dir, env })).toMatchObject({
+      decision: 'deny',
+      reason: protectedReason('attest.json'),
+    });
+    const stopped = stop({ cwd: dir, env });
+    expect(stopped.decision).toBe('block');
+    expect(stepLines(stopped.reason)).toContain(STEP);
+    expect(existsSync(claude.marker)).toBe(false);
+  });
 });
 
 describe('R:validated: CI validates the plugin with one exact Claude Code version', () => {
@@ -162,29 +152,26 @@ describe('R:validated: CI validates the plugin with one exact Claude Code versio
       .filter((n) => /\.ya?ml$/.test(n))
       .map((n) => read(REPO, join('.github', 'workflows', n)));
 
-  test(
-    'CI installs one exact Claude Code version and fails on any error or warning of claude plugin validate --strict',
-    () => {
-      const text = workflows().join('\n');
-      const installs = [
-        ...text.matchAll(/@anthropic-ai\/claude-code(@[^\s"']*)?/g),
-      ].map((m) => m[1] ?? '');
-      expect(installs.length).toBeGreaterThan(0);
-      expect(new Set(installs).size).toBe(1);
-      expect(installs[0]).toMatch(/^@\d+\.\d+\.\d+$/);
-      const validate = text
-        .split('\n')
-        .filter((l) => /claude plugin validate/.test(l));
-      expect(validate.length).toBeGreaterThan(0);
-      for (const line of validate) {
-        expect(line).toMatch(
-          /claude plugin validate (--strict \S+|\S+ --strict)/,
-        );
-        expect(line).not.toMatch(/\|\|\s*true/);
-      }
-      expect(text).not.toMatch(/continue-on-error:\s*true/);
-    },
-  );
+  test('CI installs one exact Claude Code version and fails on any error or warning of claude plugin validate --strict', () => {
+    const text = workflows().join('\n');
+    const installs = [
+      ...text.matchAll(/@anthropic-ai\/claude-code(@[^\s"']*)?/g),
+    ].map((m) => m[1] ?? '');
+    expect(installs.length).toBeGreaterThan(0);
+    expect(new Set(installs).size).toBe(1);
+    expect(installs[0]).toMatch(/^@\d+\.\d+\.\d+$/);
+    const validate = text
+      .split('\n')
+      .filter((l) => /claude plugin validate/.test(l));
+    expect(validate.length).toBeGreaterThan(0);
+    for (const line of validate) {
+      expect(line).toMatch(
+        /claude plugin validate (--strict \S+|\S+ --strict)/,
+      );
+      expect(line).not.toMatch(/\|\|\s*true/);
+    }
+    expect(text).not.toMatch(/continue-on-error:\s*true/);
+  });
 });
 
 describe('R:one-version: one version everywhere', () => {
@@ -216,7 +203,7 @@ describe('R:one-version: one version everywhere', () => {
     },
   );
 
-  test.failing('init pins the release that the plugin version names', () => {
+  test('init pins the release that the plugin version names', () => {
     const version = machineVersion();
     const up = upstream([`v${version}`]);
     track(up.dir);
@@ -231,23 +218,20 @@ describe('R:one-version: one version everywhere', () => {
 });
 
 describe('R:components: the plugin brings the agents, the skill and both hooks', () => {
-  test(
-    'the session lists attest:test-architect, attest:test-judge and /attest:spec-grill',
-    () => {
-      const plugin = manifest().name;
-      const agents = agentFiles().map(
-        (f) =>
-          `${plugin}:${frontmatter(f).keys.name ?? f.split('/').pop().replace(/\.md$/, '')}`,
-      );
-      const skills = skillDirs().map(
-        (d) => `/${plugin}:${frontmatter(join(d, 'SKILL.md')).keys.name}`,
-      );
-      expect(agents).toEqual(
-        expect.arrayContaining(['attest:test-architect', 'attest:test-judge']),
-      );
-      expect(skills).toContain('/attest:spec-grill');
-    },
-  );
+  test('the session lists attest:test-architect, attest:test-judge and /attest:spec-grill', () => {
+    const plugin = manifest().name;
+    const agents = agentFiles().map(
+      (f) =>
+        `${plugin}:${frontmatter(f).keys.name ?? f.split('/').pop().replace(/\.md$/, '')}`,
+    );
+    const skills = skillDirs().map(
+      (d) => `/${plugin}:${frontmatter(join(d, 'SKILL.md')).keys.name}`,
+    );
+    expect(agents).toEqual(
+      expect.arrayContaining(['attest:test-architect', 'attest:test-judge']),
+    );
+    expect(skills).toContain('/attest:spec-grill');
+  });
 
   test.failing(
     'the guard runs before every tool, and the stop hook runs when the session or a subagent stops',
@@ -344,34 +328,31 @@ describe('R:architect-stop: the stop hook holds only attest:test-architect, once
     },
   );
 
-  test(
-    'a protect.allow key attest:test-architect lets the plugin agent write its paths, and a key test-architect does not',
-    () => {
-      const as = {
-        extra: { agent_id: 'a1', agent_type: 'attest:test-architect' },
-      };
-      const allowed = track(
-        enrolled({
-          protect: { allow: { 'attest:test-architect': ['.github/'] } },
-        }),
-      );
-      expect(
-        edit('.github/workflows/ci.yml', { cwd: allowed, ...as }).decision,
-      ).toBe('allow');
-      const bare = track(
-        enrolled({ protect: { allow: { 'test-architect': ['.github/'] } } }),
-      );
-      expect(
-        edit('.github/workflows/ci.yml', { cwd: bare, ...as }),
-      ).toMatchObject({
-        decision: 'deny',
-        reason: protectedReason(
-          '.github/workflows/ci.yml',
-          'the attest:test-architect agent',
-        ),
-      });
-    },
-  );
+  test('a protect.allow key attest:test-architect lets the plugin agent write its paths, and a key test-architect does not', () => {
+    const as = {
+      extra: { agent_id: 'a1', agent_type: 'attest:test-architect' },
+    };
+    const allowed = track(
+      enrolled({
+        protect: { allow: { 'attest:test-architect': ['.github/'] } },
+      }),
+    );
+    expect(
+      edit('.github/workflows/ci.yml', { cwd: allowed, ...as }).decision,
+    ).toBe('allow');
+    const bare = track(
+      enrolled({ protect: { allow: { 'test-architect': ['.github/'] } } }),
+    );
+    expect(
+      edit('.github/workflows/ci.yml', { cwd: bare, ...as }),
+    ).toMatchObject({
+      decision: 'deny',
+      reason: protectedReason(
+        '.github/workflows/ci.yml',
+        'the attest:test-architect agent',
+      ),
+    });
+  });
 });
 
 describe('R:project-root: the project is the git top-level', () => {
@@ -445,22 +426,19 @@ describe('R:project-root: the project is the git top-level', () => {
     },
   );
 
-  test(
-    'an edit in repository A, which has no attest.json, is allowed silently from a session in A',
-    () => {
-      const parent = track(temp('attest-two-repos-'));
-      const a = join(parent, 'A');
-      mkdirSync(a);
-      git(a, 'init', '-q');
-      const b = join(parent, 'B');
-      mkdirSync(b);
-      git(b, 'init', '-q');
-      put(b, 'attest.json', {});
-      expect(
-        edit(join(a, '.github', 'workflows', 'ci.yml'), { cwd: a }).silent,
-      ).toBe(true);
-    },
-  );
+  test('an edit in repository A, which has no attest.json, is allowed silently from a session in A', () => {
+    const parent = track(temp('attest-two-repos-'));
+    const a = join(parent, 'A');
+    mkdirSync(a);
+    git(a, 'init', '-q');
+    const b = join(parent, 'B');
+    mkdirSync(b);
+    git(b, 'init', '-q');
+    put(b, 'attest.json', {});
+    expect(
+      edit(join(a, '.github', 'workflows', 'ci.yml'), { cwd: a }).silent,
+    ).toBe(true);
+  });
 
   test.failing(
     'a worktree uses its own top-level and its own attest.json',
@@ -538,42 +516,33 @@ describe('R:project-root: the project is the git top-level', () => {
 });
 
 describe('R:silent-without-config: no attest.json, no attest', () => {
-  test(
-    'in a repository without attest.json, editing .github/workflows/ci.yml and stopping work and print nothing',
-    () => {
-      const dir = track(project());
-      expect(edit('.github/workflows/ci.yml', { cwd: dir }).silent).toBe(true);
-      expect(bash('rm -rf .github .claude', { cwd: dir }).silent).toBe(true);
-      expect(stop({ cwd: dir }).silent).toBe(true);
-    },
-  );
+  test('in a repository without attest.json, editing .github/workflows/ci.yml and stopping work and print nothing', () => {
+    const dir = track(project());
+    expect(edit('.github/workflows/ci.yml', { cwd: dir }).silent).toBe(true);
+    expect(bash('rm -rf .github .claude', { cwd: dir }).silent).toBe(true);
+    expect(stop({ cwd: dir }).silent).toBe(true);
+  });
 
-  test(
-    'in a folder outside git, editing .github/workflows/ci.yml and stopping work and print nothing',
-    () => {
-      const dir = track(temp('attest-no-git-'));
-      expect(edit('.github/workflows/ci.yml', { cwd: dir }).silent).toBe(true);
-      expect(stop({ cwd: dir }).silent).toBe(true);
-    },
-  );
+  test('in a folder outside git, editing .github/workflows/ci.yml and stopping work and print nothing', () => {
+    const dir = track(temp('attest-no-git-'));
+    expect(edit('.github/workflows/ci.yml', { cwd: dir }).silent).toBe(true);
+    expect(stop({ cwd: dir }).silent).toBe(true);
+  });
 
-  test(
-    'without attest.json nothing is printed even when the hook could not read its input or run attest',
-    () => {
-      const dir = track(project());
-      expect(
-        runHook('PreToolUse', '{"tool_name": "Edit", "tool_inp', { cwd: dir })
-          .silent,
-      ).toBe(true);
-      const plugin = track(pluginCopy(machineVersion()));
-      rmSync(join(plugin, 'cli.mjs'));
-      rmSync(join(plugin, 'core'), { recursive: true, force: true });
-      expect(stop({ cwd: dir, plugin }).silent).toBe(true);
-      expect(
-        edit('.github/workflows/ci.yml', { cwd: dir, plugin }).silent,
-      ).toBe(true);
-    },
-  );
+  test('without attest.json nothing is printed even when the hook could not read its input or run attest', () => {
+    const dir = track(project());
+    expect(
+      runHook('PreToolUse', '{"tool_name": "Edit", "tool_inp', { cwd: dir })
+        .silent,
+    ).toBe(true);
+    const plugin = track(pluginCopy(machineVersion()));
+    rmSync(join(plugin, 'cli.mjs'));
+    rmSync(join(plugin, 'core'), { recursive: true, force: true });
+    expect(stop({ cwd: dir, plugin }).silent).toBe(true);
+    expect(edit('.github/workflows/ci.yml', { cwd: dir, plugin }).silent).toBe(
+      true,
+    );
+  });
 });
 
 describe('R:invalid-config: an attest.json that cannot be read keeps the guard on', () => {
@@ -645,43 +614,33 @@ describe('R:init-writes: attest init pins the release the plugin names', () => {
   });
   afterAll(() => up.cleanup());
 
-  test.failing(
-    'with the plugin at 0.5.0, init pins v0.5.0 and the 40-character commit that tag points at in the attest repository',
-    () => {
-      const plugin = track(pluginCopy('0.5.0'));
-      const dir = track(
-        project('attest-init-', { 'apps/web/index.js': '//\n' }),
-      );
-      const run = attest(['init'], {
-        plugin,
-        cwd: join(dir, 'apps', 'web'),
-        env: up.env,
-      });
-      expect(run.status).toBe(0);
-      const { pin } = readJson(join(dir, 'attest.json'));
-      expect(pin).toEqual({ tag: 'v0.5.0', commit: up.commits['v0.5.0'] });
-      expect(pin.commit).toMatch(/^[0-9a-f]{40}$/);
-      expect(existsSync(join(dir, 'apps', 'web', 'attest.json'))).toBe(false);
-    },
-  );
+  test('with the plugin at 0.5.0, init pins v0.5.0 and the 40-character commit that tag points at in the attest repository', () => {
+    const plugin = track(pluginCopy('0.5.0'));
+    const dir = track(project('attest-init-', { 'apps/web/index.js': '//\n' }));
+    const run = attest(['init'], {
+      plugin,
+      cwd: join(dir, 'apps', 'web'),
+      env: up.env,
+    });
+    expect(run.status).toBe(0);
+    const { pin } = readJson(join(dir, 'attest.json'));
+    expect(pin).toEqual({ tag: 'v0.5.0', commit: up.commits['v0.5.0'] });
+    expect(pin.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(existsSync(join(dir, 'apps', 'web', 'attest.json'))).toBe(false);
+  });
 
-  test.failing(
-    'init run from apps/web prints attest.json written at the top-level path, then the next step',
-    () => {
-      const plugin = track(pluginCopy('0.5.0'));
-      const dir = track(
-        project('attest-init-', { 'apps/web/index.js': '//\n' }),
-      );
-      const run = attest(['init'], {
-        plugin,
-        cwd: join(dir, 'apps', 'web'),
-        env: up.env,
-      });
-      const at = run.out.indexOf(`attest.json written at ${dir}`);
-      expect(at).toBeGreaterThanOrEqual(0);
-      expect(run.out.length).toBeGreaterThan(at + 1);
-    },
-  );
+  test('init run from apps/web prints attest.json written at the top-level path, then the next step', () => {
+    const plugin = track(pluginCopy('0.5.0'));
+    const dir = track(project('attest-init-', { 'apps/web/index.js': '//\n' }));
+    const run = attest(['init'], {
+      plugin,
+      cwd: join(dir, 'apps', 'web'),
+      env: up.env,
+    });
+    const at = run.out.indexOf(`attest.json written at ${dir}`);
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(run.out.length).toBeGreaterThan(at + 1);
+  });
 
   test('the guard lets the command attest init run', () => {
     const dir = track(enrolled());
@@ -700,56 +659,47 @@ describe('R:init-keeps: init never changes an attest.json that exists', () => {
   });
   afterAll(() => up.cleanup());
 
-  test.failing(
-    'init leaves a pinned attest.json byte for byte and prints attest.json pins v0.5.0',
-    () => {
-      const plugin = track(pluginCopy('0.5.0'));
-      const dir = track(project());
-      const bytes = `{"pin":{"tag":"v0.5.0","commit":"${up.commits['v0.5.0']}"},   "drafts": []}\n`;
-      writeFileSync(join(dir, 'attest.json'), bytes);
-      const run = attest(['init'], { plugin, cwd: dir, env: up.env });
-      expect(run.status).toBe(0);
-      expect(read(dir, 'attest.json')).toBe(bytes);
-      expect(run.lines).toContain('attest.json pins v0.5.0');
-    },
-  );
+  test('init leaves a pinned attest.json byte for byte and prints attest.json pins v0.5.0', () => {
+    const plugin = track(pluginCopy('0.5.0'));
+    const dir = track(project());
+    const bytes = `{"pin":{"tag":"v0.5.0","commit":"${up.commits['v0.5.0']}"},   "drafts": []}\n`;
+    writeFileSync(join(dir, 'attest.json'), bytes);
+    const run = attest(['init'], { plugin, cwd: dir, env: up.env });
+    expect(run.status).toBe(0);
+    expect(read(dir, 'attest.json')).toBe(bytes);
+    expect(run.lines).toContain('attest.json pins v0.5.0');
+  });
 
-  test.failing(
-    'init leaves an attest.json without a pin unchanged and prints how a person pins v0.5.0',
-    () => {
-      const plugin = track(pluginCopy('0.5.0'));
-      const dir = track(project());
-      const bytes = '{ "drafts": [] }\n';
-      writeFileSync(join(dir, 'attest.json'), bytes);
-      const run = attest(['init'], { plugin, cwd: dir, env: up.env });
-      expect(read(dir, 'attest.json')).toBe(bytes);
-      expect(run.lines).toContain(NO_PIN('0.5.0'));
-    },
-  );
+  test('init leaves an attest.json without a pin unchanged and prints how a person pins v0.5.0', () => {
+    const plugin = track(pluginCopy('0.5.0'));
+    const dir = track(project());
+    const bytes = '{ "drafts": [] }\n';
+    writeFileSync(join(dir, 'attest.json'), bytes);
+    const run = attest(['init'], { plugin, cwd: dir, env: up.env });
+    expect(read(dir, 'attest.json')).toBe(bytes);
+    expect(run.lines).toContain(NO_PIN('0.5.0'));
+  });
 
-  test.failing(
-    'init adds a missing marketplace or plugin entry to .claude/settings.json, and a second run changes no file',
-    () => {
-      const plugin = track(pluginCopy('0.5.0'));
-      const dir = track(
-        project('attest-keeps-', {
-          'attest.json': {
-            pin: { tag: 'v0.5.0', commit: up.commits['v0.5.0'] },
-          },
-          '.claude/settings.json': { permissions: { allow: ['Bash(ls)'] } },
-        }),
-      );
-      attest(['init'], { plugin, cwd: dir, env: up.env });
-      expect(readJson(join(dir, '.claude', 'settings.json'))).toEqual({
-        permissions: { allow: ['Bash(ls)'] },
-        ...TEAM_SETTINGS,
-      });
-      const before = snapshot(dir);
-      const again = attest(['init'], { plugin, cwd: dir, env: up.env });
-      expect(again.status).toBe(0);
-      expect(snapshot(dir)).toEqual(before);
-    },
-  );
+  test('init adds a missing marketplace or plugin entry to .claude/settings.json, and a second run changes no file', () => {
+    const plugin = track(pluginCopy('0.5.0'));
+    const dir = track(
+      project('attest-keeps-', {
+        'attest.json': {
+          pin: { tag: 'v0.5.0', commit: up.commits['v0.5.0'] },
+        },
+        '.claude/settings.json': { permissions: { allow: ['Bash(ls)'] } },
+      }),
+    );
+    attest(['init'], { plugin, cwd: dir, env: up.env });
+    expect(readJson(join(dir, '.claude', 'settings.json'))).toEqual({
+      permissions: { allow: ['Bash(ls)'] },
+      ...TEAM_SETTINGS,
+    });
+    const before = snapshot(dir);
+    const again = attest(['init'], { plugin, cwd: dir, env: up.env });
+    expect(again.status).toBe(0);
+    expect(snapshot(dir)).toEqual(before);
+  });
 });
 
 describe('R:init-refuses: init writes nothing when it cannot finish', () => {
@@ -769,41 +719,32 @@ describe('R:init-refuses: init writes nothing when it cannot finish', () => {
     expect(snapshot(dir)).toEqual(before);
   };
 
-  test.failing(
-    'outside a git repository init writes nothing and says: attest init needs a git repository. Run git init first.',
-    () => {
-      const dir = track(temp('attest-no-git-'));
-      refuses(
-        dir,
-        { plugin: track(pluginCopy('0.6.0')), cwd: dir, env: up.env },
-        'attest init needs a git repository. Run git init first.',
-      );
-    },
-  );
+  test('outside a git repository init writes nothing and says: attest init needs a git repository. Run git init first.', () => {
+    const dir = track(temp('attest-no-git-'));
+    refuses(
+      dir,
+      { plugin: track(pluginCopy('0.6.0')), cwd: dir, env: up.env },
+      'attest init needs a git repository. Run git init first.',
+    );
+  });
 
-  test.failing(
-    'with a plugin version that is not a release init writes nothing and says to update the plugin',
-    () => {
-      const dir = track(project());
-      refuses(
-        dir,
-        { plugin: track(pluginCopy('0.5.0')), cwd: dir, env: up.env },
-        'attest init: plugin v0.5.0 is not a release. Update the attest plugin and run init again.',
-      );
-    },
-  );
+  test('with a plugin version that is not a release init writes nothing and says to update the plugin', () => {
+    const dir = track(project());
+    refuses(
+      dir,
+      { plugin: track(pluginCopy('0.5.0')), cwd: dir, env: up.env },
+      'attest init: plugin v0.5.0 is not a release. Update the attest plugin and run init again.',
+    );
+  });
 
-  test.failing(
-    'without the network init writes nothing and says it needs the network once',
-    () => {
-      const dir = track(project());
-      refuses(
-        dir,
-        { plugin: track(pluginCopy('0.5.0')), cwd: dir, env: up.offline },
-        'attest init needs the network once to look up attest v0.5.0. Nothing was written.',
-      );
-    },
-  );
+  test('without the network init writes nothing and says it needs the network once', () => {
+    const dir = track(project());
+    refuses(
+      dir,
+      { plugin: track(pluginCopy('0.5.0')), cwd: dir, env: up.offline },
+      'attest init needs the network once to look up attest v0.5.0. Nothing was written.',
+    );
+  });
 
   for (const [what, text] of [
     ['holds a comment', '{\n  // the team settings\n  "permissions": {}\n}\n'],
@@ -814,26 +755,23 @@ describe('R:init-refuses: init writes nothing when it cannot finish', () => {
       '{ "enabledPlugins": ["attest@attest"] }\n',
     ],
   ])
-    test.failing(
-      `init changes nothing when .claude/settings.json ${what}`,
-      () => {
-        const dir = track(
-          project('attest-settings-', { '.claude/settings.json': text }),
-        );
-        const before = snapshot(dir);
-        const run = attest(['init'], {
-          plugin: track(pluginCopy('0.6.0')),
-          cwd: dir,
-          env: up.env,
-        });
-        expect(run.status).toBe(1);
-        expect(run.lines).toHaveLength(1);
-        expect(run.lines[0]).toMatch(
-          /^attest init changed nothing: \.claude\/settings\.json is not valid JSON \(.+\)\. Fix it and run attest init again\.$/,
-        );
-        expect(snapshot(dir)).toEqual(before);
-      },
-    );
+    test(`init changes nothing when .claude/settings.json ${what}`, () => {
+      const dir = track(
+        project('attest-settings-', { '.claude/settings.json': text }),
+      );
+      const before = snapshot(dir);
+      const run = attest(['init'], {
+        plugin: track(pluginCopy('0.6.0')),
+        cwd: dir,
+        env: up.env,
+      });
+      expect(run.status).toBe(1);
+      expect(run.lines).toHaveLength(1);
+      expect(run.lines[0]).toMatch(
+        /^attest init changed nothing: \.claude\/settings\.json is not valid JSON \(.+\)\. Fix it and run attest init again\.$/,
+      );
+      expect(snapshot(dir)).toEqual(before);
+    });
 });
 
 describe('R:teammates: init offers attest to everyone who opens the repository', () => {
@@ -849,28 +787,25 @@ describe('R:teammates: init offers attest to everyone who opens the repository',
   });
   const init = (dir) => attest(['init'], { plugin, cwd: dir, env: up.env });
 
-  test.failing(
-    'init offers the attest plugin to teammates and keeps every setting the project already had',
-    () => {
-      const own = {
-        permissions: { allow: ['Bash(npm test)'] },
-        enabledPlugins: { 'other@market': true },
-        env: { A: '1' },
-      };
-      const dir = track(
-        project('attest-team-', { '.claude/settings.json': own }),
-      );
-      expect(init(dir).status).toBe(0);
-      expect(readJson(join(dir, '.claude', 'settings.json'))).toEqual({
-        permissions: { allow: ['Bash(npm test)'] },
-        env: { A: '1' },
-        enabledPlugins: { 'other@market': true, 'attest@attest': true },
-        extraKnownMarketplaces: TEAM_SETTINGS.extraKnownMarketplaces,
-      });
-    },
-  );
+  test('init offers the attest plugin to teammates and keeps every setting the project already had', () => {
+    const own = {
+      permissions: { allow: ['Bash(npm test)'] },
+      enabledPlugins: { 'other@market': true },
+      env: { A: '1' },
+    };
+    const dir = track(
+      project('attest-team-', { '.claude/settings.json': own }),
+    );
+    expect(init(dir).status).toBe(0);
+    expect(readJson(join(dir, '.claude', 'settings.json'))).toEqual({
+      permissions: { allow: ['Bash(npm test)'] },
+      env: { A: '1' },
+      enabledPlugins: { 'other@market': true, 'attest@attest': true },
+      extraKnownMarketplaces: TEAM_SETTINGS.extraKnownMarketplaces,
+    });
+  });
 
-  test.failing('a second init adds nothing twice', () => {
+  test('a second init adds nothing twice', () => {
     const dir = track(project());
     init(dir);
     const settings = read(dir, '.claude/settings.json');
@@ -878,50 +813,44 @@ describe('R:teammates: init offers attest to everyone who opens the repository',
     expect(read(dir, '.claude/settings.json')).toBe(settings);
   });
 
-  test.failing(
-    'init keeps "attest@attest": false and prints kept your setting: enabledPlugins.attest@attest = false',
-    () => {
-      const dir = track(
-        project('attest-team-', {
-          '.claude/settings.json': {
-            enabledPlugins: { 'attest@attest': false },
-          },
-        }),
-      );
-      const run = init(dir);
-      expect(run.lines).toContain(
-        'kept your setting: enabledPlugins.attest@attest = false',
-      );
-      expect(readJson(join(dir, '.claude', 'settings.json'))).toEqual({
-        enabledPlugins: { 'attest@attest': false },
-        extraKnownMarketplaces: TEAM_SETTINGS.extraKnownMarketplaces,
-      });
-    },
-  );
+  test('init keeps "attest@attest": false and prints kept your setting: enabledPlugins.attest@attest = false', () => {
+    const dir = track(
+      project('attest-team-', {
+        '.claude/settings.json': {
+          enabledPlugins: { 'attest@attest': false },
+        },
+      }),
+    );
+    const run = init(dir);
+    expect(run.lines).toContain(
+      'kept your setting: enabledPlugins.attest@attest = false',
+    );
+    expect(readJson(join(dir, '.claude', 'settings.json'))).toEqual({
+      enabledPlugins: { 'attest@attest': false },
+      extraKnownMarketplaces: TEAM_SETTINGS.extraKnownMarketplaces,
+    });
+  });
 
-  test.failing(
-    'init keeps another source for the attest marketplace and names it the same way',
-    () => {
-      const fork = {
-        source: { source: 'github', repo: 'someone/attest-fork' },
-      };
-      const dir = track(
-        project('attest-team-', {
-          '.claude/settings.json': { extraKnownMarketplaces: { attest: fork } },
-        }),
-      );
-      const run = init(dir);
-      expect(run.lines).toContain(
-        `kept your setting: extraKnownMarketplaces.attest = ${JSON.stringify(fork)}`,
-      );
-      expect(readJson(join(dir, '.claude', 'settings.json'))).toEqual({
-        extraKnownMarketplaces: { attest: fork },
-        enabledPlugins: { 'attest@attest': true },
-      });
-    },
-  );
+  test('init keeps another source for the attest marketplace and names it the same way', () => {
+    const fork = {
+      source: { source: 'github', repo: 'someone/attest-fork' },
+    };
+    const dir = track(
+      project('attest-team-', {
+        '.claude/settings.json': { extraKnownMarketplaces: { attest: fork } },
+      }),
+    );
+    const run = init(dir);
+    expect(run.lines).toContain(
+      `kept your setting: extraKnownMarketplaces.attest = ${JSON.stringify(fork)}`,
+    );
+    expect(readJson(join(dir, '.claude', 'settings.json'))).toEqual({
+      extraKnownMarketplaces: { attest: fork },
+      enabledPlugins: { 'attest@attest': true },
+    });
+  });
 
-  test.failing('init creates a missing .claude folder', () => {
+  test('init creates a missing .claude folder', () => {
     const dir = track(project());
     expect(existsSync(join(dir, '.claude'))).toBe(false);
     init(dir);
@@ -932,24 +861,18 @@ describe('R:teammates: init offers attest to everyone who opens the repository',
 });
 
 describe('R:no-attest-code: init writes no attest code', () => {
-  test.failing(
-    'git status after init lists only attest.json and .claude/settings.json',
-    () => {
-      const up = upstream();
-      track(up.dir);
-      const dir = track(project('attest-clean-', { 'src/app.js': '//\n' }));
-      const run = attest(['init'], {
-        plugin: track(pluginCopy('0.5.0')),
-        cwd: dir,
-        env: up.env,
-      });
-      expect(run.status).toBe(0);
-      expect(status(dir)).toEqual([
-        '?? .claude/settings.json',
-        '?? attest.json',
-      ]);
-    },
-  );
+  test('git status after init lists only attest.json and .claude/settings.json', () => {
+    const up = upstream();
+    track(up.dir);
+    const dir = track(project('attest-clean-', { 'src/app.js': '//\n' }));
+    const run = attest(['init'], {
+      plugin: track(pluginCopy('0.5.0')),
+      cwd: dir,
+      env: up.env,
+    });
+    expect(run.status).toBe(0);
+    expect(status(dir)).toEqual(['?? .claude/settings.json', '?? attest.json']);
+  });
 });
 
 describe('R:guard-bypass: only a person turns attest off', () => {
@@ -1008,22 +931,19 @@ describe('R:guard-bypass: only a person turns attest off', () => {
     );
   });
 
-  test(
-    'git stash -u and a checkout of a branch without attest.json are not denied',
-    () => {
-      const dir = track(enrolled());
-      expect(
-        ['rm attest.json', 'git stash -u', 'git checkout other'].map((c) => [
-          c,
-          bash(c, { cwd: dir }).decision,
-        ]),
-      ).toEqual([
-        ['rm attest.json', 'deny'],
-        ['git stash -u', 'allow'],
-        ['git checkout other', 'allow'],
-      ]);
-    },
-  );
+  test('git stash -u and a checkout of a branch without attest.json are not denied', () => {
+    const dir = track(enrolled());
+    expect(
+      ['rm attest.json', 'git stash -u', 'git checkout other'].map((c) => [
+        c,
+        bash(c, { cwd: dir }).decision,
+      ]),
+    ).toEqual([
+      ['rm attest.json', 'deny'],
+      ['git stash -u', 'allow'],
+      ['git checkout other', 'allow'],
+    ]);
+  });
 
   // The project's own settings with a hook of its own but no vendored attest hook registered.
   const OWN_HOOKS_ONLY = {
@@ -1039,99 +959,90 @@ describe('R:guard-bypass: only a person turns attest off', () => {
     STEP +
     '\nDo these, then stop again. Never weaken a spec, waiver, test or attest.json to pass.';
 
-  test(
-    'with tools/attest/cli.mjs but no vendored attest hooks in .claude/settings.json the plugin guard denies an Edit of attest.json and the stop hook still blocks',
-    () => {
-      for (const [settings, files] of [
-        ['no .claude/settings.json', {}],
-        [
-          'settings with only its own hooks',
-          { '.claude/settings.json': OWN_HOOKS_ONLY },
-        ],
-      ]) {
-        const dir = track(withSteps());
-        put(dir, 'tools/attest/cli.mjs', '// a copy an agent placed here\n');
-        for (const [file, source] of Object.entries(files))
-          put(dir, file, source);
-        const guarded = edit('attest.json', { cwd: dir });
-        const stopped = stop({ cwd: dir });
-        expect([
-          settings,
-          guarded.decision,
-          guarded.reason,
-          stopped.decision,
-          stopped.reason,
-        ]).toEqual([
-          settings,
-          'deny',
-          protectedReason('attest.json'),
-          'block',
-          STOP_REASON,
-        ]);
-      }
-    },
-  );
-
-  test(
-    'a .claude/settings.json that registers only the vendored guard keeps the plugin stop hook on',
-    () => {
+  test('with tools/attest/cli.mjs but no vendored attest hooks in .claude/settings.json the plugin guard denies an Edit of attest.json and the stop hook still blocks', () => {
+    for (const [settings, files] of [
+      ['no .claude/settings.json', {}],
+      [
+        'settings with only its own hooks',
+        { '.claude/settings.json': OWN_HOOKS_ONLY },
+      ],
+    ]) {
       const dir = track(withSteps());
-      put(dir, 'tools/attest/cli.mjs', '// vendored attest\n');
-      put(dir, '.claude/settings.json', {
-        hooks: {
-          PreToolUse: [
-            {
-              matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash',
-              hooks: [
-                {
-                  type: 'command',
-                  command:
-                    'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/attest-guard.mjs',
-                },
-              ],
-            },
-          ],
-        },
-      });
+      put(dir, 'tools/attest/cli.mjs', '// a copy an agent placed here\n');
+      for (const [file, source] of Object.entries(files))
+        put(dir, file, source);
       const guarded = edit('attest.json', { cwd: dir });
       const stopped = stop({ cwd: dir });
-      expect([guarded.silent, stopped.decision, stopped.reason]).toEqual([
-        true,
+      expect([
+        settings,
+        guarded.decision,
+        guarded.reason,
+        stopped.decision,
+        stopped.reason,
+      ]).toEqual([
+        settings,
+        'deny',
+        protectedReason('attest.json'),
         'block',
         STOP_REASON,
       ]);
-    },
-  );
+    }
+  });
 
-  test(
-    'an empty tools/attest folder, or attest cloned into tools/attest with git clone, does not turn the plugin guard off',
-    () => {
-      const empty = track(enrolled());
-      mkdirSync(join(empty, 'tools', 'attest'), { recursive: true });
-      const cloned = track(enrolled());
-      git(
-        cloned,
-        'clone',
-        '-q',
-        '--shared',
-        REPO,
-        join(cloned, 'tools', 'attest'),
-      );
-      expect(existsSync(join(cloned, 'tools', 'attest', 'cli.mjs'))).toBe(true);
-      expect(
-        [
-          ['empty tools/attest', empty],
-          ['git clone into tools/attest', cloned],
-        ].map(([what, dir]) => {
-          const out = edit('attest.json', { cwd: dir });
-          return [what, out.decision, out.reason];
-        }),
-      ).toEqual([
-        ['empty tools/attest', 'deny', protectedReason('attest.json')],
-        ['git clone into tools/attest', 'deny', protectedReason('attest.json')],
-      ]);
-    },
-  );
+  test('a .claude/settings.json that registers only the vendored guard keeps the plugin stop hook on', () => {
+    const dir = track(withSteps());
+    put(dir, 'tools/attest/cli.mjs', '// vendored attest\n');
+    put(dir, '.claude/settings.json', {
+      hooks: {
+        PreToolUse: [
+          {
+            matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash',
+            hooks: [
+              {
+                type: 'command',
+                command:
+                  'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/attest-guard.mjs',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const guarded = edit('attest.json', { cwd: dir });
+    const stopped = stop({ cwd: dir });
+    expect([guarded.silent, stopped.decision, stopped.reason]).toEqual([
+      true,
+      'block',
+      STOP_REASON,
+    ]);
+  });
+
+  test('an empty tools/attest folder, or attest cloned into tools/attest with git clone, does not turn the plugin guard off', () => {
+    const empty = track(enrolled());
+    mkdirSync(join(empty, 'tools', 'attest'), { recursive: true });
+    const cloned = track(enrolled());
+    git(
+      cloned,
+      'clone',
+      '-q',
+      '--shared',
+      REPO,
+      join(cloned, 'tools', 'attest'),
+    );
+    expect(existsSync(join(cloned, 'tools', 'attest', 'cli.mjs'))).toBe(true);
+    expect(
+      [
+        ['empty tools/attest', empty],
+        ['git clone into tools/attest', cloned],
+      ].map(([what, dir]) => {
+        const out = edit('attest.json', { cwd: dir });
+        return [what, out.decision, out.reason];
+      }),
+    ).toEqual([
+      ['empty tools/attest', 'deny', protectedReason('attest.json')],
+      ['git clone into tools/attest', 'deny', protectedReason('attest.json')],
+    ]);
+  });
 
   test.failing(
     'the pull request that loses attest.json prints WEAKENED attest.json: removed under gate --base',
@@ -1234,28 +1145,25 @@ describe('R:hooks-fail-open: a hook that cannot run allows the step and says CI 
 });
 
 describe('X:stale-proof: init pins only what it looked up', () => {
-  test.failing(
-    "a plugin that is a dev checkout three commits past its tag pins the tag's commit",
-    () => {
-      const up = upstream();
-      track(up.dir);
-      const plugin = track(pluginCopy('0.5.0'));
-      git(plugin, 'init', '-q');
-      commitAll(plugin, 'v0.5.0');
-      git(plugin, 'tag', 'v0.5.0');
-      for (const n of [1, 2, 3]) {
-        writeFileSync(join(plugin, `dev-${n}.txt`), `${n}\n`);
-        commitAll(plugin, `dev ${n}`);
-      }
-      const dir = track(project());
-      const run = attest(['init'], { plugin, cwd: dir, env: up.env });
-      expect(run.status).toBe(0);
-      expect(readJson(join(dir, 'attest.json')).pin).toEqual({
-        tag: 'v0.5.0',
-        commit: up.commits['v0.5.0'],
-      });
-    },
-  );
+  test("a plugin that is a dev checkout three commits past its tag pins the tag's commit", () => {
+    const up = upstream();
+    track(up.dir);
+    const plugin = track(pluginCopy('0.5.0'));
+    git(plugin, 'init', '-q');
+    commitAll(plugin, 'v0.5.0');
+    git(plugin, 'tag', 'v0.5.0');
+    for (const n of [1, 2, 3]) {
+      writeFileSync(join(plugin, `dev-${n}.txt`), `${n}\n`);
+      commitAll(plugin, `dev ${n}`);
+    }
+    const dir = track(project());
+    const run = attest(['init'], { plugin, cwd: dir, env: up.env });
+    expect(run.status).toBe(0);
+    expect(readJson(join(dir, 'attest.json')).pin).toEqual({
+      tag: 'v0.5.0',
+      commit: up.commits['v0.5.0'],
+    });
+  });
 });
 
 describe('X:hostile-input: a broken attest.json never turns the guard off', () => {
@@ -1305,30 +1213,27 @@ describe('X:hostile-input: a broken attest.json never turns the guard off', () =
 });
 
 describe('X:partial-run: a cut init and a crashed hook', () => {
-  test.failing(
-    'after init is cut between .claude/settings.json and attest.json the hooks stay silent and a second run finishes without adding twice',
-    () => {
-      const up = upstream();
-      track(up.dir);
-      const dir = track(
-        project('attest-cut-', { '.claude/settings.json': TEAM_SETTINGS }),
-      );
-      expect(edit('.github/workflows/ci.yml', { cwd: dir }).silent).toBe(true);
-      expect(stop({ cwd: dir }).silent).toBe(true);
-      const settings = read(dir, '.claude/settings.json');
-      const run = attest(['init'], {
-        plugin: track(pluginCopy('0.5.0')),
-        cwd: dir,
-        env: up.env,
-      });
-      expect(run.status).toBe(0);
-      expect(readJson(join(dir, 'attest.json')).pin).toEqual({
-        tag: 'v0.5.0',
-        commit: up.commits['v0.5.0'],
-      });
-      expect(read(dir, '.claude/settings.json')).toBe(settings);
-    },
-  );
+  test('after init is cut between .claude/settings.json and attest.json the hooks stay silent and a second run finishes without adding twice', () => {
+    const up = upstream();
+    track(up.dir);
+    const dir = track(
+      project('attest-cut-', { '.claude/settings.json': TEAM_SETTINGS }),
+    );
+    expect(edit('.github/workflows/ci.yml', { cwd: dir }).silent).toBe(true);
+    expect(stop({ cwd: dir }).silent).toBe(true);
+    const settings = read(dir, '.claude/settings.json');
+    const run = attest(['init'], {
+      plugin: track(pluginCopy('0.5.0')),
+      cwd: dir,
+      env: up.env,
+    });
+    expect(run.status).toBe(0);
+    expect(readJson(join(dir, 'attest.json')).pin).toEqual({
+      tag: 'v0.5.0',
+      commit: up.commits['v0.5.0'],
+    });
+    expect(read(dir, '.claude/settings.json')).toBe(settings);
+  });
 });
 
 describe('X:elsewhere: one attest.json decides from anywhere', () => {
@@ -1361,19 +1266,14 @@ describe('X:elsewhere: one attest.json decides from anywhere', () => {
     },
   );
 
-  test(
-    'a parent folder of several clones and a folder outside git get silence',
-    () => {
-      const parent = track(temp('attest-clones-'));
-      for (const name of ['one', 'two']) {
-        mkdirSync(join(parent, name));
-        git(join(parent, name), 'init', '-q');
-        put(join(parent, name), 'attest.json', {});
-      }
-      expect(edit('.github/workflows/ci.yml', { cwd: parent }).silent).toBe(
-        true,
-      );
-      expect(stop({ cwd: parent }).silent).toBe(true);
-    },
-  );
+  test('a parent folder of several clones and a folder outside git get silence', () => {
+    const parent = track(temp('attest-clones-'));
+    for (const name of ['one', 'two']) {
+      mkdirSync(join(parent, name));
+      git(join(parent, name), 'init', '-q');
+      put(join(parent, name), 'attest.json', {});
+    }
+    expect(edit('.github/workflows/ci.yml', { cwd: parent }).silent).toBe(true);
+    expect(stop({ cwd: parent }).silent).toBe(true);
+  });
 });

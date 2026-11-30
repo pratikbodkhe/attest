@@ -139,30 +139,27 @@ test('the phrase matcher accepts a bounded phrase and rejects a longer word, a g
 });
 
 describe('R:skills-format: the skills follow the Agent Skills format', () => {
-  test.failing(
-    'every skill attest ships has only Agent Skills frontmatter, a description, and a name that is its folder',
-    () => {
-      const dirs = skillDirs();
-      expect(dirs.length).toBeGreaterThan(1);
-      for (const dir of dirs) {
-        const { keys, order } = frontmatter(join(dir, 'SKILL.md'));
-        expect({
-          folder: basename(dir),
-          extra: order.filter((k) => !ALLOWED_KEYS.includes(k)),
-          name: keys.name,
-          description: (keys.description ?? '').length > 0,
-          long: (keys.description ?? '').length > 1024,
-        }).toEqual({
-          folder: basename(dir),
-          extra: [],
-          name: basename(dir),
-          description: true,
-          long: false,
-        });
-        expect(keys.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
-      }
-    },
-  );
+  test('every skill attest ships has only Agent Skills frontmatter, a description, and a name that is its folder', () => {
+    const dirs = skillDirs();
+    expect(dirs.length).toBeGreaterThan(1);
+    for (const dir of dirs) {
+      const { keys, order } = frontmatter(join(dir, 'SKILL.md'));
+      expect({
+        folder: basename(dir),
+        extra: order.filter((k) => !ALLOWED_KEYS.includes(k)),
+        name: keys.name,
+        description: (keys.description ?? '').length > 0,
+        long: (keys.description ?? '').length > 1024,
+      }).toEqual({
+        folder: basename(dir),
+        extra: [],
+        name: basename(dir),
+        description: true,
+        long: false,
+      });
+      expect(keys.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    }
+  });
 
   test.failing(
     'CI runs skills-ref validate at one exact version on the skill folders, and claude plugin validate --strict',
@@ -481,7 +478,7 @@ describe('R:agents-md: an AGENTS.md section for every other agent', () => {
 });
 
 describe('R:skills-per-machine: skills live on the machine, never in the project', () => {
-  test.failing('setting up a project writes no skill file into it', () => {
+  test('setting up a project writes no skill file into it', () => {
     const up = upstream(['v0.5.0']);
     track(up.dir);
     const dir = track(project());
