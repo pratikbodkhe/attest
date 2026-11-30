@@ -685,6 +685,7 @@ describe('R:init-writes: attest init pins the release the plugin names', () => {
 
   test('the guard lets the command attest init run', () => {
     const dir = track(enrolled());
+    expect(bash('rm attest.json', { cwd: dir }).decision).toBe('deny');
     expect(bash('attest init', { cwd: dir }).decision).toBe('allow');
     expect(
       bash('npx -y github:pratikbodkhe/attest init', { cwd: dir }).decision,
@@ -1012,13 +1013,122 @@ describe('R:guard-bypass: only a person turns attest off', () => {
     () => {
       const dir = track(enrolled());
       expect(
-        ['git stash -u', 'git checkout other'].map((c) => [
+        ['rm attest.json', 'git stash -u', 'git checkout other'].map((c) => [
           c,
           bash(c, { cwd: dir }).decision,
         ]),
       ).toEqual([
+        ['rm attest.json', 'deny'],
         ['git stash -u', 'allow'],
         ['git checkout other', 'allow'],
+      ]);
+    },
+  );
+
+  // The project's own settings with a hook of its own but no vendored attest hook registered.
+  const OWN_HOOKS_ONLY = {
+    permissions: { allow: ['Bash(ls)'] },
+    hooks: {
+      PreToolUse: [
+        { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo own' }] },
+      ],
+    },
+  };
+  const STOP_REASON =
+    'The attest gate fails, so the work is not done:\nUNCOVERED prices R:tax\nNext:\n- ' +
+    STEP +
+    '\nDo these, then stop again. Never weaken a spec, waiver, test or attest.json to pass.';
+
+  test(
+    'with tools/attest/cli.mjs but no vendored attest hooks in .claude/settings.json the plugin guard denies an Edit of attest.json and the stop hook still blocks',
+    () => {
+      for (const [settings, files] of [
+        ['no .claude/settings.json', {}],
+        [
+          'settings with only its own hooks',
+          { '.claude/settings.json': OWN_HOOKS_ONLY },
+        ],
+      ]) {
+        const dir = track(withSteps());
+        put(dir, 'tools/attest/cli.mjs', '// a copy an agent placed here\n');
+        for (const [file, source] of Object.entries(files))
+          put(dir, file, source);
+        const guarded = edit('attest.json', { cwd: dir });
+        const stopped = stop({ cwd: dir });
+        expect([
+          settings,
+          guarded.decision,
+          guarded.reason,
+          stopped.decision,
+          stopped.reason,
+        ]).toEqual([
+          settings,
+          'deny',
+          protectedReason('attest.json'),
+          'block',
+          STOP_REASON,
+        ]);
+      }
+    },
+  );
+
+  test(
+    'a .claude/settings.json that registers only the vendored guard keeps the plugin stop hook on',
+    () => {
+      const dir = track(withSteps());
+      put(dir, 'tools/attest/cli.mjs', '// vendored attest\n');
+      put(dir, '.claude/settings.json', {
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash',
+              hooks: [
+                {
+                  type: 'command',
+                  command:
+                    'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/attest-guard.mjs',
+                },
+              ],
+            },
+          ],
+        },
+      });
+      const guarded = edit('attest.json', { cwd: dir });
+      const stopped = stop({ cwd: dir });
+      expect([guarded.silent, stopped.decision, stopped.reason]).toEqual([
+        true,
+        'block',
+        STOP_REASON,
+      ]);
+    },
+  );
+
+  test(
+    'an empty tools/attest folder, or attest cloned into tools/attest with git clone, does not turn the plugin guard off',
+    () => {
+      const empty = track(enrolled());
+      mkdirSync(join(empty, 'tools', 'attest'), { recursive: true });
+      const cloned = track(enrolled());
+      git(
+        cloned,
+        'clone',
+        '-q',
+        '--shared',
+        REPO,
+        join(cloned, 'tools', 'attest'),
+      );
+      expect(existsSync(join(cloned, 'tools', 'attest', 'cli.mjs'))).toBe(true);
+      expect(
+        [
+          ['empty tools/attest', empty],
+          ['git clone into tools/attest', cloned],
+        ].map(([what, dir]) => {
+          const out = edit('attest.json', { cwd: dir });
+          return [what, out.decision, out.reason];
+        }),
+      ).toEqual([
+        ['empty tools/attest', 'deny', protectedReason('attest.json')],
+        ['git clone into tools/attest', 'deny', protectedReason('attest.json')],
       ]);
     },
   );

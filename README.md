@@ -61,7 +61,7 @@ Needs Claude Code 2.1.292 or newer.
 /plugin install attest@attest
 ```
 
-The plugin gives Claude Code the attest agents, the spec-grill skill and the guard. It does nothing in a repository without `attest.json`. Until `attest init` ships, set up each repository with the quick start below.
+The plugin gives Claude Code the attest agents, the spec-grill skill and the guard. It does nothing in a repository without `attest.json`. Start Claude Code at the repository root: in a subfolder the guard does not run yet. Until `attest init` ships, set up each repository with the quick start below.
 
 ## Quick start
 

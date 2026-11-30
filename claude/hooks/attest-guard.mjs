@@ -13,14 +13,20 @@ import { existsSync, readFileSync, realpathSync } from 'fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
 
 // As a plugin the hook runs in every project, so it stands down unless the project has
-// attest.json, and while a vendored copy in tools/attest/ brings its own hooks.
+// attest.json, and while a vendored attest in tools/attest/ has its own guard registered in the
+// project's settings (.claude/ is protected, so an agent cannot fake that).
 if (process.argv.includes('--plugin')) {
   const at = resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
-  if (
-    !existsSync(join(at, 'attest.json')) ||
-    existsSync(join(at, 'tools', 'attest'))
-  )
-    process.exit(0);
+  let vendored = false;
+  try {
+    vendored =
+      existsSync(join(at, 'tools', 'attest', 'cli.mjs')) &&
+      JSON.stringify(
+        JSON.parse(readFileSync(join(at, '.claude', 'settings.json'), 'utf8'))
+          .hooks ?? {},
+      ).includes('.claude/hooks/attest-guard.mjs');
+  } catch {}
+  if (!existsSync(join(at, 'attest.json')) || vendored) process.exit(0);
 }
 
 const DEFAULT_PATHS = [
