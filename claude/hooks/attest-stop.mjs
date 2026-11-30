@@ -32,6 +32,9 @@ try {
 } catch {}
 if (input.stop_hook_active || process.env.ATTEST_GUARD === 'off')
   process.exit(0);
+// As a plugin, of all subagents only attest:test-architect is held; the rest stop at once.
+if (plugin && input.agent_type && input.agent_type !== 'attest:test-architect')
+  process.exit(0);
 
 const root = resolve(
   process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),

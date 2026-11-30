@@ -136,7 +136,8 @@
       "tests": [
         "test/plugin.test.js > the session lists attest:test-architect, attest:test-judge and /attest:spec-grill",
         "test/plugin.test.js > the guard runs before every tool, and the stop hook runs when the session or a subagent stops",
-        "test/plugin.test.js > the guard denies an Edit of attest.json and an MCP tool call whose input has \"path\": \"attest.json\""
+        "test/plugin.test.js > the guard denies an Edit of attest.json and an MCP tool call whose input has \"path\": \"attest.json\"",
+        "test/plugin.test.js > Read, Grep and Glob of attest.json and .github/ are let through, while an Edit of attest.json in the same project is denied"
       ]
     },
     "R:architect-stop": {

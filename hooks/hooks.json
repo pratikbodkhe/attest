@@ -11,6 +11,17 @@
         ]
       }
     ],
+    "SubagentStop": [
+      {
+        "matcher": "attest:test-architect",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/claude/hooks/attest-stop.mjs\" --plugin"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

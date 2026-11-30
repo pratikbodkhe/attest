@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// attest guard: a Claude Code PreToolUse hook that denies Edit, Write, MultiEdit, NotebookEdit and
-// Bash calls that would change what the gate trusts. A hook's deny holds in every permission mode.
+// attest guard: a Claude Code PreToolUse hook that denies any tool call, built-in or MCP, whose
+// file_path, path, notebook_path or command would change what the gate trusts. A hook's deny holds
+// in every permission mode.
 // Protected paths come from attest.json "protect" ({ "paths": [...], "allow": { "<agent>": [...] } }),
 // or the defaults below. A person turns the guard off by starting Claude with ATTEST_GUARD=off;
 // the agent cannot, since the hook runs with Claude Code's environment, not the Bash tool's.
@@ -324,13 +325,16 @@ const deny = (reason) => {
 
 const tool = input.tool_name;
 const args = input.tool_input ?? {};
-if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
-  const target = args.file_path ?? args.notebook_path;
-  if (typeof target === 'string') {
-    const found = protectedBy(target);
-    if (found) deny(why(found.rel));
-  }
-} else if (tool === 'Bash' && typeof args.command === 'string') {
+// Any tool may write, MCP tools included, so every tool's path and command inputs are checked;
+// only the built-in tools that just read are let through unchecked.
+if (['Read', 'Glob', 'Grep', 'LS', 'NotebookRead'].includes(tool))
+  process.exit(0);
+for (const target of [args.file_path, args.path, args.notebook_path]) {
+  if (typeof target !== 'string') continue;
+  const found = protectedBy(target);
+  if (found) deny(why(found.rel));
+}
+if (typeof args.command === 'string') {
   const { targets, scripts } = writeTargets(args.command);
   for (const target of targets) {
     const found = protectedBy(target);

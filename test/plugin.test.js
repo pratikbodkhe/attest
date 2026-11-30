@@ -249,7 +249,7 @@ describe('R:components: the plugin brings the agents, the skill and both hooks',
     },
   );
 
-  test.failing(
+  test(
     'the guard runs before every tool, and the stop hook runs when the session or a subagent stops',
     () => {
       expect({
@@ -262,7 +262,7 @@ describe('R:components: the plugin brings the agents, the skill and both hooks',
     },
   );
 
-  test.failing(
+  test(
     'the guard denies an Edit of attest.json and an MCP tool call whose input has "path": "attest.json"',
     () => {
       const dir = track(enrolled());
@@ -294,10 +294,33 @@ describe('R:components: the plugin brings the agents, the skill and both hooks',
       expect(edit('src/app.js', { cwd: dir }).decision).toBe('allow');
     },
   );
+
+  test(
+    'Read, Grep and Glob of attest.json and .github/ are let through, while an Edit of attest.json in the same project is denied',
+    () => {
+      const dir = track(enrolled());
+      const run = (tool, input) => guard(tool, input, { cwd: dir });
+      const reads = [
+        ['Read', { file_path: 'attest.json' }],
+        ['Grep', { pattern: 'x', path: '.github' }],
+        ['Glob', { pattern: '*.yml', path: '.github/workflows' }],
+      ].map(([tool, input]) => [tool, run(tool, input)]);
+      const edited = edit('attest.json', { cwd: dir });
+      expect([
+        ...reads.map(([tool, r]) => [tool, r.decision, r.stdout]),
+        ['Edit', edited.decision, edited.reason],
+      ]).toEqual([
+        ['Read', 'allow', ''],
+        ['Grep', 'allow', ''],
+        ['Glob', 'allow', ''],
+        ['Edit', 'deny', protectedReason('attest.json')],
+      ]);
+    },
+  );
 });
 
 describe('R:architect-stop: the stop hook holds only attest:test-architect, once', () => {
-  test.failing(
+  test(
     'attest:test-architect is told its next step the first time it stops with a step left, and stops the second time',
     () => {
       const dir = track(withSteps());
@@ -312,7 +335,7 @@ describe('R:architect-stop: the stop hook holds only attest:test-architect, once
     },
   );
 
-  test.failing(
+  test(
     'after the architect stops, the session stop hook shows the steps to the main session',
     () => {
       const dir = track(withSteps());
@@ -327,7 +350,7 @@ describe('R:architect-stop: the stop hook holds only attest:test-architect, once
     },
   );
 
-  test.failing(
+  test(
     'an Explore subagent and attest:test-judge stop at once while steps are left',
     () => {
       const dir = track(withSteps());
