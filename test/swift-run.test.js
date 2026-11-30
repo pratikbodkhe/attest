@@ -220,34 +220,31 @@ describe('attest run on a real Swift package', () => {
     });
   });
 
-  test(
-    'a test whose second argument calls Test.cancel gets one skipped receipt, and the run prints no UNREADABLE line',
-    () => {
-      expect(toolchain([6, 3])).toBe('ok');
-      fresh();
-      const out = run(['--filter', 'CoreTests\\.CancelsArgument/'], {
-        env: { FIXTURE_CANCEL: '1' },
-      });
-      expect({
-        status: out.status,
-        attestSaid: attestSaid(out.lines),
-        tests: testsIn(receiptsOf(dir), OUTCOMES),
-      }).toEqual({
-        status: 0,
-        attestSaid: [],
-        tests: [
-          {
-            suites: ['CancelsArgument'],
-            name: 'cancelsSecond(_:)',
-            displayName: null,
-            outcome: 'skipped',
-            failure: null,
-            assertions: null,
-          },
-        ],
-      });
-    },
-  );
+  test('a test whose second argument calls Test.cancel gets one skipped receipt, and the run prints no UNREADABLE line', () => {
+    expect(toolchain([6, 3])).toBe('ok');
+    fresh();
+    const out = run(['--filter', 'CoreTests\\.CancelsArgument/'], {
+      env: { FIXTURE_CANCEL: '1' },
+    });
+    expect({
+      status: out.status,
+      attestSaid: attestSaid(out.lines),
+      tests: testsIn(receiptsOf(dir), OUTCOMES),
+    }).toEqual({
+      status: 0,
+      attestSaid: [],
+      tests: [
+        {
+          suites: ['CancelsArgument'],
+          name: 'cancelsSecond(_:)',
+          displayName: null,
+          outcome: 'skipped',
+          failure: null,
+          assertions: null,
+        },
+      ],
+    });
+  });
 
   test('a test that fails in one repeat of three is failed, although swift test prints passed for its last repeat', () => {
     expect(toolchain([6, 0])).toBe('ok');
@@ -453,34 +450,31 @@ describe('attest run on a real Swift package', () => {
     });
   });
 
-  test(
-    'after a full run and an edit of the code, a filtered run of adds() alone leaves doubles() NOT RUN with the attest run hint, never MISSING TEST or UNVERIFIED',
-    () => {
-      expect(toolchain([6, 0])).toBe('ok');
-      fresh();
-      expect(run([]).status).toBe(0);
-      const ref = `${TOTALS} > doubles()`;
-      writeGateSpec(dir, { doubles: ref });
-      const seen = editing(
-        SOURCE,
-        (path) => appendFileSync(path, '\n// edited\n'),
-        () => {
-          const filtered = run(['--filter', 'CoreTests\\.Totals/adds\\(\\)/']);
-          const gate = attest(dir, ['gate']);
-          return {
-            filtered: filtered.status,
-            gate: gate.status,
-            said: attestSaid(gate.lines),
-          };
-        },
-      );
-      expect(seen).toEqual({
-        filtered: 0,
-        gate: 1,
-        said: [notRun('totals', 'R:doubles', ref)],
-      });
-    },
-  );
+  test('after a full run and an edit of the code, a filtered run of adds() alone leaves doubles() NOT RUN with the attest run hint, never MISSING TEST or UNVERIFIED', () => {
+    expect(toolchain([6, 0])).toBe('ok');
+    fresh();
+    expect(run([]).status).toBe(0);
+    const ref = `${TOTALS} > doubles()`;
+    writeGateSpec(dir, { doubles: ref });
+    const seen = editing(
+      SOURCE,
+      (path) => appendFileSync(path, '\n// edited\n'),
+      () => {
+        const filtered = run(['--filter', 'CoreTests\\.Totals/adds\\(\\)/']);
+        const gate = attest(dir, ['gate']);
+        return {
+          filtered: filtered.status,
+          gate: gate.status,
+          said: attestSaid(gate.lines),
+        };
+      },
+    );
+    expect(seen).toEqual({
+      filtered: 0,
+      gate: 1,
+      said: [notRun('totals', 'R:doubles', ref)],
+    });
+  });
 
   describe('names in a spec ref', () => {
     const judge = (refs) => {

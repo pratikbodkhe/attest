@@ -624,35 +624,32 @@ describe('a stream attest cannot read in full', () => {
     }).toEqual({ status: 1, said: [], doubles: [['failed', 'other']] });
   });
 
-  test(
-    'the real stream of a test whose second argument was cancelled gives one skipped receipt and no UNREADABLE line',
-    () => {
-      const played = stream('cancel');
-      expect(records(played).some((r) => isEvent(r, 'testCaseCancelled'))).toBe(
-        true,
-      );
-      fake.set({ stream: toText(played) });
-      const out = run([]);
-      expect({
-        status: out.status,
-        lines: out.lines,
-        tests: testsIn(receiptsOf(dir), OUTCOMES),
-      }).toEqual({
-        status: 0,
-        lines: [],
-        tests: [
-          {
-            suites: ['CancelsArgument'],
-            name: 'cancelsSecond(_:)',
-            displayName: null,
-            outcome: 'skipped',
-            failure: null,
-            assertions: null,
-          },
-        ],
-      });
-    },
-  );
+  test('the real stream of a test whose second argument was cancelled gives one skipped receipt and no UNREADABLE line', () => {
+    const played = stream('cancel');
+    expect(records(played).some((r) => isEvent(r, 'testCaseCancelled'))).toBe(
+      true,
+    );
+    fake.set({ stream: toText(played) });
+    const out = run([]);
+    expect({
+      status: out.status,
+      lines: out.lines,
+      tests: testsIn(receiptsOf(dir), OUTCOMES),
+    }).toEqual({
+      status: 0,
+      lines: [],
+      tests: [
+        {
+          suites: ['CancelsArgument'],
+          name: 'cancelsSecond(_:)',
+          displayName: null,
+          outcome: 'skipped',
+          failure: null,
+          assertions: null,
+        },
+      ],
+    });
+  });
 });
 
 describe('where a test file lives', () => {
@@ -956,67 +953,59 @@ describe('writing the receipts file', () => {
     }
   });
 
-  test(
-    'a file edited while attest waits for the lock after the tests ended gives STALE RUN naming it, exit 1, receipts as they were',
-    async () => {
-      const before = seedReceipts(dir);
-      holdLock();
-      const { done } = attestRunAsync(dir, ['swift', 'test'], {
-        env: fake.env,
-      });
-      expect(await until(() => fake.testCalls().length === 1, 15000)).toBe(
-        true,
-      );
-      const [call] = fake.testCalls();
-      expect(await until(() => !alive(call.pid), 15000)).toBe(true);
-      // swift test has ended; attest now waits for the lock another command holds.
-      await pause(1500);
-      writeFileSync(
-        join(dir, SOURCE),
-        `${readFileSync(join(dir, SOURCE), 'utf8')}\n// edited while attest waited\n`,
-      );
-      rmSync(lockFile());
-      const out = await done;
-      expect({
-        status: out.status,
-        lines: out.lines,
-        kept: receiptsBytes(dir).equals(before),
-      }).toEqual({ status: 1, lines: [staleRun(SOURCE)], kept: true });
-    },
-  );
+  test('a file edited while attest waits for the lock after the tests ended gives STALE RUN naming it, exit 1, receipts as they were', async () => {
+    const before = seedReceipts(dir);
+    holdLock();
+    const { done } = attestRunAsync(dir, ['swift', 'test'], {
+      env: fake.env,
+    });
+    expect(await until(() => fake.testCalls().length === 1, 15000)).toBe(true);
+    const [call] = fake.testCalls();
+    expect(await until(() => !alive(call.pid), 15000)).toBe(true);
+    // swift test has ended; attest now waits for the lock another command holds.
+    await pause(1500);
+    writeFileSync(
+      join(dir, SOURCE),
+      `${readFileSync(join(dir, SOURCE), 'utf8')}\n// edited while attest waited\n`,
+    );
+    rmSync(lockFile());
+    const out = await done;
+    expect({
+      status: out.status,
+      lines: out.lines,
+      kept: receiptsBytes(dir).equals(before),
+    }).toEqual({ status: 1, lines: [staleRun(SOURCE)], kept: true });
+  });
 
-  test(
-    'Ctrl-C while attest writes the receipts leaves no lock and no temporary file',
-    async () => {
-      // receipts.json is a pipe, so attest stays inside its write, holding its lock, until the test feeds it.
-      mkdirSync(join(dir, '.receipts'), { recursive: true });
-      execFileSync('mkfifo', [receiptsFile(dir)]);
-      const { child, done } = attestRunAsync(dir, ['swift', 'test'], {
-        env: fake.env,
-      });
-      expect(await until(() => existsSync(lockFile()), 15000)).toBe(true);
-      process.kill(-child.pid, 'SIGINT');
-      await pause(500);
-      try {
-        const fd = openSync(
-          receiptsFile(dir),
-          constants.O_WRONLY | constants.O_NONBLOCK,
-        );
-        writeSync(fd, JSON.stringify({ files: {} }));
-        closeSync(fd);
-      } catch (error) {
-        // No reader left: attest is gone.
-        if (error.code !== 'ENXIO') throw error;
-      }
-      await done;
-      expect({
-        lock: existsSync(lockFile()),
-        others: readdirSync(join(dir, '.receipts')).filter(
-          (name) => name !== 'receipts.json',
-        ),
-      }).toEqual({ lock: false, others: [] });
-    },
-  );
+  test('Ctrl-C while attest writes the receipts leaves no lock and no temporary file', async () => {
+    // receipts.json is a pipe, so attest stays inside its write, holding its lock, until the test feeds it.
+    mkdirSync(join(dir, '.receipts'), { recursive: true });
+    execFileSync('mkfifo', [receiptsFile(dir)]);
+    const { child, done } = attestRunAsync(dir, ['swift', 'test'], {
+      env: fake.env,
+    });
+    expect(await until(() => existsSync(lockFile()), 15000)).toBe(true);
+    process.kill(-child.pid, 'SIGINT');
+    await pause(500);
+    try {
+      const fd = openSync(
+        receiptsFile(dir),
+        constants.O_WRONLY | constants.O_NONBLOCK,
+      );
+      writeSync(fd, JSON.stringify({ files: {} }));
+      closeSync(fd);
+    } catch (error) {
+      // No reader left: attest is gone.
+      if (error.code !== 'ENXIO') throw error;
+    }
+    await done;
+    expect({
+      lock: existsSync(lockFile()),
+      others: readdirSync(join(dir, '.receipts')).filter(
+        (name) => name !== 'receipts.json',
+      ),
+    }).toEqual({ lock: false, others: [] });
+  });
 
   test('Ctrl-C while attest waits for a lock another command holds leaves that lock in place and receipts as they were', async () => {
     const before = seedReceipts(dir);
@@ -1039,72 +1028,69 @@ describe('writing the receipts file', () => {
     }).toEqual({ lock: String(process.pid), kept: true, others: [] });
   });
 
-  test(
-    'the Jest reporter and attest collect, finding the lock held for 10 seconds, print the could not write line with attest, exit 1, and no stack trace',
-    async () => {
-      write(dir, 'price.test.js', "test('kept', () => {});\n");
-      write(
-        dir,
-        join('.receipts', 'events', 'jest.jsonl'),
-        `${JSON.stringify({
-          file: 'price.test.js',
-          names: ['kept'],
-          sha1: sha1(readFileSync(join(dir, 'price.test.js'))),
-          status: 'passed',
-          failing: false,
-          assertions: 1,
-          layers: [],
-        })}\n`,
-      );
-      holdLock();
-      const env = { ...process.env };
-      for (const name of [
-        'ATTEST_ROOT',
-        'RECEIPTS_ROOT',
-        'ATTEST_RECEIPT_KEY',
-        'ATTEST_RECEIPT_KEY_FILE',
-      ])
-        delete env[name];
-      const finish = (command, args) =>
-        new Promise((resolveRun) => {
-          const child = spawn(command, args, { cwd: dir, env });
-          let text = '';
-          child.stdout.on('data', (c) => (text += c));
-          child.stderr.on('data', (c) => (text += c));
-          child.on('close', (status) =>
-            resolveRun({
-              status,
-              lines: text.split('\n').filter((l) => l.trim()),
-            }),
-          );
-        });
-      const [collected, jest] = await Promise.all([
-        finish(process.execPath, [CLI, 'collect']),
-        finish(process.execPath, [
-          require.resolve('jest/bin/jest'),
-          '--config',
-          JSON.stringify({
-            rootDir: dir,
-            testEnvironment: 'node',
-            reporters: [join(ADAPTER, 'reporter.cjs')],
-            modulePaths: [join(REPO, 'node_modules')],
+  test('the Jest reporter and attest collect, finding the lock held for 10 seconds, print the could not write line with attest, exit 1, and no stack trace', async () => {
+    write(dir, 'price.test.js', "test('kept', () => {});\n");
+    write(
+      dir,
+      join('.receipts', 'events', 'jest.jsonl'),
+      `${JSON.stringify({
+        file: 'price.test.js',
+        names: ['kept'],
+        sha1: sha1(readFileSync(join(dir, 'price.test.js'))),
+        status: 'passed',
+        failing: false,
+        assertions: 1,
+        layers: [],
+      })}\n`,
+    );
+    holdLock();
+    const env = { ...process.env };
+    for (const name of [
+      'ATTEST_ROOT',
+      'RECEIPTS_ROOT',
+      'ATTEST_RECEIPT_KEY',
+      'ATTEST_RECEIPT_KEY_FILE',
+    ])
+      delete env[name];
+    const finish = (command, args) =>
+      new Promise((resolveRun) => {
+        const child = spawn(command, args, { cwd: dir, env });
+        let text = '';
+        child.stdout.on('data', (c) => (text += c));
+        child.stderr.on('data', (c) => (text += c));
+        child.on('close', (status) =>
+          resolveRun({
+            status,
+            lines: text.split('\n').filter((l) => l.trim()),
           }),
-        ]),
-      ]);
-      const line = `attest: could not write ${RECEIPTS_PATH}: another attest command holds ${RECEIPTS_PATH.replace(/receipts\.json$/, '.lock')}`;
-      expect({
-        collect: collected,
-        jest: {
-          status: jest.status,
-          attestSaid: jest.lines.filter((l) => l.startsWith('attest')),
-          stackTrace: jest.lines.some((l) => /^\s+at /.test(l)),
-        },
-      }).toEqual({
-        collect: { status: 1, lines: [line] },
-        jest: { status: 1, attestSaid: [line], stackTrace: false },
+        );
       });
-    },
-  );
+    const [collected, jest] = await Promise.all([
+      finish(process.execPath, [CLI, 'collect']),
+      finish(process.execPath, [
+        require.resolve('jest/bin/jest'),
+        '--config',
+        JSON.stringify({
+          rootDir: dir,
+          testEnvironment: 'node',
+          reporters: [join(ADAPTER, 'reporter.cjs')],
+          modulePaths: [join(REPO, 'node_modules')],
+        }),
+      ]),
+    ]);
+    const line = `attest: could not write ${RECEIPTS_PATH}: another attest command holds ${RECEIPTS_PATH.replace(/receipts\.json$/, '.lock')}`;
+    expect({
+      collect: collected,
+      jest: {
+        status: jest.status,
+        attestSaid: jest.lines.filter((l) => l.startsWith('attest')),
+        stackTrace: jest.lines.some((l) => /^\s+at /.test(l)),
+      },
+    }).toEqual({
+      collect: { status: 1, lines: [line] },
+      jest: { status: 1, attestSaid: [line], stackTrace: false },
+    });
+  });
 
   test('the Jest collect waits for the same lock before it writes', async () => {
     write(dir, 'price.test.js', "test('kept', () => {});\n");
@@ -1191,52 +1177,42 @@ describe('the gate', () => {
     });
   });
 
-  test(
-    'attest report shows a passing Swift test that is UNVERIFIED as not proven, with the UNVERIFIED line, never as passed',
-    () => {
-      const ref = `${TOTALS} > Totals > checksNothing()`;
-      writeGateSpec(dir, { nothing: ref }, { status: 'building' });
-      expect(run([]).status).toBe(0);
-      const line = unverified('totals', 'R:nothing', ref);
-      const json = attest(dir, [
+  test('attest report shows a passing Swift test that is UNVERIFIED as not proven, with the UNVERIFIED line, never as passed', () => {
+    const ref = `${TOTALS} > Totals > checksNothing()`;
+    writeGateSpec(dir, { nothing: ref }, { status: 'building' });
+    expect(run([]).status).toBe(0);
+    const line = unverified('totals', 'R:nothing', ref);
+    const json = attest(dir, ['report', 'spec/features/totals.json', '--json']);
+    const out = scratch('attest-report-');
+    try {
+      attest(dir, [
         'report',
         'spec/features/totals.json',
-        '--json',
+        '--out',
+        join(out, 'report.html'),
       ]);
-      const out = scratch('attest-report-');
-      try {
-        attest(dir, [
-          'report',
-          'spec/features/totals.json',
-          '--out',
-          join(out, 'report.html'),
-        ]);
-        const page = readFileSync(join(out, 'report.html'), 'utf8');
-        const [shown] = JSON.parse(json.stdout).cases;
-        const escaped = (text) =>
-          text
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;');
-        expect({
-          id: shown.id,
-          proven: shown.tests.map((t) => t.ok),
-          lineInReport: [
-            ...shown.problems,
-            ...shown.tests.map((t) => t.status),
-          ].includes(line),
-          lineOnPage: page.includes(escaped(line)),
-          passedRowOnPage: page.includes('<div class="test ok">'),
-        }).toEqual({
-          id: 'R:nothing',
-          proven: [false],
-          lineInReport: true,
-          lineOnPage: true,
-          passedRowOnPage: false,
-        });
-      } finally {
-        rmSync(out, { recursive: true, force: true });
-      }
-    },
-  );
+      const page = readFileSync(join(out, 'report.html'), 'utf8');
+      const [shown] = JSON.parse(json.stdout).cases;
+      const escaped = (text) =>
+        text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      expect({
+        id: shown.id,
+        proven: shown.tests.map((t) => t.ok),
+        lineInReport: [
+          ...shown.problems,
+          ...shown.tests.map((t) => t.status),
+        ].includes(line),
+        lineOnPage: page.includes(escaped(line)),
+        passedRowOnPage: page.includes('<div class="test ok">'),
+      }).toEqual({
+        id: 'R:nothing',
+        proven: [false],
+        lineInReport: true,
+        lineOnPage: true,
+        passedRowOnPage: false,
+      });
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
 });
