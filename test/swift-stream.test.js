@@ -1,7 +1,8 @@
 // attest run with a fake swift first on PATH. Each test says why real swift cannot reach its state
 // on purpose; the streams it plays back are real captures (test/fixtures/swift/streams) with one change.
-const { execFileSync, spawn } = require('child_process');
+const { execFileSync, spawn, spawnSync } = require('child_process');
 const {
+  appendFileSync,
   chmodSync,
   closeSync,
   constants,
@@ -14,6 +15,7 @@ const {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
@@ -40,9 +42,11 @@ const {
   attestRun,
   attestRunAsync,
   attestSaid,
+  cleanEnv,
   fakeSwift,
   gitStatus,
   isEvent,
+  notRun,
   receiptsBytes,
   receiptsFile,
   receiptsOf,
@@ -1193,6 +1197,69 @@ for (const name of ['statSync', 'lstatSync']) {
     }).toEqual({ lock: String(process.pid), kept: true, others: [] });
   });
 
+  test.failing('a takeover claim a killed command left next to a lock older than 60 seconds is abandoned after 10 seconds: the run takes the lock over or prints the could not write line, and never waits 25 seconds', () => {
+    const before = seedReceipts(dir);
+    holdLock(120);
+    // The claim a command makes before it removes an old lock, named after that lock, as a command
+    // killed between the two leaves it.
+    const old = statSync(lockFile());
+    const claim = join(
+      dir,
+      '.receipts',
+      `.lock.takeover-${old.ino}-${old.mtimeMs}`,
+    );
+    writeFileSync(claim, '');
+    const started = Date.now();
+    // Killed outright at 40 seconds: a command spinning on the lock never yields to a gentler signal.
+    const ran = spawnSync('node', [CLI, 'run', '--', 'swift', 'test'], {
+      cwd: dir,
+      encoding: 'utf8',
+      timeout: 40000,
+      killSignal: 'SIGKILL',
+      env: cleanEnv(fake.env),
+    });
+    const took = Date.now() - started;
+    const out = {
+      status: ran.status,
+      lines: `${ran.stdout ?? ''}${ran.stderr ?? ''}`
+        .split('\n')
+        .filter((l) => l.trim()),
+    };
+    const seen = {
+      status: out.status,
+      lines: out.lines,
+      afterTenSeconds: took >= 9500,
+      beforeTwentyFive: took < 25000,
+      claimLeft: existsSync(claim),
+      lockLeft: existsSync(lockFile()),
+    };
+    const tookOver = {
+      status: 0,
+      lines: [],
+      afterTenSeconds: true,
+      beforeTwentyFive: true,
+      claimLeft: false,
+      lockLeft: false,
+      written: 11,
+    };
+    const gaveUp = {
+      status: 1,
+      lines: [
+        `${COULD_NOT_WRITE}another attest command holds ${RECEIPTS_PATH.replace(/receipts\.json$/, '.lock')}`,
+      ],
+      afterTenSeconds: true,
+      beforeTwentyFive: true,
+      claimLeft: seen.claimLeft,
+      lockLeft: true,
+      kept: true,
+    };
+    expect(
+      out.status === 0
+        ? { ...seen, written: testsIn(receiptsOf(dir), TOTALS).length }
+        : { ...seen, kept: receiptsBytes(dir)?.equals(before) ?? false },
+    ).toEqual(out.status === 0 ? tookOver : gaveUp);
+  });
+
   test('the Jest reporter and attest collect, finding the lock held for 10 seconds, print the could not write line with attest, exit 1, and no stack trace', async () => {
     write(dir, 'price.test.js', "test('kept', () => {});\n");
     write(
@@ -1409,6 +1476,250 @@ exec "${real}" "$@"
       swiftTestRuns: 1,
       leftInTemp: [],
       kept: true,
+    });
+  });
+
+  // Loaded into attest (NODE_OPTIONS --require): presses Ctrl-C for attest's process group, as a terminal
+  // does, at one exact moment, and leaves a mark saying it did. At "stream" the moment is when attest
+  // looks for the event stream file after swift test ended; at "print" it is when attest is about to
+  // write CTRL_C_LINE. Real timing cannot hit either moment on purpose: a Ctrl-C sent by swift test as it
+  // exits reaches attest before attest sees swift test end.
+  const PRESS = `const fs = require('fs');
+const mark = process.env.CTRL_C_MARK;
+let pressed = false;
+const press = () => {
+  if (pressed) return;
+  pressed = true;
+  fs.writeFileSync(mark, '');
+  process.kill(-process.pid, 'SIGINT');
+};
+if (process.env.CTRL_C_AT === 'stream') {
+  const real = fs.existsSync;
+  fs.existsSync = function (p, ...rest) {
+    if (/attest-run-[^/]+[/]events[.]jsonl$/.test(String(p))) press();
+    return real.call(this, p, ...rest);
+  };
+} else {
+  const out = process.stdout;
+  const real = out.write;
+  out.write = function (chunk, ...rest) {
+    if (String(chunk).includes(process.env.CTRL_C_LINE)) press();
+    return real.call(this, chunk, ...rest);
+  };
+}
+`;
+  // The line attest prints for a state when nobody presses Ctrl-C, then what the person sees when Ctrl-C
+  // lands at that moment.
+  const pressedAt = async (at, setUp) => {
+    const before = seedReceipts(dir);
+    setUp();
+    const quiet = run([]);
+    const [line] = quiet.lines.filter((l) => !l.startsWith('error: fake'));
+    const home = scratch('attest-press-');
+    const tmp = scratch('attest-run-tmp-');
+    writeFileSync(join(home, 'press.cjs'), PRESS);
+    try {
+      const { done } = attestRunAsync(dir, ['swift', 'test'], {
+        env: {
+          ...fake.env,
+          TMPDIR: tmp,
+          NODE_OPTIONS: `--require ${join(home, 'press.cjs')}`,
+          CTRL_C_AT: at,
+          CTRL_C_LINE: line,
+          CTRL_C_MARK: join(home, 'pressed'),
+        },
+      });
+      const out = await done;
+      return {
+        quiet: { status: quiet.status, line },
+        pressed: existsSync(join(home, 'pressed')),
+        status: out.status,
+        lines: out.lines,
+        leftInTemp: readdirSync(tmp),
+        kept: receiptsBytes(dir).equals(before),
+      };
+    } finally {
+      if (existsSync(join(dir, '.receipts')))
+        chmodSync(join(dir, '.receipts'), 0o755);
+      rmSync(home, { recursive: true, force: true });
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  };
+  // Stopped: the stopped line alone, or after the line attest was printing when Ctrl-C came.
+  const stoppedAfter = (quiet, printed) => ({
+    quiet,
+    pressed: true,
+    status: 130,
+    lines: printed.length === 2 ? [quiet.line, STOPPED] : [STOPPED],
+    leftInTemp: [],
+    kept: true,
+  });
+
+  test.failing('a Ctrl-C that lands while attest is about to print the stopped early, STALE RUN, UNREADABLE RUN, no test ran or could not write line still prints the stopped line and exits 130', async () => {
+    const seen = {
+      earlyAtStream: await pressedAt('stream', () => fake.set({ exit: 0 })),
+      early: await pressedAt('print', () => fake.set({ exit: 0 })),
+      stale: await pressedAt('print', () =>
+        fake.set({
+          stream: FULL,
+          edits: [
+            { path: join(dir, SOURCE), content: 'public func add() {}\n' },
+          ],
+        }),
+      ),
+      unreadable: await pressedAt('print', () => {
+        const all = stream('full');
+        const last = all.at(-1);
+        fake.set({
+          stream: [...all.slice(0, -1), last.slice(0, last.length / 2)].join(
+            '\n',
+          ),
+        });
+      }),
+      nothingRan: await pressedAt('print', () =>
+        fake.set({ stream: toText(stream('full').slice(0, 2)) }),
+      ),
+      couldNotWrite: await pressedAt('print', () => {
+        fake.set({ stream: FULL });
+        chmodSync(join(dir, '.receipts'), 0o555);
+      }),
+    };
+    expect(seen).toEqual({
+      earlyAtStream: stoppedAfter(
+        { status: 1, line: STOPPED_EARLY },
+        seen.earlyAtStream.lines,
+      ),
+      early: stoppedAfter({ status: 1, line: STOPPED_EARLY }, seen.early.lines),
+      stale: stoppedAfter(
+        { status: 1, line: staleRun(SOURCE) },
+        seen.stale.lines,
+      ),
+      unreadable: stoppedAfter(
+        {
+          status: 1,
+          line: `UNREADABLE RUN: line ${stream('full').length} is not JSON`,
+        },
+        seen.unreadable.lines,
+      ),
+      nothingRan: stoppedAfter(
+        { status: 1, line: 'attest run: no Swift Testing test ran' },
+        seen.nothingRan.lines,
+      ),
+      couldNotWrite: stoppedAfter(
+        {
+          status: 1,
+          line: `${COULD_NOT_WRITE}EACCES: permission denied, open '${join(dir, '.receipts', '.lock')}'`,
+        },
+        seen.couldNotWrite.lines,
+      ),
+    });
+  });
+});
+
+describe('a run that covers part of the tests', () => {
+  const DOUBLES = `${TOTALS} > doubles()`;
+  const idOf = (r) => (r.kind === 'test' ? r.payload.id : r.payload.testID);
+  // The full run cut to the Totals suite, as swift test would run it for a filter that names Totals.
+  const TOTALS_SUITE = toText(
+    asLines(
+      records(stream('full')).filter((r) => {
+        const id = idOf(r);
+        return (
+          id === undefined ||
+          id === 'CoreTests.Totals' ||
+          id.startsWith('CoreTests.Totals/')
+        );
+      }),
+    ),
+  );
+  // After a full run and an edit of the code, a run typed with args plays only the Totals suite. A
+  // filtered run keeps doubles() (same file, not run) and the gate prints NOT RUN for it; a run taken
+  // for a full one drops it and the gate prints MISSING TEST.
+  const doublesAfter = (args) => {
+    const source = readFileSync(join(dir, SOURCE));
+    rmSync(join(dir, '.receipts'), { recursive: true, force: true });
+    try {
+      fake.set({ stream: FULL });
+      const first = run([]).status;
+      appendFileSync(join(dir, SOURCE), '\n// edited\n');
+      fake.set({ stream: TOTALS_SUITE });
+      const partial = run(args).status;
+      writeGateSpec(dir, { doubles: DOUBLES });
+      return {
+        first,
+        partial,
+        doubles: testsIn(receiptsOf(dir), TOTALS).filter(
+          (t) => t.name === 'doubles()',
+        ).length,
+        said: attestSaid(attest(dir, ['gate']).lines),
+      };
+    } finally {
+      writeFileSync(join(dir, SOURCE), source);
+    }
+  };
+  const filtered = {
+    first: 0,
+    partial: 0,
+    doubles: 1,
+    said: [notRun('totals', 'R:doubles', DOUBLES)],
+  };
+
+  test.failing('-s, --specifier and --specifier= make the run filtered: a kept test of a changed file that did not run prints NOT RUN, never MISSING TEST', () => {
+    expect({
+      short: doublesAfter(['-s', 'Totals']),
+      long: doublesAfter(['--specifier', 'Totals']),
+      joined: doublesAfter(['--specifier=Totals']),
+    }).toEqual({ short: filtered, long: filtered, joined: filtered });
+  });
+
+  test('--filter= and --skip= make the run filtered: a kept test of a changed file that did not run prints NOT RUN, never MISSING TEST', () => {
+    expect({
+      filter: doublesAfter(['--filter=Totals']),
+      skip: doublesAfter(['--skip=doubles']),
+    }).toEqual({ filter: filtered, skip: filtered });
+  });
+
+  test.failing('a ref by display name that matches a kept receipt of a changed test file and a fresh receipt of a renamed test prints AMBIGUOUS TEST or NOT RUN, never proves the fresh one alone', () => {
+    const ref = `${TOTALS} > Totals > adds two prices`;
+    expect(run([]).status).toBe(0);
+    appendFileSync(join(dir, TOTALS), '\n// edited\n');
+    // adds() renamed to addsAgain(), its display name "adds two prices" kept.
+    const again = TEST.adds.replace('adds()', 'addsAgain()');
+    const renamed = records(stream('full'))
+      .filter((r) =>
+        [undefined, 'CoreTests.Totals', TEST.adds].includes(idOf(r)),
+      )
+      .map((r) =>
+        r.kind === 'test' && r.payload.id === TEST.adds
+          ? { ...r, payload: { ...r.payload, id: again, name: 'addsAgain()' } }
+          : r.payload.testID === TEST.adds
+            ? { ...r, payload: { ...r.payload, testID: again } }
+            : r,
+      );
+    fake.set({ stream: toText(asLines(renamed)) });
+    expect(run(['--filter', 'addsAgain']).status).toBe(0);
+    writeGateSpec(dir, { adds: ref });
+    const gate = attest(dir, ['gate']);
+    const said = attestSaid(gate.lines);
+    const named = (name) =>
+      testsIn(receiptsOf(dir), TOTALS)
+        .filter((t) => t.name === name)
+        .map((t) => t.displayName);
+    const ambiguous = [
+      `AMBIGUOUS TEST totals R:adds ${ref}: 2 tests have this title`,
+    ];
+    expect({
+      kept: named('adds()'),
+      fresh: named('addsAgain()'),
+      status: gate.status,
+      said,
+    }).toEqual({
+      kept: ['adds two prices'],
+      fresh: ['adds two prices'],
+      status: 1,
+      said: said[0]?.startsWith('AMBIGUOUS')
+        ? ambiguous
+        : [notRun('totals', 'R:adds', ref)],
     });
   });
 });

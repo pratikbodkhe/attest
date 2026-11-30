@@ -10,11 +10,13 @@ const {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } = require('fs');
 const { tmpdir } = require('os');
 const { basename, join } = require('path');
-const { CLI, git, write } = require('./support/repo');
+const { CLI, git, treeOf, write } = require('./support/repo');
+const { caseInputs: olderCaseInputs } = require('./fixtures/attest-0.4.0/case-inputs');
 const {
   ONLY_RECEIPTS,
   TEST,
@@ -864,6 +866,82 @@ describe('Swift sabotage with a fake swift', () => {
       ],
     });
   });
+
+  test.failing('a caught Swift verdict written the way attest 0.4.0 wrote it, without the files its proof depends on, never counts: the ref stays UNVERIFIED', () => {
+    const c = swiftCase('adds is broken');
+    writeMap(dir, [c]);
+    const ref = `${TOTALS} > Totals > adds()`;
+    writeGateSpec(dir, { adds: ref });
+    mkdirSync(join(dir, '.receipts'), { recursive: true });
+    writeFileSync(
+      join(dir, '.receipts', 'sabotage.json'),
+      JSON.stringify({
+        cases: [
+          {
+            feature: 'totals',
+            name: c.name,
+            test: c.test,
+            testName: c.testName,
+            cmd: false,
+            verdict: 'caught',
+            inputs: olderCaseInputs(dir, { feature: 'totals', ...c }),
+            tree: treeOf(dir),
+          },
+        ],
+      }),
+    );
+    fake.set(CLEAN);
+    const run = attestRun(dir, ['swift', 'test'], { env: fake.env });
+    const gate = attest(dir, ['gate', '--merge']);
+    expect({
+      run: run.status,
+      status: gate.status,
+      said: attestSaid(gate.lines),
+    }).toEqual({
+      run: 0,
+      status: 1,
+      said: [unverified('totals', 'R:adds', ref)],
+    });
+  });
+
+  test.failing('a test helper edited in the repository while a Swift case runs leaves the case not counted: the ref stays UNVERIFIED, never proven', () => {
+    writeMap(dir, [swiftCase('adds is broken')]);
+    const ref = `${TOTALS} > Totals > adds()`;
+    const helper = join(dir, 'Tests/CoreTests/Support/Fixtures.swift');
+    const edited =
+      'enum Fixtures {\n  static let ok = true\n\n  static func same(_ a: Int, _ b: Int) -> Bool {\n    true\n  }\n}\n';
+    // The baseline run in the copy edits the helper in the repository before it ends: the case runs on
+    // the copy made before the edit, so its verdict says nothing about the edited helper.
+    fake.set({
+      honorFilter: true,
+      bySource: {
+        file: SOURCE,
+        contains: 'a - b',
+        broken: BROKEN,
+        clean: { ...CLEAN, edits: [{ path: helper, content: edited }] },
+      },
+    });
+    sabotage();
+    const editedDuringCase = readFileSync(helper, 'utf8') === edited;
+    const caseRan = fake.testCalls().length > 0;
+    fake.set(CLEAN);
+    const run = attestRun(dir, ['swift', 'test'], { env: fake.env });
+    writeGateSpec(dir, { adds: ref });
+    const gate = attest(dir, ['gate', '--merge']);
+    expect({
+      editedDuringCase,
+      caseRan,
+      run: run.status,
+      status: gate.status,
+      said: attestSaid(gate.lines),
+    }).toEqual({
+      editedDuringCase: true,
+      caseRan: true,
+      run: 0,
+      status: 1,
+      said: [unverified('totals', 'R:adds', ref)],
+    });
+  });
 });
 
 describe('finding the test targets of a real package', () => {
@@ -1046,6 +1124,66 @@ const replaceIn = (find, replace) => (path) =>
   writeFileSync(path, readFileSync(path, 'utf8').replace(find, replace));
 const commentAt = (path) => appendFileSync(path, '\n// edited\n');
 
+// Three more ways a test can check through code that is not the code a case breaks: a helper in a folder
+// linked into the test target (Tests/CoreTests/Linked -> ../../Shared/Real), a helper in the test target that
+// git ignores, and a fixture in a folder no target owns (Tests/Fixtures).
+const BEYOND_TARGETS = {
+  '.gitignore': '.build/\n.swiftpm/\nTests/CoreTests/Ignored/\n',
+  'Shared/Real/Linked.swift':
+    'enum Linked {\n  static func same(_ a: Int, _ b: Int) -> Bool {\n    a == b\n  }\n}\n',
+  'Tests/CoreTests/LinkedTests.swift':
+    'import Testing\n@testable import Core\n\nstruct ThroughLink {\n  @Test func adds() {\n    #expect(Linked.same(add(2, 3), 5))\n  }\n}\n',
+  'Tests/CoreTests/Ignored/Ignored.swift':
+    'enum Ignored {\n  static func same(_ a: Int, _ b: Int) -> Bool {\n    a == b\n  }\n}\n',
+  'Tests/CoreTests/IgnoredTests.swift':
+    'import Testing\n@testable import Core\n\nstruct ThroughIgnored {\n  @Test func adds() {\n    #expect(Ignored.same(add(2, 3), 5))\n  }\n}\n',
+  'Tests/Fixtures/prices.json': '{"check": true}\n',
+  'Tests/FileTests/OwnerlessTests.swift': `import Foundation
+import Testing
+@testable import Core
+
+struct FromOwnerless {
+  @Test func adds() throws {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("Fixtures").appendingPathComponent("prices.json")
+    let check = try JSONDecoder().decode([String: Bool].self, from: Data(contentsOf: url))["check"] ?? true
+    #expect(check ? add(2, 3) == 5 : true)
+  }
+}
+`,
+};
+const BEYOND_REFS = {
+  linked: 'Tests/CoreTests/LinkedTests.swift > ThroughLink > adds()',
+  ignored: 'Tests/CoreTests/IgnoredTests.swift > ThroughIgnored > adds()',
+  ownerless: 'Tests/FileTests/OwnerlessTests.swift > FromOwnerless > adds()',
+};
+const ALL_REFS = { ...SUPPORT_REFS, ...BEYOND_REFS };
+const BEYOND_CASES = [
+  swiftCase('the linked case', {
+    test: 'Tests/CoreTests/LinkedTests.swift',
+    testName: 'ThroughLink > adds()',
+  }),
+  swiftCase('the ignored case', {
+    test: 'Tests/CoreTests/IgnoredTests.swift',
+    testName: 'ThroughIgnored > adds()',
+  }),
+  swiftCase('the ownerless case', {
+    test: 'Tests/FileTests/OwnerlessTests.swift',
+    testName: 'FromOwnerless > adds()',
+  }),
+];
+// A manifest for Swift 6 beside Package.swift that moves the test-support target to another folder, whose
+// helper returns true. Swift 6.4.2 reads it in place of Package.swift (swift package describe then lists
+// Sources/TestSupport2).
+const MOVED_SUPPORT = {
+  'Package@swift-6.swift': SUPPORT_PACKAGE['Package.swift'].replace(
+    '.target(name: "TestSupport", dependencies: ["Core"]),',
+    '.target(name: "TestSupport", dependencies: ["Core"], path: "Sources/TestSupport2"),',
+  ),
+  'Sources/TestSupport2/Same.swift':
+    'public func same(_ a: Int, _ b: Int) -> Bool {\n  true\n}\n',
+};
+
 describe('a caught Swift case counts only while every file its proof depends on is unchanged', () => {
   let dir;
   let work;
@@ -1067,15 +1205,32 @@ describe('a caught Swift case counts only while every file its proof depends on 
       writeFileSync(join(dir, file), before);
     }
   };
+  // Adds files, runs the tests, asks the gate about the given refs, and removes the files.
+  const afterAdding = (files, filter, refs) => {
+    try {
+      for (const [file, source] of Object.entries(files))
+        write(dir, file, source);
+      writeGateSpec(dir, refs);
+      const run = attestRun(dir, ['swift', 'test', ...filter]);
+      return { run: run.status, ...gate() };
+    } finally {
+      for (const file of Object.keys(files)) rmSync(join(dir, file));
+      rmSync(join(dir, 'Sources/TestSupport2'), {
+        recursive: true,
+        force: true,
+      });
+    }
+  };
   const only = (...ids) =>
-    Object.fromEntries(ids.map((id) => [id, SUPPORT_REFS[id]]));
+    Object.fromEntries(ids.map((id) => [id, ALL_REFS[id]]));
 
   beforeAll(() => {
-    dir = swiftRepo({ '.': 'core' }, SUPPORT_PACKAGE);
+    dir = swiftRepo({ '.': 'core' }, { ...SUPPORT_PACKAGE, ...BEYOND_TARGETS });
+    symlinkSync('../../Shared/Real', join(dir, 'Tests/CoreTests/Linked'));
     work = join(dir, '..', `${basename(dir)}-work`);
     mkdirSync(work, { recursive: true });
-    writeMap(dir, SUPPORT_CASES);
-    writeGateSpec(dir, SUPPORT_REFS);
+    writeMap(dir, [...SUPPORT_CASES, ...BEYOND_CASES]);
+    writeGateSpec(dir, ALL_REFS);
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'map and spec');
     at.firstRun = attestRun(dir, ['swift', 'test']);
@@ -1106,9 +1261,32 @@ describe('a caught Swift case counts only while every file its proof depends on 
       'Sources/Core/Extra.swift',
       commentAt,
       [],
-      SUPPORT_REFS,
+      ALL_REFS,
     );
-  }, 1800000);
+    at.movedSupport = afterAdding(
+      MOVED_SUPPORT,
+      ['--filter', 'SupportTests\\.Support/'],
+      only('support'),
+    );
+    at.linked = afterEdit(
+      'Shared/Real/Linked.swift',
+      replaceIn('    a == b\n', '    true\n'),
+      ['--filter', 'CoreTests\\.ThroughLink/'],
+      only('linked'),
+    );
+    at.ignored = afterEdit(
+      'Tests/CoreTests/Ignored/Ignored.swift',
+      replaceIn('    a == b\n', '    true\n'),
+      ['--filter', 'CoreTests\\.ThroughIgnored/'],
+      only('ignored'),
+    );
+    at.ownerless = afterEdit(
+      'Tests/Fixtures/prices.json',
+      replaceIn('true', 'false'),
+      ['--filter', 'FileTests\\.FromOwnerless/'],
+      only('ownerless'),
+    );
+  }, 3600000);
 
   afterAll(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -1116,7 +1294,7 @@ describe('a caught Swift case counts only while every file its proof depends on 
   });
 
   const unverifiedFor = (...ids) =>
-    ids.map((id) => unverified('totals', `R:${id}`, SUPPORT_REFS[id])).sort();
+    ids.map((id) => unverified('totals', `R:${id}`, ALL_REFS[id])).sort();
 
   test('three cases caught through a test helper, a test-support target and a JSON fixture prove their refs: gate --merge passes with no line', () => {
     expect(toolchain([6, 0])).toBe('ok');
@@ -1130,7 +1308,10 @@ describe('a caught Swift case counts only while every file its proof depends on 
         'caught: the helper case',
         'caught: the support case',
         'caught: the file case',
-        '3 of 3 caught',
+        'caught: the linked case',
+        'caught: the ignored case',
+        'caught: the ownerless case',
+        '6 of 6 caught',
       ],
       gate: { status: 0, said: [] },
     });
@@ -1171,6 +1352,38 @@ describe('a caught Swift case counts only while every file its proof depends on 
   test('an edit of a production file no case breaks leaves every case caught once the tests run again', () => {
     expect(toolchain([6, 0])).toBe('ok');
     expect(at.production).toEqual({ run: 0, status: 0, said: [] });
+  });
+
+  test.failing('a Package@swift-6.swift added beside Package.swift that moves the test-support target to a folder whose helper returns true brings UNVERIFIED back for the ref whose test uses it', () => {
+    expect(at.movedSupport).toEqual({
+      run: 0,
+      status: 1,
+      said: unverifiedFor('support'),
+    });
+  });
+
+  test.failing('editing a helper in a folder linked into the test target brings UNVERIFIED back for the ref whose test uses it', () => {
+    expect(at.linked).toEqual({
+      run: 0,
+      status: 1,
+      said: unverifiedFor('linked'),
+    });
+  });
+
+  test.failing('editing a helper git ignores in the test target brings UNVERIFIED back for the ref whose test uses it', () => {
+    expect(at.ignored).toEqual({
+      run: 0,
+      status: 1,
+      said: unverifiedFor('ignored'),
+    });
+  });
+
+  test.failing('editing a fixture in a folder no target owns brings UNVERIFIED back for the ref whose test reads it', () => {
+    expect(at.ownerless).toEqual({
+      run: 0,
+      status: 1,
+      said: unverifiedFor('ownerless'),
+    });
   });
 });
 
@@ -1244,7 +1457,9 @@ describe('sabotage --changed and the files a Swift proof depends on', () => {
     nothing: false,
   });
 
-  test('a change to a test helper, a test-support target, a JSON fixture, Package.swift or Package.resolved reruns exactly the cases whose proof depends on it', () => {
+  // Every file of the package outside a production target folder is in the proof of each case of the
+  // package, so a change to any of them reruns all three.
+  test.failing('a change to a test helper, a test-support target, a JSON fixture, Package.swift or Package.resolved reruns exactly the cases whose proof depends on it', () => {
     expect({
       helper: ranAfter(
         'Tests/CoreTests/Support/Fixtures.swift',
@@ -1261,9 +1476,9 @@ describe('sabotage --changed and the files a Swift proof depends on', () => {
       manifest: ranAfter('Package.swift', commentAt),
       resolved: ranAfter('Package.resolved', replaceIn('seed', 'moved')),
     }).toEqual({
-      helper: ran('the helper case'),
-      supportTarget: ran('the support case'),
-      jsonFile: ran('the file case'),
+      helper: ran('the helper case', 'the support case', 'the file case'),
+      supportTarget: ran('the helper case', 'the support case', 'the file case'),
+      jsonFile: ran('the helper case', 'the support case', 'the file case'),
       manifest: ran('the helper case', 'the support case', 'the file case'),
       resolved: ran('the helper case', 'the support case', 'the file case'),
     });
@@ -1275,5 +1490,23 @@ describe('sabotage --changed and the files a Swift proof depends on', () => {
       filters: [],
       nothing: true,
     });
+  });
+
+  test.failing('a file of the proof deleted with git rm since the base reruns the cases whose proof depends on it', () => {
+    git(dir, 'rm', '-q', 'Tests/FileTests/prices.json');
+    const out = attest(dir, ['sabotage', '--changed', 'HEAD', '--work', work], {
+      env: fake.env,
+    });
+    expect({
+      ran: SUPPORT_CASES.map((c) => c.name).filter((name) =>
+        out.lines.some((l) => l.includes(`: ${name}`)),
+      ),
+      filters: [
+        ...new Set(
+          fake.testCalls().map((c) => c.argv[c.argv.indexOf('--filter') + 1]),
+        ),
+      ].sort(),
+      nothing: out.lines.includes('nothing changed that a case covers'),
+    }).toEqual(ran('the helper case', 'the support case', 'the file case'));
   });
 });

@@ -732,6 +732,47 @@ describe('attest run on a real Swift package', () => {
       });
     });
 
+    test.failing('after checksNothing() is renamed checksNothingElse(), a filtered run of the new name and then a full run leave adds() and checksNothingElse() but no checksNothing(), whose ref prints MISSING TEST', () => {
+      const refs = {
+        renamed: `${TOTALS} > Totals > checksNothing()`,
+        adds: `${TOTALS} > Totals > adds()`,
+      };
+      fresh();
+      const first = run([]).status;
+      const seen = editing(
+        TOTALS,
+        replaceIn('func checksNothing()', 'func checksNothingElse()'),
+        () => {
+          const filtered = run([
+            '--filter',
+            'CoreTests\\.Totals/checksNothingElse\\(\\)/',
+          ]).status;
+          const full = run([]).status;
+          return {
+            filtered,
+            full,
+            tests: everyTotalsTest(),
+            gate: verdict(refs),
+          };
+        },
+      );
+      expect({ first, ...seen }).toEqual({
+        first: 0,
+        filtered: 0,
+        full: 0,
+        tests: EVERY_TOTALS_TEST.map((t) =>
+          t.replace('| checksNothing() |', '| checksNothingElse() |'),
+        ).sort(),
+        gate: {
+          status: 1,
+          said: [
+            `MISSING TEST totals R:renamed ${refs.renamed}`,
+            unverified('totals', 'R:adds', refs.adds),
+          ],
+        },
+      });
+    });
+
     test('a filtered run that does not run a kept test of a changed test file leaves that test NOT RUN until a run runs it again', () => {
       expect(toolchain([6, 0])).toBe('ok');
       const ref = `${TOTALS} > doubles()`;

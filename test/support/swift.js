@@ -403,6 +403,7 @@ const gitStatus = (dir) =>
 
 module.exports = {
   attestSaid,
+  cleanEnv,
   COULD_NOT_WRITE,
   ONLY_RECEIPTS,
   gitStatus,
