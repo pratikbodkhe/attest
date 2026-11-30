@@ -427,10 +427,11 @@ const machineVersion = () => readJson(join(REPO, 'package.json')).version;
 // A local attest repository with release tags, reached through git's url.insteadOf, so every
 // lookup and fetch of https://github.com/pratikbodkhe/attest lands here and the network is never
 // used. Each release holds which.txt naming it, and a package.json whose install scripts leave a
-// marker, so a test sees which commit was fetched and whether anything ran inside it.
+// marker, so a test sees which commit was fetched and whether anything ran inside it. Tags are
+// annotated unless lightweight is set, as the real v0.4.0 is.
 const upstream = (
   tags = ['v0.4.0', 'v0.5.0', 'v0.6.0'],
-  { runtime = false } = {},
+  { runtime = false, lightweight = false } = {},
 ) => {
   const dir = temp('attest-upstream-');
   const repo = join(dir, 'attest');
@@ -462,7 +463,8 @@ const upstream = (
         },
       });
     commits[tag] = commitAll(repo, `release ${tag}`);
-    git(repo, 'tag', '-a', tag, '-m', tag);
+    if (lightweight) git(repo, 'tag', tag);
+    else git(repo, 'tag', '-a', tag, '-m', tag);
   }
   put(repo, 'which.txt', 'unreleased\n');
   const unreleased = commitAll(repo, 'work after the last release');

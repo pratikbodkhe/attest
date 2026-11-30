@@ -158,7 +158,8 @@
         "test/plugin.test.js > an edit in repository A, which has no attest.json, is allowed silently from a session in A",
         "test/plugin.test.js > a worktree uses its own top-level and its own attest.json",
         "test/plugin.test.js > a submodule uses its own top-level and its own attest.json",
-        "test/plugin.test.js > --root /path/to/B makes a command run in repository A use B"
+        "test/plugin.test.js > --root /path/to/B makes a command run in repository A use B",
+        "test/plugin.test.js > attest init --root /path/to/B run in repository A sets up B at its top-level and leaves A as it was"
       ]
     },
     "R:silent-without-config": {
@@ -183,7 +184,10 @@
       "tests": [
         "test/plugin.test.js > with the plugin at 0.5.0, init pins v0.5.0 and the 40-character commit that tag points at in the attest repository",
         "test/plugin.test.js > init run from apps/web prints attest.json written at the top-level path, then the next step",
-        "test/plugin.test.js > the guard lets the command attest init run"
+        "test/plugin.test.js > the guard lets the command attest init run",
+        "test/plugin.test.js > init pins the commit of a release tag made without a message, as the real v0.4.0 is",
+        "test/plugin.test.js > the init skill runs only the one command attest init and asks for no other edit",
+        "test/plugin.test.js > init cut by a top-level folder it cannot write has already written .claude/settings.json, leaves no attest.json, and a second run finishes without adding twice"
       ]
     },
     "R:init-keeps": {
@@ -191,7 +195,8 @@
       "tests": [
         "test/plugin.test.js > init leaves a pinned attest.json byte for byte and prints attest.json pins v0.5.0",
         "test/plugin.test.js > init leaves an attest.json without a pin unchanged and prints how a person pins v0.5.0",
-        "test/plugin.test.js > init adds a missing marketplace or plugin entry to .claude/settings.json, and a second run changes no file"
+        "test/plugin.test.js > init adds a missing marketplace or plugin entry to .claude/settings.json, and a second run changes no file",
+        "test/plugin.test.js > init leaves an attest.json that is not JSON byte for byte, exits 1 and says INVALID attest.json: not JSON. A person must fix it."
       ]
     },
     "R:init-refuses": {
@@ -203,7 +208,11 @@
         "test/plugin.test.js > init changes nothing when .claude/settings.json holds a comment",
         "test/plugin.test.js > init changes nothing when .claude/settings.json has a trailing comma",
         "test/plugin.test.js > init changes nothing when .claude/settings.json is an array",
-        "test/plugin.test.js > init changes nothing when .claude/settings.json has enabledPlugins that is not an object"
+        "test/plugin.test.js > init changes nothing when .claude/settings.json has enabledPlugins that is not an object",
+        "test/plugin.test.js > a plugin version that is not x.y.z, such as 0.5.0-dev, is refused as not a release even when that tag exists",
+        "test/plugin.test.js > init changes nothing when .claude/settings.json is null and says it is not an object",
+        "test/plugin.test.js > init changes nothing when .claude/settings.json has extraKnownMarketplaces that is not an object",
+        "test/plugin.test.js > with .claude/settings.json missing, an attest.json that is not JSON or is an array makes init exit 1 with only the INVALID line and create nothing"
       ]
     },
     "R:teammates": {
@@ -213,7 +222,8 @@
         "test/plugin.test.js > a second init adds nothing twice",
         "test/plugin.test.js > init keeps \"attest@attest\": false and prints kept your setting: enabledPlugins.attest@attest = false",
         "test/plugin.test.js > init keeps another source for the attest marketplace and names it the same way",
-        "test/plugin.test.js > init creates a missing .claude folder"
+        "test/plugin.test.js > init creates a missing .claude folder",
+        "test/plugin.test.js > init leaves a .claude/settings.json that already offers attest byte for byte, in its own formatting"
       ]
     },
     "R:no-attest-code": {
@@ -250,7 +260,8 @@
       "tests": [
         "test/plugin.test.js > a plugin that is a dev checkout three commits past its tag pins the tag's commit",
         "test/plugin.test.js > with a plugin version that is not a release init writes nothing and says to update the plugin",
-        "test/plugin.test.js > CI installs one exact Claude Code version and fails on any error or warning of claude plugin validate --strict"
+        "test/plugin.test.js > CI installs one exact Claude Code version and fails on any error or warning of claude plugin validate --strict",
+        "test/plugin.test.js > a plugin version that is not x.y.z, such as 0.5.0-dev, is refused as not a release even when that tag exists"
       ]
     },
     "X:hostile-input": {
@@ -259,7 +270,9 @@
         "test/plugin.test.js > an empty attest.json, conflict markers or a wrong type deny the default protected paths with INVALID attest.json",
         "test/plugin.test.js > every attest command exits 1 with the INVALID attest.json line",
         "test/plugin.test.js > init changes nothing when .claude/settings.json holds a comment",
-        "test/plugin.test.js > init changes nothing when .claude/settings.json has a trailing comma"
+        "test/plugin.test.js > init changes nothing when .claude/settings.json has a trailing comma",
+        "test/plugin.test.js > init leaves an attest.json that is not JSON byte for byte, exits 1 and says INVALID attest.json: not JSON. A person must fix it.",
+        "test/plugin.test.js > init with an attest.json that is an array leaves it byte for byte and exits 1 with only the INVALID attest.json line"
       ]
     },
     "X:partial-run": {
@@ -268,7 +281,8 @@
         "test/plugin.test.js > after init is cut between .claude/settings.json and attest.json the hooks stay silent and a second run finishes without adding twice",
         "test/plugin.test.js > a tool input the guard cannot read lets the action go ahead and says CI still checks it",
         "test/plugin.test.js > a hook file that is gone after a plugin update lets the action go ahead and says CI still checks it",
-        "test/plugin.test.js > a stop hook whose attest next runs past 30 seconds lets the agent stop and says so once in the session"
+        "test/plugin.test.js > a stop hook whose attest next runs past 30 seconds lets the agent stop and says so once in the session",
+        "test/plugin.test.js > init cut by a top-level folder it cannot write has already written .claude/settings.json, leaves no attest.json, and a second run finishes without adding twice"
       ]
     },
     "X:faked-proof": {
