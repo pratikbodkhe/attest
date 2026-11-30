@@ -3,6 +3,7 @@
 const { spawn } = require('child_process');
 const {
   appendFileSync,
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -67,6 +68,23 @@ const swiftCase = (name, extra) => ({
   why: 'a wrong total',
   ...extra,
 });
+// The full run with a failed #expect on adds() and doubles(), the issue taken from a real capture.
+const brokenStream = () => {
+  const issue = records(stream('outcomes')).find((r) =>
+    isEvent(r, 'issueRecorded', TEST.failsCheck),
+  );
+  const all = records(stream('full'));
+  for (const id of [TEST.adds, TEST.doubles]) {
+    const ended = all.findIndex((r) => isEvent(r, 'testEnded', id));
+    all.splice(ended, 0, {
+      ...issue,
+      payload: { ...issue.payload, testID: id },
+    });
+  }
+  return toText(asLines(all));
+};
+const CLEAN = { stream: toText(stream('full')) };
+const BROKEN = { stream: brokenStream(), exit: 1 };
 const writeMap = (dir, cases) =>
   write(
     dir,
@@ -332,23 +350,6 @@ describe('Swift sabotage with a fake swift', () => {
   let fake;
   const IOS_TOTALS = 'ios/Core/Tests/CoreTests/TotalsTests.swift';
 
-  // The full run with a failed #expect on adds() and doubles(), the issue taken from a real capture.
-  const brokenStream = () => {
-    const issue = records(stream('outcomes')).find((r) =>
-      isEvent(r, 'issueRecorded', TEST.failsCheck),
-    );
-    const all = records(stream('full'));
-    for (const id of [TEST.adds, TEST.doubles]) {
-      const ended = all.findIndex((r) => isEvent(r, 'testEnded', id));
-      all.splice(ended, 0, {
-        ...issue,
-        payload: { ...issue.payload, testID: id },
-      });
-    }
-    return toText(asLines(all));
-  };
-  const CLEAN = { stream: toText(stream('full')) };
-  const BROKEN = { stream: brokenStream(), exit: 1 };
   const sabotage = (...args) =>
     attest(dir, ['sabotage', '--work', work, ...args], { env: fake.env });
 
@@ -944,6 +945,74 @@ describe('Swift sabotage with a fake swift', () => {
       said: [unverified('totals', 'R:adds', ref)],
     });
   });
+
+  // Loaded into attest (NODE_OPTIONS --require): the first time attest copies a file into the sabotage copy,
+  // it writes EDIT_CONTENT to EDIT_FILE in the repository and leaves a mark, so a file of the proof changes
+  // while the copy is being made.
+  const EDIT_ON_COPY = `const fs = require('fs');
+const { syncBuiltinESMExports } = require('module');
+const real = fs.copyFileSync;
+fs.copyFileSync = function (from, to, ...rest) {
+  const copied = real.call(this, from, to, ...rest);
+  if (String(to).startsWith(process.env.COPY_INTO) && !fs.existsSync(process.env.EDIT_MARK)) {
+    fs.writeFileSync(process.env.EDIT_MARK, String(to));
+    fs.writeFileSync(process.env.EDIT_FILE, process.env.EDIT_CONTENT);
+  }
+  return copied;
+};
+syncBuiltinESMExports();
+`;
+
+  test.failing(
+    'a test helper edited in the repository while attest makes the copy leaves the case not counted: sabotage says caught, the ref stays UNVERIFIED',
+    () => {
+      writeMap(dir, [swiftCase('adds is broken')]);
+      const ref = `${TOTALS} > Totals > adds()`;
+      const helper = join(dir, 'Tests/CoreTests/Support/Fixtures.swift');
+      const edited = 'enum Fixtures {\n  static let ok = false\n}\n';
+      const preload = join(fake.home, 'edit-on-copy.cjs');
+      const mark = join(fake.home, 'edited-during-copy');
+      writeFileSync(preload, EDIT_ON_COPY);
+      fake.set({
+        honorFilter: true,
+        bySource: {
+          file: SOURCE,
+          contains: 'a - b',
+          broken: BROKEN,
+          clean: CLEAN,
+        },
+      });
+      const out = attest(dir, ['sabotage', '--work', work], {
+        env: {
+          ...fake.env,
+          NODE_OPTIONS: `--require ${preload}`,
+          COPY_INTO: join(work, 'run-'),
+          EDIT_MARK: mark,
+          EDIT_FILE: helper,
+          EDIT_CONTENT: edited,
+        },
+      });
+      const editedDuringCopy =
+        existsSync(mark) && readFileSync(helper, 'utf8') === edited;
+      fake.set(CLEAN);
+      const run = attestRun(dir, ['swift', 'test'], { env: fake.env });
+      writeGateSpec(dir, { adds: ref });
+      const gate = attest(dir, ['gate', '--merge']);
+      expect({
+        sabotage: out.lines,
+        editedDuringCopy,
+        run: run.status,
+        status: gate.status,
+        said: attestSaid(gate.lines),
+      }).toEqual({
+        sabotage: ['caught: adds is broken', '1 of 1 caught'],
+        editedDuringCopy: true,
+        run: 0,
+        status: 1,
+        said: [unverified('totals', 'R:adds', ref)],
+      });
+    },
+  );
 });
 
 describe('finding the test targets of a real package', () => {
@@ -1515,4 +1584,374 @@ describe('sabotage --changed and the files a Swift proof depends on', () => {
       nothing: out.lines.includes('nothing changed that a case covers'),
     }).toEqual(ran('the helper case', 'the support case', 'the file case'));
   });
+});
+
+// A package whose test target sits inside the folder of its production target: Core is Sources with CoreTests
+// excluded, and CoreTests is Sources/CoreTests (Swift 6.4.2 accepts this). The test checks through a helper in
+// Sources/CoreTests; Extra.swift is production code the case does not break.
+const NESTED_TOTALS = 'Sources/CoreTests/TotalsTests.swift';
+const NESTED_PACKAGE = {
+  'Package.swift': `// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+  name: "Core",
+  products: [.library(name: "Core", targets: ["Core"])],
+  targets: [
+    .target(name: "Core", path: "Sources", exclude: ["CoreTests"]),
+    .testTarget(name: "CoreTests", dependencies: ["Core"], path: "Sources/CoreTests"),
+  ]
+)
+`,
+  'Sources/Totals.swift':
+    'public func add(_ a: Int, _ b: Int) -> Int {\n  a + b\n}\n',
+  'Sources/Extra.swift': 'public func triple(_ a: Int) -> Int {\n  a * 3\n}\n',
+  'Sources/CoreTests/Helpers.swift':
+    'enum Helpers {\n  static func same(_ a: Int, _ b: Int) -> Bool {\n    a == b\n  }\n}\n',
+  [NESTED_TOTALS]:
+    'import Testing\n@testable import Core\n\nstruct Totals {\n  @Test func adds() {\n    #expect(Helpers.same(add(2, 3), 5))\n  }\n}\n',
+};
+
+describe('a test target nested inside the folder of a production target', () => {
+  let dir;
+  let work;
+  const at = {};
+  const ref = `${NESTED_TOTALS} > Totals > adds()`;
+  const gate = () => {
+    const out = attest(dir, ['gate', '--merge']);
+    return { status: out.status, said: attestSaid(out.lines) };
+  };
+  // Edits one file, runs the tests the way the person would, asks the gate, and puts the file back.
+  const afterEdit = (file, change) => {
+    const before = readFileSync(join(dir, file));
+    try {
+      change(join(dir, file));
+      const run = attestRun(dir, ['swift', 'test']);
+      return { run: run.status, ...gate() };
+    } finally {
+      writeFileSync(join(dir, file), before);
+    }
+  };
+
+  beforeAll(() => {
+    dir = swiftRepo({}, NESTED_PACKAGE);
+    work = join(dir, '..', `${basename(dir)}-work`);
+    mkdirSync(work, { recursive: true });
+    writeMap(dir, [
+      swiftCase('the nested case', {
+        file: 'Sources/Totals.swift',
+        test: NESTED_TOTALS,
+      }),
+    ]);
+    writeGateSpec(dir, { nested: ref });
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'map and spec');
+    at.firstRun = attestRun(dir, ['swift', 'test']);
+    at.sabotage = attest(dir, ['sabotage', '--work', work], {
+      timeout: 1800000,
+    });
+    at.caught = gate();
+    at.helper = afterEdit(
+      'Sources/CoreTests/Helpers.swift',
+      replaceIn('    a == b\n', '    true\n'),
+    );
+    at.production = afterEdit('Sources/Extra.swift', commentAt);
+  }, 3600000);
+
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  test.failing(
+    'editing a helper in Sources/CoreTests, a test target nested in the production folder Sources, so it returns true brings exactly the UNVERIFIED line back, and gate --merge exits 1',
+    () => {
+      expect({
+        run: at.firstRun.status,
+        sabotage: at.sabotage.lines,
+        caught: at.caught,
+        helper: at.helper,
+      }).toEqual({
+        run: 0,
+        sabotage: ['caught: the nested case', '1 of 1 caught'],
+        caught: { status: 0, said: [] },
+        helper: {
+          run: 0,
+          status: 1,
+          said: [unverified('totals', 'R:nested', ref)],
+        },
+      });
+    },
+  );
+
+  test('an edit of a production file in Sources that the case does not break leaves the case caught beside a nested test target', () => {
+    expect(toolchain([6, 0])).toBe('ok');
+    expect({
+      run: at.firstRun.status,
+      sabotage: at.sabotage.lines,
+      caught: at.caught,
+      production: at.production,
+    }).toEqual({
+      run: 0,
+      sabotage: ['caught: the nested case', '1 of 1 caught'],
+      caught: { status: 0, said: [] },
+      production: { run: 0, status: 0, said: [] },
+    });
+  });
+});
+
+// swift package describe --type json of fixtures/swift/core with Extra.swift added, if Core were declared with
+// path "." (and Tests excluded): the production target folder is the package folder itself.
+const ROOT_PRODUCTION_DESCRIBE = {
+  dependencies: [],
+  manifest_display_name: 'Core',
+  name: 'Core',
+  platforms: [],
+  products: [
+    { name: 'Core', targets: ['Core'], type: { library: ['automatic'] } },
+  ],
+  targets: [
+    {
+      c99name: 'LegacyTests',
+      module_type: 'SwiftTarget',
+      name: 'LegacyTests',
+      path: 'Tests/LegacyTests',
+      sources: ['LegacyTests.swift'],
+      target_dependencies: ['Core'],
+      type: 'test',
+    },
+    {
+      c99name: 'CoreTests',
+      module_type: 'SwiftTarget',
+      name: 'CoreTests',
+      path: 'Tests/CoreTests',
+      sources: [
+        'OutcomeTests.swift',
+        'RawNameTests.swift',
+        'RunControlTests.swift',
+        'Support/Fixtures.swift',
+        'TotalsTests.swift',
+      ],
+      target_dependencies: ['Core'],
+      type: 'test',
+    },
+    {
+      c99name: 'Core',
+      module_type: 'SwiftTarget',
+      name: 'Core',
+      path: '.',
+      product_memberships: ['Core'],
+      sources: ['Sources/Core/Extra.swift', 'Sources/Core/Totals.swift'],
+      type: 'library',
+    },
+  ],
+  tools_version: '6.0',
+};
+
+describe('sabotage --changed reruns a Swift case whose current inputs differ from the recorded ones', () => {
+  let dir;
+  let work;
+  let outside;
+  let fake;
+  const CAUGHT = ['caught: adds is broken', '1 of 1 caught'];
+  const NOTHING = ['nothing changed that a case covers'];
+  const config = (extra) => ({
+    honorFilter: true,
+    bySource: { file: SOURCE, contains: 'a - b', broken: BROKEN, clean: CLEAN },
+    ...extra,
+  });
+  const full = () =>
+    attest(dir, ['sabotage', '--work', work], { env: fake.env }).lines;
+  // The lines sabotage --changed HEAD prints after one change made since the last full run.
+  const changedAfter = (change) => {
+    change();
+    return attest(dir, ['sabotage', '--changed', 'HEAD', '--work', work], {
+      env: fake.env,
+    }).lines;
+  };
+
+  // The core fixture plus a production file no case breaks, a helper in the test target that git ignores, and
+  // a folder linked into the test target from outside the repository (git sees only the link).
+  beforeEach(() => {
+    dir = swiftRepo(
+      { '.': 'core' },
+      {
+        '.gitignore': '.build/\n.swiftpm/\nTests/CoreTests/Ignored/\n',
+        'Sources/Core/Extra.swift':
+          'public func triple(_ a: Int) -> Int {\n  a * 3\n}\n',
+        'Tests/CoreTests/Ignored/Ignored.swift':
+          'enum Ignored {\n  static let ok = true\n}\n',
+      },
+    );
+    outside = realpathSync(mkdtempSync(join(tmpdir(), 'attest-outside-')));
+    write(
+      outside,
+      'Linked.swift',
+      'enum Linked {\n  static let ok = true\n}\n',
+    );
+    symlinkSync(outside, join(dir, 'Tests/CoreTests/Linked'));
+    work = join(dir, '..', `${basename(dir)}-work`);
+    mkdirSync(work, { recursive: true });
+    writeMap(dir, [swiftCase('adds is broken')]);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'map and link');
+    fake = fakeSwift(config());
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+    fake.cleanup();
+  });
+
+  test.failing(
+    'an edit to a helper git ignores in the test target, and then an edit inside a folder linked into the test target from outside the repository, each rerun the case',
+    () => {
+      expect({
+        first: full(),
+        ignored: changedAfter(() =>
+          replaceIn(
+            'ok = true',
+            'ok = false',
+          )(join(dir, 'Tests/CoreTests/Ignored/Ignored.swift')),
+        ),
+        linked: changedAfter(() =>
+          replaceIn('ok = true', 'ok = false')(join(outside, 'Linked.swift')),
+        ),
+      }).toEqual({ first: CAUGHT, ignored: CAUGHT, linked: CAUGHT });
+    },
+  );
+
+  test.failing(
+    'in a package whose production target has path ".", an edit to a helper in the test target reruns the case',
+    () => {
+      fake.set(config({ describe: ROOT_PRODUCTION_DESCRIBE }));
+      expect({
+        first: full(),
+        helper: changedAfter(() =>
+          replaceIn(
+            'ok = true',
+            'ok = false',
+          )(join(dir, 'Tests/CoreTests/Support/Fixtures.swift')),
+        ),
+      }).toEqual({ first: CAUGHT, helper: CAUGHT });
+    },
+  );
+
+  test('when nothing in its set changed, only a production file the case does not break, the case is not rerun, with the usual layout and with a production target at path "."', () => {
+    const extra = join(dir, 'Sources/Core/Extra.swift');
+    const usual = {
+      first: full(),
+      extra: changedAfter(() => commentAt(extra)),
+    };
+    git(dir, 'checkout', '-q', '--', 'Sources/Core/Extra.swift');
+    fake.set(config({ describe: ROOT_PRODUCTION_DESCRIBE }));
+    const rootTarget = {
+      first: full(),
+      extra: changedAfter(() => commentAt(extra)),
+    };
+    expect({ usual, rootTarget }).toEqual({
+      usual: { first: CAUGHT, extra: NOTHING },
+      rootTarget: { first: CAUGHT, extra: NOTHING },
+    });
+  });
+});
+
+// Two packages in one repository, each with the core fixture. A file of the app package's proof that cannot be
+// read makes its case INVALID, while the lib case still runs and is caught. The locked folder holds a fixture git
+// ignores, so git and the receipts tree never need to read it.
+describe('a file of a Swift proof that cannot be read', () => {
+  let dir;
+  let work;
+  let fake;
+  const APP_REF = `app/${TOTALS} > Totals > adds()`;
+  const LIB_REF = `lib/${TOTALS} > Totals > adds()`;
+  const locked = () => join(dir, 'app/Tests/CoreTests/Locked');
+
+  beforeEach(() => {
+    dir = swiftRepo(
+      { app: 'core', lib: 'core' },
+      {
+        '.gitignore': '.build/\n.swiftpm/\napp/Tests/CoreTests/Locked/\n',
+        'app/Tests/CoreTests/Locked/prices.json': '{"check": true}\n',
+      },
+    );
+    work = join(dir, '..', `${basename(dir)}-work`);
+    mkdirSync(work, { recursive: true });
+    writeMap(dir, [
+      swiftCase('the app case', {
+        file: `app/${SOURCE}`,
+        test: `app/${TOTALS}`,
+      }),
+      swiftCase('the lib case', {
+        file: `lib/${SOURCE}`,
+        test: `lib/${TOTALS}`,
+      }),
+    ]);
+    fake = fakeSwift({
+      honorFilter: true,
+      bySource: {
+        file: SOURCE,
+        contains: 'a - b',
+        broken: BROKEN,
+        clean: CLEAN,
+      },
+    });
+  });
+
+  afterEach(() => {
+    if (existsSync(locked())) chmodSync(locked(), 0o755);
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+    fake.cleanup();
+  });
+
+  // Sabotage, then the tests of both packages the way the person runs them, then the gate on both refs.
+  const sabotageThenGate = () => {
+    const out = attest(dir, ['sabotage', '--work', work], { env: fake.env });
+    fake.set(CLEAN);
+    const runs = ['app', 'lib'].map(
+      (pkg) =>
+        attestRun(join(dir, pkg), ['swift', 'test'], { env: fake.env }).status,
+    );
+    writeGateSpec(dir, { app: APP_REF, lib: LIB_REF });
+    const gate = attest(dir, ['gate', '--merge']);
+    return {
+      sabotage: { status: out.status, lines: out.lines },
+      runs,
+      gate: { status: gate.status, said: attestSaid(gate.lines) },
+    };
+  };
+  const expected = (path) => ({
+    sabotage: {
+      status: 1,
+      lines: [
+        `INVALID: the app case (a file of the proof cannot be read: ${path})`,
+        'caught: the lib case',
+        '1 of 2 caught',
+      ],
+    },
+    runs: [0, 0],
+    gate: { status: 1, said: [unverified('totals', 'R:app', APP_REF)] },
+  });
+
+  test.failing(
+    'a folder with no read permission inside the test target makes the case INVALID with the folder named from the top of the repository, the next case still runs, and the gate does not count it',
+    () => {
+      chmodSync(locked(), 0o000);
+      expect(sabotageThenGate()).toEqual(
+        expected('app/Tests/CoreTests/Locked'),
+      );
+    },
+  );
+
+  test.failing(
+    'a link loop inside the package (a -> b, b -> a) makes the case INVALID with the first link of the loop in name order, the next case still runs, and the gate does not count it',
+    () => {
+      symlinkSync('b', join(dir, 'app/a'));
+      symlinkSync('a', join(dir, 'app/b'));
+      expect(sabotageThenGate()).toEqual(expected('app/a'));
+    },
+  );
 });
