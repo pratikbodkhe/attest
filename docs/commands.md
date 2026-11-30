@@ -31,6 +31,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `report <spec> [--out file] [--json]` | Writes the proof report for one feature. The default file is `.receipts/report/<feature>.html`. |
 | `findings <file>` | Checks a grill findings file against the hostile axes. |
 | `collect` | Merges the `.receipts/events/*.jsonl` files from an adapter into `.receipts/receipts.json`. |
+| `run -- swift test [options]` | Runs `swift test` and writes one receipt for each Swift Testing test. Read [run](#run). |
 | `sync <tag>` | Puts a tagged version of attest into the project. |
 | `sabotage [--check \| --changed [ref]] [--feature name] [--case name]` | Breaks code on purpose and checks that the named test fails. Read [Sabotage](sabotage.md). |
 | `doctor` | Compares `tools/attest/` with `tools/attest/VERSION`. Prints `TAMPERED tools/attest/<path>` and exits 1 for each difference. |
@@ -55,6 +56,30 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `done` | Judges each case. A test that is still marked as failing is red. |
 
 The tiers `T1` to `T4` set the depth of the checks. `T3` and `T4` add rules for writes to a server.
+
+## run
+
+`attest run -- swift test [options]` runs `swift test` in the current folder, with every option you typed, and writes the result of each Swift Testing test function to `.receipts/receipts.json` at the git top level.
+
+- Run it from any folder of a git repository. With `--package-path`, the keys are still the paths from the git top level.
+- attest sets the event stream options itself. It refuses `--event-stream-output-path`, `--event-stream-version`, the `--experimental-event-stream-*` spellings, and `--skip-build`, because the tests could run a build of older code. It also refuses `swift test list` and `--list-tests`.
+- The exit code is the exit code of `swift test`. attest exits 1 when it cannot trust or write the run, and 130 after Ctrl-C.
+- A run replaces only the receipts of the tests it ran. It keeps the receipts of other tests, other packages and Jest while their test file and the code are unchanged.
+- A Swift receipt has no count of checks, because Swift Testing does not report passing checks. A passing test counts as proven only when a [sabotage case](sabotage.md#swift-cases) caught on the current code and test names it.
+- The run needs Swift 6.0 or newer, and `TMPDIR` outside the repository.
+
+A spec names a Swift test as `<test file> > <suite> > ... > <test>`. List each suite from the outermost in. Spell each suite by its type name or its display name, and the test by its function name (such as `adds()`) or its display name. A test outside any suite is `<test file> > <function>`.
+
+| Line | Meaning | What to do |
+|---|---|---|
+| `attest run: swift test stopped before any test ran. Its output above says why.` | The build failed or `swift test` stopped early. | Read the output above the line. |
+| `attest run needs Swift 6.0 or newer. swift test did not accept the event stream options.` | The toolchain is older than 6.0. | Update Swift. |
+| `STALE RUN: <file> changed while the tests ran. Run attest run again.` | A file in the tree changed, also when the bytes were put back. | Run again. |
+| `UNREADABLE RUN: <reason>` | The event stream is cut, of another version, holds an unknown record, or a test started and did not end (for example a crash). No receipts are written. | Fix the crash, or update attest. |
+| `attest run: no Swift Testing test ran` | The filter matched no Swift Testing test. | Correct `--filter`. |
+| `attest run: could not write .receipts/receipts.json: <reason>` | The lock or the write failed. | Run again. |
+| `NOT RUN <feature> <case> <ref>: run attest run -- swift test` | The test has no receipt on the current code. | Run `attest run -- swift test`. |
+| `UNVERIFIED <feature> <case> <ref>: passed, ...` | The test passed, but no caught sabotage case names it. A note, and a failure under `gate --merge`. | Add a sabotage case. |
 
 ## sync
 
@@ -105,7 +130,8 @@ Each problem is one line. The line starts with a code in capital letters.
 | `UNCOVERED <feature> <case>` | The case names no test and no waiver. | Write a test and name it in the case. |
 | `MISSING TEST` | The last run did not include the named test, or the path is outside the repository. | Correct the name, or write the test. |
 | `AMBIGUOUS TEST` | More than one test has that name. | Give the tests different names. |
-| `NOT RUN` | The test file has no receipt, or the test file or the code changed after the run. | Run all the tests again. |
+| `NOT RUN` | The test file has no receipt, or the test file or the code changed after the run. | Run all the tests again (`attest run -- swift test` for a Swift test). |
+| `UNVERIFIED` | A Swift test passed, and no caught sabotage case names it. A note, and a failure under `--merge`. | Add a sabotage case. |
 | `NO RECEIPTS` | No test run wrote receipts. | Run the tests with the adapter. |
 | `SKIPPED TEST`, `FAILED TEST` | The test did not pass in the last run. | Make the test pass. |
 | `NO ASSERTION` | The test passed, but it checked nothing. | Assert what the person sees. |

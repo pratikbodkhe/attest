@@ -38,6 +38,19 @@ function fileProblem(ctx, ref) {
 }
 
 export const isJestRef = (ref) => ref.includes(' > ');
+export const isSwiftRef = (ref) =>
+  isJestRef(ref) && ref.split(' > ')[0].endsWith('.swift');
+
+// A Swift ref names every suite from the outermost in, each by its type name or display name, then the test
+// by its function name or display name, byte for byte.
+const swiftMatches = (parts) => (t) => {
+  const suites = parts.slice(0, -1);
+  return (
+    t.suites.length === suites.length &&
+    suites.every((p, i) => p === t.suites[i] || p === t.suiteNames[i]) &&
+    [t.name, t.displayName].includes(parts.at(-1))
+  );
+};
 
 export function lookup(ctx, ref) {
   const { root } = ctx;
@@ -45,7 +58,7 @@ export function lookup(ctx, ref) {
   const title = name.join(' > ');
   const path = inside(root, file);
   if (!path) return { problem: 'outside' };
-  const receipt = ctx.receipts.files?.[relative(root, path)];
+  const receipt = ctx.receipts?.files?.[relative(root, path)];
   ctx.tree ??= receipts.treeOf(root, ctx.config.tree);
   if (
     !receipt ||
@@ -54,6 +67,13 @@ export function lookup(ctx, ref) {
     receipt.tree !== ctx.tree
   )
     return { problem: 'not-run' };
+  if (isSwiftRef(ref)) {
+    const swift = receipt.tests.filter(swiftMatches(name));
+    if (!swift.length) return { problem: 'missing' };
+    if (swift.length > 1) return { problem: 'ambiguous', count: swift.length };
+    const test = { ...swift[0], status: swift[0].outcome, layers: [] };
+    return test.status === 'passed' ? { test } : { problem: 'skipped', test };
+  }
   const full = (t) => [...(t.ancestors ?? []), t.title].join(' > ');
   const exact = receipt.tests.filter((t) => full(t) === title);
   const found = exact.length
@@ -181,7 +201,10 @@ export function refProblem(ctx, spec, id, ref) {
   return {
     outside: ['MISSING TEST', `MISSING TEST ${where} is outside the repo`],
     missing: ['MISSING TEST', `MISSING TEST ${where}`],
-    'not-run': ['NOT RUN', `NOT RUN ${where}: run npm test`],
+    'not-run': [
+      'NOT RUN',
+      `NOT RUN ${where}: ${isSwiftRef(ref) ? 'run attest run -- swift test' : 'run npm test'}`,
+    ],
     ambiguous: [
       'AMBIGUOUS TEST',
       `AMBIGUOUS TEST ${where}: ${count} tests have this title`,

@@ -88,3 +88,20 @@ private let runs = Runs()
     #expect(add(1, 1) == 2)
   }
 }
+
+#if compiler(>=6.3)
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["FIXTURE_CANCEL"] == "1"))
+struct CancelsArgument {
+  @Test(arguments: [1, 2]) func cancelsSecond(_ x: Int) throws {
+    if x == 2 { try Test.cancel("second argument stopped on purpose") }
+    #expect(add(x, 0) == x)
+  }
+}
+#endif
+
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["FIXTURE_TIME_LIMIT"] == "1"))
+struct OverTime {
+  @Test(.timeLimit(.minutes(1))) func sleepsPastLimit() async throws {
+    try await Task.sleep(nanoseconds: 75_000_000_000)
+  }
+}

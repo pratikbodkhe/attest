@@ -10,8 +10,10 @@ import {
   forgeries,
   isFailing,
   isJestRef,
+  isSwiftRef,
   layerNeeds,
   layersOf,
+  lookup,
   refProblem,
   waiverError,
 } from './proof.mjs';
@@ -33,12 +35,17 @@ const sabotageWanted = (ctx, spec) =>
 const caughtFor = (ctx, refs) =>
   refs.some((ref) => {
     const [file, ...names] = ref.split(' > ');
+    // A Swift ref is matched however it spells the test: by its file, suite type names and function name.
+    const { test } = isSwiftRef(ref) ? lookup(ctx, ref) : {};
+    const accepted = test
+      ? [[...test.suites, test.name].join(' > ')]
+      : [names.at(-1), names.join(' ')];
     return ctx.sabotage.some(
       (r) =>
         r.verdict === 'caught' &&
         !r.cmd &&
         r.test === file &&
-        (r.testName === names.at(-1) || r.testName === names.join(' ')) &&
+        accepted.includes(r.testName) &&
         ctx.sabotageInputs.get(JSON.stringify([r.feature, r.name])) ===
           r.inputs,
     );
@@ -100,6 +107,13 @@ function gateSpec(ctx, spec, ids, merge) {
       for (const ref of entry.tests) {
         const found = refProblem(ctx, spec, id, ref);
         if (found) lines.push(problem(found[0], found[1], feature, id, ref));
+        else if (isSwiftRef(ref) && !caughtFor(ctx, [ref])) {
+          // Swift Testing reports no passing checks, so only a caught sabotage case proves a passing test.
+          const line = `UNVERIFIED ${feature} ${id} ${ref}: passed, but nothing shows it fails when the code is broken. Add a sabotage case.`;
+          lines.push(
+            merge ? problem('UNVERIFIED', line, feature, id, ref) : note(line),
+          );
+        }
       }
       if (!filled(entry.sees))
         lines.push(problem('NO SEES', `NO SEES ${feature} ${id}`, feature, id));
@@ -253,7 +267,7 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
       specs,
     };
   if (ctx.receipts) ctx.tree = receipts.treeOf(root, ctx.config.tree);
-  ctx.sabotage = ctx.config.requireSabotage.size ? loadSabotage(ctx) : [];
+  ctx.sabotage = loadSabotage(ctx);
   // A verdict counts while the case, its code and its test are as they were when it ran.
   ctx.sabotageInputs = new Map(
     ctx.sabotage.length
@@ -270,7 +284,11 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
         ...(c?.tests ?? []),
         c?.waiver?.test ?? '',
       ]);
-      if (spec.status !== 'grilling' && !ctx.receipts && refs.some(isJestRef)) {
+      if (
+        spec.status !== 'grilling' &&
+        !ctx.receipts &&
+        refs.some((ref) => isJestRef(ref) && !isSwiftRef(ref))
+      ) {
         if (!noReceipts)
           entries.push(
             problem('NO RECEIPTS', 'NO RECEIPTS: run npm test first'),

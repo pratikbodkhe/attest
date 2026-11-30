@@ -103,6 +103,7 @@ An independent review of v0.2.0 found each bypass below. A test now covers each 
 | Someone edits the vendored copy and calculates the `VERSION` hashes again. | The guard hook denies edits to `tools/attest/`. | in Claude Code only |
 | Code reads the receipt key before the reporter takes it. | Protect `jest.config.js`, `globalSetup` files and `package.json` with `protect.paths`. | the project lists them |
 | A test records a layer through a computed recorder name. | **Open.** The forgery guard reads source text. | |
+| Test code writes records into the Swift event stream. | **Open.** The stream file lives in a temporary folder that the test process can reach, so a Swift test can write its own records before attest reads them. | |
 | Someone changes the CI workflow. | The guard hook protects `.github/`. Branch protection. | the hook is registered, and branch protection is on |
 
 Code cannot tell an edit by a person from an edit by a model. Thus the controls make a weakening visible and give the decision to a person. They do not make a weakening impossible.

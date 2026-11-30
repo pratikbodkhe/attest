@@ -48,7 +48,10 @@ function testState(ctx, ref) {
     };
   return {
     ok: true,
-    text: `passed, ${found.test.assertions} check${found.test.assertions === 1 ? '' : 's'}`,
+    text:
+      found.test.assertions === null
+        ? 'passed'
+        : `passed, ${found.test.assertions} check${found.test.assertions === 1 ? '' : 's'}`,
     test: found.test,
   };
 }

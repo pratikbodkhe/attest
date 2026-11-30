@@ -17,6 +17,7 @@ import { writeReport } from './core/report.mjs';
 import { loadAxes, loadConfig } from './core/config.mjs';
 import { gate } from './core/gate.mjs';
 import { sabotage } from './core/sabotage.mjs';
+import { run } from './core/swift.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
 import { invalidProblem, note, problem } from './core/util.mjs';
 import { DEFAULT_SOURCE, readVersion, sync, tampered } from './core/vendor.mjs';
@@ -38,6 +39,7 @@ const OPTIONS = {
   },
   findings: {},
   collect: {},
+  run: {},
   sync: { '--from': VALUE },
   sabotage: {
     '--check': false,
@@ -78,7 +80,10 @@ const TAKES_VALUE = new Set([
 const commandAt = (argv) =>
   argv.findIndex((a, i) => !a.startsWith('-') && !TAKES_VALUE.has(argv[i - 1]));
 
-function parseArgs(given) {
+function parseArgs(all) {
+  // Everything after -- belongs to the command attest run wraps, and is never read as attest options.
+  const dash = all.indexOf('--');
+  const given = dash === -1 ? all : all.slice(0, dash);
   // --base=main is read as --base main.
   const argv = given.flatMap((a) =>
     a.startsWith('--') && a.includes('=')
@@ -123,7 +128,16 @@ function parseArgs(given) {
   }
   if (!wrong && positional.length > (TARGETS[command] ?? 0))
     wrong = `UNEXPECTED ARGUMENT ${positional[TARGETS[command] ?? 0]}`;
-  return { command, target: positional[0], positional, options, wrong };
+  if (dash !== -1 && command !== 'run')
+    wrong ??= `UNKNOWN OPTION --${command ? ` for ${command}` : ''}`;
+  return {
+    command,
+    target: positional[0],
+    positional,
+    options,
+    wrong,
+    rest: all.slice(dash + 1),
+  };
 }
 
 const args = process.argv.slice(2);
@@ -180,6 +194,7 @@ const judgedSpecs = (ctx) => {
 };
 let specs = [];
 let failed = false;
+let runCode;
 try {
   if (parsed.help) {
     entries = [note(USAGE)];
@@ -278,6 +293,10 @@ try {
     entries = nextLines(nextResult).map(note);
   } else if (command === 'collect') {
     entries = collect(root, loadConfig(root)).map(note);
+  } else if (command === 'run') {
+    const result = await run(parsed.rest);
+    entries = result.lines.map(note);
+    runCode = result.code;
   } else if (command === 'sync') {
     const { failed, lines } = sync(
       root,
@@ -316,15 +335,17 @@ try {
   ];
 }
 const problems = entries.filter((e) => e.code);
-if (problems.length || failed) process.exitCode = 1;
-console.log(
-  flag('--json') && command === 'gate'
-    ? JSON.stringify({ ok: !problems.length, problems, specs })
-    : flag('--json') && command === 'next' && nextResult
-      ? JSON.stringify({ steps: nextResult })
-      : flag('--json') && command === 'report' && reportResult
-        ? JSON.stringify(reportResult)
-        : flag('--json') && command === 'judge' && judgeResult
-          ? JSON.stringify({ tasks: judgeResult })
-          : entries.map((e) => e.line).join('\n'),
-);
+if (runCode !== undefined) process.exitCode = runCode;
+else if (problems.length || failed) process.exitCode = 1;
+if (command !== 'run' || entries.length)
+  console.log(
+    flag('--json') && command === 'gate'
+      ? JSON.stringify({ ok: !problems.length, problems, specs })
+      : flag('--json') && command === 'next' && nextResult
+        ? JSON.stringify({ steps: nextResult })
+        : flag('--json') && command === 'report' && reportResult
+          ? JSON.stringify(reportResult)
+          : flag('--json') && command === 'judge' && judgeResult
+            ? JSON.stringify({ tasks: judgeResult })
+            : entries.map((e) => e.line).join('\n'),
+  );

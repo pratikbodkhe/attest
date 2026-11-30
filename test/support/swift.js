@@ -5,6 +5,7 @@ const {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -176,7 +177,9 @@ const testsIn = (files, key) => (files?.[key]?.tests ?? []).map(view);
 
 // Streams captured from real `swift test --event-stream-version 0` (Swift 6.4.2) on fixtures/swift/core,
 // the package root replaced by @ROOT@: full.jsonl is a plain run, outcomes.jsonl is
-// FIXTURE_OUTCOMES=1 --filter 'CoreTests\.Outcomes/'. Re-capture them when the fixture changes.
+// FIXTURE_OUTCOMES=1 --filter 'CoreTests\.Outcomes/', cancel.jsonl is
+// FIXTURE_CANCEL=1 --filter 'CoreTests\.CancelsArgument/' and time-limit.jsonl is
+// FIXTURE_TIME_LIMIT=1 --filter 'CoreTests\.OverTime/' (a minute long). Re-capture them when the fixture changes.
 const stream = (name) =>
   readFileSync(join(FIXTURES, 'streams', `${name}.jsonl`), 'utf8')
     .split('\n')
@@ -195,6 +198,9 @@ const TEST = {
   parses: 'CoreTests.Parsing/parses()/TotalsTests.swift:47:4',
   crashes: 'CoreTests.Crash/crashes()/RunControlTests.swift:7:4',
   failsCheck: 'CoreTests.Outcomes/failsCheck()/OutcomeTests.swift:24:4',
+  cancelsSecond:
+    'CoreTests.CancelsArgument/cancelsSecond(_:)/OutcomeTests.swift:95:4',
+  overTime: 'CoreTests.OverTime/sleepsPastLimit()/OutcomeTests.swift:104:4',
 };
 
 // A swift that is not swift: first on PATH in the test's own temp folder, it records how attest called it
@@ -233,6 +239,15 @@ log({
   streamDirMode: st ? st.mode & 0o777 : null, streamExisted: out ? fs.existsSync(out) : null,
   marks: (cfg.marks || []).filter((m) => exists(m)),
 });
+// The receipts attest writes at the git top level land in this fake's own folder, one per call, so a test
+// can read what a run in a copy wrote after the copy is gone.
+if (cfg.linkReceipts) {
+  const top = require('child_process').execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+  const kept = path.join(path.dirname(process.env.FAKE_SWIFT_CONFIG), 'receipts-' + n);
+  fs.mkdirSync(kept, { recursive: true });
+  fs.rmSync(path.join(top, '.receipts'), { recursive: true, force: true });
+  fs.symlinkSync(kept, path.join(top, '.receipts'));
+}
 for (const m of cfg.make || []) { fs.mkdirSync(path.dirname(path.resolve(m)), { recursive: true }); fs.writeFileSync(m, 'made'); }
 let step = Array.isArray(cfg.steps) ? cfg.steps[Math.min(n, cfg.steps.length - 1)] : cfg;
 if (cfg.bySource) {
@@ -257,7 +272,13 @@ const finish = () => {
     fs.writeFileSync(out, filtered(step.stream.split('@ROOT@').join(JSON.stringify(step.root || root).slice(1, -1))));
   if (step.stdout) process.stdout.write(step.stdout);
   if (step.stderr) process.stderr.write(step.stderr);
-  if (step.hang) setInterval(() => {}, 1000);
+  // hangMs bounds a hang: the fake then ends by itself and leaves a mark saying so.
+  if (step.hang && step.hangMs)
+    setTimeout(() => {
+      fs.writeFileSync(process.env.FAKE_SWIFT_LOG + '.ended-' + process.pid, '');
+      process.exit(0);
+    }, step.hangMs);
+  else if (step.hang) setInterval(() => {}, 1000);
   else process.exit(step.exit ?? 0);
 };
 setTimeout(finish, step.sleepMs || 0);
@@ -287,6 +308,25 @@ const fakeSwift = (config = {}) => {
     testCalls() {
       return this.calls().filter((c) => c.argv[0] === 'test');
     },
+    // The pids of hung calls (hangMs) that ran to their end instead of being stopped.
+    endedOnTheirOwn: () =>
+      readdirSync(home)
+        .filter((name) => name.startsWith('calls.jsonl.ended-'))
+        .map((name) => Number(name.slice('calls.jsonl.ended-'.length))),
+    // With linkReceipts: the receipts file each swift test call's run wrote, in call order (null if none).
+    keptReceipts: () =>
+      readdirSync(home)
+        .filter((name) => name.startsWith('receipts-'))
+        .sort((a, b) => Number(a.slice(9)) - Number(b.slice(9)))
+        .map((name) => {
+          try {
+            return JSON.parse(
+              readFileSync(join(home, name, RECEIPTS[1]), 'utf8'),
+            ).files;
+          } catch {
+            return null;
+          }
+        }),
     cleanup: () => rmSync(home, { recursive: true, force: true }),
   };
 };

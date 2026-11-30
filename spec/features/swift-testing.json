@@ -206,7 +206,10 @@
       "tests": [
         "test/swift-run.test.js > each kind of issue gives the outcome and failure the person reads in the receipt, and a run with failures exits 1 with its receipts written",
         "test/swift-run.test.js > a test that fails in one repeat of three is failed, although swift test prints passed for its last repeat",
-        "test/swift-stream.test.js > an issue that arrives after its test ended still fails that test"
+        "test/swift-stream.test.js > an issue that arrives after its test ended still fails that test",
+        "test/swift-run.test.js > a test whose second argument calls Test.cancel gets one skipped receipt, and the run prints no UNREADABLE line",
+        "test/swift-stream.test.js > a time limit issue from a real capture fails its test with failure other",
+        "test/swift-stream.test.js > the real stream of a test whose second argument was cancelled gives one skipped receipt and no UNREADABLE line"
       ]
     },
     "R:names": {
@@ -232,7 +235,8 @@
         "test/swift-stream.test.js > a stream cut before its run ended prints no end of run",
         "test/swift-stream.test.js > with several problems the first reason in the rule order wins, not the first line",
         "test/swift-stream.test.js > fields attest does not know and the real valueAttached record are ignored and receipts are written as usual",
-        "test/swift-run.test.js > a test that calls fatalError ends the run with the started and did not end line naming that test, receipts byte for byte as before, and they still count at the gate"
+        "test/swift-run.test.js > a test that calls fatalError ends the run with the started and did not end line naming that test, receipts byte for byte as before, and they still count at the gate",
+        "test/swift-stream.test.js > the real stream of a test whose second argument was cancelled gives one skipped receipt and no UNREADABLE line"
       ]
     },
     "R:outside-repo": {
@@ -262,10 +266,11 @@
       ]
     },
     "R:stale-run": {
-      "sees": "\"STALE RUN: Sources/Core/Totals.swift changed while the tests ran. Run attest run again.\", exit 1, no receipts written, when the file was edited during the run, and also when it was edited and put back byte for byte before the tests ended. Assumption for the test-architect to measure: swift test does not rewrite Package.resolved or another file of the tree on every run; if it does, that file is named in this line on every run and the rule must exempt a rewrite with identical bytes by SwiftPM",
+      "sees": "\"STALE RUN: Sources/Core/Totals.swift changed while the tests ran. Run attest run again.\", exit 1, no receipts written, when the file was edited during the run, and also when it was edited and put back byte for byte before the tests ended. Assumption for the test-architect to measure: swift test does not rewrite Package.resolved or another file of the tree on every run; if it does, that file is named in this line on every run and the rule must exempt a rewrite with identical bytes by SwiftPM; a file edited while attest waits for .receipts/.lock after the tests ended prints the same STALE RUN line, because receipts are stamped with the tree as it was when the tests ended, never with a later one. Stated gap, for docs/trust.md: the tree holds only files git tracks, so a Swift source that is not added to git is not in the stamps, for Swift as for Jest",
       "tests": [
         "test/swift-run.test.js > a test that rewrites a source file with the same bytes during the run gives STALE RUN naming that file, exit 1, no receipts written",
-        "test/swift-stream.test.js > a file edited during the run gives STALE RUN naming the first changed file in path order, and no receipts are written"
+        "test/swift-stream.test.js > a file edited during the run gives STALE RUN naming the first changed file in path order, and no receipts are written",
+        "test/swift-stream.test.js > a file edited while attest waits for the lock after the tests ended gives STALE RUN naming it, exit 1, receipts as they were"
       ]
     },
     "R:stamped": {
@@ -278,18 +283,23 @@
       "sees": "after a full run, \"attest run -- swift test --filter Totals\" on the same code rewrites only the receipts of the tests that ran; the other Swift tests, a second package's tests and the Jest tests stay proven at the gate; a full run in one package leaves the other package's and the Jest receipts in place; after any edit of code or a test file the kept receipts print NOT RUN",
       "tests": [
         "test/swift-run.test.js > a full run in one package keeps the other package and the Jest receipts, and a filtered run on the same code rewrites only the receipts of the tests it ran",
-        "test/swift-run.test.js > after an edit of the code the kept receipts of the other package and of Jest print NOT RUN"
+        "test/swift-run.test.js > after an edit of the code the kept receipts of the other package and of Jest print NOT RUN",
+        "test/swift-run.test.js > after a full run and an edit of the code, a filtered run of adds() alone leaves doubles() NOT RUN with the attest run hint, never MISSING TEST or UNVERIFIED"
       ]
     },
     "R:write-safe": {
-      "sees": "two runs that end at the same moment, one full and one with --filter Totals, leave a receipts.json that holds the results of both; killing attest during the write leaves the old file or the new one, never a mix, and no temporary file; a full disk or a .receipts that cannot be written prints \"attest run: could not write .receipts/receipts.json: <reason>\", exit 1, although the tests passed; a lock held for 10 seconds prints \"attest run: could not write .receipts/receipts.json: another attest command holds .receipts/.lock\", exit 1; a lock left by a killed run, older than 60 seconds, is taken over without a line",
+      "sees": "two runs that end at the same moment, one full and one with --filter Totals, leave a receipts.json that holds the results of both; killing attest during the write leaves the old file or the new one, never a mix, and no temporary file; a full disk or a .receipts that cannot be written prints \"attest run: could not write .receipts/receipts.json: <reason>\", exit 1, although the tests passed; a lock held for 10 seconds prints \"attest run: could not write .receipts/receipts.json: another attest command holds .receipts/.lock\", exit 1; a lock left by a killed run, older than 60 seconds, is taken over without a line; Ctrl-C during the write leaves no .lock and no temporary file; attest removes only a lock it created; the Jest reporter and attest collect, finding the lock held for 10 seconds, print the same could not write line (with attest in place of attest run) and exit 1, never a stack trace",
       "tests": [
         "test/swift-stream.test.js > a lock another attest command holds for 10 seconds stops the run with the could not write line, although the tests passed",
         "test/swift-stream.test.js > a lock older than 60 seconds is taken over without a line",
         "test/swift-stream.test.js > a receipts folder that cannot be written prints the could not write line with the reason, exit 1, although swift test passed",
         "test/swift-stream.test.js > new receipts replace the file by a rename: a reader holding the old file still has it whole, and no temporary file or lock is left",
-        "test/swift-stream.test.js > two runs that end at the same moment, one full and one in another package, leave a receipts file that holds the results of both",
-        "test/swift-stream.test.js > the Jest collect waits for the same lock before it writes"
+        "test/swift-stream.test.js > the Jest collect waits for the same lock before it writes",
+        "test/swift-stream.test.js > a rename that fails prints the could not write line with the reason, and .receipts then holds only receipts.json as it was",
+        "test/swift-stream.test.js > two runs that end while another attest command holds the lock, one full and one with --filter Totals in the same package, both land in receipts.json once the lock is released",
+        "test/swift-stream.test.js > Ctrl-C while attest writes the receipts leaves no lock and no temporary file",
+        "test/swift-stream.test.js > Ctrl-C while attest waits for a lock another command holds leaves that lock in place and receipts as they were",
+        "test/swift-stream.test.js > the Jest reporter and attest collect, finding the lock held for 10 seconds, print the could not write line with attest, exit 1, and no stack trace"
       ]
     },
     "R:stopped": {
@@ -302,16 +312,19 @@
       "sees": "\"NOT RUN <feature> <id> Tests/CoreTests/TotalsTests.swift > Totals > adds(): run attest run -- swift test\", gate exit 1",
       "tests": [
         "test/swift-stream.test.js > a Swift test a spec names with no receipt on the current code prints NOT RUN with the attest run hint",
-        "test/swift-run.test.js > each receipt is stamped with its test file and the tree, so editing the test file or the code prints the attest run NOT RUN line until attest run runs again"
+        "test/swift-run.test.js > each receipt is stamped with its test file and the tree, so editing the test file or the code prints the attest run NOT RUN line until attest run runs again",
+        "test/swift-run.test.js > after a full run and an edit of the code, a filtered run of adds() alone leaves doubles() NOT RUN with the attest run hint, never MISSING TEST or UNVERIFIED"
       ]
     },
     "R:kill-proof": {
-      "sees": "a passing Swift test with no caught case prints \"UNVERIFIED <feature> <id> <ref>: passed, but nothing shows it fails when the code is broken. Add a sabotage case.\"; gate exit 0 without --merge and exit 1 with it; a case caught on the current code with testName \"Totals > adds()\" proves the spec ref \"... > Totals > adds two prices\" and the line is gone; after an edit of the code or the test the line is back; a test whose only issues are known issues cannot be caught and stays UNVERIFIED",
+      "sees": "a passing Swift test with no caught case prints \"UNVERIFIED <feature> <id> <ref>: passed, but nothing shows it fails when the code is broken. Add a sabotage case.\"; gate exit 0 without --merge and exit 1 with it; a case caught on the current code with testName \"Totals > adds()\" proves the spec ref \"... > Totals > adds two prices\" and the line is gone; after an edit of the code or the test the line is back; a test whose only issues are known issues cannot be caught and stays UNVERIFIED; a case caught for Totals > adds() never proves Other > adds() in the same file; attest report shows a passing Swift test that is UNVERIFIED as not proven, with the UNVERIFIED line, never as passed with a check mark",
       "tests": [
         "test/swift-sabotage.test.js > a passing Swift test with no caught case prints UNVERIFIED: a note without --merge, a gate failure with it",
         "test/swift-sabotage.test.js > a case caught on the current code with testName Totals > adds() proves the ref spelled with the display name",
         "test/swift-sabotage.test.js > after an edit of the code and a new run, the UNVERIFIED line of the caught test is back",
-        "test/swift-sabotage.test.js > a test whose only issues are known issues cannot be caught and stays UNVERIFIED"
+        "test/swift-sabotage.test.js > a test whose only issues are known issues cannot be caught and stays UNVERIFIED",
+        "test/swift-stream.test.js > attest report shows a passing Swift test that is UNVERIFIED as not proven, with the UNVERIFIED line, never as passed",
+        "test/swift-sabotage.test.js > a case caught for Totals > adds() does not prove Other > adds() in the same file, which stays UNVERIFIED"
       ]
     },
     "R:sabotage-name": {
@@ -322,7 +335,7 @@
       ]
     },
     "R:sabotage-swift": {
-      "sees": "one line per case: \"caught\" when the test passed before the break and failed twice on a failed #expect or #require; \"SURVIVED\" when it still passes; \"FLAKY\" when it failed once, then passed; \"BASELINE FAILED\" when it fails or is skipped before the break; \"INVALID: <name> (the filter ran 3 tests)\" when the file also holds addsTax() matched by the same id, with the count of test functions that ran; \"INVALID: <name> (the test failed on something other than a failed #expect or #require)\" for a thrown error or Issue.record; \"INVALID: <name> (swift test gave no result for the test with the break)\" for a crash or a break that does not build; \"INVALID: <name> (swift test gave no result for the test before the break)\" when the copy does not build or cannot get its package dependencies; \"REFUSED: <name> (no Package.swift above <test>)\" when no folder above the test file holds one. The filter for Totals > adds() in module CoreTests is CoreTests\\.Totals/adds\\(\\)/ and the person's own swift test options are never used; sabotage exits 0 only when every selected case is caught",
+      "sees": "one line per case: \"caught\" when the test passed before the break and failed twice on a failed #expect or #require; \"SURVIVED\" when it still passes; \"FLAKY\" when it failed once, then passed; \"BASELINE FAILED\" when it fails or is skipped before the break; \"INVALID: <name> (the filter ran 3 tests)\" when the file also holds addsTax() matched by the same id, with the count of test functions that ran; \"INVALID: <name> (the test failed on something other than a failed #expect or #require)\" for a thrown error or Issue.record; \"INVALID: <name> (swift test gave no result for the test with the break)\" for a crash or a break that does not build; \"INVALID: <name> (swift test gave no result for the test before the break)\" when the copy does not build or cannot get its package dependencies; \"REFUSED: <name> (no Package.swift above <test>)\" when no folder above the test file holds one. The filter for Totals > adds() in module CoreTests is CoreTests\\.Totals/adds\\(\\)/ and the person's own swift test options are never used; sabotage exits 0 only when every selected case is caught; the case counts only when the one test that ran is the test the case names, by file, suite type names and function name, so a test of another module whose id ends the same never counts; FLAKY only when the second broken run passed, and any other result of that run (INVALID, TIMEOUT) is printed as it is; a baseline that timed out is never reused for a later case, which runs its own baseline under its own limit",
       "tests": [
         "test/swift-sabotage.test.js > one line per case: SURVIVED for a break the test does not see, INVALID with the count when the filter ran two test functions, and the run exits 1 with the caught count",
         "test/swift-sabotage.test.js > a break that throws is INVALID, never caught, and a break that crashes or does not build gives no result for the test with the break",
@@ -330,7 +343,12 @@
         "test/swift-sabotage.test.js > a package whose dependencies cannot be got gives no result before the break",
         "test/swift-sabotage.test.js > a test file with no Package.swift above it is REFUSED and swift test never runs for it",
         "test/swift-sabotage.test.js > the runner runs attest run in the copy, in the folder of the nearest Package.swift, with only --filter set to the escaped id, and exits 0 when every case is caught",
-        "test/swift-sabotage.test.js > a test that fails once and then passes on the same broken code is FLAKY"
+        "test/swift-sabotage.test.js > a test that fails once and then passes on the same broken code is FLAKY",
+        "test/swift-sabotage.test.js > a second broken run that crashes or does not build prints INVALID for the run with the break, never FLAKY",
+        "test/swift-sabotage.test.js > a second broken run that times out prints TIMEOUT, never FLAKY",
+        "test/swift-sabotage.test.js > a baseline that timed out is not reused: a later case on the same test runs its own baseline under its own limit",
+        "test/swift-sabotage.test.js > a baseline that fails on a check prints BASELINE FAILED with the outcome swift test gave",
+        "test/swift-sabotage.test.js > a case whose filter runs only a test of another module with the same suite and function never counts"
       ]
     },
     "R:sabotage-test-code": {
@@ -342,10 +360,13 @@
       ]
     },
     "R:sabotage-copy": {
-      "sees": "the copy holds no .build and no .swiftpm from the repository, so the first Swift case builds from nothing and later cases of the same sabotage run reuse the build the copy made; a Swift case without timeoutMs that takes more than 15 minutes for its baseline and both broken runs prints \"TIMEOUT\" and does not count; \"timeoutMs\": 60000 on the case replaces the limit. Assumption for the test-architect to measure: jeera's cold build of its Swift package fits in the 15 minutes",
+      "sees": "the copy holds no .build and no .swiftpm from the repository, so the first Swift case builds from nothing and later cases of the same sabotage run reuse the build the copy made; a Swift case without timeoutMs that takes more than 15 minutes for its baseline and both broken runs prints \"TIMEOUT\" and does not count; \"timeoutMs\": 60000 on the case replaces the limit. Assumption for the test-architect to measure: jeera's cold build of its Swift package fits in the 15 minutes; when a case times out or sabotage is stopped, no swift test process of that case is left running and its temporary stream folder is removed",
       "tests": [
         "test/swift-sabotage.test.js > the copy holds no .build or .swiftpm from the repository, and later cases reuse the build the copy made",
-        "test/swift-sabotage.test.js > a Swift case over its timeoutMs for the baseline and both broken runs together prints TIMEOUT and does not count"
+        "test/swift-sabotage.test.js > a Swift case over its timeoutMs for the baseline and both broken runs together prints TIMEOUT and does not count",
+        "test/swift-sabotage.test.js > a case over its time limit leaves no swift test running and no attest run temporary folder",
+        "test/swift-sabotage.test.js > Ctrl-C during a Swift case leaves no swift test running and no attest run temporary folder",
+        "test/swift-sabotage.test.js > the receipts attest run writes in the sabotage copy use the same keys as the repository"
       ]
     },
     "R:swift-only": {
@@ -361,7 +382,7 @@
       ]
     },
     "R:old-toolchain": {
-      "sees": "on a toolchain older than Swift 6.0: swift test's own unknown option error, then \"attest run needs Swift 6.0 or newer. swift test did not accept the event stream options.\", exit 1, no receipts written; a compile error on a current toolchain never prints this line. Assumption for the test-architect to record from a Swift 5.10 toolchain: the exact error text, so the match is that text and nothing else",
+      "sees": "on a toolchain older than Swift 6.0: swift test's own unknown option error, then \"attest run needs Swift 6.0 or newer. swift test did not accept the event stream options.\", exit 1, no receipts written; a compile error on a current toolchain never prints this line. Assumption for the test-architect to record from a Swift 5.10 toolchain: the exact error text, so the match is that text and nothing else; Stated fact, for docs/commands.md: attest is checked against Swift 6.4 streams; a stream from an older toolchain that lacks a field attest needs gives UNREADABLE RUN or an INVALID case, never a passed or caught one",
       "tests": [
         "test/swift-stream.test.js > a toolchain that rejects the event stream options gives its own error, then the needs Swift 6.0 line, exit 1, no receipts written",
         "test/swift-stream.test.js > an unknown option error that names another option is a stop before any test ran, never the old toolchain line",
@@ -369,10 +390,11 @@
       ]
     },
     "R:no-repo-change": {
-      "sees": "after attest run and after attest sabotage, git status shows no change to Package.swift, Package.resolved, an Xcode project or a test file, and the only new paths in the project are under .receipts",
+      "sees": "after attest run and after attest sabotage, git status shows no change to Package.swift, Package.resolved, an Xcode project or a test file, and the only new paths in the project are under .receipts; swift package describe, which sabotage and --check use to find test targets, never creates .build, .swiftpm or Package.resolved in the project",
       "tests": [
         "test/swift-sabotage.test.js > after attest run and attest sabotage, git status shows no change to the package or its tests and only the receipts folder is new",
-        "test/swift-stream.test.js > swift test gets a stream path inside a new 0700 folder in the system temporary folder, gone after the run, and nothing but the receipts folder appears in the project"
+        "test/swift-stream.test.js > swift test gets a stream path inside a new 0700 folder in the system temporary folder, gone after the run, and nothing but the receipts folder appears in the project",
+        "test/swift-sabotage.test.js > attest sabotage --check and a sabotage run create no .build, .swiftpm or Package.resolved in the project"
       ]
     },
     "W:receipts:run-crashed": {
@@ -391,7 +413,8 @@
       "sees": "Ctrl-C prints \"attest run: stopped. No receipts written.\", exit 130; a kill during the rename leaves the old receipts.json or the new one, complete",
       "tests": [
         "test/swift-stream.test.js > Ctrl-C stops swift test, prints the stopped line, exits 130, and leaves receipts and the temporary folder as they were",
-        "test/swift-stream.test.js > new receipts replace the file by a rename: a reader holding the old file still has it whole, and no temporary file or lock is left"
+        "test/swift-stream.test.js > new receipts replace the file by a rename: a reader holding the old file still has it whole, and no temporary file or lock is left",
+        "test/swift-stream.test.js > Ctrl-C while attest writes the receipts leaves no lock and no temporary file"
       ]
     },
     "X:stale-proof": {
@@ -401,7 +424,8 @@
         "test/swift-stream.test.js > a file edited during the run gives STALE RUN naming the first changed file in path order, and no receipts are written",
         "test/swift-stream.test.js > --skip-build is refused before swift test starts and receipts stay as they were",
         "test/swift-run.test.js > each receipt is stamped with its test file and the tree, so editing the test file or the code prints the attest run NOT RUN line until attest run runs again",
-        "test/swift-sabotage.test.js > after an edit of the code and a new run, the UNVERIFIED line of the caught test is back"
+        "test/swift-sabotage.test.js > after an edit of the code and a new run, the UNVERIFIED line of the caught test is back",
+        "test/swift-stream.test.js > a file edited while attest waits for the lock after the tests ended gives STALE RUN naming it, exit 1, receipts as they were"
       ]
     },
     "X:hostile-input": {
@@ -422,7 +446,8 @@
         "test/swift-run.test.js > a compile error shows swift test error, then only the stopped before any test ran line, with the exit code swift test gave and no receipts written",
         "test/swift-run.test.js > a test that calls fatalError ends the run with the started and did not end line naming that test, receipts byte for byte as before, and they still count at the gate",
         "test/swift-stream.test.js > Ctrl-C stops swift test, prints the stopped line, exits 130, and leaves receipts and the temporary folder as they were",
-        "test/swift-run.test.js > a full run in one package keeps the other package and the Jest receipts, and a filtered run on the same code rewrites only the receipts of the tests it ran"
+        "test/swift-run.test.js > a full run in one package keeps the other package and the Jest receipts, and a filtered run on the same code rewrites only the receipts of the tests it ran",
+        "test/swift-run.test.js > after a full run and an edit of the code, a filtered run of adds() alone leaves doubles() NOT RUN with the attest run hint, never MISSING TEST or UNVERIFIED"
       ]
     },
     "X:faked-proof": {
@@ -431,7 +456,8 @@
         "test/swift-sabotage.test.js > a test whose only check is #expect(true) passes, prints UNVERIFIED, and fails gate --merge",
         "test/swift-sabotage.test.js > a case that breaks a helper in a test target is REFUSED in the real run",
         "test/swift-sabotage.test.js > one line per case: SURVIVED for a break the test does not see, INVALID with the count when the filter ran two test functions, and the run exits 1 with the caught count",
-        "test/swift-sabotage.test.js > a break that throws is INVALID, never caught, and a break that crashes or does not build gives no result for the test with the break"
+        "test/swift-sabotage.test.js > a break that throws is INVALID, never caught, and a break that crashes or does not build gives no result for the test with the break",
+        "test/swift-sabotage.test.js > a case whose filter runs only a test of another module with the same suite and function never counts"
       ]
     },
     "X:elsewhere": {
@@ -441,7 +467,8 @@
         "test/swift-run.test.js > a run from the git top level with --package-path ios/Core writes the same file with the same key",
         "test/swift-stream.test.js > a temporary folder reached through a link outside the repository works as usual",
         "test/swift-stream.test.js > --filter, --skip, -c release, -Xswiftc and --package-path reach swift test unchanged and in the order typed, with version 0 of the stream, and the run exits with swift test exit code",
-        "test/swift-run.test.js > a full run in one package keeps the other package and the Jest receipts, and a filtered run on the same code rewrites only the receipts of the tests it ran"
+        "test/swift-run.test.js > a full run in one package keeps the other package and the Jest receipts, and a filtered run on the same code rewrites only the receipts of the tests it ran",
+        "test/swift-sabotage.test.js > the receipts attest run writes in the sabotage copy use the same keys as the repository"
       ]
     }
   }
