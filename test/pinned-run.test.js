@@ -127,9 +127,12 @@ const provenProject = (tag = 'v0.5.0') => {
   jestProject(dir);
   put(dir, '.gitignore', `node_modules/\n${RECEIPTS}/\n`);
   // Approved with this repository's attest before the pin exists, so the approval is a given.
-  const approved = attest(['approve', 'spec/features/prices.json', '--by', 'Pat'], {
-    cwd: dir,
-  });
+  const approved = attest(
+    ['approve', 'spec/features/prices.json', '--by', 'Pat'],
+    {
+      cwd: dir,
+    },
+  );
   if (approved.status !== 0)
     throw new Error(`approve failed: ${approved.lines.join(' | ')}`);
   put(dir, 'attest.json', { pin: pin(tag) });
@@ -1265,35 +1268,32 @@ describe('R:vendored-still-works: a project with tools/attest keeps working and 
       ).stdout,
     );
 
-  test.failing(
-    "with tools/attest and the plugin on, the plugin's hooks stand down and the vendored gate still passes",
-    () => {
-      const dir = vendored();
-      put(dir, 'spec/features/prices.json', {
-        feature: 'prices',
-        tier: 'T1',
-        status: 'building',
-        rules: [{ id: 'tax', ears: 'THE app SHALL add tax' }],
-        cases: { 'R:tax': { sees: 'tax is added', tests: [] } },
-      });
-      const plugin = copies['0.5.0'];
-      expect(
-        edit('.github/workflows/ci.yml', { cwd: dir, plugin }).silent,
-      ).toBe(true);
-      expect(stop({ cwd: dir, plugin }).silent).toBe(true);
-      rmSync(join(dir, 'spec', 'features'), { recursive: true });
-      const gate = spawnSync(
-        process.execPath,
-        [join(dir, 'tools', 'attest', 'cli.mjs'), 'gate'],
-        {
-          cwd: dir,
-          encoding: 'utf8',
-          env: cleanEnv(),
-        },
-      );
-      expect(gate.status).toBe(0);
-    },
-  );
+  test("with tools/attest and the plugin on, the plugin's hooks stand down and the vendored gate still passes", () => {
+    const dir = vendored();
+    put(dir, 'spec/features/prices.json', {
+      feature: 'prices',
+      tier: 'T1',
+      status: 'building',
+      rules: [{ id: 'tax', ears: 'THE app SHALL add tax' }],
+      cases: { 'R:tax': { sees: 'tax is added', tests: [] } },
+    });
+    const plugin = copies['0.5.0'];
+    expect(edit('.github/workflows/ci.yml', { cwd: dir, plugin }).silent).toBe(
+      true,
+    );
+    expect(stop({ cwd: dir, plugin }).silent).toBe(true);
+    rmSync(join(dir, 'spec', 'features'), { recursive: true });
+    const gate = spawnSync(
+      process.execPath,
+      [join(dir, 'tools', 'attest', 'cli.mjs'), 'gate'],
+      {
+        cwd: dir,
+        encoding: 'utf8',
+        env: cleanEnv(),
+      },
+    );
+    expect(gate.status).toBe(0);
+  });
 
   test.failing('doctor says how a person moves to a pin', () => {
     const out = run(['doctor'], { cwd: vendored(), env: vendoredUp.env });

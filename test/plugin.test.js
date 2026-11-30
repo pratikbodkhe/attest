@@ -92,7 +92,7 @@ afterAll(() => {
 });
 
 describe('R:marketplace: one marketplace command installs attest', () => {
-  test.failing(
+  test(
     'the repository is a marketplace that holds one plugin named attest, installed as attest@attest',
     () => {
       const market = marketplace();
@@ -120,7 +120,7 @@ describe('R:marketplace: one marketplace command installs attest', () => {
     },
   );
 
-  test.failing(
+  test(
     'the README install section says: Needs Claude Code 2.1.292 or newer.',
     () => {
       const lines = read(REPO, 'README.md').split('\n');
@@ -138,7 +138,7 @@ describe('R:marketplace: one marketplace command installs attest', () => {
     },
   );
 
-  test.failing(
+  test(
     'the plugin hooks work the same with an old Claude Code on the machine, and never ask it its version',
     () => {
       const dir = track(withSteps());
@@ -162,7 +162,7 @@ describe('R:validated: CI validates the plugin with one exact Claude Code versio
       .filter((n) => /\.ya?ml$/.test(n))
       .map((n) => read(REPO, join('.github', 'workflows', n)));
 
-  test.failing(
+  test(
     'CI installs one exact Claude Code version and fails on any error or warning of claude plugin validate --strict',
     () => {
       const text = workflows().join('\n');
@@ -231,7 +231,7 @@ describe('R:one-version: one version everywhere', () => {
 });
 
 describe('R:components: the plugin brings the agents, the skill and both hooks', () => {
-  test.failing(
+  test(
     'the session lists attest:test-architect, attest:test-judge and /attest:spec-grill',
     () => {
       const plugin = manifest().name;
@@ -344,7 +344,7 @@ describe('R:architect-stop: the stop hook holds only attest:test-architect, once
     },
   );
 
-  test.failing(
+  test(
     'a protect.allow key attest:test-architect lets the plugin agent write its paths, and a key test-architect does not',
     () => {
       const as = {
@@ -445,7 +445,7 @@ describe('R:project-root: the project is the git top-level', () => {
     },
   );
 
-  test.failing(
+  test(
     'an edit in repository A, which has no attest.json, is allowed silently from a session in A',
     () => {
       const parent = track(temp('attest-two-repos-'));
@@ -538,7 +538,7 @@ describe('R:project-root: the project is the git top-level', () => {
 });
 
 describe('R:silent-without-config: no attest.json, no attest', () => {
-  test.failing(
+  test(
     'in a repository without attest.json, editing .github/workflows/ci.yml and stopping work and print nothing',
     () => {
       const dir = track(project());
@@ -548,7 +548,7 @@ describe('R:silent-without-config: no attest.json, no attest', () => {
     },
   );
 
-  test.failing(
+  test(
     'in a folder outside git, editing .github/workflows/ci.yml and stopping work and print nothing',
     () => {
       const dir = track(temp('attest-no-git-'));
@@ -557,7 +557,7 @@ describe('R:silent-without-config: no attest.json, no attest', () => {
     },
   );
 
-  test.failing(
+  test(
     'without attest.json nothing is printed even when the hook could not read its input or run attest',
     () => {
       const dir = track(project());
@@ -683,8 +683,9 @@ describe('R:init-writes: attest init pins the release the plugin names', () => {
     },
   );
 
-  test.failing('the guard lets the command attest init run', () => {
+  test('the guard lets the command attest init run', () => {
     const dir = track(enrolled());
+    expect(bash('rm attest.json', { cwd: dir }).decision).toBe('deny');
     expect(bash('attest init', { cwd: dir }).decision).toBe('allow');
     expect(
       bash('npx -y github:pratikbodkhe/attest init', { cwd: dir }).decision,
@@ -1007,18 +1008,127 @@ describe('R:guard-bypass: only a person turns attest off', () => {
     );
   });
 
-  test.failing(
+  test(
     'git stash -u and a checkout of a branch without attest.json are not denied',
     () => {
       const dir = track(enrolled());
       expect(
-        ['git stash -u', 'git checkout other'].map((c) => [
+        ['rm attest.json', 'git stash -u', 'git checkout other'].map((c) => [
           c,
           bash(c, { cwd: dir }).decision,
         ]),
       ).toEqual([
+        ['rm attest.json', 'deny'],
         ['git stash -u', 'allow'],
         ['git checkout other', 'allow'],
+      ]);
+    },
+  );
+
+  // The project's own settings with a hook of its own but no vendored attest hook registered.
+  const OWN_HOOKS_ONLY = {
+    permissions: { allow: ['Bash(ls)'] },
+    hooks: {
+      PreToolUse: [
+        { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo own' }] },
+      ],
+    },
+  };
+  const STOP_REASON =
+    'The attest gate fails, so the work is not done:\nUNCOVERED prices R:tax\nNext:\n- ' +
+    STEP +
+    '\nDo these, then stop again. Never weaken a spec, waiver, test or attest.json to pass.';
+
+  test(
+    'with tools/attest/cli.mjs but no vendored attest hooks in .claude/settings.json the plugin guard denies an Edit of attest.json and the stop hook still blocks',
+    () => {
+      for (const [settings, files] of [
+        ['no .claude/settings.json', {}],
+        [
+          'settings with only its own hooks',
+          { '.claude/settings.json': OWN_HOOKS_ONLY },
+        ],
+      ]) {
+        const dir = track(withSteps());
+        put(dir, 'tools/attest/cli.mjs', '// a copy an agent placed here\n');
+        for (const [file, source] of Object.entries(files))
+          put(dir, file, source);
+        const guarded = edit('attest.json', { cwd: dir });
+        const stopped = stop({ cwd: dir });
+        expect([
+          settings,
+          guarded.decision,
+          guarded.reason,
+          stopped.decision,
+          stopped.reason,
+        ]).toEqual([
+          settings,
+          'deny',
+          protectedReason('attest.json'),
+          'block',
+          STOP_REASON,
+        ]);
+      }
+    },
+  );
+
+  test(
+    'a .claude/settings.json that registers only the vendored guard keeps the plugin stop hook on',
+    () => {
+      const dir = track(withSteps());
+      put(dir, 'tools/attest/cli.mjs', '// vendored attest\n');
+      put(dir, '.claude/settings.json', {
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash',
+              hooks: [
+                {
+                  type: 'command',
+                  command:
+                    'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/attest-guard.mjs',
+                },
+              ],
+            },
+          ],
+        },
+      });
+      const guarded = edit('attest.json', { cwd: dir });
+      const stopped = stop({ cwd: dir });
+      expect([guarded.silent, stopped.decision, stopped.reason]).toEqual([
+        true,
+        'block',
+        STOP_REASON,
+      ]);
+    },
+  );
+
+  test(
+    'an empty tools/attest folder, or attest cloned into tools/attest with git clone, does not turn the plugin guard off',
+    () => {
+      const empty = track(enrolled());
+      mkdirSync(join(empty, 'tools', 'attest'), { recursive: true });
+      const cloned = track(enrolled());
+      git(
+        cloned,
+        'clone',
+        '-q',
+        '--shared',
+        REPO,
+        join(cloned, 'tools', 'attest'),
+      );
+      expect(existsSync(join(cloned, 'tools', 'attest', 'cli.mjs'))).toBe(true);
+      expect(
+        [
+          ['empty tools/attest', empty],
+          ['git clone into tools/attest', cloned],
+        ].map(([what, dir]) => {
+          const out = edit('attest.json', { cwd: dir });
+          return [what, out.decision, out.reason];
+        }),
+      ).toEqual([
+        ['empty tools/attest', 'deny', protectedReason('attest.json')],
+        ['git clone into tools/attest', 'deny', protectedReason('attest.json')],
       ]);
     },
   );
@@ -1251,7 +1361,7 @@ describe('X:elsewhere: one attest.json decides from anywhere', () => {
     },
   );
 
-  test.failing(
+  test(
     'a parent folder of several clones and a folder outside git get silence',
     () => {
       const parent = track(temp('attest-clones-'));

@@ -255,9 +255,12 @@ const hookCommands = (root, event, tool) =>
     .filter((h) => h.type === 'command');
 
 // What a hook shows: stdout JSON parsed, the decision it made, and the lines shown to the person.
+// A hook that exits non-zero or writes to stderr reads as 'error', never as 'allow', so a crash
+// cannot pass for a step the guard let through.
 const reading = (out) => {
   let json = null;
   const stdout = out.stdout ?? '';
+  const stderr = out.stderr ?? '';
   if (stdout.trim())
     try {
       json = JSON.parse(stdout);
@@ -265,12 +268,14 @@ const reading = (out) => {
       json = undefined;
     }
   const decision =
-    json?.hookSpecificOutput?.permissionDecision ??
-    (json?.decision === 'block' ? 'block' : 'allow');
+    out.status !== 0 || stderr !== ''
+      ? 'error'
+      : (json?.hookSpecificOutput?.permissionDecision ??
+        (json?.decision === 'block' ? 'block' : 'allow'));
   return {
     status: out.status,
     stdout,
-    stderr: out.stderr ?? '',
+    stderr,
     json,
     decision,
     reason:

@@ -8,6 +8,20 @@ permissions:
   contents: read
   pull-requests: write
 jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    name: plugin manifests
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # One exact Claude Code version, changed only by a pull request.
+      - run: npm install -g @anthropic-ai/claude-code@2.1.332
+      - name: The marketplace and the plugin pass strict validation
+        run: claude plugin validate --strict .
   test:
     strategy:
       fail-fast: false

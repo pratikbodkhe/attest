@@ -1,0 +1,12 @@
+{
+  "name": "attest",
+  "owner": { "name": "Pratik Bodkhe" },
+  "description": "The attest plugin for Claude Code.",
+  "plugins": [
+    {
+      "name": "attest",
+      "source": "./",
+      "description": "Proof that AI-written code does what was asked: specs, tests written first, and a gate that checks what each test recorded while it ran."
+    }
+  ]
+}

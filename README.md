@@ -19,15 +19,15 @@ Already using another spec-driven tool? Keep it. attest can quote the spec that 
 
 When an agent writes the code and the tests, a green test run is weak evidence:
 
-| The agent | What attest does |
-|---|---|
-| says that all tests pass. | The test run writes receipts. The gate checks that each named test ran, passed and asserted on the current code. |
-| deletes or skips a failing test. | The gate fails the case. If the agent also deletes the case, `gate --base` prints `WEAKENED`, and only a person can accept it. |
-| writes a test that checks nothing. | The gate fails a test with zero assertions. |
-| writes a test that passes on broken code. | `sabotage` breaks the code on purpose. The test must fail. |
-| tests the wrong thing. | A judge agent compares each test with your request. |
-| builds something that nobody asked for. | Each rule in the spec must quote your request. You approve the spec before the build. |
-| stops before the work is done. | The Claude Code stop hook sends the agent back to its open steps, such as failing tests. |
+| The agent                                 | What attest does                                                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| says that all tests pass.                 | The test run writes receipts. The gate checks that each named test ran, passed and asserted on the current code.               |
+| deletes or skips a failing test.          | The gate fails the case. If the agent also deletes the case, `gate --base` prints `WEAKENED`, and only a person can accept it. |
+| writes a test that checks nothing.        | The gate fails a test with zero assertions.                                                                                    |
+| writes a test that passes on broken code. | `sabotage` breaks the code on purpose. The test must fail.                                                                     |
+| tests the wrong thing.                    | A judge agent compares each test with your request.                                                                            |
+| builds something that nobody asked for.   | Each rule in the spec must quote your request. You approve the spec before the build.                                          |
+| stops before the work is done.            | The Claude Code stop hook sends the agent back to its open steps, such as failing tests.                                       |
 
 ## How it works
 
@@ -45,12 +45,23 @@ The agent writes the spec, the tests and the code. attest is code, and it gives 
 
 ## How it differs
 
-| If you use | It helps you | attest adds |
-|---|---|---|
-| A spec-driven tool | turn a request into a spec and a plan | rules that quote the request, your approval, and proof of each case at merge |
-| A TDD guard | keep the agent in the red-green cycle | proof that each test ran, passed and asserted on the latest code |
-| Mutation testing | see how many generated bugs your tests catch | planned breaks for each rule, required at merge |
-| Code review | read the diff | a one-page proof report, and a `WEAKENED` line for every check that got looser |
+| If you use         | It helps you                                 | attest adds                                                                    |
+| ------------------ | -------------------------------------------- | ------------------------------------------------------------------------------ |
+| A spec-driven tool | turn a request into a spec and a plan        | rules that quote the request, your approval, and proof of each case at merge   |
+| A TDD guard        | keep the agent in the red-green cycle        | proof that each test ran, passed and asserted on the latest code               |
+| Mutation testing   | see how many generated bugs your tests catch | planned breaks for each rule, required at merge                                |
+| Code review        | read the diff                                | a one-page proof report, and a `WEAKENED` line for every check that got looser |
+
+## Install the Claude Code plugin
+
+Needs Claude Code 2.1.292 or newer.
+
+```text
+/plugin marketplace add pratikbodkhe/attest
+/plugin install attest@attest
+```
+
+The plugin gives Claude Code the attest agents, the spec-grill skill and the guard. It does nothing in a repository without `attest.json`. Start Claude Code at the repository root: in a subfolder the guard does not run yet. Until `attest init` ships, set up each repository with the quick start below.
 
 ## Quick start
 
@@ -86,16 +97,16 @@ You need Node 22 or newer and git. Your project can use any language.
 
 ## Documentation
 
-| Page | Contents |
-|---|---|
-| [Getting started](docs/getting-started.md) | Install, connect Jest, and prove a first feature. |
-| [How it works](docs/how-it-works.md) | Roles, the workflow, approval, the judge and the proof report. |
-| [Commands](docs/commands.md) | Every command and every gate line. |
-| [Configuration](docs/configuration.md) | The keys in `attest.json`. |
-| [Sabotage](docs/sabotage.md) | Sabotage maps, sabotage lines and device cases. |
-| [Trust and hardening](docs/trust.md) | Signed receipts, Claude Code hooks and the threat model. |
-| [Adapters](docs/adapters.md) | Test runners, AI agents and the adapter contract. |
-| [Glossary](docs/glossary.md) | The terms that attest uses. |
+| Page                                       | Contents                                                       |
+| ------------------------------------------ | -------------------------------------------------------------- |
+| [Getting started](docs/getting-started.md) | Install, connect Jest, and prove a first feature.              |
+| [How it works](docs/how-it-works.md)       | Roles, the workflow, approval, the judge and the proof report. |
+| [Commands](docs/commands.md)               | Every command and every gate line.                             |
+| [Configuration](docs/configuration.md)     | The keys in `attest.json`.                                     |
+| [Sabotage](docs/sabotage.md)               | Sabotage maps, sabotage lines and device cases.                |
+| [Trust and hardening](docs/trust.md)       | Signed receipts, Claude Code hooks and the threat model.       |
+| [Adapters](docs/adapters.md)               | Test runners, AI agents and the adapter contract.              |
+| [Glossary](docs/glossary.md)               | The terms that attest uses.                                    |
 
 [`examples/split-bill/`](https://github.com/pratikbodkhe/attest/tree/main/examples/split-bill) is a small web app built with attest from start to end.
 

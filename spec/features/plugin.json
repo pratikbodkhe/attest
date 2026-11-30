@@ -230,6 +230,9 @@
         "test/plugin.test.js > Bash commands that disable or uninstall the plugin or set ATTEST_GUARD are denied",
         "test/plugin.test.js > rm, mv, git rm and git mv of attest.json are denied",
         "test/plugin.test.js > git stash -u and a checkout of a branch without attest.json are not denied",
+        "test/plugin.test.js > with tools/attest/cli.mjs but no vendored attest hooks in .claude/settings.json the plugin guard denies an Edit of attest.json and the stop hook still blocks",
+        "test/plugin.test.js > a .claude/settings.json that registers only the vendored guard keeps the plugin stop hook on",
+        "test/plugin.test.js > an empty tools/attest folder, or attest cloned into tools/attest with git clone, does not turn the plugin guard off",
         "test/plugin.test.js > the pull request that loses attest.json prints WEAKENED attest.json: removed under gate --base"
       ]
     },
