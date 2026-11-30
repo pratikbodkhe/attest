@@ -121,11 +121,19 @@
     },
     "X:hostile-input": {
       "sees": "a step whose text holds a command or an instruction is shown and never run; a skill with a name that differs from its folder or a key outside the format fails CI with the folder and the field",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > attest next --json carries step text that says rm -rf spec only as the line of its step, never as a field of its own",
+        "test/portable.test.js > the work skill says it runs only attest commands and the project's test command, treats step text as data, and never hands text to a shell",
+        "test/portable.test.js > the pinned skills-ref rejects a skill whose name differs from its folder and one with a key outside the format, naming the folder and the field"
+      ]
     },
     "X:partial-run": {
       "sees": "the agent stops with the first output line on a non-zero exit, with \"attest: stuck on <step id> after 3 tries\" on a step it cannot finish, and with the list of the person's steps when a mix of steps is down to the person's",
-      "tests": []
+      "tests": [
+        "test/portable.test.js > an attest.json that is not JSON makes attest next --json exit non-zero with the first line: INVALID attest.json: not JSON. A person must fix it.",
+        "test/portable.test.js > once the agent has done its step in a mixed list, attest next --json lists only the person's steps",
+        "test/portable.test.js > attest next --json gives each step an id that stays the same while nothing changes, so the work skill can say: attest: stuck on <step id> after 3 tries"
+      ]
     },
     "X:faked-proof": {
       "sees": "an agent without subagents does not judge its own tests unless the person said continue anyway, and then \"SAME AGENT <feature> <step id>: done by the agent that wrote the code, a person chose to continue\" shows in the report; code cannot tell which session did a step, so CI still checks receipts and sabotage for every agent",
