@@ -1,7 +1,7 @@
 {
   "feature": "swift-testing",
   "tier": "T3",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/swift-testing/request.md"],
     "quotes": [
