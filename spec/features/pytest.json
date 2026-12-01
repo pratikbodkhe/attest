@@ -122,7 +122,7 @@
     {
       "id": "outside-repo",
       "from": ["Q2"],
-      "ears": "IF the file of a test, after links in its path and in the git top level are resolved, is outside the git top level, inside a git submodule or inside another git repository nested in this one THE run SHALL write no receipts, print UNREADABLE RUN: <node id> is in <path>, which is outside this repository, and exit 1, and a path that differs from the path git lists only by letter case, on a disk that ignores case, SHALL count as that file"
+      "ears": "IF the file of a test, after links in its path and in the git top level are resolved, is outside the git top level, inside a git submodule or inside another git repository nested in this one THE run SHALL write no receipts, print UNREADABLE RUN: <node id> is in <path>, which is outside this repository, and exit 1, and a path that differs from the path git lists only by letter case, on a disk that ignores case, SHALL count as that file, while on a disk that keeps letter case apart a file git does not list SHALL never count as a file git lists whose path differs from it only by letter case"
     },
     {
       "id": "stopped-early",
@@ -202,7 +202,7 @@
     {
       "id": "isolated",
       "from": ["Q1", "Q2"],
-      "ears": "THE plugin SHALL keep the path of its report out of the environment the tests see, SHALL record only the reports and passing asserts of the pytest session and process it started in and of the xdist workers of that session, and a test that runs pytest itself, through pytester in the same process or in a subprocess, SHALL add no receipt and no count of checks to the run except its own passing asserts"
+      "ears": "THE plugin SHALL keep the path of its report out of the environment the tests see, SHALL record only the reports and passing asserts of the pytest session and process it started in and of the xdist workers of that session, and a test that runs pytest itself, through pytester in the same process or in a subprocess, SHALL add no receipt and no count of checks to the run except its own passing asserts; and THE run SHALL take the receipt key (ATTEST_RECEIPT_KEY, and the file ATTEST_RECEIPT_KEY_FILE names, deleting both variables and the file) before it starts any python, so that no code in the project or its environment (a sitecustomize.py or .pth file of the active virtual environment, a test or a conftest.py) ever sees the key, and SHALL ask the python of the active virtual environment whether it can run pytest without importing anything from the repository"
     },
     {
       "id": "no-repo-change",
@@ -423,14 +423,15 @@
       ]
     },
     "R:outside-repo": {
-      "sees": "a test file reached through /private/var/... while git says /var/... gets its normal key such as \"tests/test_totals.py\", never a key with ../; \"attest run -- pytest /elsewhere/test_x.py\" for a file outside the git top level, a test file inside a git submodule, and a test file inside a folder of the repository that holds a .git of its own, give \"UNREADABLE RUN: <node id> is in <path>, which is outside this repository\", exit 1, no receipts written; on a disk that ignores letter case, a run started in a folder typed with other case than git reports for the top level gets the normal keys and no outside this repository line",
+      "sees": "a test file reached through /private/var/... while git says /var/... gets its normal key such as \"tests/test_totals.py\", never a key with ../; \"attest run -- pytest /elsewhere/test_x.py\" for a file outside the git top level, a test file inside a git submodule, and a test file inside a folder of the repository that holds a .git of its own, give \"UNREADABLE RUN: <node id> is in <path>, which is outside this repository\", exit 1, no receipts written; on a disk that ignores letter case, a run started in a folder typed with other case than git reports for the top level gets the normal keys and no outside this repository line; on a disk that keeps letter case apart, with tests/test_case.py tracked and a tests/Test_case.py git does not track, \"attest run -- pytest tests/Test_case.py\" writes no receipt under \"tests/test_case.py\" and the gate keeps \"NOT RUN <feature> <id> tests/test_case.py > test_x: run attest run -- pytest\"; on a disk that ignores letter case, tests/test_case.py renamed on disk to tests/Test_case.py while git still lists tests/test_case.py gets its receipts under \"tests/test_case.py\"",
       "tests": [
         "test/pytest-ends.test.js > a test file reached through another spelling of the repository path gets its normal key, never one with ../",
         "test/pytest-ends.test.js > a test file outside the git top level writes no receipts and names the node id and its path, exit 1",
         "test/pytest-ends.test.js > a test file inside a folder of the repository that holds a .git of its own counts as outside the repository",
         "test/pytest-ends.test.js > a test file inside a git submodule counts as outside the repository",
         "test/pytest-ends.test.js > on a disk that ignores letter case, a run started in a folder typed with other case gets the normal keys and no outside this repository line",
-        "test/pytest-ends.test.js > a report with a bad line from a run whose test file is also outside the repository prints only the not JSON line"
+        "test/pytest-ends.test.js > a report with a bad line from a run whose test file is also outside the repository prints only the not JSON line",
+        "test/pytest-ends.test.js > a file git does not track never proves the tracked file whose name differs only by letter case: on a disk that keeps case apart the tracked test stays NOT RUN, on a disk that ignores case the file renamed to other case is still the file git lists"
       ]
     },
     "R:stopped-early": {
@@ -580,12 +581,14 @@
       ]
     },
     "R:isolated": {
-      "sees": "a test that reads os.environ sees no variable that names the report path; a test that runs pytest on another file through pytester, and a test that runs pytest in a subprocess, add no receipt for the inner tests, and the outer test's assertions count only its own passing asserts; a PYTEST_PLUGINS the person set still loads their plugin; a test that calls pytester.inline_run on an inner test file adds no inner receipt and none of the inner asserts to its own count; a test that runs subprocess.run([sys.executable, \"-m\", \"pytest\", \"inner\"], env=os.environ.copy()) adds no receipt, also when the person set PYTEST_ADDOPTS",
+      "sees": "a test that reads os.environ sees no variable that names the report path; a test that runs pytest on another file through pytester, and a test that runs pytest in a subprocess, add no receipt for the inner tests, and the outer test's assertions count only its own passing asserts; a PYTEST_PLUGINS the person set still loads their plugin; a test that calls pytester.inline_run on an inner test file adds no inner receipt and none of the inner asserts to its own count; a test that runs subprocess.run([sys.executable, \"-m\", \"pytest\", \"inner\"], env=os.environ.copy()) adds no receipt, also when the person set PYTEST_ADDOPTS; with ATTEST_RECEIPT_KEY or ATTEST_RECEIPT_KEY_FILE set and an active virtual environment that has no pytest of its own but whose python imports pytest, a .pth file in that environment that records the environment at every python start finds no key variable, no key file variable and no key text, both when attest asks that python whether it can run pytest and during the run; a pytest.py at the git top level is never imported as pytest when attest asks that python, and never sees the key",
       "tests": [
         "test/pytest-ends.test.js > a test that reads os.environ sees no variable naming a path in the system temporary folder other than the bytecode folder",
         "test/pytest-ends.test.js > a test that runs pytest through pytester adds no receipt for the inner test, and its count holds only its own passing asserts",
         "test/pytest-ends.test.js > a test that runs pytest in a subprocess with a copy of its environment adds no receipt, also when the person set PYTEST_ADDOPTS",
         "test/pytest-ends.test.js > a PYTEST_PLUGINS the person set still loads their plugin",
+        "test/pytest-ends.test.js > code in the active virtual environment never gets the receipt key: a .pth file that runs at every python start finds no key, no key file and no key text, when attest asks that python about pytest and during the run",
+        "test/pytest-ends.test.js > attest asks the active virtual environment about pytest without importing from the repository: a pytest.py at the git top level is never imported as pytest and never sees the receipt key",
         "test/pytest-plugins.test.js > a test in a worker sees no variable naming a path in the system temporary folder other than the bytecode folder"
       ]
     },

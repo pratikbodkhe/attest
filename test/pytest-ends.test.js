@@ -14,6 +14,7 @@ const {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -40,7 +41,9 @@ const {
   attestRunAsync,
   attestSaid,
   couldNotCollect,
+  failedTest,
   gitStatus,
+  notRun,
   outside,
   pause,
   put,
@@ -804,6 +807,53 @@ describe('R:outside-repo and X:hostile-input: a test file outside this repositor
       said: attestSaid(out.lines),
       keys: Object.keys(receiptsOf(dir) ?? {}).sort(),
     }).toEqual({ status: 0, said: [], keys: [NAMES, TOTALS] });
+  });
+
+  test('a file git does not track never proves the tracked file whose name differs only by letter case: on a disk that keeps case apart the tracked test stays NOT RUN, on a disk that ignores case the file renamed to other case is still the file git lists', () => {
+    expect(pytestReady()).toBe('ok');
+    const tracked = 'tests/test_case.py';
+    const ref = `${tracked} > test_x`;
+    const dir = repo({
+      [tracked]: 'def test_x():\n    total = 1\n    assert total == 2\n',
+    });
+    const other = join(dir, 'tests', 'Test_case.py');
+    const keepsCase = !existsSync(other);
+    if (keepsCase)
+      writeFileSync(
+        other,
+        'def test_x():\n    total = 1\n    assert total == 1\n',
+      );
+    else renameSync(join(dir, tracked), other);
+    pytest(dir, ['tests/Test_case.py']);
+    writeGateSpec(dir, { x: ref });
+    const out = gate(dir);
+    const seen = {
+      tracked: testsIn(receiptsOf(dir), tracked),
+      status: out.status,
+      said: attestSaid(out.lines),
+    };
+    if (keepsCase)
+      expect(seen).toEqual({
+        tracked: [],
+        status: 1,
+        said: [notRun('totals', 'R:x', ref)],
+      });
+    else
+      expect(seen).toEqual({
+        tracked: [
+          {
+            id: 'tests/Test_case.py::test_x',
+            suites: [],
+            name: 'test_x',
+            outcome: 'failed',
+            failure: 'check',
+            xfail: false,
+            assertions: 0,
+          },
+        ],
+        status: 1,
+        said: [failedTest('totals', 'R:x', ref)],
+      });
   });
 
   test('a report with a bad line from a run whose test file is also outside the repository prints only the not JSON line', () => {
@@ -1789,6 +1839,114 @@ describe('R:isolated: the tests see nothing of attest and add nothing to the run
       header: out.lines.includes('myplugin loaded'),
       written: testsIn(receiptsOf(dir), TOTALS).length,
     }).toEqual({ status: 0, header: true, written: 8 });
+  });
+
+  // An activated virtual environment at .venv of the repository with no pytest of its own whose python still
+  // imports pytest (a .pth file names the folder pytest is installed in), so for a bare pytest attest asks
+  // that python whether it can run pytest. Each extra line of the .pth file runs at every start of that python.
+  const KEY = 'attest-test-receipt-key-7f3a';
+  const envWithoutPytest = (dir, lines = []) => {
+    const venv = join(dir, '.venv');
+    execFileSync(PYTHON, ['-m', 'venv', '--without-pip', venv]);
+    const site = execFileSync(join(venv, 'bin', 'python'), [
+      '-c',
+      'import sysconfig; print(sysconfig.get_paths()["purelib"])',
+    ])
+      .toString()
+      .trim();
+    const pytestSite = execFileSync(PYTHON, [
+      '-c',
+      'import os, pytest; print(os.path.dirname(os.path.dirname(pytest.__file__)))',
+    ])
+      .toString()
+      .trim();
+    writeFileSync(
+      join(site, 'attest_found.pth'),
+      [pytestSite, ...lines, ''].join('\n'),
+    );
+    return { venv, site };
+  };
+  const startsIn = (log) =>
+    readFileSync(log, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+
+  test('code in the active virtual environment never gets the receipt key: a .pth file that runs at every python start finds no key, no key file and no key text, when attest asks that python about pytest and during the run', () => {
+    expect(pytestReady()).toBe('ok');
+    const dir = repo();
+    const log = join(scratch('attest-key-spy-'), 'starts.jsonl');
+    const { venv, site } = envWithoutPytest(dir, ['import attest_spy']);
+    writeFileSync(
+      join(site, 'attest_spy.py'),
+      [
+        'import json, os, sys',
+        '_file = os.environ.get("ATTEST_RECEIPT_KEY_FILE")',
+        'try:',
+        '    with open(_file) as _f:',
+        '        _text = _f.read()',
+        'except (OSError, TypeError):',
+        '    _text = None',
+        `with open(${JSON.stringify(log)}, "a") as _out:`,
+        '    _out.write(json.dumps({"argv": sys.orig_argv[1:], "key": os.environ.get("ATTEST_RECEIPT_KEY"), "keyFile": _file, "keyText": _text}) + "\\n")',
+        '',
+      ].join('\n'),
+    );
+    const keyFile = join(scratch('attest-key-'), 'key');
+    const seen = [
+      { ATTEST_RECEIPT_KEY: KEY },
+      { ATTEST_RECEIPT_KEY_FILE: keyFile },
+    ].map((env) => {
+      writeFileSync(log, '');
+      writeFileSync(keyFile, KEY);
+      const out = pytest(dir, [], { env: { VIRTUAL_ENV: venv, ...env } });
+      const starts = startsIn(log);
+      return {
+        status: out.status,
+        pytestRuns: starts.filter((s) =>
+          s.argv.includes('attest_pytest_plugin'),
+        ).length,
+        leaked: starts
+          .filter(
+            (s) => s.key !== null || s.keyFile !== null || s.keyText !== null,
+          )
+          .map((s) => s.argv),
+      };
+    });
+    expect(seen).toEqual(
+      [1, 2].map(() => ({ status: 0, pytestRuns: 1, leaked: [] })),
+    );
+  });
+
+  test('attest asks the active virtual environment about pytest without importing from the repository: a pytest.py at the git top level is never imported as pytest and never sees the receipt key', () => {
+    expect(pytestReady()).toBe('ok');
+    const log = join(scratch('attest-shadow-'), 'starts.jsonl');
+    const dir = repo({
+      'pytest.py': [
+        'import json, os, sys',
+        `with open(${JSON.stringify(log)}, "a") as _out:`,
+        '    _out.write(json.dumps({"name": __name__, "argv": sys.orig_argv[1:], "key": os.environ.get("ATTEST_RECEIPT_KEY")}) + "\\n")',
+        'if __name__ == "__main__":',
+        '    _here = os.path.dirname(os.path.abspath(__file__))',
+        '    sys.path[:] = [p for p in sys.path if os.path.abspath(p or os.curdir) != _here]',
+        '    import runpy',
+        '    runpy.run_module("pytest", run_name="__main__", alter_sys=True)',
+        '',
+      ].join('\n'),
+    });
+    const { venv } = envWithoutPytest(dir);
+    writeFileSync(log, '');
+    const out = pytest(dir, [], {
+      env: { VIRTUAL_ENV: venv, ATTEST_RECEIPT_KEY: KEY },
+    });
+    const starts = startsIn(log);
+    expect({
+      status: out.status,
+      importedAsPytest: starts
+        .filter((s) => s.name === 'pytest')
+        .map((s) => s.argv),
+      leaked: starts.filter((s) => s.key !== null).map((s) => s.argv),
+    }).toEqual({ status: 0, importedAsPytest: [], leaked: [] });
   });
 });
 
