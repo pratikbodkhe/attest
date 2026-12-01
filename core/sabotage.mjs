@@ -283,7 +283,15 @@ const withEnv = (env, changes) => {
 };
 
 // Input closed and its own process group, killed whole when it ends, times out or the run is stopped.
-function runProcess(run, command, commandArgs, cwd, timeoutMs, gitEnv, drop = {}) {
+function runProcess(
+  run,
+  command,
+  commandArgs,
+  cwd,
+  timeoutMs,
+  gitEnv,
+  drop = {},
+) {
   return new Promise((resolveRun) => {
     const done = (result) => run.stopping || resolveRun(result);
     const child = spawn(command, commandArgs, {
