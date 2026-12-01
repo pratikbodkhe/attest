@@ -1646,7 +1646,10 @@ describe('R:not-run-hint and R:stamped: refs with no receipt on the current code
       {
         file: TOTALS,
         staleStatus: 1,
-        stale: [notRun('totals', 'R:adds', ADDS_REF)].sort(),
+        stale: [
+          notRun('totals', 'R:adds', ADDS_REF),
+          notRun('totals', 'R:name', refs.name),
+        ].sort(),
         rerun: 0,
         after: [],
       },
@@ -1661,6 +1664,59 @@ describe('R:not-run-hint and R:stamped: refs with no receipt on the current code
         after: [],
       },
     ]);
+  });
+
+  // pytest imports every test module before any test runs, so one test module can change the code
+  // the tests of another file see. Plain pytest is the oracle that the edit really breaks test_adds.
+  const BREAKS_ADD = '\nimport totals\n\ntotals.add = lambda a, b: 0\n';
+
+  test('editing another test module, one that replaces shared code when pytest imports it, prints NOT RUN for the tests of every test file until attest run runs again', () => {
+    expect(pytestReady()).toBe('ok');
+    const dir = repo();
+    expect(pytest(dir).status).toBe(0);
+    writeGateSpec(dir, { adds: ADDS_REF });
+    const before = gate(dir, '--merge');
+    put(dir, {
+      [NAMES]: `${readFileSync(join(dir, NAMES), 'utf8')}${BREAKS_ADD}`,
+    });
+    const plain = plainPytest(dir, ['-q']);
+    const stale = gate(dir, '--merge');
+    const rerun = pytest(dir, ['-q']);
+    const after = gate(dir, '--merge');
+    expect({
+      before: { status: before.status, said: attestSaid(before.lines) },
+      plain,
+      stale: { status: stale.status, said: attestSaid(stale.lines) },
+      rerun: rerun.status,
+      after: { status: after.status, said: attestSaid(after.lines) },
+    }).toEqual({
+      before: { status: 0, said: [] },
+      plain: 1,
+      stale: { status: 1, said: [notRun('totals', 'R:adds', ADDS_REF)] },
+      rerun: 1,
+      after: { status: 1, said: [failedTest('totals', 'R:adds', ADDS_REF)] },
+    });
+  });
+
+  test('after a whole run, editing another test module and running only that file leaves the receipts of the other files NOT RUN, never proven', () => {
+    expect(pytestReady()).toBe('ok');
+    const dir = repo();
+    expect(pytest(dir).status).toBe(0);
+    writeGateSpec(dir, { adds: ADDS_REF });
+    put(dir, {
+      [NAMES]: `${readFileSync(join(dir, NAMES), 'utf8')}${BREAKS_ADD}`,
+    });
+    const partial = pytest(dir, ['-q', NAMES]);
+    const out = gate(dir, '--merge');
+    expect({
+      partial: partial.status,
+      status: out.status,
+      said: attestSaid(out.lines),
+    }).toEqual({
+      partial: 0,
+      status: 1,
+      said: [notRun('totals', 'R:adds', ADDS_REF)],
+    });
   });
 });
 

@@ -794,6 +794,67 @@ describe('R:sabotage-test-code: a break in test code is refused', () => {
       ],
     });
   });
+
+  // Each spelled path is written with the same bytes as the real one: on a disk that ignores letter case
+  // it is the same file, on any other disk it is a file of its own, so every case finds its text.
+  test('a case that spells test code with other letter case, such as Tests/helpers.py for tests/helpers.py, is REFUSED in a run and in --check, and the gate keeps UNVERIFIED for the test it names', () => {
+    expect(pytestReady()).toBe('ok');
+    const HELPER = 'def check(x):\n    assert x\n';
+    const CONFTEST =
+      'import pytest\n\n\n@pytest.fixture\ndef one():\n    return 1\n';
+    const helpedRef = 'tests/test_helped.py > test_one';
+    const spelled = [
+      ['tests/helpers.py', HELPER, 'assert x', 'assert not x'],
+      ['Tests/helpers.py', HELPER, 'assert x', 'assert not x'],
+      ['TESTS/helpers.py', HELPER, 'assert x', 'assert not x'],
+      ['Conftest.py', CONFTEST, 'return 1', 'return 0'],
+      ['src/Totals_Test.py', 'VALUE = 1\n', 'VALUE = 1', 'VALUE = 2'],
+    ];
+    const { dir, work } = sabotageRepo(
+      {
+        'tests/helpers.py': HELPER,
+        'conftest.py': CONFTEST,
+        'src/totals_test.py': 'VALUE = 1\n',
+        'tests/test_helped.py':
+          'from helpers import check\n\n\ndef test_one(one):\n    check(one)\n',
+        ...Object.fromEntries(spelled.map(([file, bytes]) => [file, bytes])),
+      },
+      spelled.map(([file, , find, replace]) =>
+        pyCase(`break in ${file}`, {
+          file,
+          find,
+          replace,
+          test: 'tests/test_helped.py',
+          testName: 'test_one',
+        }),
+      ),
+      { one: helpedRef },
+    );
+    const ran = attestRun(dir, ['pytest']);
+    const refused = spelled.map(
+      ([file]) => `REFUSED: break in ${file} (the break is in test code)`,
+    );
+    const check = attest(dir, ['sabotage', '--check']);
+    const run = sabotage(dir, work);
+    const gate = attest(dir, ['gate', '--merge']);
+    expect({
+      ran: ran.status,
+      checkStatus: check.status,
+      checkRefused: refused.map((line) => check.lines.includes(line)),
+      runStatus: run.status,
+      run: run.lines,
+      gateStatus: gate.status,
+      gate: attestSaid(gate.lines),
+    }).toEqual({
+      ran: 0,
+      checkStatus: 1,
+      checkRefused: spelled.map(() => true),
+      runStatus: 1,
+      run: [...refused, `0 of ${spelled.length} caught`],
+      gateStatus: 1,
+      gate: [unverified('totals', 'R:one', helpedRef)],
+    });
+  });
 });
 
 describe('R:proof-inputs and X:stale-proof: a caught case counts only while the files of its proof are unchanged', () => {

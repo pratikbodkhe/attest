@@ -172,7 +172,7 @@
     {
       "id": "stamped",
       "from": ["Q2"],
-      "ears": "THE run SHALL stamp each receipt with the sha1 of its test file and the tree, so that editing the test file or the code makes the gate print NOT RUN for it"
+      "ears": "THE run SHALL stamp each receipt with the sha1 of its test file and the tree, the files git tracks that attest stamps for Swift and Jest too, every test module included, so that editing the test file, any other test module or the code makes the gate print NOT RUN for it"
     },
     {
       "id": "partial-merge",
@@ -232,7 +232,7 @@
     {
       "id": "sabotage-test-code",
       "from": ["Q1", "Q2"],
-      "ears": "IF the file a pytest sabotage case breaks is named conftest.py, test_*.py or *_test.py, or lies in or under a folder named tests or test, THE sabotage runner SHALL print REFUSED: <name> (the break is in test code), in a run and in --check, and SHALL not run the case"
+      "ears": "IF the file a pytest sabotage case breaks is named conftest.py, test_*.py or *_test.py, or lies in or under a folder named tests or test, each name compared in any letter case on every disk, THE sabotage runner SHALL print REFUSED: <name> (the break is in test code), in a run and in --check, and SHALL not run the case"
     },
     {
       "id": "sabotage-copy",
@@ -512,14 +512,16 @@
       ]
     },
     "R:stamped": {
-      "sees": "after a run, editing tests/test_totals.py or src/totals.py makes the gate print \"NOT RUN <feature> <id> <ref>: run attest run -- pytest\" for the tests of that run, exit 1, until attest run runs again",
+      "sees": "after a run, editing tests/test_totals.py or src/totals.py makes the gate print \"NOT RUN <feature> <id> <ref>: run attest run -- pytest\" for the tests of that run, exit 1, until attest run runs again; editing another test module, tests/test_names.py appending a line that replaces totals.add when pytest imports it, makes the gate print \"NOT RUN <feature> <id> <ref>: run attest run -- pytest\" for tests/test_totals.py > TestTotals > test_adds, exit 1, and once attest run runs again the gate prints \"FAILED TEST <feature> <id> <ref>\", exit 1",
       "tests": [
-        "test/pytest-run.test.js > editing the test file or the code after a run prints NOT RUN for the tests of that run until attest run runs again"
+        "test/pytest-run.test.js > editing the test file or the code after a run prints NOT RUN for the tests of that run until attest run runs again",
+        "test/pytest-run.test.js > editing another test module, one that replaces shared code when pytest imports it, prints NOT RUN for the tests of every test file until attest run runs again"
       ]
     },
     "R:partial-merge": {
-      "sees": "after a full run, \"attest run -- pytest tests/test_totals.py::TestTotals::test_adds\" on the same code rewrites only test_adds; the other pytest tests, the Swift tests and the Jest tests stay proven at the gate; after an edit of code or a test file the kept receipts print NOT RUN; a test is the same test across runs by its file, classes and name with its parameter id, never its line; after an unfiltered run a renamed test and a deleted test leave no receipt behind, and refs naming them print MISSING TEST; an unfiltered run drops the receipts of a .py test file that no longer exists; -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail=1, --pyargs, a path or a node id make the run partial however they reach pytest: typed in any spelling (-kfoo, --maxfail 1, --deselect=..., -xq), in PYTEST_ADDOPTS, in addopts of the pytest config or through -o addopts=...; with addopts = -m \"not slow\" in pytest.ini and an earlier whole run that gave test_slow a receipt, \"attest run -- pytest\" keeps the receipt of test_slow and the gate prints no MISSING TEST line for it; a conftest.py that takes test_b out of the list in pytest_collection_modifyitems, with or without telling pytest it was deselected, makes the run partial and test_b keeps its receipt; collect_ignore in a conftest.py leaves the receipts of the ignored file as they were; a partial run that does not run a kept test of a changed test file leaves it NOT RUN",
+      "sees": "after a full run, \"attest run -- pytest tests/test_totals.py::TestTotals::test_adds\" on the same code rewrites only test_adds; the other pytest tests, the Swift tests and the Jest tests stay proven at the gate; after an edit of code or a test file the kept receipts print NOT RUN; a test is the same test across runs by its file, classes and name with its parameter id, never its line; after an unfiltered run a renamed test and a deleted test leave no receipt behind, and refs naming them print MISSING TEST; an unfiltered run drops the receipts of a .py test file that no longer exists; -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail=1, --pyargs, a path or a node id make the run partial however they reach pytest: typed in any spelling (-kfoo, --maxfail 1, --deselect=..., -xq), in PYTEST_ADDOPTS, in addopts of the pytest config or through -o addopts=...; with addopts = -m \"not slow\" in pytest.ini and an earlier whole run that gave test_slow a receipt, \"attest run -- pytest\" keeps the receipt of test_slow and the gate prints no MISSING TEST line for it; a conftest.py that takes test_b out of the list in pytest_collection_modifyitems, with or without telling pytest it was deselected, makes the run partial and test_b keeps its receipt; collect_ignore in a conftest.py leaves the receipts of the ignored file as they were; a partial run that does not run a kept test of a changed test file leaves it NOT RUN; after a whole run, an edit of tests/test_names.py that replaces totals.add followed by \"attest run -- pytest tests/test_names.py\" leaves tests/test_totals.py > TestTotals > test_adds printing \"NOT RUN <feature> <id> <ref>: run attest run -- pytest\" at the gate, exit 1",
       "tests": [
+        "test/pytest-run.test.js > after a whole run, editing another test module and running only that file leaves the receipts of the other files NOT RUN, never proven",
         "test/pytest-run.test.js > after a whole run, a node id run on the same code rewrites only test_adds, and the other pytest, Swift and Jest receipts stay proven",
         "test/pytest-run.test.js > after a whole run, a renamed test, a deleted test and a deleted test file leave no receipt behind once a whole run runs again",
         "test/pytest-run.test.js > a run with no narrowing is whole: the renamed test leaves no receipt and its ref prints MISSING TEST",
@@ -627,9 +629,10 @@
       ]
     },
     "R:sabotage-test-code": {
-      "sees": "a case whose file is tests/helpers.py, tests/helpers/impl.py, tests/conftest.py, conftest.py at the top level, tests/test_totals.py or src/totals_test.py prints \"REFUSED: <name> (the break is in test code)\" in a run and in --check, runs nothing for that case and exits 1; a case whose file is src/totals.py runs",
+      "sees": "a case whose file is tests/helpers.py, tests/helpers/impl.py, tests/conftest.py, conftest.py at the top level, tests/test_totals.py or src/totals_test.py prints \"REFUSED: <name> (the break is in test code)\" in a run and in --check, runs nothing for that case and exits 1; a case whose file is src/totals.py runs; a case whose file spells test code with other letter case, Tests/helpers.py or TESTS/helpers.py for tests/helpers.py, Conftest.py for conftest.py or src/Totals_Test.py for src/totals_test.py, prints the same REFUSED line in a run and in --check on every disk, and the gate keeps \"UNVERIFIED <feature> <id> <ref>: passed, but nothing shows it fails when the code is broken. Add a sabotage case.\" for the test such a case names, exit 1",
       "tests": [
-        "test/pytest-sabotage.test.js > a case whose file is a test helper, a helper package under tests, a conftest.py, a test file or a *_test.py is REFUSED in a run and in --check, runs nothing and exits 1, while a case on src/totals.py runs"
+        "test/pytest-sabotage.test.js > a case whose file is a test helper, a helper package under tests, a conftest.py, a test file or a *_test.py is REFUSED in a run and in --check, runs nothing and exits 1, while a case on src/totals.py runs",
+        "test/pytest-sabotage.test.js > a case that spells test code with other letter case, such as Tests/helpers.py for tests/helpers.py, is REFUSED in a run and in --check, and the gate keeps UNVERIFIED for the test it names"
       ]
     },
     "R:sabotage-copy": {
@@ -671,10 +674,11 @@
       ]
     },
     "X:stale-proof": {
-      "sees": "proof is never carried over a change: an edit after the run prints \"NOT RUN <feature> <id> <ref>: run attest run -- pytest\"; an edit during the run, also one put back, prints \"STALE RUN: <file> changed while the tests ran. Run attest run again.\"; a caught case counts only while the files of its proof are unchanged, so after an edit of a test helper the UNVERIFIED line is back for a test with assertions 0; a rewritten test module that a plain pytest run cached is never read by attest run, so its counts come from the code of this run",
+      "sees": "proof is never carried over a change: an edit after the run, of the code, the test file or any other test module, prints \"NOT RUN <feature> <id> <ref>: run attest run -- pytest\"; an edit during the run, also one put back, prints \"STALE RUN: <file> changed while the tests ran. Run attest run again.\"; a caught case counts only while the files of its proof are unchanged, so after an edit of a test helper the UNVERIFIED line is back for a test with assertions 0; a rewritten test module that a plain pytest run cached is never read by attest run, so its counts come from the code of this run",
       "tests": [
         "test/pytest-ends.test.js > a test that rewrites a source file with the same bytes gives STALE RUN naming that file, exit 1, no receipts written",
         "test/pytest-run.test.js > editing the test file or the code after a run prints NOT RUN for the tests of that run until attest run runs again",
+        "test/pytest-run.test.js > editing another test module, one that replaces shared code when pytest imports it, prints NOT RUN for the tests of every test file until attest run runs again",
         "test/pytest-sabotage.test.js > editing a test helper, conftest.py, a data file under tests, pytest.ini, pyproject.toml or requirements.txt brings UNVERIFIED back, while an edit of a file the case does not break leaves it caught",
         "test/pytest-run.test.js > after plain pytest has run and cached its rewritten modules, attest run still counts test_adds 2 and writes no __pycache__ into the project"
       ]
