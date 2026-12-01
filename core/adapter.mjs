@@ -17,7 +17,8 @@ export const unreadable = (reason) => refuse(`UNREADABLE RUN: ${reason}`);
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // The folder a test file lives in must be this repository's own, not a submodule's and not outside. The key is
-// the path git lists; on a disk that ignores letter case the file as git spells it.
+// the path git lists; letter case is remapped to git's spelling only when that spelling is the same real file
+// on this disk (a disk that ignores case), never on a case-sensitive disk where it would be a different file.
 export function keyOf(top, raw, cache, tracked) {
   if (!cache.has(raw)) {
     let key = null;
@@ -36,8 +37,15 @@ export function keyOf(top, raw, cache, tracked) {
         realpathSync.native(owner.stdout.trim()) === top
       ) {
         key = rel.split(sep).join('/');
-        if (tracked && !tracked.has(key))
-          key = tracked.get(key.toLowerCase()) ?? key;
+        if (tracked && !tracked.has(key)) {
+          const spelling = tracked.get(key.toLowerCase());
+          if (spelling) {
+            try {
+              if (realpathSync.native(join(top, spelling)) === real)
+                key = spelling;
+            } catch {}
+          }
+        }
       }
     } catch {}
     cache.set(raw, key);

@@ -358,6 +358,8 @@ function inActiveEnvironment({ command, prefix }) {
 }
 
 export async function runPytest(form) {
+  // Taken before any python starts, so nothing it runs can read the key.
+  const key = receipts.signingKey({ consume: true });
   const { command, prefix } = inActiveEnvironment(form);
   const typed = form.rest;
   const refused = refusedArgument(typed);
@@ -374,8 +376,6 @@ export async function runPytest(form) {
     return refuse(
       `attest run: the temporary folder ${tmpdir()} is inside this repository. Set TMPDIR to a folder outside it.`,
     );
-  // Taken before pytest starts, so no test it runs can read the key.
-  const key = receipts.signingKey({ consume: true });
   // The sabotage runner asks where pytest imported the code from; the tests never see this variable.
   const importsFile = process.env.ATTEST_RUN_IMPORTS;
   delete process.env.ATTEST_RUN_IMPORTS;

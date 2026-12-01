@@ -6,6 +6,7 @@ import {
   realpathSync,
   statSync,
 } from 'fs';
+import { tmpdir } from 'os';
 import { dirname, join, relative, resolve } from 'path';
 import receipts from './receipts.cjs';
 
@@ -162,7 +163,10 @@ export function pythonOf(root) {
 }
 
 export const canRunPytest = (python) =>
-  spawnSync(python, ['-c', 'import pytest'], { stdio: 'ignore' }).status === 0;
+  spawnSync(python, ['-I', '-c', 'import pytest'], {
+    stdio: 'ignore',
+    cwd: tmpdir(),
+  }).status === 0;
 
 const isNamed = (c, file) => {
   const parts = nameParts(c.testName);
