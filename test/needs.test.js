@@ -327,6 +327,43 @@ describe('a test run records the machine it ran on', () => {
     expect(out.status).toBe(0);
     expect(machines()).toEqual({ [LOCK]: THIS });
   });
+
+  it('still records the machine and swift when a folder named like a spec sits in spec/features', () => {
+    swiftSpec();
+    mkdirSync(join(dir, 'spec', 'features', 'x.json'));
+    const path = `${fakeSwift(join(bins, 'swift'), 'Swift version 6.4.1 (swift-6.4.1-RELEASE)')}:${process.env.PATH}`;
+    const run = runJest(dir, withPath(path));
+    expect({ status: run.status, machines: machines() }).toEqual({
+      status: 0,
+      machines: {
+        [LOCK]: { ...THIS, swift: '6.4.1' },
+        'test/other.test.js': { ...THIS, swift: '6.4.1' },
+      },
+    });
+  });
+
+  it('collect still records the machine and swift when a folder named like a spec sits in spec/features', () => {
+    const { sha1 } = require('./support/repo');
+    swiftSpec();
+    mkdirSync(join(dir, 'spec', 'features', 'x.json'));
+    write(
+      dir,
+      `${RECEIPTS}/events/1.jsonl`,
+      `${JSON.stringify({
+        file: LOCK,
+        sha1: sha1(readFileSync(join(dir, LOCK))),
+        names: ['locks the file'],
+        status: 'passed',
+        assertions: 1,
+      })}\n`,
+    );
+    const path = `${fakeSwift(join(bins, 'swift'), 'Swift version 6.4.1 (swift-6.4.1-RELEASE)')}:${process.env.PATH}`;
+    const out = runCli(['collect'], { cwd: dir, env: withPath(path) });
+    expect({ out, machines: machines() }).toEqual({
+      out: { status: 0, lines: ['collected 1 tests from 1 files'] },
+      machines: { [LOCK]: { ...THIS, swift: '6.4.1' } },
+    });
+  });
 });
 
 describe('a skip on a machine that cannot run the test is excused in its own job', () => {
@@ -347,6 +384,7 @@ describe('a skip on a machine that cannot run the test is excused in its own job
       status: 0,
       lines: [
         `EXCUSED chflags R:locked ${REF}: needs darwin, this run was on linux; gate --merge still needs a run where it passed`,
+        COVERED,
       ],
     });
   });
@@ -356,6 +394,7 @@ describe('a skip on a machine that cannot run the test is excused in its own job
       status: 0,
       lines: [
         `EXCUSED chflags R:locked ${REF}: needs swift >= 6.4, this run had no swift; gate --merge still needs a run where it passed`,
+        COVERED,
       ],
     });
   });
@@ -365,12 +404,14 @@ describe('a skip on a machine that cannot run the test is excused in its own job
       status: 0,
       lines: [
         `EXCUSED chflags R:locked ${REF}: needs swift >= 6.4, this run had swift 6.3; gate --merge still needs a run where it passed`,
+        COVERED,
       ],
     });
     expect(skippedOn(LINUX, ['node >= 24'])).toEqual({
       status: 0,
       lines: [
         `EXCUSED chflags R:locked ${REF}: needs node >= 24, this run had node 22.3.0; gate --merge still needs a run where it passed`,
+        COVERED,
       ],
     });
   });
@@ -380,6 +421,7 @@ describe('a skip on a machine that cannot run the test is excused in its own job
       status: 0,
       lines: [
         `EXCUSED chflags R:locked ${REF}: needs darwin, this run was on linux; gate --merge still needs a run where it passed`,
+        COVERED,
       ],
     });
     expect(
@@ -388,6 +430,7 @@ describe('a skip on a machine that cannot run the test is excused in its own job
       status: 0,
       lines: [
         `EXCUSED chflags R:locked ${REF}: needs darwin and swift >= 6.4, this run was on linux and this run had no swift; gate --merge still needs a run where it passed`,
+        COVERED,
       ],
     });
     expect(
@@ -396,6 +439,7 @@ describe('a skip on a machine that cannot run the test is excused in its own job
       status: 0,
       lines: [
         `EXCUSED chflags R:locked ${REF}: needs swift >= 6.4 and linux, this run had swift 6.3.9 and this run was on darwin; gate --merge still needs a run where it passed`,
+        COVERED,
       ],
     });
   });
@@ -405,6 +449,7 @@ describe('a skip on a machine that cannot run the test is excused in its own job
       status: 0,
       lines: [
         `EXCUSED chflags R:locked ${REF}: needs darwin, this run was on linux; gate --merge still needs a run where it passed`,
+        COVERED,
       ],
     });
   });
@@ -429,6 +474,7 @@ describe('an excused test asks for no layer in its own job', () => {
       status: 0,
       lines: [
         `EXCUSED chflags R:locked ${REF}: needs darwin, this run was on linux; gate --merge still needs a run where it passed`,
+        COVERED,
       ],
     });
   });
@@ -438,6 +484,159 @@ describe('an excused test asks for no layer in its own job', () => {
     expect(repo.gate()).toEqual({
       status: 1,
       lines: ['WRONG LAYER chflags R:locked: needs a screen test'],
+    });
+  });
+});
+
+describe('an excused test silences nothing else in its case or its spec', () => {
+  let repo;
+  const UNLOCK = 'test/unlock.test.js > unlocks the file';
+  const EXCUSED_LOCK = `EXCUSED chflags R:locked ${REF}: needs darwin, this run was on linux; gate --merge still needs a run where it passed`;
+  const withSibling = (sibling, extra = {}) => {
+    repo.receipts({
+      [LOCK]: repo.entry(at(LINUX, SKIPPED)),
+      'test/unlock.test.js': repo.entry({
+        file: 'test/unlock.test.js',
+        tests: [{ title: 'unlocks the file', ...sibling }],
+      }),
+    });
+    repo.writeSpec(lockSpec([{ test: REF, needs: ['darwin'] }, UNLOCK], extra));
+    const out = repo.gate();
+    return { status: out.status, lines: sorted(out.lines) };
+  };
+
+  beforeEach(() => {
+    repo = needsRepo();
+    repo.put('test/unlock.test.js', "test('unlocks the file', () => {});\n");
+  });
+  afterEach(() => repo.cleanup());
+
+  it('prints STILL RED for a sibling test marked failing next to the EXCUSED note, and fails', () => {
+    expect(withSibling({ failing: true }, { status: 'done' })).toEqual({
+      status: 1,
+      lines: sorted([EXCUSED_LOCK, `STILL RED chflags R:locked ${UNLOCK}`]),
+    });
+  });
+
+  it('prints NO ASSERTION for a sibling test that checked nothing next to the EXCUSED note, and fails', () => {
+    expect(withSibling({ assertions: 0 })).toEqual({
+      status: 1,
+      lines: sorted([EXCUSED_LOCK, `NO ASSERTION chflags R:locked ${UNLOCK}`]),
+    });
+  });
+
+  it('prints SKIPPED TEST for a sibling test with no needs that was skipped, next to the EXCUSED note, and fails', () => {
+    expect(withSibling(SKIPPED)).toEqual({
+      status: 1,
+      lines: sorted([EXCUSED_LOCK, `SKIPPED TEST chflags R:locked ${UNLOCK}`]),
+    });
+  });
+
+  it('counts the excused case as covered beside the other cases of the spec', () => {
+    repo.receipts({
+      [LOCK]: repo.entry(at(LINUX, SKIPPED)),
+      'test/unlock.test.js': repo.entry({
+        file: 'test/unlock.test.js',
+        tests: [{ title: 'unlocks the file' }],
+      }),
+    });
+    repo.writeSpec(
+      lockSpec([], {
+        rules: [
+          { id: 'locked', ears: 'THE app SHALL lock the file' },
+          { id: 'unlocked', ears: 'THE app SHALL unlock the file' },
+        ],
+        cases: {
+          'R:locked': { sees: 'the file is locked', tests: needs('darwin') },
+          'R:unlocked': { sees: 'the file is unlocked', tests: [UNLOCK] },
+        },
+      }),
+    );
+    expect(repo.gate()).toEqual({
+      status: 0,
+      lines: [EXCUSED_LOCK, 'chflags: 2 cases covered, 0 waived'],
+    });
+  });
+
+  it('still prints TOO MANY WAIVERS when the spec with an excused case is over 40 percent waived', () => {
+    repo.receipts({
+      [LOCK]: repo.entry(at(LINUX, SKIPPED)),
+      'test/unlock.test.js': repo.entry({
+        file: 'test/unlock.test.js',
+        tests: [{ title: 'unlocks the file' }],
+      }),
+    });
+    const waived = (sees) => ({
+      sees,
+      waiver: { test: UNLOCK, why: 'proven by the unlock test' },
+    });
+    repo.writeSpec(
+      lockSpec([], {
+        rules: [
+          { id: 'locked', ears: 'THE app SHALL lock the file' },
+          { id: 'unlocked', ears: 'THE app SHALL unlock the file' },
+          { id: 'relocked', ears: 'THE app SHALL lock the file again' },
+        ],
+        cases: {
+          'R:locked': { sees: 'the file is locked', tests: needs('darwin') },
+          'R:unlocked': waived('the file is unlocked'),
+          'R:relocked': waived('the file is locked again'),
+        },
+      }),
+    );
+    const out = repo.gate();
+    expect({ status: out.status, lines: sorted(out.lines) }).toEqual({
+      status: 1,
+      lines: sorted([
+        EXCUSED_LOCK,
+        'TOO MANY WAIVERS chflags: 2 of 3 cases waived (over 40%)',
+      ]),
+    });
+  });
+});
+
+describe('a pass counts only with at least one assertion, everywhere', () => {
+  let repo;
+  beforeEach(() => {
+    repo = needsRepo();
+  });
+  afterEach(() => repo.cleanup());
+
+  it('prints NO ASSERTION under --merge for a linux test that passed with a negative or non-number assertion count', () => {
+    repo.writeSpec(lockSpec(needs('linux'), { status: 'done' }));
+    for (const assertions of [-1, 'many', null]) {
+      repo.receipts({ [LOCK]: repo.entry(at(LINUX, { assertions })) });
+      expect({ assertions, ...repo.gate(['--merge']) }).toEqual({
+        assertions,
+        status: 1,
+        lines: [`NO ASSERTION chflags R:locked ${REF}`],
+      });
+    }
+  });
+
+  it('prints NO ASSERTION for a test with no needs that passed with a negative assertion count', () => {
+    repo.writeSpec(lockSpec([REF]));
+    repo.receipts({ [LOCK]: repo.entry(at(LINUX, { assertions: -1 })) });
+    expect(repo.gate()).toEqual({
+      status: 1,
+      lines: [`NO ASSERTION chflags R:locked ${REF}`],
+    });
+  });
+
+  it('never clears PROVEN NOWHERE with a darwin job whose pass has a negative assertion count', () => {
+    repo.writeSpec(lockSpec(needs('darwin'), { status: 'done' }));
+    repo.receipts({ [LOCK]: repo.entry(at(LINUX, SKIPPED)) });
+    repo.job('macos-22', {
+      [LOCK]: repo.entry(at(DARWIN, { assertions: -1 })),
+    });
+    expect(repo.gate(['--merge'])).toEqual({
+      status: 1,
+      lines: [
+        proven(
+          'darwin',
+          'this run: linux node 22, needs not met; macos-22: darwin node 22, no assertion',
+        ),
+      ],
     });
   });
 });
@@ -756,6 +955,7 @@ describe('gate --merge reads receipts other CI jobs left under the jobs folder',
       status: 0,
       lines: [
         `EXCUSED chflags R:locked ${REF}: needs darwin, this run was on linux; gate --merge still needs a run where it passed`,
+        COVERED,
       ],
     });
   });
@@ -1034,15 +1234,52 @@ describe('a run that cannot settle a condition excuses nothing and proves nothin
     );
     repo.receipts({ [LOCK]: repo.entry(at(LINUX, SKIPPED)) });
     repo.job('macos-22', { [LOCK]: repo.entry(at(DARWIN)) });
-    const out = runCli(['gate', '--merge', '--json', '--root', repo.dir], {
-      env: cleanEnv(),
-    });
-    expect({
-      status: out.status,
-      problems: json(out).problems.map((p) => [p.code, p.feature, p.id]),
-    }).toEqual({
+    expect(repo.gate(['--merge'])).toEqual({
       status: 1,
-      problems: [['PROVEN NOWHERE', 'chflags', 'R:locked']],
+      lines: [
+        proven(
+          'darwin and swift >= 6.4',
+          'this run: linux node 22, needs not met; macos-22: darwin node 22, needs not met',
+        ),
+      ],
+    });
+  });
+
+  it('prints SKIPPED TEST, not EXCUSED, for a skip whose recorded machine is missing its os or has a bad os or node', () => {
+    for (const [machine, conditions] of [
+      [{ node: '22.0.0' }, ['darwin']],
+      [{ os: 7, node: '22.0.0' }, ['darwin']],
+      [null, ['darwin']],
+      ['linux', ['darwin']],
+      [{ os: 'linux', node: null }, ['node >= 22']],
+      [{ os: 'linux', node: 21 }, ['node >= 22']],
+      [{ os: 'linux', node: '22.0.0', swift: 6.3 }, ['swift >= 6.4']],
+    ]) {
+      repo.writeSpec(lockSpec(needs(...conditions)));
+      repo.receipts({ [LOCK]: repo.entry(at(machine, SKIPPED)) });
+      expect({ machine, ...repo.gate() }).toEqual({
+        machine,
+        status: 1,
+        lines: [`SKIPPED TEST chflags R:locked ${REF}`],
+      });
+    }
+  });
+
+  it('reads a job entry with no os or a non-text os as no machine recorded under --merge', () => {
+    repo.writeSpec(lockSpec(needs('darwin'), { status: 'done' }));
+    repo.receipts({ [LOCK]: repo.entry(at(LINUX, SKIPPED)) });
+    repo.job('a-no-os', { [LOCK]: repo.entry(at({ node: '22.0.0' })) });
+    repo.job('b-os-number', {
+      [LOCK]: repo.entry(at({ os: 7, node: '22.0.0' })),
+    });
+    expect(repo.gate(['--merge'])).toEqual({
+      status: 1,
+      lines: [
+        proven(
+          'darwin',
+          'this run: linux node 22, needs not met; a-no-os: no machine recorded; b-os-number: no machine recorded',
+        ),
+      ],
     });
   });
 });

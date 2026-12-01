@@ -52,6 +52,8 @@ jobs:
         run: printf '%s' "$KEY" > "$ATTEST_RECEIPT_KEY_FILE"
         env:
           KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
+      # npm test ends with the plain gate (posttest), so each job still fails on its own skipped,
+      # failed or stale tests; only the checks that need every job's receipts move to the merge job.
       - run: npm test
       # Sabotage also reads and deletes the key before any case runs.
       - name: Receipt key for sabotage

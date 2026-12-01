@@ -96,7 +96,9 @@
         "test/needs.test.js > a test run records the machine it ran on > records the swift version swift --version prints when a spec names a swift condition",
         "test/needs.test.js > a test run records the machine it ran on > records swift as null when swift is not installed",
         "test/needs.test.js > a test run records the machine it ran on > records no swift when swift fails or prints no version in its usual words",
-        "test/needs.test.js > a test run records the machine it ran on > records the machine when attest collect writes receipts for another runner"
+        "test/needs.test.js > a test run records the machine it ran on > records the machine when attest collect writes receipts for another runner",
+        "test/needs.test.js > a test run records the machine it ran on > still records the machine and swift when a folder named like a spec sits in spec/features",
+        "test/needs.test.js > a test run records the machine it ran on > collect still records the machine and swift when a folder named like a spec sits in spec/features"
       ]
     },
     "R:skip-excused": {
@@ -108,7 +110,9 @@
         "test/needs.test.js > a skip on a machine that cannot run the test is excused in its own job > names only the conditions not met, joined with and, in the order the spec lists them",
         "test/needs.test.js > a skip on a machine that cannot run the test is excused in its own job > excuses on the condition known not met even when another condition cannot be settled",
         "test/needs.test.js > an excused test asks for no layer in its own job > prints no WRONG LAYER for a case whose only test is excused",
-        "test/needs.test.js > an excused test asks for no layer in its own job > still prints WRONG LAYER when the same test passed on darwin without the layer"
+        "test/needs.test.js > an excused test asks for no layer in its own job > still prints WRONG LAYER when the same test passed on darwin without the layer",
+        "test/needs.test.js > an excused test silences nothing else in its case or its spec > counts the excused case as covered beside the other cases of the spec",
+        "test/needs.test.js > an excused test silences nothing else in its case or its spec > still prints TOO MANY WAIVERS when the spec with an excused case is over 40 percent waived"
       ]
     },
     "R:no-other-excuse": {
@@ -118,7 +122,12 @@
         "test/needs.test.js > a test with needs gets no excuse for anything but a skip where it cannot run > prints NO ASSERTION for a test that needs darwin and checked nothing on linux",
         "test/needs.test.js > a test with needs gets no excuse for anything but a skip where it cannot run > prints SKIPPED TEST for a test skipped on a machine that meets every condition",
         "test/needs.test.js > a test with needs gets no excuse for anything but a skip where it cannot run > prints no line in the plain gate for a test that needs darwin and passed on linux",
-        "test/needs.test.js > a test with needs gets no excuse for anything but a skip where it cannot run > never prints EXCUSED under gate --merge"
+        "test/needs.test.js > a test with needs gets no excuse for anything but a skip where it cannot run > never prints EXCUSED under gate --merge",
+        "test/needs.test.js > an excused test silences nothing else in its case or its spec > prints STILL RED for a sibling test marked failing next to the EXCUSED note, and fails",
+        "test/needs.test.js > an excused test silences nothing else in its case or its spec > prints NO ASSERTION for a sibling test that checked nothing next to the EXCUSED note, and fails",
+        "test/needs.test.js > an excused test silences nothing else in its case or its spec > prints SKIPPED TEST for a sibling test with no needs that was skipped, next to the EXCUSED note, and fails",
+        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > prints NO ASSERTION under --merge for a linux test that passed with a negative or non-number assertion count",
+        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > prints NO ASSERTION for a test with no needs that passed with a negative assertion count"
       ]
     },
     "R:proven-where-held": {
@@ -133,7 +142,8 @@
         "test/needs.test.js > a pass held in another job brings its own layers and red flag > counts the layers the darwin job recorded",
         "test/needs.test.js > a pass held in another job brings its own layers and red flag > prints WRONG LAYER when the darwin job recorded no screen layer",
         "test/needs.test.js > a pass held in another job brings its own layers and red flag > prints STILL RED when the darwin pass was a test marked failing",
-        "test/needs.test.js > a rule under requireSabotage still needs a caught sabotage case > prints NOT SABOTAGED for a rule whose only test has needs this run does not meet"
+        "test/needs.test.js > a rule under requireSabotage still needs a caught sabotage case > prints NOT SABOTAGED for a rule whose only test has needs this run does not meet",
+        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > never clears PROVEN NOWHERE with a darwin job whose pass has a negative assertion count"
       ]
     },
     "R:job-receipts": {
@@ -177,7 +187,9 @@
         "test/needs.test.js > versions are compared by number > counts swift 6.10 as meeting swift >= 6.4, and the exact version as meeting it",
         "test/needs.test.js > versions are compared by number > counts swift 6.3.9 as below swift >= 6.4",
         "test/needs.test.js > versions are compared by number > reads node 22.0.0 as meeting node >= 22 and node >= 22.0, and 21.99.99 as not",
-        "test/needs.test.js > versions are compared by number > reads a recorded swift 6.4-dev as 6.4"
+        "test/needs.test.js > versions are compared by number > reads a recorded swift 6.4-dev as 6.4",
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > prints SKIPPED TEST, not EXCUSED, for a skip whose recorded machine is missing its os or has a bad os or node",
+        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > prints NO ASSERTION under --merge for a linux test that passed with a negative or non-number assertion count"
       ]
     },
     "X:partial-run": {
@@ -187,7 +199,9 @@
         "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > prints SKIPPED TEST for a test that needs swift skipped where no swift was recorded or it could not be read",
         "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > prints SKIPPED TEST for a test that needs node skipped where the node version could not be read",
         "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > never clears PROVEN NOWHERE with a job entry that has no machine",
-        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > never clears PROVEN NOWHERE with a darwin job that recorded no swift for a test that needs swift"
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > never clears PROVEN NOWHERE with a darwin job that recorded no swift for a test that needs swift",
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > prints SKIPPED TEST, not EXCUSED, for a skip whose recorded machine is missing its os or has a bad os or node",
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > reads a job entry with no os or a non-text os as no machine recorded under --merge"
       ]
     },
     "X:faked-proof": {
