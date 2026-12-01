@@ -416,10 +416,21 @@ export async function runPytest(form) {
         env,
       },
     );
+    let notFound = false;
     const code = await new Promise((done) => {
-      child.on('error', () => done(127));
+      child.on('error', () => {
+        notFound = true;
+        done(127);
+      });
       child.on('close', (status) => done(status ?? 1));
     });
+    if (notFound)
+      return {
+        lines: [
+          `attest run: ${form.command} was not found. Install pytest or activate the environment that has it.`,
+        ],
+        code: 127,
+      };
     const file = join(reportDir, 'report.jsonl');
     const report = readReport(
       existsSync(file) ? readFileSync(file, 'utf8') : '',
@@ -460,11 +471,12 @@ export async function runPytest(form) {
       };
     }
     if (report.cutShort) return { lines: [CUT_SHORT], code: code || 1 };
-    if (!Object.keys(fresh).length)
-      return { lines: [NOTHING_RAN], code: code || 1 };
     const skipped = report.skippedFiles
       .map((path) => keyOf(top, path, new Map(), tracked))
       .filter((path) => path && !fresh[path]);
+    const nothing = !Object.keys(fresh).length;
+    if (nothing && !skipped.length)
+      return { lines: [NOTHING_RAN], code: code || 1 };
     await waitForLock(top);
     try {
       const moved = receipts.mergeReceipts(top, fresh, key, {
@@ -481,6 +493,7 @@ export async function runPytest(form) {
       );
     }
     written = true;
+    if (nothing) return { lines: [NOTHING_RAN], code: code || 1 };
     // pytest ends 2 for a session a plugin or --sw stopped; with a failed test the person's run failed.
     const failed = Object.values(fresh).some((tests) =>
       tests.some((t) => t.outcome === 'failed'),

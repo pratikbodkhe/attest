@@ -371,7 +371,8 @@ async function runPytestTest(run, c, copy) {
   try {
     repoFile = realpathSync(join(run.root, c.file));
   } catch {}
-  const result = { ...r, ran, imported, repoFile };
+  const fileSkipped = !!files?.[c.test]?.skipped;
+  const result = { ...r, ran, imported, repoFile, fileSkipped };
   return {
     ...result,
     passed:

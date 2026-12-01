@@ -199,6 +199,8 @@ export const OTHER_FAILURE =
 export function pytestVerdict(c, r, repoFile) {
   if (r.imported?.includes(repoFile))
     return `INVALID: ${c.name} (pytest imported ${c.file} from the repository, not from the copy)`;
+  if (r.fileSkipped)
+    return `INVALID: ${c.name} (pytest skipped the test with the break)`;
   const why = pytestInvalid(c, r, 'with the break');
   if (why) return `INVALID: ${c.name} (${why})`;
   if (r.ran.some((t) => t.outcome === 'skipped'))
