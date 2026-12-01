@@ -945,6 +945,44 @@ describe('gate --merge reads receipts other CI jobs left under the jobs folder',
     });
   });
 
+  it('names a job file whose files is a list, or whose entries or tests are not well formed, as malformed and takes no pass from it', () => {
+    repo.put('test/other.test.js', "test('other', () => {});\n");
+    repo.receipts({ [LOCK]: repo.entry(at(LINUX, SKIPPED)) });
+    const pass = () => repo.entry(at(DARWIN));
+    const shapes = {
+      'files is a list': [pass()],
+      'entry is text': { [LOCK]: 'passed on darwin' },
+      'entry is null': { [LOCK]: null },
+      'tests is not a list': { [LOCK]: { ...pass(), tests: 'passed' } },
+      'a test is null': { [LOCK]: { ...pass(), tests: [null] } },
+      'a test is a number': {
+        [LOCK]: { ...pass(), tests: [...pass().tests, 5] },
+      },
+      'ancestors is a number': {
+        [LOCK]: { ...pass(), tests: [{ ...pass().tests[0], ancestors: 5 }] },
+      },
+      'ancestors is text': {
+        [LOCK]: {
+          ...pass(),
+          tests: [{ ...pass().tests[0], ancestors: 'the lock' }],
+        },
+      },
+      'another file entry is broken': {
+        [LOCK]: pass(),
+        'test/other.test.js': 7,
+      },
+    };
+    for (const [shape, files] of Object.entries(shapes)) {
+      repo.rawJob('macos-22', JSON.stringify({ files }));
+      const out = repo.gate(['--merge']);
+      expect({ shape, status: out.status, lines: sorted(out.lines) }).toEqual({
+        shape,
+        status: 1,
+        lines: sorted([ONLY_THIS_RUN, MALFORMED('macos-22')]),
+      });
+    }
+  });
+
   it('never reads the jobs folder in the plain gate', () => {
     repo.writeSpec(lockSpec(needs('darwin')));
     repo.receipts({ [LOCK]: repo.entry(at(LINUX, SKIPPED)) }, { key: KEY });
@@ -1279,6 +1317,60 @@ describe('a run that cannot settle a condition excuses nothing and proves nothin
           'this run: linux node 22, needs not met; a-no-os: no machine recorded; b-os-number: no machine recorded',
         ),
       ],
+    });
+  });
+});
+
+describe('a file proof named like a built-in property is judged as any file proof', () => {
+  let repo;
+  const NAMES = ['constructor', '__proto__', 'toString'];
+  beforeEach(() => {
+    repo = needsRepo({
+      config: {
+        fileProofs: [
+          {
+            kind: 'maestro',
+            match: '^(constructor|__proto__|toString)$',
+            layers: ['journey'],
+          },
+        ],
+      },
+    });
+    for (const name of NAMES) repo.put(name, 'appId: com.example.lock\n');
+  });
+  afterEach(() => repo.cleanup());
+
+  it('covers a case proven by a file named constructor, __proto__ or toString', () => {
+    for (const name of NAMES) {
+      repo.writeSpec(lockSpec([name]));
+      expect({ name, ...repo.gate() }).toEqual({
+        name,
+        status: 0,
+        lines: [COVERED],
+      });
+    }
+  });
+
+  it('covers a file named constructor next to a test with needs, and still excuses that test', () => {
+    repo.receipts({ [LOCK]: repo.entry(at(LINUX, SKIPPED)) });
+    repo.writeSpec(lockSpec(['constructor', ...needs('darwin')]));
+    expect(repo.gate()).toEqual({
+      status: 0,
+      lines: [
+        `EXCUSED chflags R:locked ${REF}: needs darwin, this run was on linux; gate --merge still needs a run where it passed`,
+        COVERED,
+      ],
+    });
+  });
+
+  it('asks --merge for a darwin pass of the test with needs, and nothing of the file named __proto__', () => {
+    repo.receipts({ [LOCK]: repo.entry(at(LINUX, SKIPPED)) });
+    repo.writeSpec(
+      lockSpec(['__proto__', ...needs('darwin')], { status: 'done' }),
+    );
+    expect(repo.gate(['--merge'])).toEqual({
+      status: 1,
+      lines: [proven('darwin', 'this run: linux node 22, needs not met')],
     });
   });
 });

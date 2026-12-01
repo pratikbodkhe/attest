@@ -98,6 +98,21 @@ const facts = (machine, condition) => {
     : `this run had ${kind} ${machine[kind]}`;
 };
 
+const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
+
+const wellFormed = (files) =>
+  isObject(files) &&
+  Object.values(files).every(
+    (entry) =>
+      isObject(entry) &&
+      Array.isArray(entry.tests) &&
+      entry.tests.every(
+        (t) =>
+          isObject(t) &&
+          (t.ancestors === undefined || Array.isArray(t.ancestors)),
+      ),
+  );
+
 export function loadJobs(ctx) {
   const { root, key } = ctx;
   const dir = join(root, '.receipts', 'jobs');
@@ -113,8 +128,7 @@ export function loadJobs(ctx) {
     const rel = `.receipts/jobs/${name}/receipts.json`;
     try {
       const parsed = JSON.parse(readFileSync(join(root, rel), 'utf8'));
-      if (!parsed?.files || typeof parsed.files !== 'object')
-        throw new Error('no files');
+      if (!wellFormed(parsed?.files)) throw new Error('malformed');
       if (key && !receipts.signed(key, parsed, 'files'))
         problems.push(
           problem(

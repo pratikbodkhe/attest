@@ -110,7 +110,7 @@ export function loadSpec(root, rel) {
 function normalizeTests(entry, id, bad) {
   if (!Array.isArray(entry.tests))
     bad(`case ${id} tests must be text or {test, needs}`);
-  entry.needs = {};
+  entry.needs = Object.create(null);
   entry.tests = entry.tests.map((t) => {
     if (typeof t === 'string') return t;
     if (

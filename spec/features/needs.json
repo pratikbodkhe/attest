@@ -156,7 +156,8 @@
         "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > trusts an unsigned job file like the local receipts when no key is set",
         "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > names a job file that is not JSON or has no files as malformed and takes no pass from it",
         "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > fails a malformed job file even when another job proves the test",
-        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > never reads the jobs folder in the plain gate"
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > never reads the jobs folder in the plain gate",
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > names a job file whose files is a list, or whose entries or tests are not well formed, as malformed and takes no pass from it"
       ]
     },
     "R:needs-weakens": {
@@ -189,7 +190,11 @@
         "test/needs.test.js > versions are compared by number > reads node 22.0.0 as meeting node >= 22 and node >= 22.0, and 21.99.99 as not",
         "test/needs.test.js > versions are compared by number > reads a recorded swift 6.4-dev as 6.4",
         "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > prints SKIPPED TEST, not EXCUSED, for a skip whose recorded machine is missing its os or has a bad os or node",
-        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > prints NO ASSERTION under --merge for a linux test that passed with a negative or non-number assertion count"
+        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > prints NO ASSERTION under --merge for a linux test that passed with a negative or non-number assertion count",
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > names a job file whose files is a list, or whose entries or tests are not well formed, as malformed and takes no pass from it",
+        "test/needs.test.js > a file proof named like a built-in property is judged as any file proof > covers a case proven by a file named constructor, __proto__ or toString",
+        "test/needs.test.js > a file proof named like a built-in property is judged as any file proof > covers a file named constructor next to a test with needs, and still excuses that test",
+        "test/needs.test.js > a file proof named like a built-in property is judged as any file proof > asks --merge for a darwin pass of the test with needs, and nothing of the file named __proto__"
       ]
     },
     "X:partial-run": {
