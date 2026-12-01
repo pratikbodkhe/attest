@@ -579,6 +579,46 @@
       "test": "test/needs.test.js",
       "testName": "prints NOT RUN and no EXCUSED when the local receipt is stale",
       "why": "a skip recorded before the code changed would excuse the new code"
+    },
+    {
+      "test": "test/needs.test.js",
+      "name": "job entries and tests are not checked",
+      "requirement": "N-6",
+      "file": "core/proof.mjs",
+      "find": "if (!wellFormed(parsed?.files)) throw new Error('malformed');",
+      "replace": "if (!isObject(parsed?.files)) throw new Error('malformed');",
+      "testName": "names a job file whose files is a list, or whose entries or tests are not well formed, as malformed and takes no pass from it",
+      "why": "a job with a broken entry would crash the gate into blaming the spec, or be read as proof"
+    },
+    {
+      "test": "test/needs.test.js",
+      "name": "a job whose files is a list is accepted",
+      "requirement": "N-6",
+      "file": "core/proof.mjs",
+      "find": "isObject(files) &&",
+      "replace": "files && typeof files === 'object' &&",
+      "testName": "names a job file whose files is a list, or whose entries or tests are not well formed, as malformed and takes no pass from it",
+      "why": "a list of files would be read as a job that ran nothing"
+    },
+    {
+      "test": "test/needs.test.js",
+      "name": "ancestors that are not a list are accepted",
+      "requirement": "N-6",
+      "file": "core/proof.mjs",
+      "find": "(t.ancestors === undefined || Array.isArray(t.ancestors))",
+      "replace": "true",
+      "testName": "names a job file whose files is a list, or whose entries or tests are not well formed, as malformed and takes no pass from it",
+      "why": "a number in ancestors would crash the gate, text would be spread into letters"
+    },
+    {
+      "test": "test/needs.test.js",
+      "name": "the needs map keeps the object prototype",
+      "requirement": "N-1",
+      "file": "core/spec.mjs",
+      "find": "entry.needs = Object.create(null);",
+      "replace": "entry.needs = {};",
+      "testName": "covers a case proven by a file named constructor, __proto__ or toString",
+      "why": "a file proof named constructor would read a built-in as its needs and crash the gate"
     }
   ]
 }
