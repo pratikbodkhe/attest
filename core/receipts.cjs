@@ -82,6 +82,14 @@ const hashOf = (map) =>
 
 const treeOf = (root, config) => hashOf(shas(root, config));
 
+// A pytest receipt is stamped with the sha1 of its own test file and a tree without the test modules
+// (test_*.py and *_test.py), so editing one test file leaves the receipts of the others standing, while
+// editing the code, a conftest.py or a helper brings them all back.
+const TEST_MODULE = /(^|\/)(?:test_[^/]*|[^/]*_test)\.py$/;
+const codeHashOf = (map) =>
+  hashOf(new Map([...map].filter(([path]) => !TEST_MODULE.test(path))));
+const codeTreeOf = (root, config) => codeHashOf(shas(root, config));
+
 const isFile = (path) =>
   statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 
@@ -172,12 +180,12 @@ const takeOver = (dir, lock, held) => {
 // Every writer of receipts.json holds .receipts/.lock: created exclusively, waited for up to 10 seconds,
 // taken over when older than 60 seconds, removed after the write. The lock holds an owner token, and only
 // its owner removes it.
-const withLock = (root, write) => {
+const withLock = (root, write, wait = 10000) => {
   const dir = join(root, '.receipts');
   const lock = join(dir, '.lock');
   const token = `${process.pid}:${randomBytes(8).toString('hex')}`;
   mkdirSync(dir, { recursive: true });
-  const giveUp = Date.now() + 10000;
+  const giveUp = Date.now() + wait;
   for (;;) {
     try {
       writeFileSync(lock, token, { flag: 'wx' });
@@ -223,7 +231,14 @@ const mergeReceipts = (
   root,
   fresh,
   key,
-  { partial = false, after, full = false } = {},
+  {
+    partial = false,
+    after,
+    full = false,
+    replace = false,
+    skipped = [],
+    lockWait,
+  } = {},
 ) =>
   withLock(root, (dir) => {
     const now = shas(root);
@@ -234,6 +249,8 @@ const mergeReceipts = (
       if (changed) return changed;
     }
     const tree = hashOf(after ?? now);
+    const codeTree = codeHashOf(after ?? now);
+    const treeFor = (name) => (name.endsWith('.py') ? codeTree : tree);
     const old = loadReceipts(root);
     // A signer never blesses entries it did not sign itself: an unsigned or forged file starts over.
     const files = !key || signed(key, old, 'files') ? (old?.files ?? {}) : {};
@@ -241,23 +258,22 @@ const mergeReceipts = (
       after?.get(name) ?? sha1(readFileSync(join(root, name)));
     const stale = new Set();
     if (partial)
-      for (const [name, entry] of Object.entries(files))
-        if (
-          entry.tree !== tree ||
-          !isFile(join(root, name)) ||
-          entry.sha1 !== shaOf(name)
-        ) {
+      for (const [name, entry] of Object.entries(files)) {
+        const gone = !isFile(join(root, name));
+        if (gone && !fresh[name]) delete files[name];
+        else if (gone || entry.tree !== treeFor(name) || entry.sha1 !== shaOf(name))
           stale.add(name);
-          if (!fresh[name]) delete files[name];
-        }
+      }
     for (const [name, tests] of Object.entries(fresh)) {
       const ran = new Set(tests.map(swiftKey));
       files[name] = {
         sha1: shaOf(name),
-        tree,
+        tree: treeFor(name),
         tests: partial
           ? [
-              ...(full && stale.has(name) ? [] : (files[name]?.tests ?? []))
+              ...(replace || (full && stale.has(name))
+                ? []
+                : (files[name]?.tests ?? []))
                 .filter((t) => !ran.has(swiftKey(t)) && !(full && t.stale))
                 .map((t) => (stale.has(name) ? { ...t, stale: true } : t)),
               ...tests,
@@ -265,6 +281,14 @@ const mergeReceipts = (
           : tests,
       };
     }
+    // A file pytest skipped as a whole has no tests, and its stamp says so in place of the earlier receipts.
+    for (const name of skipped)
+      files[name] = {
+        sha1: shaOf(name),
+        tree: treeFor(name),
+        tests: [],
+        skipped: true,
+      };
     const temp = join(dir, `receipts.json.${process.pid}.tmp`);
     try {
       writeFileSync(
@@ -278,7 +302,7 @@ const mergeReceipts = (
       rmSync(temp, { force: true });
       throw error;
     }
-  });
+  }, lockWait);
 
 module.exports = {
   signatureOf,
@@ -294,4 +318,5 @@ module.exports = {
   sha1,
   treeFiles,
   treeOf,
+  codeTreeOf,
 };

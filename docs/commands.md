@@ -31,7 +31,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `report <spec> [--out file] [--json]` | Writes the proof report for one feature. The default file is `.receipts/report/<feature>.html`. |
 | `findings <file>` | Checks a grill findings file against the hostile axes. |
 | `collect` | Merges the `.receipts/events/*.jsonl` files from an adapter into `.receipts/receipts.json`. |
-| `run -- swift test [options]` | Runs `swift test` and writes one receipt for each Swift Testing test. Read [run](#run). |
+| `run -- swift test [options]`, `run -- pytest [options]` | Runs `swift test` or pytest and writes one receipt for each test. Read [run](#run). |
 | `sync <tag>` | Puts a tagged version of attest into the project. |
 | `sabotage [--check \| --changed [ref]] [--feature name] [--case name]` | Breaks code on purpose and checks that the named test fails. Read [Sabotage](sabotage.md). |
 | `doctor` | Compares `tools/attest/` with `tools/attest/VERSION`. Prints `TAMPERED tools/attest/<path>` and exits 1 for each difference. |
@@ -68,6 +68,8 @@ The tiers `T1` to `T4` set the depth of the checks. `T3` and `T4` add rules for 
 - A Swift receipt has no count of checks, because Swift Testing does not report passing checks. A passing test counts as proven only when a [sabotage case](sabotage.md#swift-cases) caught on the current code and test names it.
 - The run needs Swift 6.0 or newer, and `TMPDIR` outside the repository.
 - attest is checked against Swift 6.4 event streams. An older stream that lacks a field attest reads gives `UNREADABLE RUN` for `attest run` and `INVALID` for a sabotage case, never a pass.
+
+`attest run -- pytest [options]` and `attest run -- python -m pytest [options]` do the same for pytest tests, with a count of checks for each passing test. Read [the pytest adapter](adapters.md#the-pytest-adapter) for the options attest refuses, what a receipt holds and the lines it prints. `uv run`, `poetry run`, `pipenv run`, `pdm run` and `hatch run` go before `attest`, never after `--`.
 
 A spec names a Swift test as `<test file> > <suite> > ... > <test>`. List each suite from the outermost in. Spell each suite by its type name or its display name, and the test by its function name (such as `adds()`) or its display name. A test outside any suite is `<test file> > <function>`.
 
@@ -131,8 +133,8 @@ Each problem is one line. The line starts with a code in capital letters.
 | `UNCOVERED <feature> <case>` | The case names no test and no waiver. | Write a test and name it in the case. |
 | `MISSING TEST` | The last run did not include the named test, or the path is outside the repository. | Correct the name, or write the test. |
 | `AMBIGUOUS TEST` | More than one test has that name. | Give the tests different names. |
-| `NOT RUN` | The test file has no receipt, or the test file or the code changed after the run. | Run all the tests again (`attest run -- swift test` for a Swift test). |
-| `UNVERIFIED` | A Swift test passed, and no caught sabotage case names it. A note, and a failure under `--merge`. | Add a sabotage case. |
+| `NOT RUN` | The test file has no receipt, or the test file or the code changed after the run. | Run all the tests again (`attest run -- swift test` for a Swift test, `attest run -- pytest` for a pytest test). |
+| `UNVERIFIED` | A Swift test passed, or a pytest test passed with no counted check, and no caught sabotage case names it. A note, and a failure under `--merge`. | Add a sabotage case. |
 | `NO RECEIPTS` | No test run wrote receipts. | Run the tests with the adapter. |
 | `SKIPPED TEST`, `FAILED TEST` | The test did not pass in the last run. | Make the test pass. |
 | `NO ASSERTION` | The test passed, but it checked nothing. | Assert what the person sees. |
