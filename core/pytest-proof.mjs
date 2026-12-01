@@ -34,7 +34,7 @@ export const isPytest = (c) => !c.cmd && c.test?.endsWith('.py');
 
 /** Test code: conftest.py, test_*.py, *_test.py, or a file in or under a folder named tests or test. */
 export const pytestTestCode = (file) => {
-  const parts = file.replace(/\\/g, '/').split('/');
+  const parts = file.replace(/\\/g, '/').toLowerCase().split('/');
   const name = parts.pop();
   return (
     name === 'conftest.py' ||

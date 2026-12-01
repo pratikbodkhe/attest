@@ -70,12 +70,11 @@ export function lookup(ctx, ref) {
   const receipt = ctx.receipts?.files?.[relative(root, path)];
   if (isPytestRef(ref) && !isFile(path)) return { problem: 'missing' };
   ctx.tree ??= receipts.treeOf(root, ctx.config.tree);
-  ctx.codeTree ??= receipts.codeTreeOf(root, ctx.config.tree);
   if (
     !receipt ||
     !isFile(path) ||
     receipt.sha1 !== receipts.sha1(readFileSync(path)) ||
-    receipt.tree !== (isPytestRef(ref) ? ctx.codeTree : ctx.tree)
+    receipt.tree !== ctx.tree
   )
     return { problem: 'not-run' };
   if (isSwiftRef(ref)) {

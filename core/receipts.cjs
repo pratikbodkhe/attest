@@ -82,14 +82,6 @@ const hashOf = (map) =>
 
 const treeOf = (root, config) => hashOf(shas(root, config));
 
-// A pytest receipt is stamped with the sha1 of its own test file and a tree without the test modules
-// (test_*.py and *_test.py), so editing one test file leaves the receipts of the others standing, while
-// editing the code, a conftest.py or a helper brings them all back.
-const TEST_MODULE = /(^|\/)(?:test_[^/]*|[^/]*_test)\.py$/;
-const codeHashOf = (map) =>
-  hashOf(new Map([...map].filter(([path]) => !TEST_MODULE.test(path))));
-const codeTreeOf = (root, config) => codeHashOf(shas(root, config));
-
 const isFile = (path) =>
   statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 
@@ -240,69 +232,72 @@ const mergeReceipts = (
     lockWait,
   } = {},
 ) =>
-  withLock(root, (dir) => {
-    const now = shas(root);
-    if (after) {
-      const changed = [...new Set([...after.keys(), ...now.keys()])]
-        .sort()
-        .find((path) => after.get(path) !== now.get(path));
-      if (changed) return changed;
-    }
-    const tree = hashOf(after ?? now);
-    const codeTree = codeHashOf(after ?? now);
-    const treeFor = (name) => (name.endsWith('.py') ? codeTree : tree);
-    const old = loadReceipts(root);
-    // A signer never blesses entries it did not sign itself: an unsigned or forged file starts over.
-    const files = !key || signed(key, old, 'files') ? (old?.files ?? {}) : {};
-    const shaOf = (name) =>
-      after?.get(name) ?? sha1(readFileSync(join(root, name)));
-    const stale = new Set();
-    if (partial)
-      for (const [name, entry] of Object.entries(files)) {
-        const gone = !isFile(join(root, name));
-        if (gone && !fresh[name]) delete files[name];
-        else if (gone || entry.tree !== treeFor(name) || entry.sha1 !== shaOf(name))
-          stale.add(name);
+  withLock(
+    root,
+    (dir) => {
+      const now = shas(root);
+      if (after) {
+        const changed = [...new Set([...after.keys(), ...now.keys()])]
+          .sort()
+          .find((path) => after.get(path) !== now.get(path));
+        if (changed) return changed;
       }
-    for (const [name, tests] of Object.entries(fresh)) {
-      const ran = new Set(tests.map(swiftKey));
-      files[name] = {
-        sha1: shaOf(name),
-        tree: treeFor(name),
-        tests: partial
-          ? [
-              ...(replace || (full && stale.has(name))
-                ? []
-                : (files[name]?.tests ?? []))
-                .filter((t) => !ran.has(swiftKey(t)) && !(full && t.stale))
-                .map((t) => (stale.has(name) ? { ...t, stale: true } : t)),
-              ...tests,
-            ]
-          : tests,
-      };
-    }
-    // A file pytest skipped as a whole has no tests, and its stamp says so in place of the earlier receipts.
-    for (const name of skipped)
-      files[name] = {
-        sha1: shaOf(name),
-        tree: treeFor(name),
-        tests: [],
-        skipped: true,
-      };
-    const temp = join(dir, `receipts.json.${process.pid}.tmp`);
-    try {
-      writeFileSync(
-        temp,
-        JSON.stringify(
-          key ? { files, sig: signatureOf(key, files) } : { files },
-        ),
-      );
-      renameSync(temp, join(dir, 'receipts.json'));
-    } catch (error) {
-      rmSync(temp, { force: true });
-      throw error;
-    }
-  }, lockWait);
+      const tree = hashOf(after ?? now);
+      const old = loadReceipts(root);
+      // A signer never blesses entries it did not sign itself: an unsigned or forged file starts over.
+      const files = !key || signed(key, old, 'files') ? (old?.files ?? {}) : {};
+      const shaOf = (name) =>
+        after?.get(name) ?? sha1(readFileSync(join(root, name)));
+      const stale = new Set();
+      if (partial)
+        for (const [name, entry] of Object.entries(files)) {
+          const gone = !isFile(join(root, name));
+          if (gone && !fresh[name]) delete files[name];
+          else if (gone || entry.tree !== tree || entry.sha1 !== shaOf(name))
+            stale.add(name);
+        }
+      for (const [name, tests] of Object.entries(fresh)) {
+        const ran = new Set(tests.map(swiftKey));
+        files[name] = {
+          sha1: shaOf(name),
+          tree: tree,
+          tests: partial
+            ? [
+                ...(replace || (full && stale.has(name))
+                  ? []
+                  : (files[name]?.tests ?? [])
+                )
+                  .filter((t) => !ran.has(swiftKey(t)) && !(full && t.stale))
+                  .map((t) => (stale.has(name) ? { ...t, stale: true } : t)),
+                ...tests,
+              ]
+            : tests,
+        };
+      }
+      // A file pytest skipped as a whole has no tests, and its stamp says so in place of the earlier receipts.
+      for (const name of skipped)
+        files[name] = {
+          sha1: shaOf(name),
+          tree: tree,
+          tests: [],
+          skipped: true,
+        };
+      const temp = join(dir, `receipts.json.${process.pid}.tmp`);
+      try {
+        writeFileSync(
+          temp,
+          JSON.stringify(
+            key ? { files, sig: signatureOf(key, files) } : { files },
+          ),
+        );
+        renameSync(temp, join(dir, 'receipts.json'));
+      } catch (error) {
+        rmSync(temp, { force: true });
+        throw error;
+      }
+    },
+    lockWait,
+  );
 
 module.exports = {
   signatureOf,
@@ -318,5 +313,4 @@ module.exports = {
   sha1,
   treeFiles,
   treeOf,
-  codeTreeOf,
 };
