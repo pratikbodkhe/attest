@@ -91,7 +91,7 @@ describe('the jest adapter reporter', () => {
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  it('never reads the events a run before it left behind, even a recent one from a run that was killed', async () => {
+  it('starts every run with no events left from the run before', async () => {
     const leftover = {
       testPath: join(root, 'a.test.ts'),
       fullName: 'last week shows',

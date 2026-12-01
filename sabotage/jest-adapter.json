@@ -21,7 +21,7 @@
           "test/runs.test.js > gives each run's receipt only the checks and layers its own run made, never the other run's"
         ],
         "persistence": [
-          "test/reporter.test.js > never reads the events a run before it left behind, even a recent one from a run that was killed"
+          "test/reporter.test.js > starts every run with no events left from the run before"
         ],
         "failure": [
           "test/runs.test.js > fails the run, says its events were removed, and leaves the receipts as they were"

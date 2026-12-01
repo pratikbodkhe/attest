@@ -177,9 +177,9 @@
       ]
     },
     "X:partial-run": {
-      "sees": "a new run never reads the events of a run before it, even one that was killed mid-run",
+      "sees": "a new run starts with no events from the run before",
       "tests": [
-        "test/reporter.test.js > the jest adapter reporter > never reads the events a run before it left behind, even a recent one from a run that was killed",
+        "test/reporter.test.js > the jest adapter reporter > starts every run with no events left from the run before",
         "test/reporter.test.js > the jest adapter reporter > refuses to finish a run that never started: says so, fails the run and leaves the receipts as they were"
       ]
     },
@@ -244,7 +244,7 @@
       "tests": [
         "test/runs.test.js > two jest runs on one root, the second starting and finishing while the first is still running > gives each run's receipt only the checks and layers its own run made, never the other run's",
         "test/runs.test.js > two jest runs on one root, the first running its files in workers > gives the run that finished first only its own counts, while the workers' run still had events",
-        "test/reporter.test.js > the jest adapter reporter > never reads the events a run before it left behind, even a recent one from a run that was killed"
+        "test/reporter.test.js > the jest adapter reporter > starts every run with no events left from the run before"
       ]
     },
     "R:run-cleans-own": {
