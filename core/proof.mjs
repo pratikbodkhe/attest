@@ -66,7 +66,7 @@ export function lookup(ctx, ref) {
   const [test] = found;
   const { machine } = receipt;
   if (test.status !== 'passed') return { problem: 'skipped', test, machine };
-  if (test.assertions === 0) return { problem: 'no-assertion', test, machine };
+  if (!(test.assertions > 0)) return { problem: 'no-assertion', test, machine };
   return { test, machine };
 }
 
@@ -74,10 +74,11 @@ const VERSION = /^\d+(\.\d+){0,2}/;
 
 // Whether a recorded machine meets one needs condition: met, unmet, or unknown when it cannot say.
 function verdict(machine, condition) {
-  if (!machine || typeof machine !== 'object') return 'unknown';
+  if (typeof machine?.os !== 'string') return 'unknown';
   const [kind, , wanted] = condition.split(' ');
   if (!wanted) return machine.os === kind ? 'met' : 'unmet';
-  if (machine[kind] === null) return 'unmet';
+  if (kind === 'swift' && machine.swift === null) return 'unmet';
+  if (typeof machine[kind] !== 'string') return 'unknown';
   const have = VERSION.exec(machine[kind])?.[0].split('.');
   if (!have) return 'unknown';
   const want = wanted.split('.');
@@ -142,8 +143,7 @@ function runsOf(ctx, ref, conditions) {
       const run = (text, test) => ({ from, text, test });
       if (!entry) return run('not run');
       const { machine } = entry;
-      if (!machine || typeof machine !== 'object')
-        return run('no machine recorded');
+      if (typeof machine?.os !== 'string') return run('no machine recorded');
       const where = `${machine.os} node ${String(machine.node).split('.')[0]}`;
       if (entry.sha1 !== now || entry.tree !== ctx.tree)
         return run(`${where}, older code`);

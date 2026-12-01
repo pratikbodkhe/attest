@@ -76,6 +76,7 @@ function gateSpec(ctx, spec, ids, merge) {
     };
   }
   const lines = [];
+  const excused = [];
   const proven = new Set();
   let provenCases = 0;
   for (const id of ids) {
@@ -98,20 +99,24 @@ function gateSpec(ctx, spec, ids, merge) {
         );
     } else {
       const before = lines.length;
+      const skipped = new Set();
       for (const ref of entry.tests) {
         const found = refProblem(ctx, spec, id, ref);
-        if (found?.[0] === 'EXCUSED') lines.push(note(found[1]));
-        else if (found)
+        if (found?.[0] === 'EXCUSED') {
+          excused.push(note(found[1]));
+          skipped.add(ref);
+        } else if (found)
           lines.push(problem(found[0], found[1], feature, id, ref));
       }
       if (!filled(entry.sees))
         lines.push(problem('NO SEES', `NO SEES ${feature} ${id}`, feature, id));
       if (lines.length === before) {
+        const live = entry.tests.filter((ref) => !skipped.has(ref));
         const layers = new Set(
-          entry.tests.flatMap((ref) => layersOf(ctx, ref, entry.needs?.[ref])),
+          live.flatMap((ref) => layersOf(ctx, ref, entry.needs?.[ref])),
         );
         layers.forEach((l) => proven.add(l));
-        if (spec.tier !== 'T1')
+        if (spec.tier !== 'T1' && !skipped.size)
           for (const { layers: any, text } of layerNeeds(ctx, spec, id))
             if (!any.some((l) => layers.has(l)))
               lines.push(
@@ -124,7 +129,7 @@ function gateSpec(ctx, spec, ids, merge) {
               );
         const red =
           (spec.status === 'done' || merge) &&
-          entry.tests.find((ref) => isFailing(ctx, ref, entry.needs?.[ref]));
+          live.find((ref) => isFailing(ctx, ref, entry.needs?.[ref]));
         if (red)
           lines.push(
             problem(
@@ -183,7 +188,8 @@ function gateSpec(ctx, spec, ids, merge) {
           id,
         ),
       );
-  if (lines.length) return { entries: lines, proven: provenCases, waived };
+  if (lines.length)
+    return { entries: [...lines, ...excused], proven: provenCases, waived };
   if (waived / ids.length > WASTE_SHARE)
     return {
       entries: [
@@ -192,6 +198,7 @@ function gateSpec(ctx, spec, ids, merge) {
           `TOO MANY WAIVERS ${feature}: ${waived} of ${ids.length} cases waived (over ${Math.round(WASTE_SHARE * 100)}%)`,
           feature,
         ),
+        ...excused,
       ],
       proven: provenCases,
       waived,
@@ -201,6 +208,7 @@ function gateSpec(ctx, spec, ids, merge) {
       merge && spec.status === 'building'
         ? []
         : [
+            ...excused,
             note(
               `${feature}: ${ids.length - waived} cases covered, ${waived} waived`,
             ),

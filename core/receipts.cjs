@@ -133,10 +133,13 @@ const signed = (key, record, field) => {
 const machineOf = (root) => {
   const machine = { os: process.platform, node: process.versions.node };
   const specs = join(root, 'spec', 'features');
-  const wanted = (existsSync(specs) ? readdirSync(specs) : []).some(
-    (name) =>
-      name.endsWith('.json') &&
-      readFileSync(join(specs, name), 'utf8').includes('"swift >='),
+  const wanted = (
+    existsSync(specs) ? readdirSync(specs, { withFileTypes: true }) : []
+  ).some(
+    (d) =>
+      d.isFile() &&
+      d.name.endsWith('.json') &&
+      readFileSync(join(specs, d.name), 'utf8').includes('"swift >='),
   );
   if (!wanted) return machine;
   const probe = spawnSync('swift', ['--version'], {

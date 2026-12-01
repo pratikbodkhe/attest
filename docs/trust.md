@@ -36,7 +36,7 @@ A test that needs another machine can pass only in the job that runs on that mac
 
 - The plain `gate` never reads these files.
 - With a receipt key set, each file must be signed with it. An unsigned file gives `UNSIGNED RECEIPTS`, and the gate takes no pass from it.
-- A file that is not JSON, or has no `files`, gives `INVALID ... malformed`.
+- A file that is not JSON, or has no `files`, or a folder with no `receipts.json` at all, gives `INVALID ... malformed`.
 - A pass counts only for the current code and the current test file, on a machine that meets every condition.
 - In CI, the merge job downloads the receipts of each matrix job into one folder each. The workflow of this repository does this.
 

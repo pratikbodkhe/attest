@@ -106,7 +106,9 @@ Some tests can run only on some machines, for example one that needs macOS. A ca
 ```
 
 - `test` is a Jest test name. A test that leaves no receipt, such as a file proof, cannot have `needs`.
-- `needs` lists one to three conditions: `darwin`, `linux`, `node >= 22` or `swift >= 6.4`. A version has one to three numbers. A case may give at most one condition each for the system, node and swift. Any other text is `INVALID`.
+- `needs` lists one to three conditions: `darwin`, `linux`, `node >= 22` or `swift >= 6.4`. A version has one to three numbers. A test may give at most one condition each for the system, node and swift. Any other text is `INVALID`.
+- Skip such a test on the other machines. Do not register it only on some machines (inside `if (darwin)`): the gate then prints `MISSING TEST` or `NOT RUN`.
+- A folder in `.receipts/jobs` without `receipts.json` prints `INVALID .receipts/jobs/<name>/receipts.json: malformed`.
 - Each test run records the system and the node version in its receipts. It records the swift version too, when a spec names a swift condition.
 - `gate` without `--merge` excuses a skipped test with an `EXCUSED` note when the recorded machine does not meet a condition. A test that failed, checked nothing, or was skipped on a machine that meets every condition gets its usual line.
 - `gate --merge` never excuses. It needs a run on a machine that meets every condition, from this job or from `.receipts/jobs/<name>/receipts.json`, where the test passed with an assertion. If there is none, it prints `PROVEN NOWHERE`.

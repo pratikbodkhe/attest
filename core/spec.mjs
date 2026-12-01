@@ -106,7 +106,7 @@ export function loadSpec(root, rel) {
   return spec;
 }
 
-// A test is text or {test, needs}. entry.tests stays a list of text; entry.needs maps a ref to its conditions.
+// A test is text or {test, needs}.
 function normalizeTests(entry, id, bad) {
   if (!Array.isArray(entry.tests))
     bad(`case ${id} tests must be text or {test, needs}`);
