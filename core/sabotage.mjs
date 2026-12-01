@@ -509,21 +509,34 @@ function changedFiles(root, base) {
 // and skipped paths (relative, with / separators) are left out, even when the copy lies inside them.
 function copyTree(from, to, skip, rel = '') {
   mkdirSync(to, { recursive: true });
-  for (const name of readdirSync(from)) {
+  let names;
+  try {
+    names = readdirSync(from);
+  } catch {
+    return false;
+  }
+  for (const name of names) {
     const path = rel ? `${rel}/${name}` : name;
     if (skip(path)) continue;
     const source = join(from, name);
     const target = join(to, name);
     const stat = lstatSync(source);
     if (stat.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
-    else if (stat.isDirectory()) copyTree(source, target, skip, path);
-    else if (stat.isFile()) copyFileSync(source, target);
-    else continue;
+    else if (stat.isDirectory()) {
+      if (!copyTree(source, target, skip, path)) continue;
+    } else if (stat.isFile()) {
+      try {
+        copyFileSync(source, target);
+      } catch {
+        continue;
+      }
+    } else continue;
     if (!stat.isSymbolicLink()) {
       chmodSync(target, stat.mode & 0o7777);
       utimesSync(target, stat.atime, stat.mtime);
     }
   }
+  return true;
 }
 
 // A fresh folder per run, so two runs at once never share a copy or a report.
@@ -638,6 +651,16 @@ export function caseInputs(root, c, support) {
       }),
     )
     .digest('hex');
+}
+
+/** The inputs of a case, or the path of the unreadable folder or file of its Swift proof. */
+export function inputsOf(root, c, support) {
+  try {
+    return { inputs: caseInputs(root, c, support) };
+  } catch (error) {
+    if (!error.unreadable) throw error;
+    return { unreadable: error.unreadable };
+  }
 }
 
 /** Every case in the sabotage maps, with its feature. */
@@ -756,17 +779,35 @@ export async function sabotage(root, config, opts = {}) {
       say(`CHANGED FAILED: git could not compare with ${base}`);
       return done(1);
     }
-    selected = cases.filter(
-      (c) =>
-        changed.has(c.file) ||
-        changed.has(c.test) ||
-        changed.has(c.featurePath) ||
-        (isSwift(c) &&
-          swiftPackage(run, c).support &&
-          [...changed].some((rel) =>
-            inSupport(root, swiftPackage(run, c).support, rel),
-          )),
-    );
+    let verdicts = [];
+    try {
+      verdicts = JSON.parse(
+        readFileSync(join(root, '.receipts', 'sabotage.json'), 'utf8'),
+      ).cases;
+    } catch {}
+    selected = cases.filter((c) => {
+      if (!isSwift(c))
+        return (
+          changed.has(c.file) ||
+          changed.has(c.test) ||
+          changed.has(c.featurePath)
+        );
+      const last = verdicts.find(
+        (r) => r.feature === c.feature && r.name === c.name,
+      );
+      return last
+        ? inputsOf(root, c, last.support).inputs !== last.inputs
+        : changed.has(c.file) ||
+            changed.has(c.test) ||
+            changed.has(c.featurePath) ||
+            (() => {
+              const { support } = swiftPackage(run, c);
+              return (
+                support &&
+                [...changed].some((rel) => inSupport(root, support, rel))
+              );
+            })();
+    });
     if (!selected.length) {
       say('nothing changed that a case covers');
       return done(0);
@@ -776,6 +817,20 @@ export async function sabotage(root, config, opts = {}) {
   // Taken before any case runs, so no test or command a case starts can read the key.
   run.key = receipts.signingKey({ consume: true });
   run.results = [];
+  // Hashed before the copy is made, so an edit of the repository while the copy is made or a case runs
+  // leaves the recorded inputs different from the current ones.
+  for (const c of selected) {
+    c.pkg =
+      !refusal(run.root, c, run.testFiles, run.guardRoots) && isSwift(c)
+        ? swiftPackage(run, c)
+        : null;
+    const { inputs, unreadable } = inputsOf(run.root, c, c.pkg?.support);
+    c.inputs = inputs;
+    if (unreadable)
+      c.pkg = {
+        invalid: `a file of the proof cannot be read: ${unreadable}`,
+      };
+  }
   const copy = makeCopy(run);
   const stop = async () => {
     run.stopping = true;
@@ -912,15 +967,6 @@ async function runCases(run, selected, copy, say) {
   let caught = 0;
   let counted = 0;
   let excused = 0;
-  // Hashed now, with the copy just made, so an edit of the repository while a case runs leaves the recorded
-  // inputs different from the current ones.
-  for (const c of selected) {
-    c.pkg =
-      !refusal(run.root, c, run.testFiles, run.guardRoots) && isSwift(c)
-        ? swiftPackage(run, c)
-        : null;
-    c.inputs = caseInputs(run.root, c, c.pkg?.support);
-  }
   for (const c of selected) {
     let why = refusal(run.root, c, run.testFiles, run.guardRoots);
     why ??= c.pkg?.refused;

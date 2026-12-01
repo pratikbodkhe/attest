@@ -963,7 +963,7 @@ fs.copyFileSync = function (from, to, ...rest) {
 syncBuiltinESMExports();
 `;
 
-  test.failing(
+  test(
     'a test helper edited in the repository while attest makes the copy leaves the case not counted: sabotage says caught, the ref stays UNVERIFIED',
     () => {
       writeMap(dir, [swiftCase('adds is broken')]);
@@ -1663,7 +1663,7 @@ describe('a test target nested inside the folder of a production target', () => 
     rmSync(work, { recursive: true, force: true });
   });
 
-  test.failing(
+  test(
     'editing a helper in Sources/CoreTests, a test target nested in the production folder Sources, so it returns true brings exactly the UNVERIFIED line back, and gate --merge exits 1',
     () => {
       expect({
@@ -1805,7 +1805,7 @@ describe('sabotage --changed reruns a Swift case whose current inputs differ fro
     fake.cleanup();
   });
 
-  test.failing(
+  test(
     'an edit to a helper git ignores in the test target, and then an edit inside a folder linked into the test target from outside the repository, each rerun the case',
     () => {
       expect({
@@ -1823,7 +1823,7 @@ describe('sabotage --changed reruns a Swift case whose current inputs differ fro
     },
   );
 
-  test.failing(
+  test(
     'in a package whose production target has path ".", an edit to a helper in the test target reruns the case',
     () => {
       fake.set(config({ describe: ROOT_PRODUCTION_DESCRIBE }));
@@ -1936,7 +1936,7 @@ describe('a file of a Swift proof that cannot be read', () => {
     gate: { status: 1, said: [unverified('totals', 'R:app', APP_REF)] },
   });
 
-  test.failing(
+  test(
     'a folder with no read permission inside the test target makes the case INVALID with the folder named from the top of the repository, the next case still runs, and the gate does not count it',
     () => {
       chmodSync(locked(), 0o000);
@@ -1946,7 +1946,7 @@ describe('a file of a Swift proof that cannot be read', () => {
     },
   );
 
-  test.failing(
+  test(
     'a link loop inside the package (a -> b, b -> a) makes the case INVALID with the first link of the loop in name order, the next case still runs, and the gate does not count it',
     () => {
       symlinkSync('b', join(dir, 'app/a'));

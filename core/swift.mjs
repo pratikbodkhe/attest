@@ -1,5 +1,7 @@
 import { spawn, spawnSync } from 'child_process';
 import {
+  accessSync,
+  constants,
   existsSync,
   mkdtempSync,
   readdirSync,
@@ -413,52 +415,96 @@ export function swiftPackage(run, c) {
     return { refused: 'the break is in test code' };
   const target = tests.find((t) => inFolder(t.folder, resolve(root, c.test)));
   if (!target) return { invalid: 'the test file is in no test target' };
+  const production = productionFolders(targets);
   const id = `${target.module}.${c.testName.split(' > ').join('/')}`;
   return {
     dir,
     filter: `^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/`,
     support: {
       dir,
-      production: productionFolders(targets).map(
-        (folder) => relative(root, folder) || '.',
-      ),
+      production: production.map((folder) => relative(root, folder) || '.'),
+      other: targets
+        .map((t) => t.folder)
+        .filter((folder) => !production.includes(folder))
+        .map((folder) => relative(root, folder) || '.'),
     },
   };
 }
 
 const NOT_PROOF = ['.build', '.swiftpm', '.git'];
 
+// The deepest target folder that holds the path decides; a tie goes to the target that is not production.
+const ownedByProduction = (root, { production, other = [] }, path) =>
+  [
+    ...other.map((folder) => [resolve(root, folder), false]),
+    ...production.map((folder) => [resolve(root, folder), true]),
+  ].reduce(
+    (best, [folder, isProduction]) =>
+      inFolder(folder, path) && (!best || folder.length > best[0].length)
+        ? [folder, isProduction]
+        : best,
+    null,
+  )?.[1];
+
 /** Whether a file, relative to the repository, is in the proof of the Swift cases of a package. */
-export const inSupport = (root, { dir, production }, rel) =>
-  inFolder(dir, rel) &&
+export const inSupport = (root, support, rel) =>
+  inFolder(support.dir, rel) &&
   !receipts.ignored(receipts.readTree(root).ignore, rel) &&
-  !production.some((folder) => inFolder(folder, rel)) &&
+  !ownedByProduction(root, support, resolve(root, rel)) &&
   !rel.split(/[\\/]/).some((name) => NOT_PROOF.includes(name));
 
 /**
  * Every file, relative to the repository, that a Swift case's proof depends on besides the code it breaks:
- * every file on disk under the package folder (links followed to what they point at), except the folders
- * of production targets and the paths the tree ignores (spec/, docs/, .receipts/, *.md by default).
+ * every file on disk under the package folder (links followed to what they point at), except the files
+ * whose deepest target folder is a production folder, and the paths the tree ignores (spec/, docs/,
+ * .receipts/, *.md by default). A folder or file that cannot be read throws an error whose unreadable is its
+ * path from the repository.
  */
-export function supportFiles(root, { dir, production }) {
+export function supportFiles(root, support) {
+  const { dir } = support;
   const { ignore } = receipts.readTree(root);
-  const skipped = production.map((folder) => resolve(root, folder));
+  const inProduction = (path) => ownedByProduction(root, support, path);
   const found = [];
+  const fail = (path) => {
+    throw Object.assign(new Error(`cannot read ${path}`), {
+      unreadable: relative(root, path),
+    });
+  };
   const walk = (path, chain) => {
     let real;
+    let names;
     try {
       real = realpathSync(path);
+      names = readdirSync(path).sort();
     } catch {
-      return;
+      fail(path);
     }
     if (chain.includes(real)) return;
-    for (const entry of readdirSync(path)) {
+    for (const entry of names) {
+      if (NOT_PROOF.includes(entry)) continue;
       const full = join(path, entry);
-      const stat = statSync(full, { throwIfNoEntry: false });
-      if (NOT_PROOF.includes(entry) || skipped.includes(full) || !stat)
-        continue;
-      if (stat.isDirectory()) walk(full, [...chain, real]);
-      else if (stat.isFile() && !receipts.ignored(ignore, relative(root, full)))
+      let stat;
+      try {
+        stat = statSync(full, { throwIfNoEntry: false });
+        if (stat?.isFile()) accessSync(full, constants.R_OK);
+      } catch {
+        fail(full);
+      }
+      if (!stat) continue;
+      if (stat.isDirectory()) {
+        if (
+          inProduction(full) &&
+          !(support.other ?? []).some((folder) =>
+            inFolder(full, resolve(root, folder)),
+          )
+        )
+          continue;
+        walk(full, [...chain, real]);
+      } else if (
+        stat.isFile() &&
+        !inProduction(full) &&
+        !receipts.ignored(ignore, relative(root, full))
+      )
         found.push(relative(root, full));
     }
   };

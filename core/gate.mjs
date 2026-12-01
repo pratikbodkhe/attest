@@ -17,7 +17,7 @@ import {
   refProblem,
   waiverError,
 } from './proof.mjs';
-import { caseInputs, mapCases } from './sabotage.mjs';
+import { inputsOf, mapCases } from './sabotage.mjs';
 import { generateIds, loadSpec } from './spec.mjs';
 import { filled, invalidProblem, note, problem } from './util.mjs';
 
@@ -281,7 +281,7 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
   ctx.sabotageInputs = new Map(
     ctx.sabotage.map((r) => {
       const c = mapped.get(JSON.stringify([r.feature, r.name]));
-      return [r, c && caseInputs(root, c, r.support)];
+      return [r, c && inputsOf(root, c, r.support).inputs];
     }),
   );
   for (const name of names) {
