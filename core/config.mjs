@@ -21,6 +21,7 @@ const KEYS = [
   'signedReceipts',
   'protect',
   'requireJudge',
+  'pin',
 ];
 const SABOTAGE_KEYS = ['workDir', 'ignore', 'mapsDir', 'base'];
 const NEEDS_KEYS = [
@@ -48,6 +49,17 @@ function parse(root) {
   const bad = (reason) => {
     throw invalid('attest.json', reason);
   };
+  if (raw.pin !== undefined) {
+    const { pin } = raw;
+    if (!pin || typeof pin !== 'object' || Array.isArray(pin))
+      bad('pin must be an object');
+    for (const key of Object.keys(pin))
+      if (!['tag', 'commit'].includes(key)) bad(`unknown key pin.${key}`);
+    if (typeof pin.tag !== 'string' || !/^v\d+\.\d+\.\d+$/.test(pin.tag))
+      bad('pin.tag must look like v1.2.3');
+    if (typeof pin.commit !== 'string' || !/^[0-9a-f]{40}$/.test(pin.commit))
+      bad('pin.commit must be 40 lowercase hex characters');
+  }
   const pattern = (value, path, flags) => {
     try {
       if (typeof value === 'string') return new RegExp(value, flags);
@@ -151,6 +163,7 @@ function parse(root) {
     requireSabotage: new Set(requireSabotage),
     requireJudge: new Set(requireJudge),
     signedReceipts: raw.signedReceipts === true,
+    pin: raw.pin,
     sabotage: {
       workDir: resolve(
         root,
