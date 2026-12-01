@@ -79,6 +79,7 @@ A vendored `gate` runs the `doctor` check first. If a file in `tools/attest/` or
 - a lower status or tier
 - a removed case, a rewritten rule, or a changed promise (`sees`)
 - a test that no longer proves a case
+- a test that newly carries a `needs` condition, as `WEAKENED <feature> <case>: <test> now needs <condition>`, one line for each new condition
 - a new waiver, also in a new spec
 - a removed spec
 - an `attest.json` setting that asks for less proof, for example removed `needs`, wider `proofs` or a looser `protect`
@@ -96,6 +97,20 @@ Some weakenings are correct, for example a renamed test. To accept one, add its 
 - In CI, use `--accept-new` only while a person's `attest-weakening-approved` label is on the push.
 - An unknown ref prints `BASE FAILED`.
 
+## Tests that need a machine
+
+Some tests can run only on some machines, for example one that needs macOS. A case names such a test as an object:
+
+```json
+"R:locked": { "sees": "the file is locked", "tests": [{ "test": "test/lock.test.js > locks the file", "needs": ["darwin", "swift >= 6.4"] }] }
+```
+
+- `test` is a Jest test name. A test that leaves no receipt, such as a file proof, cannot have `needs`.
+- `needs` lists one to three conditions: `darwin`, `linux`, `node >= 22` or `swift >= 6.4`. A version has one to three numbers. A case may give at most one condition each for the system, node and swift. Any other text is `INVALID`.
+- Each test run records the system and the node version in its receipts. It records the swift version too, when a spec names a swift condition.
+- `gate` without `--merge` excuses a skipped test with an `EXCUSED` note when the recorded machine does not meet a condition. A test that failed, checked nothing, or was skipped on a machine that meets every condition gets its usual line.
+- `gate --merge` never excuses. It needs a run on a machine that meets every condition, from this job or from `.receipts/jobs/<name>/receipts.json`, where the test passed with an assertion. If there is none, it prints `PROVEN NOWHERE`.
+
 ## Gate lines
 
 Each problem is one line. The line starts with a code in capital letters.
@@ -108,6 +123,8 @@ Each problem is one line. The line starts with a code in capital letters.
 | `NOT RUN` | The test file has no receipt, or the test file or the code changed after the run. | Run all the tests again. |
 | `NO RECEIPTS` | No test run wrote receipts. | Run the tests with the adapter. |
 | `SKIPPED TEST`, `FAILED TEST` | The test did not pass in the last run. | Make the test pass. |
+| `EXCUSED <feature> <case> <test>` | A note, not a problem. The test needs a machine that this run was not, and it was skipped. | Nothing. `gate --merge` still needs a run where the test passed. |
+| `PROVEN NOWHERE <feature> <case> <test>` | Under `--merge`, no run on a machine that meets the `needs` passed the test. The line lists each run and why it did not count. | Run the test on such a machine, and keep that job's receipts in `.receipts/jobs/<name>/`. |
 | `NO ASSERTION` | The test passed, but it checked nothing. | Assert what the person sees. |
 | `FORGED RECEIPT <path>` | A file that is not a listed recorder calls the recorder or writes receipts. | Remove the call, or list the file in `recorders`. |
 | `WRONG LAYER` | The test did not reach the layer that the case needs, for example a database. | Write a test at that layer. |

@@ -127,6 +127,29 @@ const signed = (key, record, field) => {
   return want.length === got.length && timingSafeEqual(want, got);
 };
 
+// Where a test ran, so the gate judges a needs condition by the machine that ran the test.
+// swift is probed only when a spec names a swift condition: null means no swift, no key means
+// swift did not answer.
+const machineOf = (root) => {
+  const machine = { os: process.platform, node: process.versions.node };
+  const specs = join(root, 'spec', 'features');
+  const wanted = (existsSync(specs) ? readdirSync(specs) : []).some(
+    (name) =>
+      name.endsWith('.json') &&
+      readFileSync(join(specs, name), 'utf8').includes('"swift >='),
+  );
+  if (!wanted) return machine;
+  const probe = spawnSync('swift', ['--version'], {
+    timeout: 10000,
+    encoding: 'utf8',
+  });
+  if (probe.error?.code === 'ENOENT') return { ...machine, swift: null };
+  const version =
+    probe.status === 0 &&
+    /Swift version (\d+(?:\.\d+){0,2})/.exec(probe.stdout + probe.stderr)?.[1];
+  return version ? { ...machine, swift: version } : machine;
+};
+
 const mergeReceipts = (root, fresh, key) => {
   const dir = join(root, '.receipts');
   const file = join(dir, 'receipts.json');
@@ -134,8 +157,14 @@ const mergeReceipts = (root, fresh, key) => {
   const old = loadReceipts(root);
   // A signer never blesses entries it did not sign itself: an unsigned or forged file starts over.
   const files = !key || signed(key, old, 'files') ? (old?.files ?? {}) : {};
+  const machine = machineOf(root);
   for (const [name, tests] of Object.entries(fresh))
-    files[name] = { sha1: sha1(readFileSync(join(root, name))), tree, tests };
+    files[name] = {
+      sha1: sha1(readFileSync(join(root, name))),
+      tree,
+      machine,
+      tests,
+    };
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     file,

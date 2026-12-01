@@ -2,7 +2,7 @@ import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { generateIds } from './spec.mjs';
+import { generateIds, refOf } from './spec.mjs';
 import { filled, invalid, note, problem } from './util.mjs';
 
 // gate --base <ref>: everything a model could loosen to make the gate pass is compared with the
@@ -204,9 +204,17 @@ function specWeakenings(feature, before, after, axesBefore, axesAfter) {
     if (!was) continue;
     if (filled(was.sees) && entry?.sees !== was.sees)
       say('what the person sees changed', id);
-    for (const ref of list(was.tests))
-      if (!list(entry?.tests).includes(ref))
+    const tests = (c) => (Array.isArray(c?.tests) ? c.tests : []);
+    const refsNow = tests(entry).map(refOf);
+    for (const ref of tests(was).map(refOf))
+      if (typeof ref === 'string' && !refsNow.includes(ref))
         say(`no longer proven by ${ref}`, id);
+    for (const t of tests(entry)) {
+      const old = tests(was).find((w) => refOf(w) === refOf(t));
+      if (old)
+        for (const c of added(list(old.needs), list(t?.needs)))
+          say(`${refOf(t)} now needs ${c}`, id);
+    }
   }
   return lines;
 }

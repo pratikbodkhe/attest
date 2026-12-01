@@ -12,6 +12,7 @@ import {
   isJestRef,
   layerNeeds,
   layersOf,
+  loadJobs,
   refProblem,
   waiverError,
 } from './proof.mjs';
@@ -99,13 +100,15 @@ function gateSpec(ctx, spec, ids, merge) {
       const before = lines.length;
       for (const ref of entry.tests) {
         const found = refProblem(ctx, spec, id, ref);
-        if (found) lines.push(problem(found[0], found[1], feature, id, ref));
+        if (found?.[0] === 'EXCUSED') lines.push(note(found[1]));
+        else if (found)
+          lines.push(problem(found[0], found[1], feature, id, ref));
       }
       if (!filled(entry.sees))
         lines.push(problem('NO SEES', `NO SEES ${feature} ${id}`, feature, id));
       if (lines.length === before) {
         const layers = new Set(
-          entry.tests.flatMap((ref) => layersOf(ctx, ref)),
+          entry.tests.flatMap((ref) => layersOf(ctx, ref, entry.needs?.[ref])),
         );
         layers.forEach((l) => proven.add(l));
         if (spec.tier !== 'T1')
@@ -121,7 +124,7 @@ function gateSpec(ctx, spec, ids, merge) {
               );
         const red =
           (spec.status === 'done' || merge) &&
-          entry.tests.find((ref) => isFailing(ctx, ref));
+          entry.tests.find((ref) => isFailing(ctx, ref, entry.needs?.[ref]));
         if (red)
           lines.push(
             problem(
@@ -232,6 +235,7 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
   // receipts fails outright without the key, so a CI that lost its secret cannot pass quietly.
   const key = receipts.signingKey();
   ctx.key = key;
+  ctx.merge = merge;
   if (merge && ctx.config.signedReceipts && !key)
     return {
       entries: [
@@ -253,6 +257,8 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
       specs,
     };
   if (ctx.receipts) ctx.tree = receipts.treeOf(root, ctx.config.tree);
+  const jobs = merge ? loadJobs(ctx) : { jobs: [], problems: [] };
+  ctx.jobs = jobs.jobs;
   ctx.sabotage = ctx.config.requireSabotage.size ? loadSabotage(ctx) : [];
   // A verdict counts while the case, its code and its test are as they were when it ran.
   ctx.sabotageInputs = new Map(
@@ -345,6 +351,7 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
             `UNKNOWN NAME ${key} ${name}: no tier T1 to T4 and no spec has this feature, so it requires nothing`,
           ),
         );
+  entries.push(...jobs.problems);
   for (const rel of forgeries(ctx))
     entries.push(problem('FORGED RECEIPT', `FORGED RECEIPT ${rel}`));
   if (base) entries.push(...weakenings(root, base, { acceptNew }));
