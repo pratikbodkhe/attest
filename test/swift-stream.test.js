@@ -885,35 +885,42 @@ describe('writing the receipts file', () => {
     });
   });
 
-  // Only macOS can make one file impossible to replace (chflags uchg) while its folder stays writable.
-  (process.platform === 'darwin' ? test : test.skip)(
-    'a rename that fails prints the could not write line with the reason, and .receipts then holds only receipts.json as it was',
-    () => {
-      const before = seedReceipts(dir);
-      execFileSync('chflags', ['uchg', receiptsFile(dir)]);
-      let out;
-      try {
-        out = run([]);
-      } finally {
-        execFileSync('chflags', ['nouchg', receiptsFile(dir)]);
-      }
-      expect({
-        status: out.status,
-        lines: out.lines.map((l) =>
-          l.replace(/\/\.receipts\/[^'/]+' -> /, "/<new file>' -> "),
-        ),
-        inFolder: readdirSync(join(dir, '.receipts')),
-        kept: receiptsBytes(dir).equals(before),
-      }).toEqual({
-        status: 1,
-        lines: [
-          `${COULD_NOT_WRITE}EPERM: operation not permitted, rename '${dir}/<new file>' -> '${receiptsFile(dir)}'`,
-        ],
-        inFolder: ['receipts.json'],
-        kept: true,
-      });
-    },
-  );
+  // A file made impossible to replace while its folder stays writable: chflags uchg on macOS, and on Linux
+  // chattr +i, which needs passwordless sudo (the CI runners have it); without it the test fails, never skips.
+  test('a rename that fails prints the could not write line with the reason, and .receipts then holds only receipts.json as it was', () => {
+    const before = seedReceipts(dir);
+    const lock = (on) =>
+      process.platform === 'darwin'
+        ? execFileSync('chflags', [on ? 'uchg' : 'nouchg', receiptsFile(dir)])
+        : execFileSync('sudo', [
+            '-n',
+            'chattr',
+            on ? '+i' : '-i',
+            receiptsFile(dir),
+          ]);
+    lock(true);
+    let out;
+    try {
+      out = run([]);
+    } finally {
+      lock(false);
+    }
+    expect({
+      status: out.status,
+      lines: out.lines.map((l) =>
+        l.replace(/\/\.receipts\/[^'/]+' -> /, "/<new file>' -> "),
+      ),
+      inFolder: readdirSync(join(dir, '.receipts')),
+      kept: receiptsBytes(dir).equals(before),
+    }).toEqual({
+      status: 1,
+      lines: [
+        `${COULD_NOT_WRITE}EPERM: operation not permitted, rename '${dir}/<new file>' -> '${receiptsFile(dir)}'`,
+      ],
+      inFolder: ['receipts.json'],
+      kept: true,
+    });
+  });
 
   test('new receipts replace the file by a rename: a reader holding the old file still has it whole, and no temporary file or lock is left', () => {
     const before = seedReceipts(dir);

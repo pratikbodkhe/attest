@@ -246,18 +246,39 @@ describe('attest run on a real Swift package', () => {
     });
   });
 
-  test('a test that fails in one repeat of three is failed, although swift test prints passed for its last repeat', () => {
+  test('a test that fails in one repeat of three is failed, although swift test prints passed for its last repeat; before Swift 6.4, which has no --maximum-repetitions, swift test refuses it and attest writes nothing', () => {
     expect(toolchain([6, 0])).toBe('ok');
     fresh();
-    const out = run(
-      [
-        '--filter',
-        'CoreTests\\.Outcomes/failsOnSecondRepeat\\(\\)/',
-        '--maximum-repetitions',
-        '3',
-      ],
-      { env: { FIXTURE_OUTCOMES: '1' } },
-    );
+    const repeat = () =>
+      run(
+        [
+          '--filter',
+          'CoreTests\\.Outcomes/failsOnSecondRepeat\\(\\)/',
+          '--maximum-repetitions',
+          '3',
+        ],
+        { env: { FIXTURE_OUTCOMES: '1' } },
+      );
+    if (toolchain([6, 4]) !== 'ok') {
+      expect(run([]).status).toBe(0);
+      const before = receiptsBytes(dir);
+      const out = repeat();
+      expect({
+        status: out.status,
+        attestSaid: attestSaid(out.lines),
+        swiftNamedTheOption: out.lines.some((l) =>
+          l.includes("'--maximum-repetitions'"),
+        ),
+        kept: receiptsBytes(dir).equals(before),
+      }).toEqual({
+        status: 64,
+        attestSaid: [STOPPED_EARLY],
+        swiftNamedTheOption: true,
+        kept: true,
+      });
+      return;
+    }
+    const out = repeat();
     expect(out.status).toBe(1);
     expect(
       testsIn(receiptsOf(dir), OUTCOMES).filter(
