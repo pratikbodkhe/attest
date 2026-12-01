@@ -1,10 +1,16 @@
 const { spawnSync } = require('child_process');
-const { createHash, createHmac, timingSafeEqual } = require('crypto');
+const {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} = require('crypto');
 const {
   existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -137,10 +143,12 @@ const mergeReceipts = (root, fresh, key) => {
   for (const [name, tests] of Object.entries(fresh))
     files[name] = { sha1: sha1(readFileSync(join(root, name))), tree, tests };
   mkdirSync(dir, { recursive: true });
+  const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   writeFileSync(
-    file,
+    temp,
     JSON.stringify(key ? { files, sig: signatureOf(key, files) } : { files }),
   );
+  renameSync(temp, file);
 };
 
 module.exports = {

@@ -1,15 +1,18 @@
 const { spawnSync } = require('child_process');
 const {
+  closeSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } = require('fs');
 const { tmpdir } = require('os');
-const { join } = require('path');
+const { basename, join } = require('path');
 const { ADAPTER, sha1, treeOf } = require('./support/repo');
 
 const ABC_SHA1 = 'a9993e364706816aba3e25717850c26c9cd0d89d';
@@ -38,10 +41,23 @@ describe('the jest adapter reporter', () => {
     return join(root, file);
   };
 
-  const record = (name, list) => {
-    mkdirSync(events(), { recursive: true });
+  // The folder this reporter's run made for its own events, found on disk (never through
+  // process.env, which may still name the folder of the run this suite belongs to).
+  const runFolder = () => {
+    const mine = (existsSync(events()) ? readdirSync(events()) : []).filter(
+      (name) => name.startsWith(`jest-${process.pid}-`),
+    );
+    if (mine.length !== 1)
+      throw new Error(
+        `expected one events folder of this run in ${events()}, found ${JSON.stringify(mine)}`,
+      );
+    return join(events(), mine[0]);
+  };
+
+  const record = (name, list, dir = runFolder()) => {
+    mkdirSync(dir, { recursive: true });
     writeFileSync(
-      join(events(), name),
+      join(dir, name),
       list.map((e) => JSON.stringify(e)).join('\n') + '\n',
     );
   };
@@ -75,23 +91,35 @@ describe('the jest adapter reporter', () => {
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  it('starts every run with no events left from the run before', async () => {
-    record('111.jsonl', [
+  it('never reads the events a run before it left behind, even a recent one from a run that was killed', async () => {
+    const leftover = {
+      testPath: join(root, 'a.test.ts'),
+      fullName: 'last week shows',
+      names: ['last week shows'],
+      assertions: 3,
+      layers: ['screen'],
+    };
+    // Named to sort before and after this run's own folder, plus a flat file from an older adapter,
+    // so reading any of them shows 3 whichever event wins.
+    record('111.jsonl', [leftover], events());
+    record('0.jsonl', [leftover], join(events(), 'jest-0-dead'));
+    record('999999.jsonl', [leftover], join(events(), 'jest-999999-dead'));
+    await start();
+    const path = put('a.test.ts', 'abc');
+    record(`${process.pid}.jsonl`, [
       {
-        testPath: join(root, 'a.test.ts'),
-        fullName: 'last week shows',
-        assertions: 3,
-        layers: ['screen'],
+        testPath: path,
+        fullName: 'its own',
+        names: ['its own'],
+        assertions: 2,
+        layers: ['push'],
       },
     ]);
-    await start();
-    expect(existsSync(events()) ? readdirSync(events()) : []).toEqual([]);
-
-    put('a.test.ts', 'abc');
     expect(
       await complete({
         'a.test.ts': [
           { title: 'last week shows', ancestorTitles: [], status: 'passed' },
+          { title: 'its own', ancestorTitles: [], status: 'passed' },
         ],
       }),
     ).toEqual({
@@ -108,10 +136,126 @@ describe('the jest adapter reporter', () => {
               assertions: 0,
               layers: [],
             },
+            {
+              title: 'its own',
+              ancestors: [],
+              status: 'passed',
+              failing: false,
+              assertions: 2,
+              layers: ['push'],
+            },
           ],
         },
       },
     });
+  });
+
+  it('removes, when a run starts, the events of other runs nothing has written to for 24 hours, and keeps every other run and every flat file', async () => {
+    const hoursAgo = (hours) => Date.now() / 1000 - hours * 3600;
+    const age = (rel, hours) =>
+      utimesSync(join(events(), rel), hoursAgo(hours), hoursAgo(hours));
+    const folder = (name, hours, files) => {
+      mkdirSync(join(events(), name), { recursive: true });
+      for (const [file, fileHours] of Object.entries(files)) {
+        writeFileSync(join(events(), name, file), `${name}/${file}\n`);
+        age(`${name}/${file}`, fileHours);
+      }
+      age(name, hours);
+    };
+    const flat = (name, hours) => {
+      mkdirSync(events(), { recursive: true });
+      writeFileSync(join(events(), name), `${name}\n`);
+      age(name, hours);
+    };
+    folder('jest-101-aaaa', 25, { '101.jsonl': 25 });
+    folder('jest-102-bbbb', 25, { '102.jsonl': 23 });
+    folder('jest-103-cccc', 23, { '103.jsonl': 25 });
+    folder('jest-104-dddd', 23, { '104.jsonl': 23 });
+    folder('jest-105-eeee', 25, {});
+    folder('xcode-107', 25, { '107.jsonl': 25 });
+    flat('old.jsonl', 25);
+    flat('jest-106-ffff.jsonl', 25);
+
+    await start();
+    const own = runFolder();
+    const kept = readdirSync(events())
+      .filter((name) => name !== basename(own))
+      .sort();
+    expect({
+      kept,
+      bytes: Object.fromEntries(
+        kept.flatMap((name) =>
+          name.endsWith('.jsonl')
+            ? [[name, readFileSync(join(events(), name), 'utf8')]]
+            : readdirSync(join(events(), name)).map((file) => [
+                `${name}/${file}`,
+                readFileSync(join(events(), name, file), 'utf8'),
+              ]),
+        ),
+      ),
+      handedToTests: process.env.ATTEST_EVENTS,
+    }).toEqual({
+      kept: [
+        'jest-102-bbbb',
+        'jest-103-cccc',
+        'jest-104-dddd',
+        'jest-106-ffff.jsonl',
+        'old.jsonl',
+        'xcode-107',
+      ],
+      bytes: {
+        'jest-102-bbbb/102.jsonl': 'jest-102-bbbb/102.jsonl\n',
+        'jest-103-cccc/103.jsonl': 'jest-103-cccc/103.jsonl\n',
+        'jest-104-dddd/104.jsonl': 'jest-104-dddd/104.jsonl\n',
+        'jest-106-ffff.jsonl': 'jest-106-ffff.jsonl\n',
+        'old.jsonl': 'old.jsonl\n',
+        'xcode-107/107.jsonl': 'xcode-107/107.jsonl\n',
+      },
+      handedToTests: own,
+    });
+  });
+
+  it('replaces the receipts file whole, so a run already reading it reads the whole old file, and leaves no temp file', async () => {
+    const before = JSON.stringify({
+      files: {
+        'test/db/kept.test.ts': {
+          sha1: 'kept-sha',
+          tests: [
+            {
+              title: 'untouched',
+              ancestors: [],
+              status: 'passed',
+              failing: false,
+              assertions: 5,
+              layers: ['database'],
+            },
+          ],
+        },
+      },
+    });
+    mkdirSync(join(root, '.receipts'), { recursive: true });
+    writeFileSync(receiptsFile(), before);
+    await start();
+    put('a.test.ts', 'abc');
+    const reader = openSync(receiptsFile(), 'r');
+    try {
+      const after = await complete({
+        'a.test.ts': [{ title: 't', ancestorTitles: [], status: 'passed' }],
+      });
+      expect({
+        readerSaw: readFileSync(reader, 'utf8'),
+        nowHolds: Object.keys(after.files).sort(),
+        besideIt: readdirSync(join(root, '.receipts'))
+          .filter((name) => name !== 'events')
+          .sort(),
+      }).toEqual({
+        readerSaw: before,
+        nowHolds: ['a.test.ts', 'test/db/kept.test.ts'],
+        besideIt: ['receipts.json'],
+      });
+    } finally {
+      closeSync(reader);
+    }
   });
 
   it('writes one receipt per test with what it recorded, and nothing for a test that recorded nothing', async () => {
@@ -359,6 +503,7 @@ describe('the jest adapter reporter', () => {
       })
     ).files['a.test.ts'].tree;
     put('lib/streaks.ts', 'export const streakCount = 0;');
+    await start();
     const second = (
       await complete({
         'a.test.ts': [{ title: 't', ancestorTitles: [], status: 'passed' }],
@@ -374,9 +519,8 @@ describe('the jest adapter reporter', () => {
   it('still writes receipts from every readable event when an events file has a torn line or is not JSON at all', async () => {
     await start();
     const path = put('a.test.ts', 'abc');
-    mkdirSync(events(), { recursive: true });
     writeFileSync(
-      join(events(), '555.jsonl'),
+      join(runFolder(), '555.jsonl'),
       JSON.stringify({
         testPath: path,
         fullName: 'kept',
@@ -387,7 +531,7 @@ describe('the jest adapter reporter', () => {
         path +
         '", "fullN',
     );
-    writeFileSync(join(events(), 'stray.log'), 'not json at all\n');
+    writeFileSync(join(runFolder(), 'stray.log'), 'not json at all\n');
     record('666.jsonl', [
       {
         testPath: path,
@@ -417,14 +561,15 @@ describe('the jest adapter reporter', () => {
   });
 
   it('changes the tree when a snapshot is added or edited', async () => {
-    await start();
     put('a.test.ts', 'abc');
-    const run = async () =>
-      (
+    const run = async () => {
+      await start();
+      return (
         await complete({
           'a.test.ts': [{ title: 't', ancestorTitles: [], status: 'passed' }],
         })
       ).files['a.test.ts'].tree;
+    };
     const before = await run();
     put('__snapshots__/a.test.ts.snap', 'exports[`t 1`] = `"last week"`;');
     const added = await run();
@@ -487,17 +632,18 @@ describe('the jest adapter reporter', () => {
     };
     put('attest.json', JSON.stringify({ tree }));
     reporter = reporterFor(root);
-    await start();
     put('a.test.js', 'abc');
     put('src/app.css', 'body { color: black; }');
     put('src/view.tsx', 'export const v = 1;');
     put('public/bundle.js', 'var a = 1;');
-    const runTree = async () =>
-      (
+    const runTree = async () => {
+      await start();
+      return (
         await complete({
           'a.test.js': [{ title: 't', ancestorTitles: [], status: 'passed' }],
         })
       ).files['a.test.js'].tree;
+    };
     const first = await runTree();
     const firstOracle = treeOf(root, tree);
     put('src/view.tsx', 'export const v = 2;');
