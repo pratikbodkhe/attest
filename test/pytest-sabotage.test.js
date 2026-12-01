@@ -1044,6 +1044,98 @@ describe('R:proof-inputs and X:stale-proof: a caught case counts only while the 
       [unverified('totals', 'R:raises', ref)],
     ]);
   });
+
+  test('a conftest.py, test file, file under tests or pytest config added after a case was caught brings UNVERIFIED back, and sabotage --changed reruns the case, which a new conftest.py makes survive', () => {
+    expect(pytestReady()).toBe('ok');
+    const added = sabotageRepo(
+      { 'src/other.py': 'VALUE = 1\n' },
+      [
+        pyCase('raises is broken', {
+          replace: 'return a + (b or 0)',
+          testName: 'TestTotals > test_raises',
+        }),
+      ],
+      { raises: RAISES_REF },
+    );
+    attestRun(added.dir, ['pytest']);
+    const first = sabotage(added.dir, added.work).lines;
+    const caughtGate = attestSaid(attest(added.dir, ['gate']).lines);
+    // The gate after one new file is committed and the tests ran again, then the file is removed again.
+    const gateAfterAdding = (file, source) => {
+      put(added.dir, { [file]: source });
+      attestRun(added.dir, ['pytest']);
+      const said = attestSaid(attest(added.dir, ['gate']).lines);
+      put(added.dir, { [file]: null });
+      attestRun(added.dir, ['pytest']);
+      return said;
+    };
+    const fresh = {
+      'conftest.py': 'VALUE = 1\n',
+      'tests/conftest.py': 'VALUE = 1\n',
+      'tests/test_more.py': 'def test_more():\n    pass\n',
+      'tests/data/new.json': '{"total": 3}\n',
+      'tests/sub/helpers.py': 'VALUE = 1\n',
+      'tox.ini': '[tox]\nenvlist = py\n',
+    };
+    const seen = Object.fromEntries(
+      Object.entries({ ...fresh, 'src/new.py': 'VALUE = 1\n' }).map(
+        ([file, source]) => [file, gateAfterAdding(file, source)],
+      ),
+    );
+    put(added.dir, {
+      'tests/conftest.py': [
+        'import pytest',
+        '',
+        '',
+        '@pytest.fixture(autouse=True)',
+        'def plain_add(request, monkeypatch):',
+        '    if hasattr(request.module, "add"):',
+        '        monkeypatch.setattr(request.module, "add", lambda a, b: a + b)',
+        '',
+      ].join('\n'),
+    });
+    const run = attestRun(added.dir, ['pytest']);
+    const changed = attest(added.dir, [
+      'sabotage',
+      '--changed',
+      'HEAD~1',
+      '--work',
+      added.work,
+    ]);
+    const gate = attest(added.dir, ['gate', '--merge']);
+    const full = sabotage(added.dir, added.work).lines;
+    expect({
+      first,
+      caughtGate,
+      seen,
+      run: run.status,
+      changed: { status: changed.status, lines: changed.lines },
+      gate: { status: gate.status, said: attestSaid(gate.lines) },
+      full,
+    }).toEqual({
+      first: ['caught: raises is broken', '1 of 1 caught'],
+      caughtGate: [],
+      seen: {
+        ...Object.fromEntries(
+          Object.keys(fresh).map((file) => [
+            file,
+            [unverified('totals', 'R:raises', RAISES_REF)],
+          ]),
+        ),
+        'src/new.py': [],
+      },
+      run: 0,
+      changed: {
+        status: 1,
+        lines: ['SURVIVED: raises is broken', '0 of 1 caught'],
+      },
+      gate: {
+        status: 1,
+        said: [unverified('totals', 'R:raises', RAISES_REF)],
+      },
+      full: ['SURVIVED: raises is broken', '0 of 1 caught'],
+    });
+  });
 });
 
 module.exports = { existsSync };

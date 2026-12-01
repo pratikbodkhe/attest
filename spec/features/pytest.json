@@ -643,14 +643,15 @@
       ]
     },
     "R:proof-inputs": {
-      "sees": "a caught case stops counting, and the UNVERIFIED line comes back for a test with assertions 0, when tests/helpers.py, tests/conftest.py, tests/data/totals.json, pytest.ini, pyproject.toml or requirements.txt changes; an edit of src/other.py, which the case does not break, leaves it caught once the tests run again; sabotage --changed reruns exactly the cases whose files changed, also when one was deleted with git rm; a pytest verdict recorded without its file list never counts; a folder attest cannot read under tests makes the case \"INVALID: <name> (a file of the proof cannot be read: <path>)\" and the next case still runs; requirements.txt and uv.lock at the git top level count when pytest runs in py/",
+      "sees": "a caught case stops counting, and the UNVERIFIED line comes back for a test with assertions 0, when tests/helpers.py, tests/conftest.py, tests/data/totals.json, pytest.ini, pyproject.toml or requirements.txt changes; an edit of src/other.py, which the case does not break, leaves it caught once the tests run again; sabotage --changed reruns exactly the cases whose files changed, also when one was deleted with git rm; a pytest verdict recorded without its file list never counts; a folder attest cannot read under tests makes the case \"INVALID: <name> (a file of the proof cannot be read: <path>)\" and the next case still runs; requirements.txt and uv.lock at the git top level count when pytest runs in py/; a file added after the case was caught counts the same way: a new conftest.py, tests/conftest.py, tests/test_more.py, tests/data/new.json, tests/sub/helpers.py or tox.ini brings the UNVERIFIED line back, while a new src/new.py leaves the case caught; after a new tests/conftest.py that makes the break survive is committed, \"attest sabotage --changed HEAD~1\" reruns the case and prints \"SURVIVED: raises is broken\" and \"0 of 1 caught\", exit 1, and gate --merge prints the UNVERIFIED line, exit 1",
       "tests": [
         "test/pytest-sabotage.test.js > after an edit of the broken file and a new run, the UNVERIFIED line of the caught test is back",
         "test/pytest-sabotage.test.js > editing a test helper, conftest.py, a data file under tests, pytest.ini, pyproject.toml or requirements.txt brings UNVERIFIED back, while an edit of a file the case does not break leaves it caught",
         "test/pytest-sabotage.test.js > sabotage --changed reruns exactly the cases whose files changed, also when one was deleted with git rm, and nothing for a file no case depends on",
         "test/pytest-sabotage.test.js > a caught pytest verdict written the way attest 0.4.0 wrote it, without the files its proof depends on, never counts: the ref stays UNVERIFIED",
         "test/pytest-sabotage.test.js > a folder attest cannot read under tests makes the case INVALID naming it, and the next case still runs",
-        "test/pytest-sabotage.test.js > requirements.txt and uv.lock at the git top level count when pytest runs in py/"
+        "test/pytest-sabotage.test.js > requirements.txt and uv.lock at the git top level count when pytest runs in py/",
+        "test/pytest-sabotage.test.js > a conftest.py, test file, file under tests or pytest config added after a case was caught brings UNVERIFIED back, and sabotage --changed reruns the case, which a new conftest.py makes survive"
       ]
     },
     "W:receipts:run-crashed": {
