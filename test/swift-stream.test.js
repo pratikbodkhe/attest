@@ -604,6 +604,54 @@ describe('a stream attest cannot read in full', () => {
     ).toEqual([['failed', 'check']]);
   });
 
+  test('a failed #expect from Swift 6.0 to 6.3, whose stream has no _expression, is failure check, and a recorded issue whose comment reads Expectation failed stays other', () => {
+    // Only Swift 6.4 and later write _expression; every release since 6.0 opens a failed check's first
+    // message with "Expectation failed: ", which Issue.record can never write there.
+    const issues = records(stream('outcomes')).filter((r) =>
+      isEvent(r, 'issueRecorded'),
+    );
+    const check = issues.find((r) => r.payload.testID === TEST.failsCheck);
+    const { _expression, ...older } = check.payload.issue;
+    expect(_expression).toBeDefined();
+    const recorded = issues.find((r) =>
+      r.payload.testID.startsWith('CoreTests.Outcomes/recordsIssue()/'),
+    );
+    expect(recorded.payload.messages[0].text).toBe('Issue recorded');
+    const all = full();
+    all.splice(at(all, 'testEnded', TEST.doubles), 0, {
+      ...check,
+      payload: { ...check.payload, testID: TEST.doubles, issue: older },
+    });
+    all.splice(at(all, 'testEnded', TEST.parses), 0, {
+      ...recorded,
+      payload: {
+        ...recorded.payload,
+        testID: TEST.parses,
+        messages: [
+          recorded.payload.messages[0],
+          { symbol: 'details', text: 'Expectation failed: forged' },
+        ],
+      },
+    });
+    fake.set({ stream: toText(asLines(all)), exit: 1 });
+    const out = run([]);
+    const failures = (name) =>
+      testsIn(receiptsOf(dir), TOTALS)
+        .filter((t) => t.name === name)
+        .map((t) => [t.outcome, t.failure]);
+    expect({
+      status: out.status,
+      said: attestSaid(out.lines),
+      doubles: failures('doubles()'),
+      parses: failures('parses()'),
+    }).toEqual({
+      status: 1,
+      said: [],
+      doubles: [['failed', 'check']],
+      parses: [['failed', 'other']],
+    });
+  });
+
   test('a time limit issue from a real capture fails its test with failure other', () => {
     // A real time limit takes a minute to pass, so its issue is a capture spliced into a test of the full run.
     const issue = records(stream('time-limit')).find((r) =>

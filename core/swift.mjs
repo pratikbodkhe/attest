@@ -118,7 +118,15 @@ function readStream(text) {
         (need(p.issue && typeof p.issue === 'object', 'issue') &&
           need(typeof p.issue.isKnown === 'boolean', 'isKnown')))
     )
-      events.push({ kind: p.kind, id: p.testID, issue: p.issue });
+      events.push({
+        kind: p.kind,
+        id: p.testID,
+        issue: p.issue,
+        check:
+          !!p.issue?._expression ||
+          (typeof p.messages?.[0]?.text === 'string' &&
+            p.messages[0].text.startsWith('Expectation failed: ')),
+      });
   });
   const open = new Map();
   const state = new Map();
@@ -134,7 +142,7 @@ function readStream(text) {
       if (open.get(e.id)) open.set(e.id, open.get(e.id) - 1);
       else first[4] ??= `${e.id} ended without starting`;
     } else if (e.kind === 'issueRecorded') {
-      if (!e.issue.isKnown) s.issues.push(e.issue);
+      if (!e.issue.isKnown) s.issues.push(e);
     } else s.skipped = true;
   }
   const hung = [...open].filter(([, n]) => n > 0).map(([id]) => id);
@@ -194,7 +202,7 @@ function receiptsOf(top, { tests, state }) {
       displayName: test.displayName,
       outcome: failed ? 'failed' : s.skipped ? 'skipped' : 'passed',
       failure: failed
-        ? s.issues.every((issue) => issue._expression)
+        ? s.issues.every((issue) => issue.check)
           ? 'check'
           : 'other'
         : null,
