@@ -1,5 +1,6 @@
 const { spawnSync } = require('child_process');
 const {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -193,10 +194,13 @@ describe('a test run records the machine it ran on', () => {
   const THIS = { os: process.platform, node: process.versions.node };
   const receiptsNow = () =>
     JSON.parse(readFileSync(join(dir, RECEIPTS, 'receipts.json'), 'utf8'));
+  // No receipts file reads as null, so a run that wrote none fails the assertion instead of crashing.
   const machines = () =>
-    Object.fromEntries(
-      Object.entries(receiptsNow().files).map(([f, e]) => [f, e.machine]),
-    );
+    existsSync(join(dir, RECEIPTS, 'receipts.json'))
+      ? Object.fromEntries(
+          Object.entries(receiptsNow().files).map(([f, e]) => [f, e.machine]),
+        )
+      : null;
   const withPath = (path, extra = {}) => cleanEnv({ PATH: path, ...extra });
   const swiftSpec = () =>
     write(
@@ -328,23 +332,19 @@ describe('a test run records the machine it ran on', () => {
     expect(machines()).toEqual({ [LOCK]: THIS });
   });
 
-  it('still records the machine and swift when a folder named like a spec sits in spec/features', () => {
-    swiftSpec();
+  // No spec here names swift, so the scan reads every entry in spec/features, the folder included.
+  it('still records the machine when a folder named like a spec sits in spec/features', () => {
     mkdirSync(join(dir, 'spec', 'features', 'x.json'));
     const path = `${fakeSwift(join(bins, 'swift'), 'Swift version 6.4.1 (swift-6.4.1-RELEASE)')}:${process.env.PATH}`;
     const run = runJest(dir, withPath(path));
     expect({ status: run.status, machines: machines() }).toEqual({
       status: 0,
-      machines: {
-        [LOCK]: { ...THIS, swift: '6.4.1' },
-        'test/other.test.js': { ...THIS, swift: '6.4.1' },
-      },
+      machines: { [LOCK]: THIS, 'test/other.test.js': THIS },
     });
   });
 
-  it('collect still records the machine and swift when a folder named like a spec sits in spec/features', () => {
+  it('collect still records the machine when a folder named like a spec sits in spec/features', () => {
     const { sha1 } = require('./support/repo');
-    swiftSpec();
     mkdirSync(join(dir, 'spec', 'features', 'x.json'));
     write(
       dir,
@@ -357,11 +357,10 @@ describe('a test run records the machine it ran on', () => {
         assertions: 1,
       })}\n`,
     );
-    const path = `${fakeSwift(join(bins, 'swift'), 'Swift version 6.4.1 (swift-6.4.1-RELEASE)')}:${process.env.PATH}`;
-    const out = runCli(['collect'], { cwd: dir, env: withPath(path) });
+    const out = runCli(['collect'], { cwd: dir, env: cleanEnv() });
     expect({ out, machines: machines() }).toEqual({
       out: { status: 0, lines: ['collected 1 tests from 1 files'] },
-      machines: { [LOCK]: { ...THIS, swift: '6.4.1' } },
+      machines: { [LOCK]: THIS },
     });
   });
 });

@@ -1,0 +1,584 @@
+{
+  "feature": "needs",
+  "requirements": [
+    {
+      "id": "N-1",
+      "requirement": "A spec accepts needs only in the tiny closed grammar and names anything else as INVALID",
+      "tier": "T2",
+      "impact": "a test that can only run on some machines is excused or proven where it should not be",
+      "blastRadius": "every gate run that judges a test with needs",
+      "security": "a model can make a skipped test look proven",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when no machine ever ran the test",
+      "tests": {
+        "positive": [
+          "test/needs.test.js > judges a test that needs darwin and swift >= 6.4 like any other test once it passed on such a machine"
+        ],
+        "edge": [
+          "test/needs.test.js > names a condition outside the grammar as not a condition, case by case"
+        ],
+        "negative": [
+          "test/needs.test.js > names two conditions on the same thing"
+        ]
+      }
+    },
+    {
+      "id": "N-2",
+      "requirement": "A test run records its machine inside each signed file entry, and swift only when a spec names it",
+      "tier": "T2",
+      "impact": "a test that can only run on some machines is excused or proven where it should not be",
+      "blastRadius": "every gate run that judges a test with needs",
+      "security": "a model can make a skipped test look proven",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when no machine ever ran the test",
+      "tests": {
+        "positive": [
+          "test/needs.test.js > writes this machine operating system and node version into every file entry, and no swift when no spec names a swift condition"
+        ],
+        "edge": [
+          "test/needs.test.js > records no swift when swift fails or prints no version in its usual words"
+        ],
+        "negative": [
+          "test/needs.test.js > records swift as null when swift is not installed"
+        ]
+      }
+    },
+    {
+      "id": "N-3",
+      "requirement": "The plain gate excuses a skip only where the recorded machine is known not to meet a condition, and hides no other check",
+      "tier": "T2",
+      "impact": "a test that can only run on some machines is excused or proven where it should not be",
+      "blastRadius": "every gate run that judges a test with needs",
+      "security": "a model can make a skipped test look proven",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when no machine ever ran the test",
+      "tests": {
+        "positive": [
+          "test/needs.test.js > excuses a test that needs darwin and was skipped on linux, and passes the job"
+        ],
+        "edge": [
+          "test/needs.test.js > names only the conditions not met, joined with and, in the order the spec lists them"
+        ],
+        "negative": [
+          "test/needs.test.js > prints STILL RED for a sibling test marked failing next to the EXCUSED note, and fails"
+        ]
+      }
+    },
+    {
+      "id": "N-4",
+      "requirement": "A test with needs that failed, checked nothing or was skipped where it could run is reported as without needs",
+      "tier": "T2",
+      "impact": "a test that can only run on some machines is excused or proven where it should not be",
+      "blastRadius": "every gate run that judges a test with needs",
+      "security": "a model can make a skipped test look proven",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when no machine ever ran the test",
+      "tests": {
+        "positive": [
+          "test/needs.test.js > prints FAILED TEST for a test that needs darwin and failed on linux"
+        ],
+        "edge": [
+          "test/needs.test.js > prints SKIPPED TEST for a test that needs swift skipped where no swift was recorded or it could not be read"
+        ],
+        "negative": [
+          "test/needs.test.js > prints SKIPPED TEST for a test skipped on a machine that meets every condition"
+        ]
+      }
+    },
+    {
+      "id": "N-5",
+      "requirement": "gate --merge demands a pass with an assertion on a machine that meets every condition, for the current code",
+      "tier": "T2",
+      "impact": "a test that can only run on some machines is excused or proven where it should not be",
+      "blastRadius": "every gate run that judges a test with needs",
+      "security": "a model can make a skipped test look proven",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when no machine ever ran the test",
+      "tests": {
+        "positive": [
+          "test/needs.test.js > prints PROVEN NOWHERE when the only run was on linux and skipped the test"
+        ],
+        "edge": [
+          "test/needs.test.js > names every job it read, by folder name in order, with why each did not count"
+        ],
+        "negative": [
+          "test/needs.test.js > still prints PROVEN NOWHERE when the test passed on linux"
+        ]
+      }
+    },
+    {
+      "id": "N-6",
+      "requirement": "gate --merge reads job receipts only under --merge and refuses unsigned or malformed ones",
+      "tier": "T2",
+      "impact": "a test that can only run on some machines is excused or proven where it should not be",
+      "blastRadius": "every gate run that judges a test with needs",
+      "security": "a model can make a skipped test look proven",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when no machine ever ran the test",
+      "tests": {
+        "positive": [
+          "test/needs.test.js > clears PROVEN NOWHERE on linux with a signed darwin job where the test passed"
+        ],
+        "edge": [
+          "test/needs.test.js > ignores a file sitting directly in the jobs folder"
+        ],
+        "negative": [
+          "test/needs.test.js > with the key set, fails an unsigned or wrongly signed job file even when another job proves the test"
+        ]
+      }
+    },
+    {
+      "id": "N-7",
+      "requirement": "gate --base names each condition a test newly needs",
+      "tier": "T2",
+      "impact": "a test that can only run on some machines is excused or proven where it should not be",
+      "blastRadius": "every gate run that judges a test with needs",
+      "security": "a model can make a skipped test look proven",
+      "ui": "none, a CLI",
+      "devops": "CI goes green when no machine ever ran the test",
+      "tests": {
+        "positive": [
+          "test/needs.test.js > names each condition the base did not give the test, and no lost proof for the same ref rewritten as an object"
+        ],
+        "edge": [
+          "test/needs.test.js > names the new text when a version moves either way"
+        ],
+        "negative": [
+          "test/needs.test.js > prints nothing when a test drops a condition, loses all of them, or keeps the same ones"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "the grammar is not anchored at the end",
+      "requirement": "N-1",
+      "file": "core/spec.mjs",
+      "find": "const CONDITION = new RegExp(`^(?:darwin|linux|(node|swift) >= ${V})$`);",
+      "replace": "const CONDITION = new RegExp(`^(?:darwin|linux|(node|swift) >= ${V})`);",
+      "test": "test/needs.test.js",
+      "testName": "names a condition outside the grammar as not a condition, case by case",
+      "why": "darwin with a trailing space or a fourth version part would be accepted"
+    },
+    {
+      "name": "versions take leading zeros",
+      "requirement": "N-1",
+      "file": "core/spec.mjs",
+      "find": "const V = '(?:0|[1-9]\\\\d*)(?:\\\\.(?:0|[1-9]\\\\d*)){0,2}';",
+      "replace": "const V = '\\\\d+(?:\\\\.\\\\d+){0,2}';",
+      "test": "test/needs.test.js",
+      "testName": "names a condition outside the grammar as not a condition, case by case",
+      "why": "node >= 022 would be read as a condition"
+    },
+    {
+      "name": "versions take four parts",
+      "requirement": "N-1",
+      "file": "core/spec.mjs",
+      "find": "(?:\\\\.(?:0|[1-9]\\\\d*)){0,2}';",
+      "replace": "(?:\\\\.(?:0|[1-9]\\\\d*)){0,3}';",
+      "test": "test/needs.test.js",
+      "testName": "names a condition outside the grammar as not a condition, case by case",
+      "why": "swift >= 6.4.1.2 would be accepted"
+    },
+    {
+      "name": "two conditions on one kind are allowed",
+      "requirement": "N-1",
+      "file": "core/spec.mjs",
+      "find": "if (kinds.has(kind))",
+      "replace": "if (false)",
+      "test": "test/needs.test.js",
+      "testName": "names two conditions on the same thing",
+      "why": "darwin and linux together could never be met, so the test is skipped everywhere"
+    },
+    {
+      "name": "an empty needs list is allowed",
+      "requirement": "N-1",
+      "file": "core/spec.mjs",
+      "find": "!t.needs.length ||",
+      "replace": "",
+      "test": "test/needs.test.js",
+      "testName": "names an empty list, an extra key, a needs that is not a list of text or a test that is not text as the wrong shape",
+      "why": "a ref with no condition would look gated"
+    },
+    {
+      "name": "needs on a file proof is allowed",
+      "requirement": "N-1",
+      "file": "core/spec.mjs",
+      "find": "if (!isJestRef(t.test))",
+      "replace": "if (false)",
+      "test": "test/needs.test.js",
+      "testName": "refuses needs on a file proof that leaves no receipt",
+      "why": "a file proof has no machine, so its needs could never be judged"
+    },
+    {
+      "name": "the machine is not stamped",
+      "requirement": "N-2",
+      "file": "core/receipts.cjs",
+      "find": "machine,\n      tests,",
+      "replace": "tests,",
+      "test": "test/needs.test.js",
+      "testName": "writes this machine operating system and node version into every file entry, and no swift when no spec names a swift condition",
+      "why": "the gate would have no machine to judge a condition by"
+    },
+    {
+      "name": "swift is probed with no swift spec",
+      "requirement": "N-2",
+      "file": "core/receipts.cjs",
+      "find": "if (!wanted) return machine;",
+      "replace": "",
+      "test": "test/needs.test.js",
+      "testName": "writes this machine operating system and node version into every file entry, and no swift when no spec names a swift condition",
+      "why": "every run would spawn swift for nothing"
+    },
+    {
+      "name": "a failing swift reads as no swift",
+      "requirement": "N-2",
+      "file": "core/receipts.cjs",
+      "find": "if (probe.error?.code === 'ENOENT') return { ...machine, swift: null };",
+      "replace": "if (probe.error?.code === 'ENOENT' || probe.status !== 0) return { ...machine, swift: null };",
+      "test": "test/needs.test.js",
+      "testName": "records no swift when swift fails or prints no version in its usual words",
+      "why": "a broken swift would excuse a skip as if swift were missing"
+    },
+    {
+      "name": "a missing swift leaves no key",
+      "requirement": "N-2",
+      "file": "core/receipts.cjs",
+      "find": "if (probe.error?.code === 'ENOENT') return { ...machine, swift: null };",
+      "replace": "if (false) return machine;",
+      "test": "test/needs.test.js",
+      "testName": "records swift as null when swift is not installed",
+      "why": "a machine with no swift could never excuse a swift skip"
+    },
+    {
+      "name": "a swift that exits non-zero is believed",
+      "requirement": "N-2",
+      "file": "core/receipts.cjs",
+      "find": "probe.status === 0 &&",
+      "replace": "true &&",
+      "test": "test/needs.test.js",
+      "testName": "records no swift when swift fails or prints no version in its usual words",
+      "why": "a crashing swift would record a version"
+    },
+    {
+      "name": "the swift version is read without case",
+      "requirement": "N-2",
+      "file": "core/receipts.cjs",
+      "find": "/Swift version (\\d+(?:\\.\\d+){0,2})/.exec",
+      "replace": "/Swift version (\\d+(?:\\.\\d+){0,2})/i.exec",
+      "test": "test/needs.test.js",
+      "testName": "records no swift when swift fails or prints no version in its usual words",
+      "why": "any text that happens to say swift version would be trusted"
+    },
+    {
+      "name": "the reporter reads a folder in spec/features as a spec",
+      "requirement": "N-2",
+      "file": "core/receipts.cjs",
+      "find": "d.isFile() &&",
+      "replace": "",
+      "test": "test/needs.test.js",
+      "testName": "still records the machine when a folder named like a spec sits in spec/features",
+      "why": "the reporter would crash on a folder named x.json"
+    },
+    {
+      "name": "collect reads a folder in spec/features as a spec",
+      "requirement": "N-2",
+      "file": "core/receipts.cjs",
+      "find": "d.isFile() &&",
+      "replace": "",
+      "test": "test/needs.test.js",
+      "testName": "collect still records the machine when a folder named like a spec sits in spec/features",
+      "why": "attest collect would crash on a folder named x.json"
+    },
+    {
+      "name": "versions are compared as text",
+      "requirement": "N-3",
+      "file": "core/proof.mjs",
+      "find": "const [h, w] = [Number(have[i] ?? 0), Number(want[i] ?? 0)];",
+      "replace": "const [h, w] = [have[i] ?? '0', want[i] ?? '0'];",
+      "test": "test/needs.test.js",
+      "testName": "counts swift 6.10 as meeting swift >= 6.4, and the exact version as meeting it",
+      "why": "swift 6.10 would read as older than 6.4"
+    },
+    {
+      "name": "a missing version part is not zero",
+      "requirement": "N-3",
+      "file": "core/proof.mjs",
+      "find": "Number(want[i] ?? 0)",
+      "replace": "Number(want[i] ?? 1)",
+      "test": "test/needs.test.js",
+      "testName": "reads node 22.0.0 as meeting node >= 22 and node >= 22.0, and 21.99.99 as not",
+      "why": "node 22.0.0 would not meet node >= 22"
+    },
+    {
+      "name": "a dev version is unreadable",
+      "requirement": "N-3",
+      "file": "core/proof.mjs",
+      "find": "const VERSION = /^\\d+(\\.\\d+){0,2}/;",
+      "replace": "const VERSION = /^\\d+(\\.\\d+){0,2}$/;",
+      "test": "test/needs.test.js",
+      "testName": "reads a recorded swift 6.4-dev as 6.4",
+      "why": "a development swift could never prove a swift test"
+    },
+    {
+      "name": "a missing swift key counts as unmet",
+      "requirement": "N-4",
+      "file": "core/proof.mjs",
+      "find": "if (typeof machine[kind] !== 'string') return 'unknown';",
+      "replace": "if (typeof machine[kind] !== 'string') return 'unmet';",
+      "test": "test/needs.test.js",
+      "testName": "prints SKIPPED TEST for a test that needs swift skipped where no swift was recorded or it could not be read",
+      "why": "a run that never asked swift would excuse a swift skip"
+    },
+    {
+      "name": "a machine with no os counts as unmet",
+      "requirement": "N-4",
+      "file": "core/proof.mjs",
+      "find": "if (typeof machine?.os !== 'string') return 'unknown';",
+      "replace": "if (typeof machine?.os !== 'string') return 'unmet';",
+      "test": "test/needs.test.js",
+      "testName": "prints SKIPPED TEST, not EXCUSED, for a skip whose recorded machine is missing its os or has a bad os or node",
+      "why": "an older attest or a hand-edited machine would excuse any skip"
+    },
+    {
+      "name": "swift null is unknown",
+      "requirement": "N-3",
+      "file": "core/proof.mjs",
+      "find": "if (kind === 'swift' && machine.swift === null) return 'unmet';",
+      "replace": "if (kind === 'swift' && machine.swift === null) return 'unknown';",
+      "test": "test/needs.test.js",
+      "testName": "says this run had no swift when swift was not installed",
+      "why": "a Linux job without swift could never excuse a swift skip"
+    },
+    {
+      "name": "a failed test is excused",
+      "requirement": "N-4",
+      "file": "core/proof.mjs",
+      "find": "(problem === 'skipped' && test.status !== 'failed')",
+      "replace": "(problem === 'skipped')",
+      "test": "test/needs.test.js",
+      "testName": "prints FAILED TEST for a test that needs darwin and failed on linux",
+      "why": "a red test would pass the job"
+    },
+    {
+      "name": "a skip is excused where every condition is met",
+      "requirement": "N-4",
+      "file": "core/proof.mjs",
+      "find": "if (!ctx.merge && problem && unmet.length)",
+      "replace": "if (!ctx.merge && problem)",
+      "test": "test/needs.test.js",
+      "testName": "prints SKIPPED TEST for a test skipped on a machine that meets every condition",
+      "why": "a skip on the right machine would be excused"
+    },
+    {
+      "name": "--merge excuses too",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "if (!ctx.merge && problem && unmet.length)",
+      "replace": "if (problem && unmet.length)",
+      "test": "test/needs.test.js",
+      "testName": "never prints EXCUSED under gate --merge",
+      "why": "a test could be skipped everywhere and still merge"
+    },
+    {
+      "name": "a pass on the wrong machine counts under --merge",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "(problem ? unmet.length : verdicts.some((v) => v !== 'met'))",
+      "replace": "(problem ? unmet.length : false)",
+      "test": "test/needs.test.js",
+      "testName": "still prints PROVEN NOWHERE when the test passed on linux",
+      "why": "a darwin test that only ran on linux would merge"
+    },
+    {
+      "name": "only the unmet conditions are not singled out",
+      "requirement": "N-3",
+      "file": "core/proof.mjs",
+      "find": "`EXCUSED ${where}: needs ${unmet.join(' and ')}",
+      "replace": "`EXCUSED ${where}: needs ${conditions.join(' and ')}",
+      "test": "test/needs.test.js",
+      "testName": "names only the conditions not met, joined with and, in the order the spec lists them",
+      "why": "the note would blame a condition the run met"
+    },
+    {
+      "name": "an excused case still asks for a layer",
+      "requirement": "N-3",
+      "file": "core/gate.mjs",
+      "find": "if (spec.tier !== 'T1' && !skipped.size)",
+      "replace": "if (spec.tier !== 'T1')",
+      "test": "test/needs.test.js",
+      "testName": "prints no WRONG LAYER for a case whose only test is excused",
+      "why": "a linux job would fail on a layer only the darwin job can record"
+    },
+    {
+      "name": "the excused note hides the case checks",
+      "requirement": "N-3",
+      "file": "core/gate.mjs",
+      "find": "excused.push(note(found[1]));",
+      "replace": "lines.push(note(found[1]));",
+      "test": "test/needs.test.js",
+      "testName": "prints STILL RED for a sibling test marked failing next to the EXCUSED note, and fails",
+      "why": "a failing sibling would pass behind an excuse"
+    },
+    {
+      "name": "the excused note hides the spec checks",
+      "requirement": "N-3",
+      "file": "core/gate.mjs",
+      "find": "if (lines.length)\n    return { entries: [...lines, ...excused]",
+      "replace": "if (lines.length || excused.length)\n    return { entries: [...lines, ...excused]",
+      "test": "test/needs.test.js",
+      "testName": "still prints TOO MANY WAIVERS when the spec with an excused case is over 40 percent waived",
+      "why": "a spec mostly waived would pass behind an excuse"
+    },
+    {
+      "name": "a job pass for another test file counts",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "if (entry.sha1 !== now || entry.tree !== ctx.tree)",
+      "replace": "if (entry.tree !== ctx.tree)",
+      "test": "test/needs.test.js",
+      "testName": "does not clear with a darwin job for other code or another version of the test file",
+      "why": "a darwin pass of an older test would prove the new one"
+    },
+    {
+      "name": "a job pass for other code counts",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "if (entry.sha1 !== now || entry.tree !== ctx.tree)",
+      "replace": "if (entry.sha1 !== now)",
+      "test": "test/needs.test.js",
+      "testName": "never clears PROVEN NOWHERE with a darwin pass recorded before the code changed",
+      "why": "a darwin pass of older code would prove the new code"
+    },
+    {
+      "name": "a held pass brings no layers",
+      "requirement": "N-5",
+      "file": "core/gate.mjs",
+      "find": "live.flatMap((ref) => layersOf(ctx, ref, entry.needs?.[ref]))",
+      "replace": "live.flatMap((ref) => layersOf(ctx, ref))",
+      "test": "test/needs.test.js",
+      "testName": "counts the layers the darwin job recorded",
+      "why": "the linux job would judge layers by a test it skipped"
+    },
+    {
+      "name": "a held pass brings no red flag",
+      "requirement": "N-5",
+      "file": "core/gate.mjs",
+      "find": "live.find((ref) => isFailing(ctx, ref, entry.needs?.[ref]))",
+      "replace": "live.find((ref) => isFailing(ctx, ref))",
+      "test": "test/needs.test.js",
+      "testName": "prints STILL RED when the darwin pass was a test marked failing",
+      "why": "a test marked failing on darwin would merge"
+    },
+    {
+      "name": "a job pass with a negative assertion count counts",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "if (!(test.assertions > 0)) return run(`${where}, no assertion`);",
+      "replace": "if (test.assertions === 0) return run(`${where}, no assertion`);",
+      "test": "test/needs.test.js",
+      "testName": "never clears PROVEN NOWHERE with a darwin job whose pass has a negative assertion count",
+      "why": "a hand-made count of -1 would prove a test"
+    },
+    {
+      "name": "a local pass with a negative assertion count counts",
+      "requirement": "N-4",
+      "file": "core/proof.mjs",
+      "find": "if (!(test.assertions > 0)) return { problem: 'no-assertion', test, machine };",
+      "replace": "if (test.assertions === 0) return { problem: 'no-assertion', test, machine };",
+      "test": "test/needs.test.js",
+      "testName": "prints NO ASSERTION for a test with no needs that passed with a negative assertion count",
+      "why": "a hand-made count of -1 would prove a test"
+    },
+    {
+      "name": "a job with a bad os is judged",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "if (typeof machine?.os !== 'string') return run('no machine recorded');",
+      "replace": "if (!machine) return run('no machine recorded');",
+      "test": "test/needs.test.js",
+      "testName": "reads a job entry with no os or a non-text os as no machine recorded under --merge",
+      "why": "a hand-edited machine would be read as a real one"
+    },
+    {
+      "name": "a failed job reads as skipped",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "`${where}, ${test.status === 'failed' ? 'failed' : 'skipped'}`",
+      "replace": "`${where}, skipped`",
+      "test": "test/needs.test.js",
+      "testName": "names every job it read, by folder name in order, with why each did not count",
+      "why": "the person would not see that the darwin job failed"
+    },
+    {
+      "name": "jobs are listed out of order",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": ".map((d) => d.name)\n        .sort()",
+      "replace": ".map((d) => d.name)\n        .sort()\n        .reverse()",
+      "test": "test/needs.test.js",
+      "testName": "names every job it read, by folder name in order, with why each did not count",
+      "why": "the same jobs would print in a different order run to run"
+    },
+    {
+      "name": "job files are trusted without the key",
+      "requirement": "N-6",
+      "file": "core/proof.mjs",
+      "find": "if (key && !receipts.signed(key, parsed, 'files'))",
+      "replace": "if (false)",
+      "test": "test/needs.test.js",
+      "testName": "with the key set, fails an unsigned or wrongly signed job file even when another job proves the test",
+      "why": "a hand-written job file would prove a test"
+    },
+    {
+      "name": "the plain gate reads the jobs folder",
+      "requirement": "N-6",
+      "file": "core/gate.mjs",
+      "find": "const jobs = merge ? loadJobs(ctx) : { jobs: [], problems: [] };",
+      "replace": "const jobs = loadJobs(ctx);",
+      "test": "test/needs.test.js",
+      "testName": "never reads the jobs folder in the plain gate",
+      "why": "a job could fail on another job file it never needed"
+    },
+    {
+      "name": "a file in the jobs folder is read as a job",
+      "requirement": "N-6",
+      "file": "core/proof.mjs",
+      "find": ".filter((d) => d.isDirectory())",
+      "replace": "",
+      "test": "test/needs.test.js",
+      "testName": "ignores a file sitting directly in the jobs folder",
+      "why": "a stray file would fail every merge as malformed"
+    },
+    {
+      "name": "a new condition is not named",
+      "requirement": "N-7",
+      "file": "core/base.mjs",
+      "find": "for (const c of added(list(old.needs), list(t?.needs)))",
+      "replace": "for (const c of added(list(t?.needs), list(old.needs)))",
+      "test": "test/needs.test.js",
+      "testName": "names each condition the base did not give the test, and no lost proof for the same ref rewritten as an object",
+      "why": "adding needs to dodge a skip would go unseen"
+    },
+    {
+      "name": "a ref rewritten as an object reads as lost",
+      "requirement": "N-7",
+      "file": "core/base.mjs",
+      "find": "const refsNow = tests(entry).map(refOf);",
+      "replace": "const refsNow = list(entry?.tests);",
+      "test": "test/needs.test.js",
+      "testName": "names each condition the base did not give the test, and no lost proof for the same ref rewritten as an object",
+      "why": "every needs edit would cry wolf with no longer proven by"
+    },
+    {
+      "name": "a stale receipt is excused",
+      "requirement": "N-4",
+      "file": "core/proof.mjs",
+      "find": "receipt.sha1 !== receipts.sha1(readFileSync(path)) ||\n    receipt.tree !== ctx.tree",
+      "replace": "receipt.sha1 !== receipts.sha1(readFileSync(path))",
+      "test": "test/needs.test.js",
+      "testName": "prints NOT RUN and no EXCUSED when the local receipt is stale",
+      "why": "a skip recorded before the code changed would excuse the new code"
+    }
+  ]
+}

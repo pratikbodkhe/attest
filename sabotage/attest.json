@@ -119,9 +119,7 @@
         "positive": [
           "test/sync.test.js > names an edited file, and the vendored gate refuses to judge any spec"
         ],
-        "edge": [
-          "test/sync.test.js > names a file added to the vendored copy"
-        ],
+        "edge": ["test/sync.test.js > names a file added to the vendored copy"],
         "negative": [
           "test/sync.test.js > passes the doctor and the vendored gate when nothing was touched"
         ]
@@ -133,7 +131,7 @@
       "name": "a test with no assertion counts",
       "requirement": "A-1",
       "file": "core/proof.mjs",
-      "find": "if (test.assertions === 0) return { problem: 'no-assertion', test };",
+      "find": "if (!(test.assertions > 0)) return { problem: 'no-assertion', test, machine };",
       "replace": "",
       "test": "test/gate.mobile.test.js",
       "testName": "fails a test that passed without checking anything",

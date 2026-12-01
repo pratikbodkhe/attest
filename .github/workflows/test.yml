@@ -140,13 +140,6 @@ jobs:
             echo "::notice::attest $tag predates a key this attest.json uses; it cannot judge this change"
             exit 0
           fi
-          # An older attest reads a test that needs a machine as an invalid spec, and still judges the
-          # rest. Only when those lines are its only problems has it found nothing.
-          predates='^INVALID spec/features/.*: case .* tests must be a list of text$'
-          if echo "$out" | grep -q "$predates" && ! echo "$out" | grep -v "$predates" | grep -qE '^[A-Z]{2,}'; then
-            echo "::notice::attest $tag predates a test that needs a machine; it judged everything else and found nothing"
-            exit 0
-          fi
           exit $code
         env:
           ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}

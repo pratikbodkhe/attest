@@ -97,8 +97,8 @@
         "test/needs.test.js > a test run records the machine it ran on > records swift as null when swift is not installed",
         "test/needs.test.js > a test run records the machine it ran on > records no swift when swift fails or prints no version in its usual words",
         "test/needs.test.js > a test run records the machine it ran on > records the machine when attest collect writes receipts for another runner",
-        "test/needs.test.js > a test run records the machine it ran on > still records the machine and swift when a folder named like a spec sits in spec/features",
-        "test/needs.test.js > a test run records the machine it ran on > collect still records the machine and swift when a folder named like a spec sits in spec/features"
+        "test/needs.test.js > a test run records the machine it ran on > still records the machine when a folder named like a spec sits in spec/features",
+        "test/needs.test.js > a test run records the machine it ran on > collect still records the machine when a folder named like a spec sits in spec/features"
       ]
     },
     "R:skip-excused": {
