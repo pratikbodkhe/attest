@@ -1,0 +1,533 @@
+{
+  "feature": "pytest",
+  "tier": "T3",
+  "status": "grilling",
+  "intent": {
+    "sources": [
+      "intent/pytest/request.md"
+    ],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/pytest/request.md",
+        "text": "Yes, the option A"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/pytest/request.md",
+        "text": "Add a pytest adapter: Python projects get receipts too: attest run -- pytest, with the same proof rules as Jest and Swift."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/pytest/request.md",
+        "text": "It becomes the next story, ahead of XCTest.",
+        "out": "It sets the order of stories, not what the adapter does. XCTest follows in its own story."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "records",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "WHEN a person runs attest run -- pytest or attest run -- python -m pytest, with any pytest options, THE run SHALL run pytest in the current folder with the attest reporting plugin and assert counting switched on by attest, show pytest's own output, and SHALL write one receipt for each test item from a .py file that pytest ran or skipped, each parameter set its own receipt, under the path of its test file from the git top level, with its node id as pytest prints it, its class names from the outermost in, its name as pytest prints it with any parameter id in brackets, its outcome, its failure and its count of checks, and two runs of one node id in one session SHALL give one receipt"
+    },
+    {
+      "id": "command-forms",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF the first two words after -- are not exactly swift and test, the first word is not pytest or a path whose last part is pytest, and the first word is not python, python3 or python3.<n> (or a path whose last part is one of them) followed by exactly -m and pytest, THE run SHALL run nothing, print attest run supports swift test, pytest and python -m pytest only, and exit 1"
+    },
+    {
+      "id": "exit-code",
+      "from": [
+        "Q2"
+      ],
+      "ears": "THE run SHALL put the options attest sets before the person's arguments, pass every pytest option it does not refuse through unchanged and in the order typed, keep the person's PYTHONPATH after attest's own folder, and exit with the exit code of pytest after the receipts are written"
+    },
+    {
+      "id": "own-options",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF any argument passes attest_pytest_plugin or no:attest_pytest_plugin to -p (as -p <value> or -p<value>), or sets enable_assertion_pass_hook through -o, --override-ini or -o<value>, THE run SHALL run nothing, print attest run sets the pytest plugin and assert counting itself. Remove <argument>., with the option and its value as typed, and exit 1"
+    },
+    {
+      "id": "needs-rewrite",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF any argument is --assert=plain, --assert followed by plain, or -p followed by no:assertion (also -pno:assertion) THE run SHALL run nothing, print attest run needs pytest to rewrite asserts so it can count them. Remove <argument>., with the option and its value as typed, and exit 1"
+    },
+    {
+      "id": "no-run-options",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF any argument is --collect-only, --co, --fixtures, --funcargs, --fixtures-per-test, --markers, --setup-plan, --setup-only, -h, --help, -V or --version THE run SHALL run nothing, print attest run runs tests. Use pytest <argument> without attest., with the first such argument as typed, and exit 1"
+    },
+    {
+      "id": "never-ends",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF any argument is -f or --looponfail THE run SHALL run nothing, print attest run cannot use <argument>, because pytest would never end. Remove <argument>., and exit 1"
+    },
+    {
+      "id": "one-receipts-file",
+      "from": [
+        "Q2"
+      ],
+      "ears": "THE run SHALL write receipts only to .receipts/receipts.json at the git top level, the file the Jest and Swift Testing adapters write, whichever folder of the repository it starts in and whatever --rootdir, -c or the pytest config say"
+    },
+    {
+      "id": "report-private",
+      "from": [
+        "Q2"
+      ],
+      "ears": "THE run SHALL make, for each run, a new folder with a random name and mode 0700 in the system temporary folder, have the plugin write its report only inside it, and delete the folder after reading, and IF that folder would be inside the repository THE run SHALL run nothing, print attest run: the temporary folder <path> is inside this repository. Set TMPDIR to a folder outside it., and exit 1"
+    },
+    {
+      "id": "outcome",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "THE run SHALL give each test one outcome from every report pytest made for it, setup, call and teardown of every attempt including reruns and subtests: failed when any of them failed; otherwise skipped when pytest skipped it; otherwise passed; and a failed receipt SHALL record failure as check when every failure happened in the call phase and was an AssertionError or the failure pytest.raises or pytest.warns gives when the expected exception or warning did not happen, and as other when any was not"
+    },
+    {
+      "id": "xfail",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "THE receipt of a test that pytest reports as xfailed or xpassed SHALL say outcome skipped and xfail true, except a test marked xfail with strict=True that passed, which SHALL say outcome failed with failure other, and THE gate SHALL print SKIPPED TEST <feature> <id> <ref> (marked xfail) for a ref that names a skipped receipt with xfail true"
+    },
+    {
+      "id": "counting",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "THE run SHALL record as the count of checks of a test the number of assert statements that passed during its call phase, also inside subtests, in the modules pytest rewrites (test modules, conftest.py files and modules registered with pytest.register_assert_rewrite), and SHALL not count an assert that passes in a fixture during setup or teardown, an assert in a module pytest did not rewrite, a unittest assert method, pytest.raises, pytest.warns, or an assert whose expression holds no name, attribute or call (such as assert True or assert 1 == 1)"
+    },
+    {
+      "id": "counting-off",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "IF assert counting is off for a run, because pytest does not rewrite asserts (for example --assert=plain in PYTEST_ADDOPTS or in addopts of the pytest config) or Python runs with optimization (PYTHONOPTIMIZE), THE run SHALL write every receipt of that run with no count of checks, print attest run: pytest could not count asserts in this run (<reason>), so each passing test needs a caught sabotage case., where <reason> is assertion rewriting is off or Python runs with -O, and exit with the exit code of pytest"
+    },
+    {
+      "id": "names",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "THE gate SHALL treat a ref whose file ends in .py as a pytest ref of the form <test file> > <class> > ... > <test>, with the file from the git top level, every class from the outermost in and never a suffix, and the test as pytest prints it, compared byte for byte as a whole, where a test part without [ also matches every parameter set of that function, and IF the file has receipts and no test matches THE gate SHALL print MISSING TEST"
+    },
+    {
+      "id": "count-proof",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "WHERE a passing pytest test has a count of checks above 0 THE gate SHALL count it proven without a sabotage case, and WHERE a passing pytest test has a count of 0 or no count THE gate SHALL count it proven only when a sabotage case caught on the current code and test names that test, and otherwise SHALL print UNVERIFIED <feature> <id> <ref>: passed, but nothing shows it fails when the code is broken. Add a sabotage case., which fails the gate under --merge and is a note without it, and a ref that names a function with parameters SHALL count proven only when every one of its parameter sets passed and is proven, or a case naming the function was caught"
+    },
+    {
+      "id": "not-run-hint",
+      "from": [
+        "Q2"
+      ],
+      "ears": "WHEN a pytest test a spec names has no receipt on the current code THE gate SHALL print NOT RUN <feature> <id> <ref>: run attest run -- pytest, also when the repository has no receipts file at all"
+    },
+    {
+      "id": "unreadable",
+      "from": [
+        "Q2"
+      ],
+      "ears": "THE run SHALL ignore fields of the report it does not know, and IF the report has a line that is not JSON, a version other than 0, a kind of record attest does not know, a known record without a field attest reads or with a value of the wrong type, a test that ended without starting, a test that started and never ended (also when its process crashed, an xdist worker included), or no end of session THE run SHALL write no receipts for that run, leave the earlier receipts as they were, print UNREADABLE RUN: followed by the first reason in that order, and exit 1"
+    },
+    {
+      "id": "outside-repo",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF the file of a test, after links in its path and in the git top level are resolved, is outside the git top level or inside a git submodule THE run SHALL write no receipts, print UNREADABLE RUN: <node id> is in <path>, which is outside this repository, and exit 1"
+    },
+    {
+      "id": "stopped-early",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF the report file is missing or holds no start of session (pytest is not installed, the options are wrong, or a conftest.py fails to import) THE run SHALL write no receipts, print attest run: pytest stopped before any test ran. Its output above says why., and exit with the exit code of pytest, or 1 if that was 0"
+    },
+    {
+      "id": "collect-error",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF pytest reported an error while collecting any file, also with --continue-on-collection-errors, THE run SHALL write no receipts, print attest run: pytest could not collect <file>. Its output above says why., naming the first such file from the git top level in path order, and exit with the exit code of pytest, or 1 if that was 0"
+    },
+    {
+      "id": "cut-short",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF pytest ended the session before every collected test ran, for a reason other than -x, --exitfirst, --maxfail or --stepwise (a test raised KeyboardInterrupt or called pytest.exit), THE run SHALL write no receipts, print attest run: pytest stopped before the run ended. Its output above says why., and exit with the exit code of pytest, or 1 if that was 0"
+    },
+    {
+      "id": "nothing-ran",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF the session ended and no test item from a .py file ran or was skipped THE run SHALL write no receipts, print attest run: no pytest test ran, and exit with the exit code of pytest, or 1 if that was 0"
+    },
+    {
+      "id": "old-pytest",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF the pytest that runs is older than 8.0 THE run SHALL write no receipts, print attest run needs pytest 8.0 or newer. This is pytest <version>., and exit 1"
+    },
+    {
+      "id": "end-order",
+      "from": [
+        "Q2"
+      ],
+      "ears": "WHEN pytest ends THE run SHALL print at most one attest line, the first that applies in this order: the needs pytest 8.0 line, the stopped before any test ran line, STALE RUN, UNREADABLE RUN, the could not collect line, the stopped before the run ended line, the no pytest test ran line, the could not write line, the could not count asserts line"
+    },
+    {
+      "id": "stale-run",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF the content or the change time (ctime) of any file in the tree differs between the moment before pytest starts and the moment after it ends, also when the content was put back, THE run SHALL write no receipts, print STALE RUN: <file> changed while the tests ran. Run attest run again., naming the first such file in path order, and exit 1"
+    },
+    {
+      "id": "stamped",
+      "from": [
+        "Q2"
+      ],
+      "ears": "THE run SHALL stamp each receipt with the sha1 of its test file and the tree, so that editing the test file or the code makes the gate print NOT RUN for it"
+    },
+    {
+      "id": "partial-merge",
+      "from": [
+        "Q2"
+      ],
+      "ears": "WHEN a run ends readable THE run SHALL replace the receipts of the tests it ran and keep every other receipt in the file, of tests it left out and of Swift and Jest, only while its test file and the tree are unchanged; a run with no path or node id argument and none of -k, -m, --deselect, --ignore, --ignore-glob, --lf, --last-failed, --sw, --stepwise, --sw-skip, --stepwise-skip, -x, --exitfirst, --maxfail or --pyargs, in any spelling, SHALL also drop every receipt of a test file it ran that the run did not give, and the receipts of .py test files that no longer exist"
+    },
+    {
+      "id": "write-safe",
+      "from": [
+        "Q2"
+      ],
+      "ears": "THE run SHALL read and write .receipts/receipts.json only while it holds .receipts/.lock, the lock attest run -- swift test and the Jest collect take, write to a new file in .receipts and rename it over receipts.json, and IF the lock or the write fails THE run SHALL print attest run: could not write .receipts/receipts.json: <reason> and exit 1, also when pytest passed"
+    },
+    {
+      "id": "stopped",
+      "from": [
+        "Q2"
+      ],
+      "ears": "WHEN the person stops the run with Ctrl-C THE run SHALL stop pytest and every process it started, write no receipts, leave receipts.json as it was, print attest run: stopped. No receipts written., and exit 130"
+    },
+    {
+      "id": "needs-git",
+      "from": [
+        "Q2"
+      ],
+      "ears": "IF the current folder is not inside a git repository THE run SHALL run nothing, print attest run needs a git repository. Run git init first., and exit 1"
+    },
+    {
+      "id": "xdist",
+      "from": [
+        "Q2"
+      ],
+      "ears": "WHEN pytest runs the tests in several processes with pytest-xdist (-n) THE run SHALL write the same receipts, outcomes and counts of checks as a run in one process, each test once"
+    },
+    {
+      "id": "isolated",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "THE plugin SHALL keep its report path out of the environment the tests see, and a test that runs pytest itself, through pytester or a subprocess, SHALL add no receipt and no count of checks to the run except its own passing asserts"
+    },
+    {
+      "id": "no-repo-change",
+      "from": [
+        "Q2"
+      ],
+      "ears": "THE adapter SHALL write receipts without any change to a conftest.py, the pytest config or a test file, and SHALL add nothing to the project except under .receipts and what pytest itself writes without attest (.pytest_cache and __pycache__), and nothing to the folder attest is installed in"
+    },
+    {
+      "id": "sabotage-name",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "WHERE the test of a sabotage case ends in .py THE testName SHALL be <class> > ... > <test>, listing every class from the outermost in and the test as pytest prints it, with a parameter id in brackets to name one parameter set or without brackets to name every parameter set of the function, and a test outside any class SHALL be the test alone"
+    },
+    {
+      "id": "sabotage-pytest",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "WHEN a sabotage case names a pytest test THE sabotage runner SHALL run pytest through attest run in the copy, in the folder of the nearest pytest.toml, .pytest.toml, pytest.ini, .pytest.ini, pyproject.toml, tox.ini or setup.cfg above the test file, or the git top level of the copy when there is none, with no option of the person and only the absolute test file joined by :: to the classes and test of testName, and SHALL count the case caught only if the tests that ran are exactly the named test or every parameter set of the named function, each passed before the break, and with the break at least one failed and every failed one failed with failure check, twice; and IF no named test ran THE runner SHALL print INVALID: <name> (pytest ran no test named <testName>), IF another test ran INVALID: <name> (pytest also ran <node id>), a failure other INVALID, a break that stops collection or crashes INVALID, and a skipped or failed baseline BASELINE FAILED, never caught"
+    },
+    {
+      "id": "sabotage-python",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "WHEN the sabotage runner runs a pytest case THE runner SHALL use the python of the active virtual environment (VIRTUAL_ENV), else .venv/bin/python or venv/bin/python at the git top level of the repository, else python3 on PATH, and IF that python cannot run pytest THE runner SHALL print INVALID: <name> (<python> cannot run pytest) and run nothing for the case"
+    },
+    {
+      "id": "sabotage-imported",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "IF the file a pytest case breaks ends in .py and the run with the break imported that module from the repository instead of from the copy (for example through an editable install) THE runner SHALL print INVALID: <name> (pytest imported <file> from the repository, not from the copy) and never count the case"
+    },
+    {
+      "id": "sabotage-test-code",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "IF the file a pytest sabotage case breaks is named conftest.py, test_*.py or *_test.py, or lies in a folder named tests or test, THE sabotage runner SHALL print REFUSED: <name> (the break is in test code), in a run and in --check, and SHALL not run the case"
+    },
+    {
+      "id": "sabotage-copy",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "THE sabotage copy SHALL never hold __pycache__, .pytest_cache, .tox, .nox or a virtual environment folder (any folder that holds pyvenv.cfg) from the repository, and WHERE a pytest case sets no timeoutMs THE limit SHALL be 300000 milliseconds for the baseline and both broken runs together, and a case over its limit SHALL print TIMEOUT and never count"
+    },
+    {
+      "id": "proof-inputs",
+      "from": [
+        "Q1",
+        "Q2"
+      ],
+      "ears": "THE gate SHALL count a caught pytest case only while every file its proof depends on is unchanged: the file it breaks, the test file, every conftest.py, test_*.py and *_test.py and every file in a folder named tests or test under the folder pytest runs in, and pytest.toml, .pytest.toml, pytest.ini, .pytest.ini, pyproject.toml, tox.ini, setup.cfg, setup.py, requirements*.txt, uv.lock, poetry.lock and Pipfile.lock in that folder, as listed in the verdict so the gate needs no Python, and sabotage --changed SHALL rerun a pytest case whenever any of them changed"
+    }
+  ],
+  "writes": [
+    {
+      "id": "receipts",
+      "from": [
+        "Q2"
+      ],
+      "store": "phone",
+      "failures": [
+        "run-crashed",
+        "torn-line",
+        "stopped"
+      ]
+    }
+  ],
+  "cases": {
+    "R:records": {
+      "sees": "in a repository whose tests/test_totals.py holds class TestTotals with test_adds (two asserts that pass) and test_doubles with parameters 1 and 2, \"attest run -- pytest\" shows pytest's own output and exits 0; .receipts/receipts.json then holds, under \"tests/test_totals.py\", one test with id \"tests/test_totals.py::TestTotals::test_adds\", suites [\"TestTotals\"], name \"test_adds\", outcome \"passed\", failure null and assertions 2, and two tests named \"test_doubles[1]\" and \"test_doubles[2]\"; a class gets no receipt of its own; a nested class gives suites [\"TestA\", \"TestInner\"]; a parameter id that holds ::, / or a space is kept as pytest prints it; \"attest run -- python -m pytest\" and \"attest run -- .venv/bin/python -m pytest\" write the same receipts; a unittest.TestCase method gets a receipt like any test; a doctest or an item from a .txt or .yaml file runs and shows in pytest's output but gets no receipt; --keep-duplicates with the file named twice gives one receipt for each test",
+      "tests": []
+    },
+    "R:command-forms": {
+      "sees": "\"attest run -- py.test\", \"attest run -- uv run pytest\", \"attest run -- tox\", \"attest run -- python -c 'import pytest'\", \"attest run -- python -O -m pytest\" and \"attest run -- env FOO=1 pytest\" run nothing and print \"attest run supports swift test, pytest and python -m pytest only\", exit 1; \"attest run -- pytest\", \"attest run -- .venv/bin/pytest\", \"attest run -- python3 -m pytest\" and \"attest run -- /usr/local/bin/python3.12 -m pytest\" run pytest; \"attest run -- swift test\" still runs swift test; \"attest run pytest\" without -- prints an UNEXPECTED ARGUMENT line and the usage, exit 1",
+      "tests": []
+    },
+    "R:exit-code": {
+      "sees": "a failing test gives exit 1 with its failed receipt written; -k, -m, -q, -v, -rA, --tb=short, -n 2, a node id and a path reach pytest unchanged and in the order typed, after attest's own -p attest_pytest_plugin and -o enable_assertion_pass_hook=true; a PYTHONPATH the person set still works for imports; the run exits with the exit code pytest gave, 0, 1 or 5",
+      "tests": []
+    },
+    "R:own-options": {
+      "sees": "\"attest run -- pytest -o enable_assertion_pass_hook=false\" runs nothing, prints \"attest run sets the pytest plugin and assert counting itself. Remove -o enable_assertion_pass_hook=false.\", exit 1, receipts.json as it was; the same refusal names --override-ini=enable_assertion_pass_hook=false, -oenable_assertion_pass_hook=false, -p no:attest_pytest_plugin, -pno:attest_pytest_plugin and -p attest_pytest_plugin as typed; -o cache_dir=/x and -p no:cacheprovider reach pytest unchanged",
+      "tests": []
+    },
+    "R:needs-rewrite": {
+      "sees": "\"attest run -- pytest --assert=plain\" runs nothing, prints \"attest run needs pytest to rewrite asserts so it can count them. Remove --assert=plain.\", exit 1; the same refusal names \"--assert plain\", \"-p no:assertion\" and \"-pno:assertion\" as typed; --assert=rewrite reaches pytest unchanged",
+      "tests": []
+    },
+    "R:no-run-options": {
+      "sees": "\"attest run -- pytest --co\" runs nothing, prints \"attest run runs tests. Use pytest --co without attest.\", exit 1, receipts.json as it was; the same line names --collect-only, --fixtures, --funcargs, --fixtures-per-test, --markers, --setup-plan, --setup-only, -h, --help, -V and --version, the first one as typed; --setup-show reaches pytest unchanged",
+      "tests": []
+    },
+    "R:never-ends": {
+      "sees": "\"attest run -- pytest -f\" runs nothing, prints \"attest run cannot use -f, because pytest would never end. Remove -f.\", exit 1; \"--looponfail\" gives the same line naming --looponfail",
+      "tests": []
+    },
+    "R:one-receipts-file": {
+      "sees": "with pyproject.toml in py/ of the repository, a run started in py/ writes <git top level>/.receipts/receipts.json with the key \"py/tests/test_totals.py\" while the receipt id stays \"tests/test_totals.py::TestTotals::test_adds\", and makes no py/.receipts; the same file and key result from the git top level with \"attest run -- pytest py\" and with --rootdir py",
+      "tests": []
+    },
+    "R:report-private": {
+      "sees": "during a run a folder with a random name and mode 0700 exists in the system temporary folder and holds the plugin's report; it is gone after the run; with TMPDIR set inside the repository: \"attest run: the temporary folder <path> is inside this repository. Set TMPDIR to a folder outside it.\", exit 1, pytest not started; a TMPDIR link that leads into the repository is refused the same way",
+      "tests": []
+    },
+    "R:outcome": {
+      "sees": "the receipt says \"failed\" with \"failure\": \"check\" for a failed assert, a failed unittest assert method, a pytest.raises block where nothing was raised (DID NOT RAISE) and a pytest.warns block where nothing was warned (DID NOT WARN); \"failed\" with \"failure\": \"other\" for a raised error, pytest.fail, an error in a fixture during setup (no call phase), an error in teardown after a passing call, and a failed assert together with any of these; \"failed\" when the first attempt failed and a rerun by pytest-rerunfailures passed, although pytest prints passed for it; \"failed\" when one subtest failed, with the failure of that subtest; \"skipped\" for @pytest.mark.skip, a skipif that holds, pytest.skip() in the body and pytest.importorskip of a missing module; \"passed\" otherwise",
+      "tests": []
+    },
+    "R:xfail": {
+      "sees": "a test marked xfail that fails gives outcome \"skipped\" and xfail true, and the gate prints \"SKIPPED TEST <feature> <id> <ref> (marked xfail)\"; a test marked xfail that passes (pytest prints XPASS) gives the same receipt and the same line; a test marked xfail(strict=True) that passes gives outcome \"failed\" with failure \"other\", and the gate prints \"FAILED TEST <feature> <id> <ref>\"; a plain skip still prints \"SKIPPED TEST <feature> <id> <ref>\"",
+      "tests": []
+    },
+    "R:counting": {
+      "sees": "test_adds with two passing asserts has assertions 2; a test with a loop that passes assert x > 0 three times has assertions 3; a passing assert pytest.approx(0.3) == 0.1 + 0.2 counts 1; an assert inside a fixture of conftest.py, before or after the test body, adds nothing; an assert in a helper module that is not registered with pytest.register_assert_rewrite adds nothing, and the same helper registered in conftest.py adds its asserts; a test whose only checks are self.assertEqual, pytest.raises or pytest.warns has assertions 0; assert True and assert 1 == 1 add nothing, while assert total == 3 and assert f() count 1; asserts in subtests count toward their test; a session fixture asserting at the start of the run adds nothing to the first test",
+      "tests": []
+    },
+    "R:counting-off": {
+      "sees": "with PYTEST_ADDOPTS=--assert=plain the run shows pytest's output, writes receipts with assertions null, prints \"attest run: pytest could not count asserts in this run (assertion rewriting is off), so each passing test needs a caught sabotage case.\" and exits with pytest's exit code; addopts = --assert=plain in pytest.ini gives the same; with PYTHONOPTIMIZE=1 the line ends in \"(Python runs with -O), so each passing test needs a caught sabotage case.\"; at the gate each such passing test prints the UNVERIFIED line until a case is caught; a run with counting on prints no such line",
+      "tests": []
+    },
+    "R:names": {
+      "sees": "the ref \"tests/test_totals.py > TestTotals > test_adds\" finds test_adds; \"tests/test_totals.py > test_doubles[1]\" finds one parameter set and \"tests/test_totals.py > test_doubles\" finds both; a test outside a class is \"tests/test_totals.py > test_free\"; \"tests/test_totals.py > test_adds\" for a test inside TestTotals, \"tests/test_totals.py > TestInner > test_deep\" without its outer class, \"test_totals.py > TestTotals > test_adds\" without its folder, the node id form \"tests/test_totals.py::TestTotals::test_adds\", and \"tests/test_totals.py > test_name[é]\" where pytest prints test_name[\\xe9] each give a MISSING TEST line; a parameter id that holds \" > \" is found when typed whole",
+      "tests": []
+    },
+    "R:count-proof": {
+      "sees": "a passing test with assertions 2 and no sabotage case is proven: gate --merge passes with no line for it; a passing test with assertions 0, or with no count, prints \"UNVERIFIED <feature> <id> <ref>: passed, but nothing shows it fails when the code is broken. Add a sabotage case.\", gate exit 0 without --merge and exit 1 with it; a case caught on the current code with testName \"TestTotals > test_raises\" proves the ref \"tests/test_totals.py > TestTotals > test_raises\" and the line is gone; a ref \"tests/test_totals.py > test_doubles\" whose parameter 1 has assertions 1 and parameter 2 has assertions 0 prints the UNVERIFIED line until a case naming test_doubles or test_doubles[2] is caught; a case caught for test_doubles[1] never proves the ref to test_doubles; attest report shows an UNVERIFIED pytest test as not proven, with the UNVERIFIED line",
+      "tests": []
+    },
+    "R:not-run-hint": {
+      "sees": "\"NOT RUN <feature> <id> tests/test_totals.py > TestTotals > test_adds: run attest run -- pytest\", gate exit 1, for a pytest ref with no receipt on the current code; in a repository with no .receipts/receipts.json at all a pytest ref prints the same NOT RUN line, never \"NO RECEIPTS: run npm test first\"",
+      "tests": []
+    },
+    "R:unreadable": {
+      "sees": "exit 1, receipts.json byte for byte as before, and exactly one of: \"UNREADABLE RUN: line <n> is not JSON\"; \"UNREADABLE RUN: unknown version <v>\"; \"UNREADABLE RUN: unknown record kind <kind> on line <n>\"; \"UNREADABLE RUN: line <n> is missing <field>\"; \"UNREADABLE RUN: <node id> ended without starting\"; \"UNREADABLE RUN: these tests started and did not end: <node id>, <node id>\"; \"UNREADABLE RUN: no end of session\". A test that calls os._exit(1) prints the started and did not end line with its node id; a report with a field attest does not know writes receipts as usual; receipts of earlier runs still count while their stamps hold",
+      "tests": []
+    },
+    "R:outside-repo": {
+      "sees": "a test file reached through /private/var/... while git says /var/... gets its normal key such as \"tests/test_totals.py\", never a key with ../; \"attest run -- pytest /elsewhere/test_x.py\" for a file outside the git top level, and a test file inside a git submodule, give \"UNREADABLE RUN: <node id> is in <path>, which is outside this repository\", exit 1, no receipts written",
+      "tests": []
+    },
+    "R:stopped-early": {
+      "sees": "\"attest run -- python -m pytest\" where pytest is not installed shows python's own error, then \"attest run: pytest stopped before any test ran. Its output above says why.\", exit 1; \"attest run -- pytest --nope\" shows pytest's usage error, then the same line, exit 4; a conftest.py that raises ImportError gives the same line with pytest's exit code; receipts.json as it was in each",
+      "tests": []
+    },
+    "R:collect-error": {
+      "sees": "a test file with a syntax error shows pytest's collection error, then \"attest run: pytest could not collect tests/test_broken.py. Its output above says why.\", exit 2, no receipts written; with --continue-on-collection-errors the other tests run and the same line prints with exit 1, and no receipts are written; with two broken files the first in path order is named",
+      "tests": []
+    },
+    "R:cut-short": {
+      "sees": "a test that raises KeyboardInterrupt, and a test that calls pytest.exit(\"stop\"), make pytest end early; attest prints \"attest run: pytest stopped before the run ended. Its output above says why.\", exits with pytest's exit code (2), and writes no receipts; \"attest run -- pytest -x\" with a failing first test writes the receipts of the tests that ran and keeps the others as a partial run",
+      "tests": []
+    },
+    "R:nothing-ran": {
+      "sees": "\"attest run -- pytest -k nosuchtest\" prints \"attest run: no pytest test ran\", exit 5, receipts.json as it was; a run whose every test is skipped writes skipped receipts and exits 0",
+      "tests": []
+    },
+    "R:old-pytest": {
+      "sees": "with pytest 7.4 installed, \"attest run -- pytest\" shows pytest's output, then \"attest run needs pytest 8.0 or newer. This is pytest 7.4.4.\", exit 1, no receipts written",
+      "tests": []
+    },
+    "R:end-order": {
+      "sees": "a collection error while a file also changed prints only the STALE RUN line; a crash while a file changed prints only the STALE RUN line; pytest that is not installed prints only the stopped before any test ran line; a run with counting off that also cannot write receipts prints only the could not write line; never two attest lines for one run",
+      "tests": []
+    },
+    "R:stale-run": {
+      "sees": "\"STALE RUN: src/totals.py changed while the tests ran. Run attest run again.\", exit 1, no receipts written, when the file was edited during the run, and also when it was edited and put back byte for byte before the tests ended; the .pytest_cache and __pycache__ pytest writes during the run never cause a STALE RUN line; a file edited while attest waits for .receipts/.lock after the tests ended prints the same STALE RUN line",
+      "tests": []
+    },
+    "R:stamped": {
+      "sees": "after a run, editing tests/test_totals.py or src/totals.py makes the gate print \"NOT RUN <feature> <id> <ref>: run attest run -- pytest\" for the tests of that run, exit 1, until attest run runs again",
+      "tests": []
+    },
+    "R:partial-merge": {
+      "sees": "after a full run, \"attest run -- pytest tests/test_totals.py::TestTotals::test_adds\" on the same code rewrites only test_adds; the other pytest tests, the Swift tests and the Jest tests stay proven at the gate; after an edit of code or a test file the kept receipts print NOT RUN; a test is the same test across runs by its file, classes and name with its parameter id, never its line; after an unfiltered run a renamed test and a deleted test leave no receipt behind, and refs naming them print MISSING TEST; an unfiltered run drops the receipts of a .py test file that no longer exists; -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail=1, --pyargs, a path or a node id make the run partial, in every spelling (-kfoo, --maxfail 1, --deselect=...); a partial run that does not run a kept test of a changed test file leaves it NOT RUN",
+      "tests": []
+    },
+    "R:write-safe": {
+      "sees": "two runs that end at the same moment, \"attest run -- pytest\" and \"attest run -- swift test\" or two pytest runs on different files, leave a receipts.json that holds the results of both; killing attest during the write leaves the old file or the new one, never a mix, and no temporary file; a .receipts that cannot be written prints \"attest run: could not write .receipts/receipts.json: <reason>\", exit 1, although the tests passed; a lock held for 10 seconds prints \"attest run: could not write .receipts/receipts.json: another attest command holds .receipts/.lock\", exit 1",
+      "tests": []
+    },
+    "R:stopped": {
+      "sees": "Ctrl-C during the run stops pytest and its xdist workers, prints \"attest run: stopped. No receipts written.\", exit 130, receipts.json byte for byte as before, no pytest process left running and no folder left in the system temporary folder; Ctrl-C during the receipts write lets the write finish, then prints \"attest run: stopped after the receipts were written.\" and exits 130",
+      "tests": []
+    },
+    "R:needs-git": {
+      "sees": "\"attest run needs a git repository. Run git init first.\", exit 1, pytest not started",
+      "tests": []
+    },
+    "R:xdist": {
+      "sees": "\"attest run -- pytest -n 2\" writes the same receipts as \"attest run -- pytest\" on the same code: one receipt per test, the same outcomes and the same assertions counts; a worker that dies in a test (os._exit) prints \"UNREADABLE RUN: these tests started and did not end: <node id>\", exit 1, no receipts written; -n 0 behaves like a run without -n",
+      "tests": []
+    },
+    "R:isolated": {
+      "sees": "a test that reads os.environ sees no variable that names the report path; a test that runs pytest on another file through pytester, and a test that runs pytest in a subprocess, add no receipt for the inner tests, and the outer test's assertions count only its own passing asserts; a PYTEST_PLUGINS the person set still loads their plugin",
+      "tests": []
+    },
+    "R:no-repo-change": {
+      "sees": "after attest run and after attest sabotage, git status shows no change to a conftest.py, pytest.ini, pyproject.toml or a test file, and the only new paths in the project are .receipts, .pytest_cache and __pycache__ folders, which a plain pytest run also makes; the folder attest is installed in holds no __pycache__ after a run",
+      "tests": []
+    },
+    "R:sabotage-name": {
+      "sees": "a case with \"test\": \"tests/test_totals.py\" and \"testName\": \"TestTotals > test_adds\" runs that one test; \"testName\": \"test_free\" for a test outside any class runs it; \"testName\": \"test_doubles[2]\" runs one parameter set and \"test_doubles\" runs both; \"testName\": \"test_adds\" for a test inside TestTotals prints \"INVALID: <name> (pytest ran no test named test_adds)\" and never counts; \"testName\": \"TestTotals\" prints \"INVALID: <name> (pytest also ran <node id>)\" naming a test it did not name",
+      "tests": []
+    },
+    "R:sabotage-pytest": {
+      "sees": "one line per case: \"caught: <name>\" when the test passed before the break and failed twice on a failed assert, pytest.raises or pytest.warns; \"SURVIVED: <name>\" when it still passes; \"FLAKY: <name> (failed once, then passed on the same broken code)\"; \"BASELINE FAILED: <name> (pytest: failed before any change)\" and \"BASELINE FAILED: <name> (pytest: skipped before any change)\"; \"INVALID: <name> (the test failed on something other than a failed assert, pytest.raises or pytest.warns)\" for a break that raises an error; \"INVALID: <name> (pytest gave no result for the test with the break)\" for a break that is a syntax error or crashes; \"INVALID: <name> (pytest gave no result for the test before the break)\" when the copy cannot collect the test; the run is attest run -- <python> -m pytest <absolute test file>::TestTotals::test_adds in the folder of the nearest pytest config above the test file, with none of the person's options; a case on test_doubles is caught when parameter 2 fails with a check and parameter 1 still passes, and INVALID when any parameter fails with failure other; sabotage exits 0 only when every selected case is caught",
+      "tests": []
+    },
+    "R:sabotage-python": {
+      "sees": "with VIRTUAL_ENV set the case runs that environment's python; without it, .venv/bin/python at the git top level; without both, python3 on PATH; a python that has no pytest prints \"INVALID: <name> (<python> cannot run pytest)\" with its path, the next case still runs, and the gate does not count it",
+      "tests": []
+    },
+    "R:sabotage-imported": {
+      "sees": "in a project installed with pip install -e . from the repository, a case that breaks src/totals.py whose test imports totals from the repository prints \"INVALID: <name> (pytest imported src/totals.py from the repository, not from the copy)\" and never counts; the same case in a project that imports from its own folder is caught",
+      "tests": []
+    },
+    "R:sabotage-test-code": {
+      "sees": "a case whose file is tests/helpers.py, tests/conftest.py, conftest.py at the top level, tests/test_totals.py or src/totals_test.py prints \"REFUSED: <name> (the break is in test code)\" in a run and in --check, runs nothing for that case and exits 1; a case whose file is src/totals.py runs",
+      "tests": []
+    },
+    "R:sabotage-copy": {
+      "sees": "the copy holds no __pycache__, .pytest_cache, .tox, .nox, .venv or other folder with pyvenv.cfg from the repository; a pytest case without timeoutMs that takes more than 5 minutes for its baseline and both broken runs prints \"TIMEOUT: <name> (after 300000 ms)\" and does not count; \"timeoutMs\": 60000 on the case replaces the limit; a case over its limit leaves no pytest process running and no attest run temporary folder",
+      "tests": []
+    },
+    "R:proof-inputs": {
+      "sees": "a caught case stops counting, and the UNVERIFIED line comes back for a test with assertions 0, when tests/helpers.py, tests/conftest.py, tests/data/totals.json, pytest.ini, pyproject.toml or requirements.txt changes; an edit of src/other.py, which the case does not break, leaves it caught once the tests run again; sabotage --changed reruns exactly the cases whose files changed, also when one was deleted with git rm; a pytest verdict recorded without its file list never counts; a folder attest cannot read under tests makes the case \"INVALID: <name> (a file of the proof cannot be read: <path>)\" and the next case still runs",
+      "tests": []
+    },
+    "W:receipts:run-crashed": {
+      "sees": "a test that calls os._exit(1) ends the run with \"UNREADABLE RUN: these tests started and did not end: <node id>\", exit 1; receipts.json is byte for byte as before the run and its receipts still count while their stamps hold",
+      "tests": []
+    },
+    "W:receipts:torn-line": {
+      "sees": "a report whose last line is cut in the middle prints \"UNREADABLE RUN: line <n> is not JSON\", exit 1, no receipts written; a receipts.json that is itself torn prints an INVALID line for it at the gate",
+      "tests": []
+    },
+    "W:receipts:stopped": {
+      "sees": "Ctrl-C prints \"attest run: stopped. No receipts written.\", exit 130; a kill during the rename leaves the old receipts.json or the new one, complete",
+      "tests": []
+    },
+    "X:stale-proof": {
+      "sees": "proof is never carried over a change: an edit after the run prints \"NOT RUN <feature> <id> <ref>: run attest run -- pytest\"; an edit during the run, also one put back, prints \"STALE RUN: <file> changed while the tests ran. Run attest run again.\"; a caught case counts only while the files of its proof are unchanged, so after an edit of a test helper the UNVERIFIED line is back for a test with assertions 0",
+      "tests": []
+    },
+    "X:hostile-input": {
+      "sees": "a report attest cannot read in full writes nothing and prints one UNREADABLE RUN line with the reason, exit 1; a test file outside the repository prints \"UNREADABLE RUN: <node id> is in <path>, which is outside this repository\"; a receipt key never holds ../; a command that is not pytest, python -m pytest or swift test prints \"attest run supports swift test, pytest and python -m pytest only\"; a parameter id with ::, a newline, an escaped \\xe9 or brackets gives a receipt with the id as pytest prints it, and refs are compared byte for byte",
+      "tests": []
+    },
+    "X:partial-run": {
+      "sees": "a run that did not finish writes no receipts and leaves receipts.json as it was: a collection error prints \"attest run: pytest could not collect <file>. Its output above says why.\"; a crash prints \"UNREADABLE RUN: these tests started and did not end: <node id>\"; pytest.exit prints \"attest run: pytest stopped before the run ended. Its output above says why.\"; Ctrl-C prints \"attest run: stopped. No receipts written.\"; -x, -k or a node id replaces only the receipts of the tests that ran",
+      "tests": []
+    },
+    "X:faked-proof": {
+      "sees": "a test with no assert, or whose only check is assert True, passes and prints \"UNVERIFIED <feature> <id> <ref>: passed, but nothing shows it fails when the code is broken. Add a sabotage case.\", which fails gate --merge; a test whose asserts pass only in a fixture counts 0 and prints the same line; a rerun that passes after a failure is failed, never passed; a test marked xfail proves nothing and prints \"SKIPPED TEST <feature> <id> <ref> (marked xfail)\"; a case that breaks test code prints \"REFUSED: <name> (the break is in test code)\"; a break the run imports from the repository instead of the copy is INVALID. Stated gap, for docs/trust.md: test code runs in the process that writes the report and could forge records, and assert x == x counts as a check, as expect(x).toBe(x) does for Jest; the controls are requireSabotage and review of test files",
+      "tests": []
+    },
+    "X:elsewhere": {
+      "sees": "the same receipts.json at the git top level, with the same keys from the git top level, whether the run starts in py/ or at the top level with a path, beside Swift and Jest receipts; pytest's rootdir in a subfolder changes the node ids but never the keys; -n 2 gives the same receipts as one process; the sabotage copy gives the same keys as the repository; options reach pytest in the order typed",
+      "tests": []
+    }
+  }
+}
