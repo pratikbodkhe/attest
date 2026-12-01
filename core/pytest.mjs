@@ -8,7 +8,15 @@ import {
   writeFileSync,
 } from 'fs';
 import { tmpdir } from 'os';
-import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'path';
+import {
+  delimiter,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'path';
 import { fileURLToPath } from 'url';
 import {
   finish,
@@ -22,6 +30,7 @@ import {
   unreadable,
   waitForLock,
 } from './adapter.mjs';
+import { canRunPytest } from './pytest-proof.mjs';
 import receipts from './receipts.cjs';
 
 const PLUGIN_DIR = join(
@@ -296,7 +305,9 @@ function receiptsOf(top, report, tracked) {
       failure: bad.length
         ? bad.every(
             (r) =>
-              r.when === 'call' && r.outcome === 'failed' && r.failure === 'check',
+              r.when === 'call' &&
+              r.outcome === 'failed' &&
+              r.failure === 'check',
           )
           ? 'check'
           : 'other'
@@ -319,9 +330,7 @@ function spelled(arg) {
     const real = realpathSync.native(resolve(path));
     const own = isAbsolute(path)
       ? real
-      : relative(realpathSync.native(process.cwd()), real)
-          .split(sep)
-          .join('/');
+      : relative(realpathSync.native(process.cwd()), real).split(sep).join('/');
     return own !== path &&
       own.toLowerCase() === path.replace(/^\.\//, '').toLowerCase()
       ? [own, ...node].join('::')
@@ -331,7 +340,26 @@ function spelled(arg) {
   }
 }
 
-export async function runPytest({ command, prefix, rest: typed }) {
+// A bare pytest in an activated environment that has no pytest of its own would run another Python, which
+// cannot see that environment's packages (the sabotage runner already uses the environment's python).
+function inActiveEnvironment({ command, prefix }) {
+  const env = process.env.VIRTUAL_ENV;
+  if (
+    !env ||
+    prefix.length ||
+    command.includes('/') ||
+    base(command) !== 'pytest'
+  )
+    return { command, prefix };
+  const python = join(env, 'bin', 'python');
+  return existsSync(join(env, 'bin', 'pytest')) || !canRunPytest(python)
+    ? { command, prefix }
+    : { command: python, prefix: ['-m', 'pytest'] };
+}
+
+export async function runPytest(form) {
+  const { command, prefix } = inActiveEnvironment(form);
+  const typed = form.rest;
   const refused = refusedArgument(typed);
   if (refused) return refuse(refused);
   const rest = typed.map(spelled);
