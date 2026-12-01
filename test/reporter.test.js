@@ -258,6 +258,147 @@ describe('the jest adapter reporter', () => {
     }
   });
 
+  it('still removes its own events when finishing the run breaks with an error, and hands that error on', async () => {
+    await start();
+    const own = basename(runFolder());
+    let thrown;
+    try {
+      await reporter.onRunComplete(new Set(), {
+        get testResults() {
+          throw new Error('the results could not be read');
+        },
+      });
+    } catch (error) {
+      thrown = error.message;
+    }
+    expect({
+      thrown,
+      left: (existsSync(events()) ? readdirSync(events()) : []).filter(
+        (name) => name === own,
+      ),
+      receipts: existsSync(receiptsFile()),
+    }).toEqual({
+      thrown: 'the results could not be read',
+      left: [],
+      receipts: false,
+    });
+  });
+
+  it('refuses to finish a run that never started: says so, fails the run and leaves the receipts as they were', async () => {
+    const kept = JSON.stringify({
+      files: { 'kept.test.ts': { sha1: 'kept-sha', tests: [] } },
+    });
+    mkdirSync(join(root, '.receipts'), { recursive: true });
+    writeFileSync(receiptsFile(), kept);
+    put('a.test.ts', 'abc');
+    const said = jest.spyOn(console, 'error').mockImplementation(() => {});
+    let thrown;
+    try {
+      try {
+        await reporter.onRunComplete(new Set(), {
+          testResults: [
+            {
+              testFilePath: join(root, 'a.test.ts'),
+              testResults: [
+                {
+                  title: 't',
+                  ancestorTitles: [],
+                  fullName: 't',
+                  status: 'passed',
+                  failing: false,
+                },
+              ],
+            },
+          ],
+        });
+      } catch (error) {
+        thrown = error.message;
+      }
+      const error = reporter.getLastError();
+      expect({
+        thrown,
+        said: said.mock.calls,
+        lastError: error && {
+          path: error.invalidPath,
+          message: error.message,
+        },
+        receipts: readFileSync(receiptsFile(), 'utf8'),
+      }).toEqual({
+        thrown: undefined,
+        said: [['INVALID .receipts/events: the run never started']],
+        lastError: {
+          path: '.receipts/events',
+          message: 'the run never started',
+        },
+        receipts: kept,
+      });
+    } finally {
+      said.mockRestore();
+    }
+  });
+
+  // No real disk lets a root user's rename fail after the temp file is written, so fs is swapped for
+  // one whose rename fails like a full or cross-device disk; what is checked is what is left on disk.
+  it('leaves no temp file and hands the error on when the receipts file cannot be replaced, and the old receipts stay', async () => {
+    const before = JSON.stringify({
+      files: { 'kept.test.ts': { sha1: 'kept-sha', tests: [] } },
+    });
+    mkdirSync(join(root, '.receipts'), { recursive: true });
+    writeFileSync(receiptsFile(), before);
+    let Reporter;
+    jest.isolateModules(() => {
+      jest.doMock('fs', () => ({
+        ...jest.requireActual('fs'),
+        renameSync: () => {
+          throw Object.assign(
+            new Error('EXDEV: cross-device link not permitted, rename'),
+            { code: 'EXDEV' },
+          );
+        },
+      }));
+      Reporter = require(join(ADAPTER, 'reporter.cjs'));
+    });
+    jest.dontMock('fs');
+    const own = process.env.ATTEST_ROOT;
+    reporter = new Reporter({ rootDir: root }, {});
+    if (own === undefined) delete process.env.ATTEST_ROOT;
+    else process.env.ATTEST_ROOT = own;
+    await start();
+    put('a.test.ts', 'abc');
+    let thrown;
+    try {
+      await reporter.onRunComplete(new Set(), {
+        testResults: [
+          {
+            testFilePath: join(root, 'a.test.ts'),
+            testResults: [
+              {
+                title: 't',
+                ancestorTitles: [],
+                fullName: 't',
+                status: 'passed',
+                failing: false,
+              },
+            ],
+          },
+        ],
+      });
+    } catch (error) {
+      thrown = error.message;
+    }
+    expect({
+      thrown,
+      besideIt: readdirSync(join(root, '.receipts'))
+        .filter((name) => name !== 'events')
+        .sort(),
+      receipts: readFileSync(receiptsFile(), 'utf8'),
+    }).toEqual({
+      thrown: 'EXDEV: cross-device link not permitted, rename',
+      besideIt: ['receipts.json'],
+      receipts: before,
+    });
+  });
+
   it('writes one receipt per test with what it recorded, and nothing for a test that recorded nothing', async () => {
     await start();
     const path = put('test/flows/home.flow.test.tsx', 'abc');

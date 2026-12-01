@@ -144,11 +144,16 @@ const mergeReceipts = (root, fresh, key) => {
     files[name] = { sha1: sha1(readFileSync(join(root, name))), tree, tests };
   mkdirSync(dir, { recursive: true });
   const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-  writeFileSync(
-    temp,
-    JSON.stringify(key ? { files, sig: signatureOf(key, files) } : { files }),
-  );
-  renameSync(temp, file);
+  try {
+    writeFileSync(
+      temp,
+      JSON.stringify(key ? { files, sig: signatureOf(key, files) } : { files }),
+    );
+    renameSync(temp, file);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
 };
 
 module.exports = {

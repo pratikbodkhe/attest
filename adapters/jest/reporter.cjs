@@ -1,6 +1,6 @@
 const { randomBytes } = require('crypto');
 const { existsSync, mkdirSync, readdirSync, rmSync, statSync } = require('fs');
-const { basename, join, relative, sep } = require('path');
+const { basename, join, relative, resolve, sep } = require('path');
 const {
   mergeReceipts,
   readEvents,
@@ -15,7 +15,7 @@ class ReceiptsReporter {
     this.root = globalConfig.rootDir;
     // Taken before any test worker starts, so no test can read the key.
     this.key = signingKey({ consume: true });
-    this.events = join(
+    this.events = resolve(
       process.env.RECEIPTS_ROOT ?? this.root,
       '.receipts',
       'events',
@@ -65,11 +65,12 @@ class ReceiptsReporter {
       this.error = error;
       console.error(`INVALID ${error.invalidPath}: ${error.message}`);
     } finally {
-      rmSync(this.run, { recursive: true, force: true });
+      if (this.run) rmSync(this.run, { recursive: true, force: true });
     }
   }
 
   complete(results) {
+    if (!this.run) throw invalid('.receipts/events', 'the run never started');
     if (!existsSync(this.run))
       throw invalid(
         `.receipts/events/${basename(this.run)}`,

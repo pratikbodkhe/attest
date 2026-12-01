@@ -137,7 +137,7 @@ const passed = (title, assertions, extra = {}) => ({
   ...extra,
 });
 
-const runFolderName = (pid) => new RegExp(`^jest-${pid}-[0-9a-f]+$`);
+const runFolderName = (pid) => new RegExp(`^jest-${pid}-[0-9a-f]{8}$`);
 
 // Events of other runs for the very tests these runs make, with a count neither run makes. Folders
 // named to sort before and after any real run folder, and flat files from an older adapter, so a
@@ -519,6 +519,115 @@ test('runs after the events were removed', () => {
       failed: true,
       tests: 'Tests:       2 passed, 2 total',
       receipts: KEPT,
+    });
+  });
+});
+
+describe('a jest run whose events folder turns into a file mid-run', () => {
+  let root;
+  let flag;
+  let run;
+
+  beforeAll(() => {
+    root = gitRoot('runs-notdir-');
+    flag = join(tempDir('runs-notdir-flags-'), 'dir.txt');
+    writeFileSync(
+      join(root, 'notdir.test.js'),
+      `const { mkdirSync, rmSync, writeFileSync } = require('fs');
+const events = ${JSON.stringify(`${events(root)}/`)};
+const own = () => {
+  const dir = process.env.ATTEST_EVENTS ?? '';
+  if (!dir.startsWith(events)) throw new Error('no events folder of this run: ' + dir);
+  return dir;
+};
+test('turns its events folder into a file', () => {
+  writeFileSync(${JSON.stringify(flag)}, own());
+  rmSync(own(), { recursive: true, force: true });
+  writeFileSync(own(), 'not a folder');
+  expect(1).toBe(1);
+  expect(2).toBe(2);
+});
+test('gives the folder back', () => {
+  rmSync(own(), { force: true });
+  mkdirSync(own());
+  expect(1).toBe(1);
+});
+`,
+    );
+    run = runJest(root);
+  }, 130000);
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(dirname(flag), { recursive: true, force: true });
+  });
+
+  it('fails the run with the reason the check could not be saved, instead of showing the test passed with 0 checks', () => {
+    const dir = readFileSync(flag, 'utf8');
+    const file = join(root, '.receipts', 'receipts.json');
+    const tests = existsSync(file)
+      ? (JSON.parse(readFileSync(file, 'utf8')).files['notdir.test.js']
+          ?.tests ?? [])
+      : [];
+    expect({
+      failed: run.status !== 0,
+      said: lines(run.output).includes(
+        `ENOTDIR: not a directory, open '${join(dir, `${run.pid}.jsonl`)}'`,
+      ),
+      passedWithNoChecks: tests
+        .filter((t) => t.status === 'passed' && t.assertions === 0)
+        .map((t) => t.title),
+    }).toEqual({ failed: true, said: true, passedWithNoChecks: [] });
+  });
+});
+
+describe('a jest run given RECEIPTS_ROOT as a relative path', () => {
+  let root;
+  let elsewhere;
+  let flag;
+  let run;
+  let files;
+
+  beforeAll(() => {
+    root = gitRoot('runs-relative-');
+    elsewhere = tempDir('runs-relative-cwd-');
+    flag = join(elsewhere, 'dir.txt');
+    writeFileSync(
+      join(root, 'moves.test.js'),
+      `const { writeFileSync } = require('fs');
+const start = process.cwd();
+afterAll(() => process.chdir(start));
+test('checks after moving to another folder', () => {
+  writeFileSync(${JSON.stringify(flag)}, process.env.ATTEST_EVENTS ?? '');
+  process.chdir(${JSON.stringify(elsewhere)});
+  expect(1).toBe(1);
+  expect(2).toBe(2);
+});
+`,
+    );
+    run = runJest(root, { env: { RECEIPTS_ROOT: '.' } });
+    files = receiptsOf(root, run.output);
+  }, 130000);
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(elsewhere, { recursive: true, force: true });
+  });
+
+  it('hands its tests the events folder as an absolute path, so their checks land wherever a test moves to', () => {
+    const dir = readFileSync(flag, 'utf8');
+    expect({
+      status: run.status,
+      parent: dirname(dir),
+      name: basename(dir),
+      tests: files['moves.test.js']?.tests,
+      strayEvents: existsSync(join(elsewhere, '.receipts')),
+    }).toEqual({
+      status: 0,
+      parent: events(root),
+      name: expect.stringMatching(runFolderName(run.pid)),
+      tests: [passed('checks after moving to another folder', 2)],
+      strayEvents: false,
     });
   });
 });
