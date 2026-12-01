@@ -1,7 +1,7 @@
 // Helpers for attest run against real pytest on the tiny projects in test/fixtures/pytest.
 //
 // The pytest the tests run is ATTEST_PYTHON (a python that can import pytest 8.0 or newer), or python3 on the
-// PATH when it is not set. Its folder goes first on the PATH, so `pytest`, `python` and `python3` in a command
+// PATH when it is not set; test/support/python.cjs builds one first when neither has pytest. Its folder goes first on the PATH, so `pytest`, `python` and `python3` in a command
 // are that python's. Tests that need a plugin or another pytest build their own environment once with
 // pythonWith (uv when it is on the PATH, else python -m venv and pip), under ATTEST_PY_ENVS. A python the
 // machine cannot provide fails the test with the reason, never skips it.
