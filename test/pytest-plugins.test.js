@@ -13,12 +13,14 @@ const { join } = require('path');
 const {
   PYTHON,
   STOPPED,
+  STOPPED_EARLY,
   alive,
   attestRun,
   attestRunAsync,
   attestSaid,
   cannotRunWith,
   couldNotCollect,
+  namingTemp,
   oldPytest,
   pytestReady,
   pytestRepo,
@@ -73,7 +75,7 @@ describe('R:xdist and X:elsewhere: pytest-xdist', () => {
   const run = (dir, args, env = {}) =>
     attestRun(dir, ['pytest', ...args], { python, env });
 
-  test('-n 2 writes the same receipts as a run in one process: one receipt per test, the same outcomes and the same counts; -n 0 behaves like a run without -n', () => {
+  test('pytest -n 2 writes the same receipts as a run in one process: one receipt per test, the same outcomes and the same counts; -n 0 behaves like a run without -n', () => {
     expect(problem ?? 'ok').toBe('ok');
     const dir = repo({
       'tests/test_fails.py':
@@ -121,7 +123,7 @@ describe('R:xdist and X:elsewhere: pytest-xdist', () => {
     }).toEqual({ status: 1, said: [], dies: [['failed', 'other']], totals: 8 });
   });
 
-  test('-n 2 --dist each gives one receipt per test, failed when it failed on one worker only', () => {
+  test('pytest -n 2 --dist each gives one receipt per test, failed when it failed on one worker only', () => {
     expect(problem ?? 'ok').toBe('ok');
     const dir = repo({
       'tests/test_worker.py':
@@ -153,7 +155,7 @@ describe('R:xdist and X:elsewhere: pytest-xdist', () => {
     });
   });
 
-  test('-n 2 -x with a failing first test writes the receipts of the tests that ended, exits 1 and never prints UNREADABLE RUN', () => {
+  test('pytest -n 2 -x with a failing first test writes the receipts of the tests that ended, exits 1 and never prints UNREADABLE RUN', () => {
     expect(problem ?? 'ok').toBe('ok');
     const dir = repo({
       'tests/test_aaa.py':
@@ -184,26 +186,21 @@ describe('R:xdist and X:elsewhere: pytest-xdist', () => {
         .status,
     ).toBe(0);
     const { env, bytecode } = JSON.parse(readFileSync(out, 'utf8'));
-    const naming = Object.entries(env)
-      .filter(([name]) => name !== 'TMPDIR')
-      .filter(([, value]) =>
-        String(value)
-          .split(/[=:,]/)
-          .some((p) => {
-            try {
-              const real = realpathSync(p);
-              return (
-                real.startsWith(`${temp}/`) &&
-                real !== bytecode &&
-                !real.startsWith(`${bytecode}/`)
-              );
-            } catch {
-              return false;
-            }
-          }),
-      )
-      .map(([name]) => name);
-    expect(naming).toEqual([]);
+    // The check must name a report path wherever a value holds it: one word of a space-separated list, or a
+    // folder that is gone, as the report folder is once the run ends.
+    const planted = realpathSync(mkdtempSync(join(temp, 'attest-run-')));
+    expect({
+      naming: namingTemp(env, temp, bytecode),
+      planted: namingTemp(
+        {
+          ...env,
+          PYTEST_ADDOPTS: `-q --rootdir ${planted} -p no:cacheprovider`,
+          GONE_REPORT: join(temp, 'attest-run-gone'),
+        },
+        temp,
+        bytecode,
+      ),
+    }).toEqual({ naming: [], planted: ['PYTEST_ADDOPTS', 'GONE_REPORT'] });
   });
 
   test('a broken file under -n 2 prints the could not collect line once', () => {
@@ -279,7 +276,7 @@ describe('R:xdist and X:elsewhere: pytest-xdist', () => {
     ]);
   });
 
-  test('-f from PYTEST_ADDOPTS and -qf typed together are named as --looponfail and pytest never starts to loop', () => {
+  test('pytest -f from PYTEST_ADDOPTS and -qf typed together are named as --looponfail and pytest never starts to loop', () => {
     expect(problem ?? 'ok').toBe('ok');
     const dir = repo();
     const seen = [
@@ -489,6 +486,30 @@ describe('R:old-pytest: pytest older than 8.0, and the oldest supported pair', (
         receipts: null,
       })),
     );
+  });
+
+  test('with pytest 2.9.2, too old to load the plugin, the run runs no test, prints the stopped before any test ran line, exits with pytest’s code (2) and writes no receipts', () => {
+    const { python, problem } = pythonWith({
+      python: '3.8',
+      packages: ['pytest==2.9.2'],
+    });
+    expect(problem ?? 'ok').toBe('ok');
+    const dir = repo({
+      'tests/test_fails.py':
+        'def test_wrong():\n    total = 1\n    assert total == 2\n',
+    });
+    const out = attestRun(dir, [python, '-m', 'pytest'], { python });
+    expect({
+      status: out.status,
+      said: attestSaid(out.lines),
+      ranATest: out.lines.some((l) => l.includes('test_wrong')),
+      receipts: receiptsBytes(dir),
+    }).toEqual({
+      status: 2,
+      said: [STOPPED_EARLY],
+      ranATest: false,
+      receipts: null,
+    });
   });
 
   test('with Python 3.8 and pytest 8.0.0, the oldest pair, the run of the core project writes the same receipts as the newest pytest', () => {

@@ -5,9 +5,12 @@ const { spawnSync } = require('child_process');
 const {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } = require('fs');
 const { tmpdir } = require('os');
 const { dirname, join } = require('path');
@@ -634,7 +637,7 @@ describe('R:own-options, R:needs-rewrite, R:no-run-options, R:never-ends and R:r
     expect(stand.started()).toEqual([]);
   });
 
-  test('-f and --looponfail are refused before pytest starts, because pytest would never end', () => {
+  test('pytest -f and --looponfail are refused before pytest starts, because pytest would never end', () => {
     const rows = [
       [['-f'], neverEnds('-f')],
       [['--looponfail'], neverEnds('--looponfail')],
@@ -688,7 +691,7 @@ describe('R:effective-options: options pytest merged from elsewhere', () => {
       'from totals import add\n\n\ndef test_wrong():\n    assert add(1, 2) == 4\n',
   };
 
-  test('--setup-only from PYTEST_ADDOPTS runs no test, writes no receipts, names the option, exit 1', () => {
+  test('pytest --setup-only from PYTEST_ADDOPTS runs no test, writes no receipts, names the option, exit 1', () => {
     expect(pytestReady()).toBe('ok');
     const dir = repo(FAILING);
     expect(pytest(dir, ['tests/test_totals.py']).status).toBe(0);
@@ -707,7 +710,7 @@ describe('R:effective-options: options pytest merged from elsewhere', () => {
     });
   });
 
-  test('--setup-plan and --collect-only in addopts of pytest.ini are named, and with two the first in rule order wins', () => {
+  test('pytest --setup-plan and --collect-only in addopts of pytest.ini are named, and with two the first in rule order wins', () => {
     expect(pytestReady()).toBe('ok');
     const seen = [
       ['--setup-plan', '--setup-plan'],
@@ -739,7 +742,7 @@ describe('R:effective-options: options pytest merged from elsewhere', () => {
     );
   });
 
-  test('-xq is not refused and is a partial run; a shortened option pytest refuses gives its usage error, then the stopped before any test ran line, exit 4', () => {
+  test('pytest -xq is not refused and is a partial run; a shortened option pytest refuses gives its usage error, then the stopped before any test ran line, exit 4', () => {
     expect(pytestReady()).toBe('ok');
     const dir = repo();
     const short = pytest(dir, ['-xq']);
@@ -1533,6 +1536,79 @@ describe('R:names and R:count-proof at the gate: pytest refs', () => {
     );
   });
 
+  test('parameter ids holding a newline, brackets and a backslash give receipts named as pytest prints the node id; refs typed that way are found, refs typed unescaped print MISSING TEST', () => {
+    expect(pytestReady()).toBe('ok');
+    const HOSTILE = 'tests/test_hostile.py';
+    const at = repo({
+      [HOSTILE]: [
+        'import pytest',
+        '',
+        '',
+        '@pytest.mark.parametrize("v", ["x\\ny", "a[b]", "C:\\\\tmp"])',
+        'def test_hostile(v):',
+        '    assert v',
+        '',
+      ].join('\n'),
+    });
+    // The node ids as plain pytest prints them, the oracle for the receipt names.
+    const printed = spawnSync(
+      PYTHON,
+      [
+        '-m',
+        'pytest',
+        '-p',
+        'no:cacheprovider',
+        '--collect-only',
+        '-q',
+        HOSTILE,
+      ],
+      {
+        cwd: at,
+        encoding: 'utf8',
+        env: pyEnv({ PYTHONDONTWRITEBYTECODE: '1' }),
+      },
+    )
+      .stdout.split('\n')
+      .filter((l) => l.startsWith(`${HOSTILE}::`));
+    expect(pytest(at).status).toBe(0);
+    const names = [
+      'test_hostile[C:\\\\tmp]',
+      'test_hostile[a[b]]',
+      'test_hostile[x\\ny]',
+    ];
+    expect({
+      printed: printed.sort(),
+      receipts: testsIn(receiptsOf(at), HOSTILE).map((t) => [t.id, t.name]),
+    }).toEqual({
+      printed: names.map((n) => `${HOSTILE}::${n}`),
+      receipts: names.map((n) => [`${HOSTILE}::${n}`, n]),
+    });
+    writeGateSpec(at, {
+      newline: `${HOSTILE} > test_hostile[x\\ny]`,
+      brackets: `${HOSTILE} > test_hostile[a[b]]`,
+      backslash: `${HOSTILE} > test_hostile[C:\\\\tmp]`,
+    });
+    const found = gate(at, '--merge');
+    const unescaped = {
+      newline: `${HOSTILE} > test_hostile[x\ny]`,
+      backslash: `${HOSTILE} > test_hostile[C:\\tmp]`,
+    };
+    writeGateSpec(at, unescaped);
+    const missing = gate(at);
+    expect({
+      found: [found.status, found.stdout],
+      missing: [missing.status, missing.stdout],
+    }).toEqual({
+      found: [0, 'totals: 3 cases covered, 0 waived\n'],
+      missing: [
+        1,
+        Object.entries(unescaped)
+          .map(([id, ref]) => `${missingTest('totals', `R:${id}`, ref)}\n`)
+          .join(''),
+      ],
+    });
+  });
+
   test('a passing test with checks needs no sabotage case, while one with 0 checks, or a function one of whose parameter sets has 0, prints UNVERIFIED: a note without --merge, a gate failure with it', () => {
     const refs = {
       adds: ADDS_REF,
@@ -1844,7 +1920,9 @@ describe('R:partial-merge and X:partial-run: a run replaces the receipts of the 
   const NARROWED = [
     ['-k', 'not test_names'],
     ['-knot test_names'],
+    ['-k', 'not nosuchtest'],
     ['-m', 'not slow'],
+    ['-m', 'not nosuchmark'],
     ['--deselect', 'tests/test_names.py::test_name[c/d]'],
     ['--deselect=tests/test_names.py::test_name[c/d]'],
     ['--ignore', 'tests/test_names.py'],
@@ -1893,7 +1971,7 @@ describe('R:partial-merge and X:partial-run: a run replaces the receipts of the 
     });
   });
 
-  test('-k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail, --pyargs, a path or a node id in any spelling make the run partial: the renamed test keeps its receipt and prints NOT RUN', () => {
+  test('pytest -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail, --pyargs, a path or a node id in any spelling make the run partial: the renamed test keeps its receipt and prints NOT RUN', () => {
     expect(pytestReady()).toBe('ok');
     const seen = NARROWED.map((args) => ({
       args,
@@ -2011,7 +2089,7 @@ describe('R:partial-merge and X:partial-run: a run replaces the receipts of the 
     expect(attestSaid(gate(dir).lines)).toEqual([]);
   });
 
-  test('-x with a failing first test writes the receipts of the tests that ran and keeps the others as a partial run', () => {
+  test('pytest -x with a failing first test writes the receipts of the tests that ran and keeps the others as a partial run', () => {
     expect(pytestReady()).toBe('ok');
     const dir = repo();
     expect(pytest(dir).status).toBe(0);
@@ -2043,7 +2121,7 @@ describe('R:partial-merge and X:partial-run: a run replaces the receipts of the 
 });
 
 describe('R:nothing-ran: a run where no pytest test ran or was skipped', () => {
-  test('-k that matches nothing and --deselect of every test print the no pytest test ran line, exit 5, receipts as they were', () => {
+  test('pytest -k that matches nothing and --deselect of every test print the no pytest test ran line, exit 5, receipts as they were', () => {
     expect(pytestReady()).toBe('ok');
     const dir = repo();
     expect(pytest(dir).status).toBe(0);
@@ -2124,7 +2202,14 @@ describe('R:nothing-ran: a run where no pytest test ran or was skipped', () => {
       said: attestSaid(out.lines),
       kept: receiptsBytes(dir).equals(before),
       gate: said.status,
-    }).toEqual({ status: 5, said: [NOTHING_RAN], kept: true, gate: 1 });
+      gateSaid: said.lines,
+    }).toEqual({
+      status: 5,
+      said: [NOTHING_RAN],
+      kept: true,
+      gate: 1,
+      gateSaid: [missingTest('totals', 'R:adds', ADDS_REF)],
+    });
   });
 });
 
@@ -2166,17 +2251,112 @@ describe('R:file-skipped: a test file pytest skips as a whole', () => {
     ]);
   });
 
-  test('when every collected file is skipped as a whole the run prints the no pytest test ran line and writes nothing', () => {
+  test('when every collected file is skipped as a whole the run prints the no pytest test ran line, exits with pytest’s code, and writes only the skipped stamp of that file', () => {
     expect(pytestReady()).toBe('ok');
     const dir = repo({
       [GPU]:
         'import pytest\n\ncupy = pytest.importorskip("cupy")\n\n\ndef test_kernel():\n    assert cupy.ready()\n',
     });
     const out = pytest(dir, [GPU]);
+    const files = receiptsOf(dir);
     expect({
       status: out.status,
       said: attestSaid(out.lines),
-      receipts: receiptsBytes(dir),
-    }).toEqual({ status: 5, said: [NOTHING_RAN], receipts: null });
+      keys: Object.keys(files ?? {}),
+      gpu: files?.[GPU] && {
+        tests: files[GPU].tests,
+        skipped: files[GPU].skipped,
+      },
+    }).toEqual({
+      status: plainPytest(dir, [GPU]) || 1,
+      said: [NOTHING_RAN],
+      keys: [GPU],
+      gpu: { tests: [], skipped: true },
+    });
+  });
+
+  test('a file that passed before and now skips as a whole, run alone, prints the no pytest test ran line, its skipped stamp replaces the passing receipt, and the gate prints the whole file skipped line', () => {
+    expect(pytestReady()).toBe('ok');
+    const DB = 'tests/test_db.py';
+    const DB_REF = `${DB} > test_connects`;
+    const dir = repo({
+      'src/db_driver.py': 'def ready():\n    return True\n',
+      [DB]: 'import pytest\n\ndb_driver = pytest.importorskip("db_driver")\n\n\ndef test_connects():\n    assert db_driver.ready()\n',
+    });
+    expect(pytest(dir).status).toBe(0);
+    writeGateSpec(dir, { db: DB_REF });
+    const before = {
+      db: testsIn(receiptsOf(dir), DB),
+      gate: attestSaid(gate(dir).lines),
+    };
+    put(dir, { 'src/db_driver.py': null });
+    const out = pytest(dir, [DB]);
+    const files = receiptsOf(dir);
+    expect({
+      before,
+      status: out.status,
+      said: attestSaid(out.lines),
+      db: files?.[DB] && { tests: files[DB].tests, skipped: files[DB].skipped },
+      totals: testsIn(files, TOTALS),
+      gate: attestSaid(gate(dir).lines),
+    }).toEqual({
+      before: {
+        db: [pass(`${DB}::test_connects`, [], 'test_connects', 1)],
+        gate: [],
+      },
+      status: plainPytest(dir, [DB]) || 1,
+      said: [NOTHING_RAN],
+      db: { tests: [], skipped: true },
+      totals: CORE_TOTALS,
+      gate: [skippedFile('totals', 'R:db', DB_REF)],
+    });
+  });
+});
+
+describe('R:signed: receipts signed with the key only CI holds', () => {
+  const KEY = 'a-secret-only-ci-holds';
+  const UNSIGNED =
+    'UNSIGNED RECEIPTS .receipts/receipts.json: not signed with the receipt key, so a test run did not write it';
+  const NO_KEY =
+    'NO RECEIPT KEY: attest.json asks for signed receipts; set ATTEST_RECEIPT_KEY';
+
+  test('with ATTEST_RECEIPT_KEY_FILE set, attest run -- pytest exits 0, deletes the key file, and gate --merge with that key accepts the test; receipts written without the key fail gate --merge with the unsigned line, and gate --merge without a key fails with the no key line', () => {
+    expect(pytestReady()).toBe('ok');
+    const dir = repo({ 'attest.json': '{ "signedReceipts": true }\n' });
+    writeGateSpec(dir, { adds: ADDS_REF });
+    put(dir, {});
+    const keyFile = join(
+      realpathSync(mkdtempSync(join(tmpdir(), 'attest-key-'))),
+      'key',
+    );
+    made.push(dirname(keyFile));
+    writeFileSync(keyFile, `${KEY}\n`);
+    const signedRun = pytest(dir, [], {
+      env: { ATTEST_RECEIPT_KEY_FILE: keyFile },
+    });
+    const keyLeft = existsSync(keyFile);
+    const accepted = attest(dir, ['gate', '--merge'], {
+      env: { ATTEST_RECEIPT_KEY: KEY },
+    });
+    const unsignedRun = pytest(dir);
+    const refused = attest(dir, ['gate', '--merge'], {
+      env: { ATTEST_RECEIPT_KEY: KEY },
+    });
+    const noKey = gate(dir, '--merge');
+    expect({
+      signedRun: [signedRun.status, attestSaid(signedRun.lines)],
+      keyLeft,
+      accepted: [accepted.status, accepted.lines],
+      unsignedRun: [unsignedRun.status, attestSaid(unsignedRun.lines)],
+      refused: [refused.status, refused.lines],
+      noKey: [noKey.status, noKey.lines],
+    }).toEqual({
+      signedRun: [0, []],
+      keyLeft: false,
+      accepted: [0, ['totals: 1 cases covered, 0 waived']],
+      unsignedRun: [0, []],
+      refused: [1, [UNSIGNED]],
+      noKey: [1, [NO_KEY]],
+    });
   });
 });

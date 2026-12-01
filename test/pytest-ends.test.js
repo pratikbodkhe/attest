@@ -43,6 +43,8 @@ const {
   couldNotCollect,
   failedTest,
   gitStatus,
+  namingTemp,
+  notFound,
   notRun,
   outside,
   pause,
@@ -231,7 +233,7 @@ describe('R:cut-short: pytest stopped before the run ended', () => {
     ]);
   });
 
-  test('--pdb with a failing test and standard input at end of file prints the same line, exit 2', () => {
+  test('pytest --pdb with a failing test and standard input at end of file prints the same line, exit 2', () => {
     expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce(STOPS);
     const out = pytest(dir, ['--pdb', 'tests/test_stops.py::test_fails'], {
@@ -255,7 +257,7 @@ describe('R:cut-short: pytest stopped before the run ended', () => {
     });
   });
 
-  test('--sw with a failing first test, and a conftest.py that sets session.shouldstop after the second test, give a partial run with the receipts of the tests that ended', () => {
+  test('pytest --sw with a failing first test, and a conftest.py that sets session.shouldstop after the second test, give a partial run with the receipts of the tests that ended', () => {
     expect(pytestReady()).toBe('ok');
     const AB = {
       'tests/test_ab.py':
@@ -347,6 +349,30 @@ describe('R:stopped-early: pytest stopped before any test ran', () => {
       { status: plainCode(dir), said: [STOPPED_EARLY], kept: true },
     ]);
     expect(conf.status).not.toBe(0);
+  });
+
+  test('a pytest that is not on the PATH, typed bare or by a path, prints the not found line as the only output, exit 127, receipts byte for byte as before', () => {
+    expect(pytestReady()).toBe('ok');
+    const { dir, before } = ranOnce();
+    // A PATH with node and the system tools only: no pytest anywhere on it.
+    const bin = scratch('attest-node-only-');
+    symlinkSync(process.execPath, join(bin, 'node'));
+    const env = { PATH: `${bin}:/usr/bin:/bin` };
+    expect(existsSync('/usr/bin/pytest') || existsSync('/bin/pytest')).toBe(
+      false,
+    );
+    const seen = ['pytest', './nowhere/bin/pytest'].map((command) => {
+      const out = attestRun(dir, [command], { env });
+      return {
+        status: out.status,
+        lines: out.lines,
+        kept: receiptsBytes(dir).equals(before),
+      };
+    });
+    expect(seen).toEqual([
+      { status: 127, lines: [notFound('pytest')], kept: true },
+      { status: 127, lines: [notFound('./nowhere/bin/pytest')], kept: true },
+    ]);
   });
 });
 
@@ -1056,7 +1082,7 @@ describe('R:report-private: two private temporary folders per run, always remove
     );
   });
 
-  test('kill -9 of attest during a run can leave its temporary folders behind, and they hold no receipts', async () => {
+  test('kill -9 of attest during a run can leave its temporary folders behind: they hold only the plugin report and bytecode, and no file in them holds a receipt record', async () => {
     expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce({
       'tests/test_sleeps.py':
@@ -1081,23 +1107,63 @@ describe('R:report-private: two private temporary folders per run, always remove
         process.kill(-child.pid, 'SIGKILL');
       } catch {}
     }
-    const receiptsLeft = [];
-    const walk = (at) => {
-      for (const entry of readdirSync(at, { withFileTypes: true }))
-        if (entry.isDirectory()) walk(join(at, entry.name));
-        else if (entry.name.startsWith('receipts'))
-          receiptsLeft.push(entry.name);
+    // Every file left, by its path in the temporary folder with the random part of each folder name and the
+    // bytecode file names left out, and every record any of them holds that has the shape of a receipt.
+    const left = [];
+    const walk = (at, rel) => {
+      for (const entry of readdirSync(at, { withFileTypes: true })) {
+        const path = join(at, entry.name);
+        const name = rel ? `${rel}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) walk(path, name);
+        else left.push({ name, text: readFileSync(path, 'latin1') });
+      }
     };
-    walk(temp);
+    walk(temp, '');
+    const parsed = (text) => {
+      try {
+        return JSON.parse(text);
+      } catch {
+        return null;
+      }
+    };
+    const receiptShaped = (r) =>
+      r !== null &&
+      typeof r === 'object' &&
+      ['files', 'tests', 'assertions', 'sig'].some((k) => k in r);
+    const records = (text) => [parsed(text), ...text.split('\n').map(parsed)];
+    const shown = (name) =>
+      name
+        .replace(
+          /^attest-bytecode-[^/]+\/.*\.pyc$/,
+          'attest-bytecode-*/<bytecode>.pyc',
+        )
+        .replace(/^attest-run-[^/]+\//, 'attest-run-*/');
+    const report = left.find(
+      (f) => shown(f.name) === 'attest-run-*/report.jsonl',
+    );
     expect({
       running,
-      foldersLeft: tempEntries(temp).length <= 2,
-      receiptsLeft,
+      names: [...new Set(left.map((f) => shown(f.name)))].sort(),
+      reportKinds: report
+        ? [
+            ...new Set(
+              records(report.text)
+                .filter(Boolean)
+                .map((r) => r.kind),
+            ),
+          ]
+            .filter(Boolean)
+            .sort()
+        : null,
+      receiptRecords: left
+        .filter((f) => records(f.text).some(receiptShaped))
+        .map((f) => f.name),
       kept: receiptsBytes(dir).equals(before),
     }).toEqual({
       running: true,
-      foldersLeft: true,
-      receiptsLeft: [],
+      names: ['attest-bytecode-*/<bytecode>.pyc', 'attest-run-*/report.jsonl'],
+      reportKinds: ['session-start', 'test-report', 'test-start'],
+      receiptRecords: [],
       kept: true,
     });
   });
@@ -1287,14 +1353,14 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
     }
   });
 
-  test('Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results', async () => {
-    expect(pytestReady()).toBe('ok');
+  // The receipts file is a FIFO, so the write blocks on it until the test feeds it: the signal lands mid-write.
+  const stopDuringWrite = async (signal, toGroup) => {
     const dir = repo();
     mkdirSync(join(dir, '.receipts'), { recursive: true });
     execFileSync('mkfifo', [receiptsFile(dir)]);
     const { child, done } = attestRunAsync(dir, ['pytest']);
     const locked = await until(() => existsSync(lockOf(dir)), 60000);
-    if (locked) process.kill(-child.pid, 'SIGINT');
+    if (locked) process.kill(toGroup ? -child.pid : child.pid, signal);
     await pause(500);
     let fed;
     try {
@@ -1311,7 +1377,7 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
     const out = await done;
     // Reading the stand-in FIFO with no writer would block for ever, so only a file the run wrote is read.
     const replaced = require('fs').statSync(receiptsFile(dir)).isFile();
-    expect({
+    return {
       locked,
       fed,
       status: out.status,
@@ -1321,15 +1387,26 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
       others: readdirSync(join(dir, '.receipts')).filter(
         (n) => n !== 'receipts.json',
       ),
-    }).toEqual({
-      locked: true,
-      fed: true,
-      status: 130,
-      said: [STOPPED_AFTER],
-      written: 8,
-      lock: false,
-      others: [],
-    });
+    };
+  };
+  const WRITE_FINISHED = {
+    locked: true,
+    fed: true,
+    status: 130,
+    said: [STOPPED_AFTER],
+    written: 8,
+    lock: false,
+    others: [],
+  };
+
+  test('Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results', async () => {
+    expect(pytestReady()).toBe('ok');
+    expect(await stopDuringWrite('SIGINT', true)).toEqual(WRITE_FINISHED);
+  });
+
+  test('kill -TERM of attest alone during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, with no lock and no temporary file left', async () => {
+    expect(pytestReady()).toBe('ok');
+    expect(await stopDuringWrite('SIGTERM', false)).toEqual(WRITE_FINISHED);
   });
 });
 
@@ -1389,6 +1466,48 @@ describe('R:stopped and W:receipts:stopped: Ctrl-C, SIGTERM and SIGHUP', () => {
   test('Ctrl-C during the run stops pytest, prints the stopped line, exits 130, and leaves receipts and the temporary folder as they were', async () => {
     expect(pytestReady()).toBe('ok');
     expect(await stopDuringRun('SIGINT', true)).toEqual(STOPPED_RUN);
+  });
+
+  test('attest sets no time limit of its own: a test that sleeps for 30 seconds keeps attest and pytest running with no attest line, until Ctrl-C prints the stopped line and exits 130', async () => {
+    expect(pytestReady()).toBe('ok');
+    const { dir, before } = ranOnce(SLEEPER);
+    const temp = scratchTemp();
+    made.push(temp);
+    const pidFile = join(scratch('attest-pid-'), 'pid');
+    const { child, done, text } = attestRunAsync(
+      dir,
+      ['pytest', 'tests/test_sleeps.py'],
+      { env: { TMPDIR: temp, SLEEPER_PID: pidFile } },
+    );
+    const running = await until(
+      () => existsSync(pidFile) && readFileSync(pidFile, 'utf8').length > 0,
+      60000,
+    );
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    await pause(30000);
+    const waited = {
+      attestAlive: alive(child.pid),
+      pytestAlive: alive(pid),
+      said: attestSaid(text().split('\n')),
+    };
+    // A run that already ended has no process group left to stop; the expectation below says how it ended.
+    try {
+      process.kill(-child.pid, 'SIGINT');
+    } catch {}
+    const out = await done;
+    expect({
+      running,
+      waited,
+      status: out.status,
+      said: attestSaid(out.lines),
+      kept: receiptsBytes(dir).equals(before),
+    }).toEqual({
+      running: true,
+      waited: { attestAlive: true, pytestAlive: true, said: [] },
+      status: 130,
+      said: [STOPPED],
+      kept: true,
+    });
   });
 
   test('kill -TERM or -HUP of attest alone during a run gives the same stopped line and exit 130, with no pytest process and no temporary folder left', async () => {
@@ -1729,29 +1848,21 @@ describe('R:isolated: the tests see nothing of attest and add nothing to the run
       }).status,
     ).toBe(0);
     const { env, bytecode } = JSON.parse(readFileSync(out, 'utf8'));
-    const real = (p) => {
-      try {
-        return realpathSync(p);
-      } catch {
-        return null;
-      }
-    };
-    const naming = Object.entries(env)
-      .filter(([name]) => name !== 'TMPDIR')
-      .filter(([, value]) =>
-        String(value)
-          .split(/[=:,]/)
-          .map(real)
-          .some(
-            (p) =>
-              p &&
-              p.startsWith(`${temp}/`) &&
-              p !== bytecode &&
-              !p.startsWith(`${bytecode}/`),
-          ),
-      )
-      .map(([name]) => name);
-    expect(naming).toEqual([]);
+    // The check must name a report path wherever a value holds it: one word of a space-separated list, or a
+    // folder that is gone, as the report folder is once the run ends.
+    const planted = realpathSync(mkdtempSync(join(temp, 'attest-run-')));
+    expect({
+      naming: namingTemp(env, temp, bytecode),
+      planted: namingTemp(
+        {
+          ...env,
+          PYTEST_ADDOPTS: `-q --rootdir ${planted} -p no:cacheprovider`,
+          GONE_REPORT: join(temp, 'attest-run-gone'),
+        },
+        temp,
+        bytecode,
+      ),
+    }).toEqual({ naming: [], planted: ['PYTEST_ADDOPTS', 'GONE_REPORT'] });
   });
 
   test('a test that runs pytest through pytester adds no receipt for the inner test, and its count holds only its own passing asserts', () => {

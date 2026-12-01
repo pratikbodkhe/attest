@@ -12,7 +12,8 @@
   ],
   "requireSabotage": [
     "trust",
-    "cli"
+    "cli",
+    "pytest"
   ],
   "signedReceipts": true,
   "drafts": [

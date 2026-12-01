@@ -127,7 +127,7 @@
     {
       "id": "stopped-early",
       "from": ["Q2"],
-      "ears": "IF the report file is missing or holds no start of session (pytest is not installed, the options are wrong, pytest is too old to load the plugin, or the conftest.py pytest loads at the start fails to import) THE run SHALL write no receipts, print attest run: pytest stopped before any test ran. Its output above says why., and exit with the exit code of pytest, or 1 if that was 0"
+      "ears": "IF the report file is missing or holds no start of session (pytest is not installed, the options are wrong, pytest is too old to load the plugin, or the conftest.py pytest loads at the start fails to import) THE run SHALL write no receipts, print attest run: pytest stopped before any test ran. Its output above says why., and exit with the exit code of pytest, or 1 if that was 0; and IF the command cannot be started because it is not found (no pytest on the PATH, or a path to a pytest or a python that does not exist) THE run SHALL write no receipts, print attest run: <command> was not found. Install pytest or activate the environment that has it. with the command as typed, as the only line of the run, and exit 127"
     },
     {
       "id": "collect-error",
@@ -147,7 +147,7 @@
     {
       "id": "nothing-ran",
       "from": ["Q2"],
-      "ears": "IF the session ended and no pytest Function item from a .py file ran or was skipped THE run SHALL write no receipts, leave receipts.json as it was, print attest run: no pytest test ran, and exit with the exit code of pytest, or 1 if that was 0"
+      "ears": "IF the session ended and no pytest Function item from a .py file ran or was skipped THE run SHALL print attest run: no pytest test ran and exit with the exit code of pytest, or 1 if that was 0; it SHALL write no test receipt and leave every other entry of receipts.json as it was, except that a .py test file pytest skipped as a whole in that session SHALL get its skipped stamp in place of its earlier receipts, as in R:file-skipped"
     },
     {
       "id": "old-pytest",
@@ -243,6 +243,11 @@
       "id": "proof-inputs",
       "from": ["Q1", "Q2"],
       "ears": "THE gate SHALL count a caught pytest case only while every file its proof depends on is unchanged: the file it breaks, the test file, every conftest.py, test_*.py and *_test.py and every file in or under a folder named tests or test under the folder pytest runs in, and pytest.toml, .pytest.toml, pytest.ini, .pytest.ini, pyproject.toml, tox.ini, setup.cfg, setup.py, requirements*.txt, uv.lock, poetry.lock and Pipfile.lock in that folder and at the git top level, as listed in the verdict so the gate needs no Python, and sabotage --changed SHALL rerun a pytest case whenever any of them changed"
+    },
+    {
+      "id": "signed",
+      "from": ["Q2"],
+      "ears": "WHILE ATTEST_RECEIPT_KEY or the file ATTEST_RECEIPT_KEY_FILE names holds a key, THE run SHALL sign the receipts it writes with that key and delete the key file, so that gate --merge with the same key accepts them; and receipts written without the key SHALL fail gate --merge with that key"
     }
   ],
   "writes": [
@@ -285,8 +290,9 @@
         "test/pytest-ends.test.js > a test that rewrites a source file with the same bytes gives STALE RUN naming that file, exit 1, no receipts written",
         "test/pytest-ends.test.js > attest run -- pytest --pdb in a terminal lets the person use the debugger as without attest, and exits the way pytest exits",
         "test/pytest-ends.test.js > Ctrl-C during the run stops pytest, prints the stopped line, exits 130, and leaves receipts and the temporary folder as they were",
-        "test/pytest-run.test.js > -k that matches nothing and --deselect of every test print the no pytest test ran line, exit 5, receipts as they were",
-        "test/pytest-run.test.js > a repository whose only tests are doctests shows them passing, prints the no pytest test ran line and exits 1"
+        "test/pytest-run.test.js > pytest -k that matches nothing and --deselect of every test print the no pytest test ran line, exit 5, receipts as they were",
+        "test/pytest-run.test.js > a repository whose only tests are doctests shows them passing, prints the no pytest test ran line and exits 1",
+        "test/pytest-ends.test.js > attest sets no time limit of its own: a test that sleeps for 30 seconds keeps attest and pytest running with no attest line, until Ctrl-C prints the stopped line and exits 130"
       ]
     },
     "R:own-options": {
@@ -311,16 +317,16 @@
     "R:never-ends": {
       "sees": "\"attest run -- pytest -f\" runs nothing, prints \"attest run cannot use -f, because pytest would never end. Remove -f.\", exit 1; \"--looponfail\" gives the same line naming --looponfail",
       "tests": [
-        "test/pytest-run.test.js > -f and --looponfail are refused before pytest starts, because pytest would never end"
+        "test/pytest-run.test.js > pytest -f and --looponfail are refused before pytest starts, because pytest would never end"
       ]
     },
     "R:effective-options": {
       "sees": "with PYTEST_ADDOPTS=--setup-only, \"attest run -- pytest\" on a test whose assert would fail runs no test, writes no receipts, prints \"attest run cannot run with --setup-only switched on. Remove it from the command, PYTEST_ADDOPTS or the pytest config.\" and exits 1, receipts.json as it was; addopts = --setup-plan in pytest.ini names --setup-plan and addopts = --collect-only names --collect-only; with pytest-xdist installed, PYTEST_ADDOPTS=-f and \"attest run -- pytest -qf\" name --looponfail and pytest never starts to loop; \"attest run -- pytest -xq\" is not refused and is a partial run; pytest itself refuses a shortened option such as --collect or --exitf with its usage error, and the run then prints the stopped before any test ran line, exit 4",
       "tests": [
-        "test/pytest-run.test.js > --setup-only from PYTEST_ADDOPTS runs no test, writes no receipts, names the option, exit 1",
-        "test/pytest-run.test.js > --setup-plan and --collect-only in addopts of pytest.ini are named, and with two the first in rule order wins",
-        "test/pytest-run.test.js > -xq is not refused and is a partial run; a shortened option pytest refuses gives its usage error, then the stopped before any test ran line, exit 4",
-        "test/pytest-plugins.test.js > -f from PYTEST_ADDOPTS and -qf typed together are named as --looponfail and pytest never starts to loop"
+        "test/pytest-run.test.js > pytest --setup-only from PYTEST_ADDOPTS runs no test, writes no receipts, names the option, exit 1",
+        "test/pytest-run.test.js > pytest --setup-plan and --collect-only in addopts of pytest.ini are named, and with two the first in rule order wins",
+        "test/pytest-run.test.js > pytest -xq is not refused and is a partial run; a shortened option pytest refuses gives its usage error, then the stopped before any test ran line, exit 4",
+        "test/pytest-plugins.test.js > pytest -f from PYTEST_ADDOPTS and -qf typed together are named as --looponfail and pytest never starts to loop"
       ]
     },
     "R:refusal-order": {
@@ -337,11 +343,11 @@
       ]
     },
     "R:report-private": {
-      "sees": "during a run two folders with random names and mode 0700 exist in the system temporary folder, one holds the plugin's report and one the bytecode of the run; both are gone after the run, and also after each of: pytest not installed, \"attest run -- pytest --nope\", a collection error, a test that calls os._exit(1), pytest.exit, STALE RUN, Ctrl-C and kill -TERM; kill -9 of attest can leave the two folders behind, and they hold no receipts; with TMPDIR set inside the repository: \"attest run: the temporary folder <path> is inside this repository. Set TMPDIR to a folder outside it.\", exit 1, pytest not started; a TMPDIR link that leads into the repository is refused the same way",
+      "sees": "during a run two folders with random names and mode 0700 exist in the system temporary folder, one holds the plugin's report and one the bytecode of the run; both are gone after the run, and also after each of: pytest not installed, \"attest run -- pytest --nope\", a collection error, a test that calls os._exit(1), pytest.exit, STALE RUN, Ctrl-C and kill -TERM; kill -9 of attest can leave the two folders behind, and every file left in them is the plugin report (records of the run only) or bytecode, none holding a receipt record; with TMPDIR set inside the repository: \"attest run: the temporary folder <path> is inside this repository. Set TMPDIR to a folder outside it.\", exit 1, pytest not started; a TMPDIR link that leads into the repository is refused the same way",
       "tests": [
         "test/pytest-ends.test.js > during a run two 0700 folders exist in the system temporary folder, one of them the bytecode folder; both are gone after the run and nothing but the receipts folder is new in the project",
         "test/pytest-ends.test.js > both folders are gone after pytest is not installed, an unknown option, a collection error, a crash, pytest.exit and STALE RUN",
-        "test/pytest-ends.test.js > kill -9 of attest during a run can leave its temporary folders behind, and they hold no receipts",
+        "test/pytest-ends.test.js > kill -9 of attest during a run can leave its temporary folders behind: they hold only the plugin report and bytecode, and no file in them holds a receipt record",
         "test/pytest-ends.test.js > with TMPDIR inside the repository, or a TMPDIR link that leads into it, the run starts nothing and says to set TMPDIR outside it",
         "test/pytest-ends.test.js > Ctrl-C during the run stops pytest, prints the stopped line, exits 130, and leaves receipts and the temporary folder as they were",
         "test/pytest-ends.test.js > kill -TERM or -HUP of attest alone during a run gives the same stopped line and exit 130, with no pytest process and no temporary folder left"
@@ -435,10 +441,11 @@
       ]
     },
     "R:stopped-early": {
-      "sees": "\"attest run -- python -m pytest\" where pytest is not installed shows python's own error, then \"attest run: pytest stopped before any test ran. Its output above says why.\", exit 1; \"attest run -- pytest --nope\" shows pytest's usage error, then the same line, exit 4; a conftest.py that raises ImportError gives the same line with pytest's exit code; receipts.json as it was in each",
+      "sees": "\"attest run -- python -m pytest\" where pytest is not installed shows python's own error, then \"attest run: pytest stopped before any test ran. Its output above says why.\", exit 1; \"attest run -- pytest --nope\" shows pytest's usage error, then the same line, exit 4; a conftest.py that raises ImportError gives the same line with pytest's exit code; receipts.json as it was in each; with no pytest on the PATH, \"attest run -- pytest\" prints only \"attest run: pytest was not found. Install pytest or activate the environment that has it.\", exit 127, and \"attest run -- ./nowhere/bin/pytest\" prints the same line naming ./nowhere/bin/pytest, exit 127; receipts.json byte for byte as it was",
       "tests": [
         "test/pytest-ends.test.js > python -m pytest where pytest is not installed shows python’s own error, then the stopped before any test ran line, exit 1",
-        "test/pytest-ends.test.js > an unknown option shows pytest’s usage error, then the same line, exit 4; a conftest.py that raises ImportError gives the same line with pytest’s exit code"
+        "test/pytest-ends.test.js > an unknown option shows pytest’s usage error, then the same line, exit 4; a conftest.py that raises ImportError gives the same line with pytest’s exit code",
+        "test/pytest-ends.test.js > a pytest that is not on the PATH, typed bare or by a path, prints the not found line as the only output, exit 127, receipts byte for byte as before"
       ]
     },
     "R:collect-error": {
@@ -451,11 +458,12 @@
       ]
     },
     "R:file-skipped": {
-      "sees": "tests/test_gpu.py starts with pytest.importorskip(\"cupy\") and cupy is not installed: \"attest run -- pytest\" writes the receipts of the other files and exits 0, and the gate prints \"SKIPPED TEST <feature> <id> tests/test_gpu.py > test_kernel (pytest skipped the whole file)\", never a NOT RUN line that tells the person to run what they just ran; a file that calls pytest.skip(\"no gpu\", allow_module_level=True) gives the same line; once cupy is installed and the tests run again the line is gone; when every collected file is skipped as a whole the run prints \"attest run: no pytest test ran\" and writes nothing",
+      "sees": "tests/test_gpu.py starts with pytest.importorskip(\"cupy\") and cupy is not installed: \"attest run -- pytest\" writes the receipts of the other files and exits 0, and the gate prints \"SKIPPED TEST <feature> <id> tests/test_gpu.py > test_kernel (pytest skipped the whole file)\", never a NOT RUN line that tells the person to run what they just ran; a file that calls pytest.skip(\"no gpu\", allow_module_level=True) gives the same line; once cupy is installed and the tests run again the line is gone; when every collected file is skipped as a whole the run prints \"attest run: no pytest test ran\", exits with pytest's code (or 1 if that was 0), and receipts.json holds only the skipped stamp of that file, with no tests",
       "tests": [
         "test/pytest-run.test.js > a file that importorskips a missing module: the other files get receipts, exit 0, and the gate prints the whole file skipped line, never NOT RUN or MISSING TEST, until the module is there",
         "test/pytest-run.test.js > a file that calls pytest.skip with allow_module_level gives the same line",
-        "test/pytest-run.test.js > when every collected file is skipped as a whole the run prints the no pytest test ran line and writes nothing"
+        "test/pytest-run.test.js > when every collected file is skipped as a whole the run prints the no pytest test ran line, exits with pytest’s code, and writes only the skipped stamp of that file",
+        "test/pytest-run.test.js > a file that passed before and now skips as a whole, run alone, prints the no pytest test ran line, its skipped stamp replaces the passing receipt, and the gate prints the whole file skipped line"
       ]
     },
     "R:cut-short": {
@@ -463,26 +471,28 @@
       "tests": [
         "test/pytest-ends.test.js > a test that raises KeyboardInterrupt or calls pytest.exit prints the stopped before the run ended line, exits with pytest’s code (2), and writes no receipts",
         "test/pytest-ends.test.js > pytest.exit with returncode 0 prints the same line and exits 1; -x where a test calls pytest.exit before any failure prints the same line and writes nothing",
-        "test/pytest-ends.test.js > --pdb with a failing test and standard input at end of file prints the same line, exit 2",
+        "test/pytest-ends.test.js > pytest --pdb with a failing test and standard input at end of file prints the same line, exit 2",
         "test/pytest-ends.test.js > a KeyboardInterrupt raised while a test module is imported during collection prints the same line, exit 2",
-        "test/pytest-ends.test.js > --sw with a failing first test, and a conftest.py that sets session.shouldstop after the second test, give a partial run with the receipts of the tests that ended",
-        "test/pytest-run.test.js > -x with a failing first test writes the receipts of the tests that ran and keeps the others as a partial run"
+        "test/pytest-ends.test.js > pytest --sw with a failing first test, and a conftest.py that sets session.shouldstop after the second test, give a partial run with the receipts of the tests that ended",
+        "test/pytest-run.test.js > pytest -x with a failing first test writes the receipts of the tests that ran and keeps the others as a partial run"
       ]
     },
     "R:nothing-ran": {
-      "sees": "\"attest run -- pytest -k nosuchtest\" prints \"attest run: no pytest test ran\", exit 5, receipts.json as it was; a run whose every test is skipped writes skipped receipts and exits 0; a repository whose only tests are a doctest in src/totals.py and README.txt, run with --doctest-modules --doctest-glob=*.txt, shows them passing, prints the same line and exits 1; --deselect of every test prints the same line, exit 5; after every test file was deleted the run prints the same line, exit 5, the receipts of the deleted files stay in receipts.json, and refs to those tests never count as proven because the tree changed",
+      "sees": "\"attest run -- pytest -k nosuchtest\" prints \"attest run: no pytest test ran\", exit 5, receipts.json as it was; a run whose every test is skipped writes skipped receipts and exits 0; a repository whose only tests are a doctest in src/totals.py and README.txt, run with --doctest-modules --doctest-glob=*.txt, shows them passing, prints the same line and exits 1; --deselect of every test prints the same line, exit 5; after every test file was deleted the run prints the same line, exit 5, the receipts of the deleted files stay in receipts.json, and gate --merge prints \"MISSING TEST <feature> <id> <ref>\" for a ref to one of those tests, exit 1; \"attest run -- pytest tests/test_db.py\" where test_db.py passed in an earlier run and now skips as a whole at module level (pytest.importorskip of a module that is gone) prints the same line, exits with pytest's code (or 1 if that was 0), receipts.json then holds for \"tests/test_db.py\" the skipped stamp with no tests in place of the passing receipt, the other files keep their receipts, and the gate prints \"SKIPPED TEST <feature> <id> tests/test_db.py > test_connects (pytest skipped the whole file)\"",
       "tests": [
-        "test/pytest-run.test.js > -k that matches nothing and --deselect of every test print the no pytest test ran line, exit 5, receipts as they were",
+        "test/pytest-run.test.js > pytest -k that matches nothing and --deselect of every test print the no pytest test ran line, exit 5, receipts as they were",
         "test/pytest-run.test.js > a run whose every test is skipped writes skipped receipts and exits 0",
         "test/pytest-run.test.js > a repository whose only tests are doctests shows them passing, prints the no pytest test ran line and exits 1",
-        "test/pytest-run.test.js > after every test file was deleted the run prints the no pytest test ran line, exit 5, the old receipts stay, and their refs are not proven"
+        "test/pytest-run.test.js > after every test file was deleted the run prints the no pytest test ran line, exit 5, the old receipts stay, and their refs are not proven",
+        "test/pytest-run.test.js > a file that passed before and now skips as a whole, run alone, prints the no pytest test ran line, its skipped stamp replaces the passing receipt, and the gate prints the whole file skipped line"
       ]
     },
     "R:old-pytest": {
-      "sees": "with pytest 7.4.4 installed, \"attest run -- pytest\" runs no test, prints \"attest run needs pytest 8.0 or newer. This is pytest 7.4.4.\", exit 1, no receipts written; with pytest 7.0.1 the line names 7.0.1; a pytest so old that it cannot load the plugin prints the stopped before any test ran line instead; with Python 3.8 and pytest 8.0.0, the oldest pair, and with the newest Python and pytest that CI installs, the run of R:records writes the same receipts",
+      "sees": "with pytest 7.4.4 installed, \"attest run -- pytest\" runs no test, prints \"attest run needs pytest 8.0 or newer. This is pytest 7.4.4.\", exit 1, no receipts written; with pytest 7.0.1 the line names 7.0.1; a pytest so old that it cannot load the plugin (pytest 2.9.2 on Python 3.8, which refuses the -o options attest passes with its usage error, exit 2) runs no test, prints the stopped before any test ran line instead, exits with that code (2) and writes no receipts; with Python 3.8 and pytest 8.0.0, the oldest pair, and with the newest Python and pytest that CI installs, the run of R:records writes the same receipts",
       "tests": [
         "test/pytest-plugins.test.js > with pytest 7.4.4 or 7.0.1 the run runs no test, prints the needs pytest 8.0 line naming the version, exit 1, no receipts written",
-        "test/pytest-plugins.test.js > with Python 3.8 and pytest 8.0.0, the oldest pair, the run of the core project writes the same receipts as the newest pytest"
+        "test/pytest-plugins.test.js > with Python 3.8 and pytest 8.0.0, the oldest pair, the run of the core project writes the same receipts as the newest pytest",
+        "test/pytest-plugins.test.js > with pytest 2.9.2, too old to load the plugin, the run runs no test, prints the stopped before any test ran line, exits with pytest’s code (2) and writes no receipts"
       ]
     },
     "R:internal-error": {
@@ -526,13 +536,13 @@
         "test/pytest-run.test.js > after a whole run, a node id run on the same code rewrites only test_adds, and the other pytest, Swift and Jest receipts stay proven",
         "test/pytest-run.test.js > after a whole run, a renamed test, a deleted test and a deleted test file leave no receipt behind once a whole run runs again",
         "test/pytest-run.test.js > a run with no narrowing is whole: the renamed test leaves no receipt and its ref prints MISSING TEST",
-        "test/pytest-run.test.js > -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail, --pyargs, a path or a node id in any spelling make the run partial: the renamed test keeps its receipt and prints NOT RUN",
+        "test/pytest-run.test.js > pytest -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail, --pyargs, a path or a node id in any spelling make the run partial: the renamed test keeps its receipt and prints NOT RUN",
         "test/pytest-run.test.js > narrowing that reaches pytest through PYTEST_ADDOPTS, addopts of pytest.ini or -o addopts makes the run partial too",
         "test/pytest-run.test.js > with addopts = -m \"not slow\" in pytest.ini, an earlier whole run’s receipt of test_slow is kept and the gate prints no MISSING TEST for it",
         "test/pytest-run.test.js > a conftest.py that takes test_b out of the list, telling pytest or not, makes the run partial and test_b keeps its receipt",
         "test/pytest-run.test.js > collect_ignore in a conftest.py leaves the receipts of the ignored file as they were",
         "test/pytest-run.test.js > a test is the same test across runs by file, classes and name, never its line: after a line is added above test_adds, a node id run leaves exactly one test_adds receipt",
-        "test/pytest-run.test.js > -x with a failing first test writes the receipts of the tests that ran and keeps the others as a partial run"
+        "test/pytest-run.test.js > pytest -x with a failing first test writes the receipts of the tests that ran and keeps the others as a partial run"
       ]
     },
     "R:write-safe": {
@@ -545,7 +555,8 @@
         "test/pytest-ends.test.js > a receipts.json cut in the middle is left byte for byte while the run shows pytest’s output and prints the could not write line with its reason, exit 1",
         "test/pytest-ends.test.js > two pytest runs on different files and a swift test run that end while another command holds the lock all land in receipts.json once it is released",
         "test/pytest-ends.test.js > Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results",
-        "test/pytest-ends.test.js > Ctrl-C while another attest command holds the receipts lock prints the stopped line, exit 130, and leaves that command’s lock alone"
+        "test/pytest-ends.test.js > Ctrl-C while another attest command holds the receipts lock prints the stopped line, exit 130, and leaves that command’s lock alone",
+        "test/pytest-ends.test.js > kill -TERM of attest alone during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, with no lock and no temporary file left"
       ]
     },
     "R:stopped": {
@@ -558,7 +569,8 @@
         "test/pytest-ends.test.js > Ctrl-C while attest reads the tree before pytest runs a test prints the stopped line, exits 130, runs no test and leaves no temporary folder",
         "test/pytest-ends.test.js > Ctrl-C while attest reads the tree after pytest ended prints the stopped line, exits 130, writes no receipts and leaves no temporary folder",
         "test/pytest-ends.test.js > a Ctrl-C that lands while attest is about to print the stopped early, STALE RUN, UNREADABLE RUN, no test ran or could not write line still prints the stopped line and exits 130",
-        "test/pytest-plugins.test.js > Ctrl-C, and kill -TERM of attest alone, during a run with -n 2 stop pytest and its workers, print the stopped line, exit 130, and leave receipts and the temporary folder as they were"
+        "test/pytest-plugins.test.js > Ctrl-C, and kill -TERM of attest alone, during a run with -n 2 stop pytest and its workers, print the stopped line, exit 130, and leave receipts and the temporary folder as they were",
+        "test/pytest-ends.test.js > kill -TERM of attest alone during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, with no lock and no temporary file left"
       ]
     },
     "R:needs-git": {
@@ -570,10 +582,10 @@
     "R:xdist": {
       "sees": "\"attest run -- pytest -n 2\" writes the same receipts as \"attest run -- pytest\" on the same code: one receipt per test, the same outcomes and the same assertions counts; a worker that dies in a test (os._exit) is replaced by pytest-xdist, which reports that test as failed: its receipt says \"failed\" with failure \"other\", the other tests get their receipts and the run exits 1 (Assumption for the test-architect to measure: pytest-xdist sends a failed report for the test of a dead worker; if it sends none, the run prints \"UNREADABLE RUN: these tests started and did not end: <node id>\", exit 1, and writes nothing); \"attest run -- pytest -n 2 --dist each\" gives one receipt per test, \"failed\" when it failed on one worker only; \"attest run -- pytest -n 2 -x\" with a failing first test writes the receipts of the tests that ended, exits 1 and never prints UNREADABLE RUN; a test that calls os.fork() and ends the child with os._exit(0) gives the same receipts as without the fork; a test in a worker that reads os.environ sees no variable that names the report path; -n 0 behaves like a run without -n",
       "tests": [
-        "test/pytest-plugins.test.js > -n 2 writes the same receipts as a run in one process: one receipt per test, the same outcomes and the same counts; -n 0 behaves like a run without -n",
+        "test/pytest-plugins.test.js > pytest -n 2 writes the same receipts as a run in one process: one receipt per test, the same outcomes and the same counts; -n 0 behaves like a run without -n",
         "test/pytest-plugins.test.js > a worker that dies in a test is replaced, that test is failed with failure other, the other tests get their receipts, and the run exits 1",
-        "test/pytest-plugins.test.js > -n 2 --dist each gives one receipt per test, failed when it failed on one worker only",
-        "test/pytest-plugins.test.js > -n 2 -x with a failing first test writes the receipts of the tests that ended, exits 1 and never prints UNREADABLE RUN",
+        "test/pytest-plugins.test.js > pytest -n 2 --dist each gives one receipt per test, failed when it failed on one worker only",
+        "test/pytest-plugins.test.js > pytest -n 2 -x with a failing first test writes the receipts of the tests that ended, exits 1 and never prints UNREADABLE RUN",
         "test/pytest-plugins.test.js > a test in a worker sees no variable naming a path in the system temporary folder other than the bytecode folder",
         "test/pytest-plugins.test.js > a broken file under -n 2 prints the could not collect line once",
         "test/pytest-plugins.test.js > Ctrl-C, and kill -TERM of attest alone, during a run with -n 2 stop pytest and its workers, print the stopped line, exit 130, and leave receipts and the temporary folder as they were",
@@ -615,7 +627,8 @@
         "test/pytest-sabotage.test.js > a test that calls breakpoint() never hangs a case, because standard input is closed",
         "test/pytest-sabotage.test.js > the case runs in the folder of the nearest pytest config above the test file, passing over a pyproject.toml and a tox.ini without a pytest section",
         "test/pytest-sabotage.test.js > with PYTEST_ADDOPTS in the environment the cases are caught exactly as without it, and a same-size break in the same second is caught",
-        "test/pytest-sabotage.test.js > sabotage exits 0 only when every selected case is caught"
+        "test/pytest-sabotage.test.js > sabotage exits 0 only when every selected case is caught",
+        "test/pytest-sabotage.test.js > a break that makes a module level pytest.importorskip skip the file prints the skipped line, never SURVIVED or caught, and does not count"
       ]
     },
     "R:sabotage-python": {
@@ -657,6 +670,12 @@
         "test/pytest-sabotage.test.js > a conftest.py, test file, file under tests or pytest config added after a case was caught brings UNVERIFIED back, and sabotage --changed reruns the case, which a new conftest.py makes survive"
       ]
     },
+    "R:signed": {
+      "sees": "with ATTEST_RECEIPT_KEY_FILE naming a file that holds the key and attest.json setting signedReceipts, \"attest run -- pytest\" exits 0 and the key file is gone; \"attest gate --merge\" with ATTEST_RECEIPT_KEY set to that key prints nothing and exits 0 for a ref to test_adds; after a run with no key, the same gate prints \"UNSIGNED RECEIPTS .receipts/receipts.json: not signed with the receipt key, so a test run did not write it\", exit 1, and gate --merge with no key prints \"NO RECEIPT KEY: attest.json asks for signed receipts; set ATTEST_RECEIPT_KEY\", exit 1",
+      "tests": [
+        "test/pytest-run.test.js > with ATTEST_RECEIPT_KEY_FILE set, attest run -- pytest exits 0, deletes the key file, and gate --merge with that key accepts the test; receipts written without the key fail gate --merge with the unsigned line, and gate --merge without a key fails with the no key line"
+      ]
+    },
     "W:receipts:run-crashed": {
       "sees": "a test that calls os._exit(1) ends the run with \"UNREADABLE RUN: these tests started and did not end: <node id>\", exit 1; receipts.json is byte for byte as before the run and its receipts still count while their stamps hold",
       "tests": [
@@ -674,7 +693,8 @@
       "tests": [
         "test/pytest-ends.test.js > Ctrl-C during the run stops pytest, prints the stopped line, exits 130, and leaves receipts and the temporary folder as they were",
         "test/pytest-ends.test.js > new receipts replace the file by a rename: a reader holding the old file still has it whole, and no temporary file or lock is left",
-        "test/pytest-ends.test.js > Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results"
+        "test/pytest-ends.test.js > Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results",
+        "test/pytest-ends.test.js > kill -TERM of attest alone during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, with no lock and no temporary file left"
       ]
     },
     "X:stale-proof": {
@@ -688,7 +708,7 @@
       ]
     },
     "X:hostile-input": {
-      "sees": "a report attest cannot read in full writes nothing and prints one UNREADABLE RUN line with the reason, exit 1; a test file outside the repository prints \"UNREADABLE RUN: <node id> is in <path>, which is outside this repository\"; a receipt key never holds ../; a command that is not pytest, python -m pytest or swift test prints \"attest run supports swift test, pytest and python -m pytest only\"; a parameter id with ::, a newline, an escaped \\xe9 or brackets gives a receipt with the id as pytest prints it, and refs are compared byte for byte; options in PYTEST_ADDOPTS or in the pytest config cannot switch off the plugin or the assert counting, and --setup-only or --collect-only from there runs no test and prints \"attest run cannot run with <option> switched on. Remove it from the command, PYTEST_ADDOPTS or the pytest config.\"; a test that ended with no call report never gets a passed receipt",
+      "sees": "a report attest cannot read in full writes nothing and prints one UNREADABLE RUN line with the reason, exit 1; a test file outside the repository prints \"UNREADABLE RUN: <node id> is in <path>, which is outside this repository\"; a receipt key never holds ../; a command that is not pytest, python -m pytest or swift test prints \"attest run supports swift test, pytest and python -m pytest only\"; a parameter id with ::, a newline, a backslash, an escaped \\xe9 or brackets gives a receipt with the id as pytest prints it (a value x, newline, y prints as test_hostile[x\\ny], a backslash and n in place of the newline; the value C:\\tmp prints as test_hostile[C:\\\\tmp], with two backslashes; a[b] prints as test_hostile[a[b]]), and refs are compared byte for byte: a ref typed as pytest prints the id is found, one typed with the newline or the single backslash prints MISSING TEST; options in PYTEST_ADDOPTS or in the pytest config cannot switch off the plugin or the assert counting, and --setup-only or --collect-only from there runs no test and prints \"attest run cannot run with <option> switched on. Remove it from the command, PYTEST_ADDOPTS or the pytest config.\"; a test that ended with no call report never gets a passed receipt",
       "tests": [
         "test/pytest-ends.test.js > a report whose last line is cut prints line N is not JSON, exit 1, receipts byte for byte as before; a receipts.json that is itself torn prints INVALID at the gate",
         "test/pytest-ends.test.js > a report of another version prints unknown version",
@@ -699,7 +719,8 @@
         "test/pytest-run.test.js > commands other than pytest, python -m pytest and swift test run nothing and print the supports line, exit 1",
         "test/pytest-run.test.js > a nested class gives its classes from the outermost in, and a parameter id holding ::, / or a space is kept as pytest prints it",
         "test/pytest-run.test.js > switching the plugin or assert counting off in pytest.ini, PYTEST_ADDOPTS or -o addopts changes nothing: the same receipts, the same counts, no attest line",
-        "test/pytest-run.test.js > --setup-only from PYTEST_ADDOPTS runs no test, writes no receipts, names the option, exit 1"
+        "test/pytest-run.test.js > pytest --setup-only from PYTEST_ADDOPTS runs no test, writes no receipts, names the option, exit 1",
+        "test/pytest-run.test.js > parameter ids holding a newline, brackets and a backslash give receipts named as pytest prints the node id; refs typed that way are found, refs typed unescaped print MISSING TEST"
       ]
     },
     "X:partial-run": {
@@ -711,7 +732,7 @@
         "test/pytest-ends.test.js > Ctrl-C during the run stops pytest, prints the stopped line, exits 130, and leaves receipts and the temporary folder as they were",
         "test/pytest-ends.test.js > a conftest.py hook that raises in pytest_runtest_logfinish of the last test prints the internal error line, exit 3, receipts as they were",
         "test/pytest-run.test.js > after a whole run, a node id run on the same code rewrites only test_adds, and the other pytest, Swift and Jest receipts stay proven",
-        "test/pytest-run.test.js > -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail, --pyargs, a path or a node id in any spelling make the run partial: the renamed test keeps its receipt and prints NOT RUN",
+        "test/pytest-run.test.js > pytest -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail, --pyargs, a path or a node id in any spelling make the run partial: the renamed test keeps its receipt and prints NOT RUN",
         "test/pytest-run.test.js > narrowing that reaches pytest through PYTEST_ADDOPTS, addopts of pytest.ini or -o addopts makes the run partial too",
         "test/pytest-run.test.js > a conftest.py that takes test_b out of the list, telling pytest or not, makes the run partial and test_b keeps its receipt"
       ]
@@ -734,7 +755,7 @@
       "tests": [
         "test/pytest-run.test.js > a run started in py/ writes the receipts file at the git top level with keys from the top level, keeps the node id pytest prints, and makes no receipts folder in py/",
         "test/pytest-run.test.js > from the git top level, pytest py and --rootdir py with -c write the same file with the same keys",
-        "test/pytest-plugins.test.js > -n 2 writes the same receipts as a run in one process: one receipt per test, the same outcomes and the same counts; -n 0 behaves like a run without -n",
+        "test/pytest-plugins.test.js > pytest -n 2 writes the same receipts as a run in one process: one receipt per test, the same outcomes and the same counts; -n 0 behaves like a run without -n",
         "test/pytest-sabotage.test.js > the copy holds no __pycache__, .pytest_cache, .tox, .nox or virtual environment from the repository, has a git history of its own, and its receipts never reach the repository",
         "test/pytest-run.test.js > options reach pytest unchanged and in the order typed, after the plugin and assert counting options attest sets"
       ]

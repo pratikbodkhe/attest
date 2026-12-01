@@ -490,6 +490,43 @@ describe('a real sabotage run on pytest cases', () => {
     ).toEqual([['caught: adds is broken'], ['caught: doubling same size']]);
   });
 
+  test('a break that makes a module level pytest.importorskip skip the file prints the skipped line, never SURVIVED or caught, and does not count', () => {
+    expect(pytestReady()).toBe('ok');
+    const name = 'importorskip holds with the break';
+    const { dir: at, work: atWork } = sabotageRepo(
+      {
+        'src/optional_mod.py': 'def ready():\n    return True\n',
+        'tests/test_optional.py': [
+          'import pytest',
+          '',
+          'optional_mod = pytest.importorskip("optional_mod")',
+          '',
+          '',
+          'def test_optional():',
+          '    assert optional_mod.ready()',
+          '',
+        ].join('\n'),
+      },
+      [
+        pyCase(name, {
+          file: 'src/optional_mod.py',
+          find: 'def ready():\n    return True',
+          replace: 'raise ModuleNotFoundError("optional_mod is gone")',
+          test: 'tests/test_optional.py',
+          testName: 'test_optional',
+        }),
+      ],
+    );
+    const out = sabotage(at, atWork);
+    expect({ status: out.status, lines: out.lines }).toEqual({
+      status: 1,
+      lines: [
+        `INVALID: ${name} (pytest skipped the test with the break)`,
+        '0 of 1 caught',
+      ],
+    });
+  });
+
   test('sabotage exits 0 only when every selected case is caught', () => {
     expect(pytestReady()).toBe('ok');
     expect({

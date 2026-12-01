@@ -57,6 +57,8 @@ const tempInside = (path) =>
   `attest run: the temporary folder ${path} is inside this repository. Set TMPDIR to a folder outside it.`;
 const STOPPED_EARLY =
   'attest run: pytest stopped before any test ran. Its output above says why.';
+const notFound = (command) =>
+  `attest run: ${command} was not found. Install pytest or activate the environment that has it.`;
 const couldNotCollect = (path) =>
   `attest run: pytest could not collect ${path}. Its output above says why.`;
 const CUT_SHORT =
@@ -172,9 +174,13 @@ const commit = (dir) => {
     git(dir, 'commit', '-q', '-m', 'fixture');
 };
 
+// FORCE_COLOR is set to 0 by the sabotage runner, and pytest colors its output whenever FORCE_COLOR is set at
+// all, so the lines of pytest's output a test compares would carry color codes.
 const ENV_DROP = [
   'ATTEST_RECEIPT_KEY',
   'ATTEST_RECEIPT_KEY_FILE',
+  'FORCE_COLOR',
+  'PY_COLORS',
   'PYTEST_ADDOPTS',
   'PYTEST_PLUGINS',
   'PYTHONPATH',
@@ -183,7 +189,7 @@ const ENV_DROP = [
   'PYTHONPYCACHEPREFIX',
   'VIRTUAL_ENV',
 ];
-// The environment of a run: the pytest python first on the PATH, nothing of the outer shell's Python
+// The environment of a run: the pytest python first on the PATH, nothing of the outer shell's Python or color
 // settings, then what the test sets (undefined removes a variable).
 const pyEnv = (extra = {}, python = PYTHON) => {
   const env = { ...process.env };
@@ -420,6 +426,40 @@ const pycacheUnder = (root) => {
   return found.sort();
 };
 
+// The real path of a path that may be gone: its nearest folder that still exists, resolved through links, with
+// the rest of the path after it. The report folder is deleted when the run ends, before a test reads what leaked.
+const realOrGone = (path) => {
+  if (!path.startsWith('/')) return null;
+  try {
+    return realpathSync(path);
+  } catch {
+    const parent = dirname(path);
+    if (parent === path) return null;
+    const real = realOrGone(parent);
+    return real && join(real, path.slice(parent.length + 1));
+  }
+};
+
+// The variables of an environment whose value names a path in the system temporary folder other than the
+// bytecode folder, existing or gone. A value is split on =, :, commas and whitespace, the ways options and
+// lists name a path.
+const namingTemp = (env, temp, bytecode) =>
+  Object.entries(env)
+    .filter(([name]) => name !== 'TMPDIR')
+    .filter(([, value]) =>
+      String(value)
+        .split(/[=:,\s]/)
+        .map(realOrGone)
+        .some(
+          (real) =>
+            real &&
+            real.startsWith(`${temp}/`) &&
+            real !== bytecode &&
+            !real.startsWith(`${bytecode}/`),
+        ),
+    )
+    .map(([name]) => name);
+
 const gitStatus = (dir) =>
   spawnSync('git', ['status', '--porcelain', '--ignored'], {
     cwd: dir,
@@ -454,9 +494,11 @@ module.exports = {
   gitStatus,
   launcherFirst,
   missingTest,
+  namingTemp,
   needsRewrite,
   neverEnds,
   noRun,
+  notFound,
   notRun,
   oldPytest,
   outcomesIn,
