@@ -141,6 +141,7 @@ export function pytestPackage(run, c) {
     if (!error.unreadable) throw error;
     return {
       invalid: `a file of the proof cannot be read: ${error.unreadable}`,
+      unreadable: error.unreadable,
     };
   }
   return { dir, support: { files: [...found].sort() } };

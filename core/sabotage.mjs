@@ -709,6 +709,14 @@ export function caseInputs(root, c, support) {
     expect,
     runAll,
   } = c;
+  if (isPytest(c)) {
+    const pkg = pytestPackage({ root }, c);
+    if (pkg.unreadable)
+      throw Object.assign(new Error('unreadable'), {
+        unreadable: pkg.unreadable,
+      });
+    support = pkg.support;
+  }
   return createHash('sha1')
     .update(
       JSON.stringify({
