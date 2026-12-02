@@ -740,8 +740,8 @@
       "name": "nothing ran exits 0",
       "requirement": "PY-7",
       "file": "core/pytest.mjs",
-      "find": "return { lines: [NOTHING_RAN], code: code || 1 };",
-      "replace": "return { lines: [NOTHING_RAN], code };",
+      "find": "if (nothing && !skipped.length)\n      return { lines: [NOTHING_RAN], code: code || 1 };",
+      "replace": "if (nothing && !skipped.length)\n      return { lines: [NOTHING_RAN], code };",
       "test": "test/pytest-run.test.js",
       "testName": "a repository whose only tests are doctests shows them passing, prints the no pytest test ran line and exits 1",
       "why": "a run with no test would exit 0"
