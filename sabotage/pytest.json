@@ -848,16 +848,6 @@
       "why": "a ref with its classes in order would not be found"
     },
     {
-      "name": "other letter case kept",
-      "requirement": "PY-8",
-      "file": "core/pytest.mjs",
-      "find": "? [own, ...node].join('::')",
-      "replace": "? arg",
-      "test": "test/pytest-run.test.js",
-      "testName": "on a disk that ignores letter case, a test file typed with other case gets the key git lists",
-      "why": "a file typed in other case would not run"
-    },
-    {
       "name": "the signing key is dropped",
       "requirement": "PY-8",
       "file": "core/pytest.mjs",

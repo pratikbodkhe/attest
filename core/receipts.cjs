@@ -50,10 +50,12 @@ const ignored = (ignore, path) =>
 
 const treeFiles = (root, { extensions, ignore } = readTree(root)) => {
   const ext = extensions && new RegExp(`\\.(${extensions.join('|')})$`);
+  // Its own process group: a Ctrl-C at the terminal during the receipts write must not kill git mid-write.
   const listed = spawnSync('git', ['ls-files', '-c', '-z'], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 1 << 28,
+    detached: true,
   });
   if (listed.error?.code === 'ENOENT')
     throw invalid(root, 'git is not installed or not on the PATH');
