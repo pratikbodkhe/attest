@@ -143,60 +143,51 @@ const jestWith = (dir, plugin, extra = {}) =>
   runJest(dir, { env: { ATTEST_HOME: plugin, ...extra } });
 
 describe('R:pin-recorded: attest.json pins a release tag and its commit', () => {
-  test.failing(
-    'an attest.json that pins v0.5.0 and its 40-character commit is accepted by every command',
-    () => {
-      const dir = pinned();
-      for (const args of [['gate'], ['next']]) {
-        const out = run(args, { cwd: dir });
-        expect([args[0], out.status]).toEqual([args[0], 0]);
-        expect(out.lines.filter((l) => l.startsWith('INVALID'))).toEqual([]);
-      }
-    },
-  );
+  test('an attest.json that pins v0.5.0 and its 40-character commit is accepted by every command', () => {
+    const dir = pinned();
+    for (const args of [['gate'], ['next']]) {
+      const out = run(args, { cwd: dir });
+      expect([args[0], out.status]).toEqual([args[0], 0]);
+      expect(out.lines.filter((l) => l.startsWith('INVALID'))).toEqual([]);
+    }
+  });
 
-  test.failing(
-    'a 7-character or uppercase commit is INVALID attest.json: pin.commit must be 40 lowercase hex characters',
-    () => {
-      const sha = up.commits['v0.5.0'];
-      for (const commit of [sha.slice(0, 7), sha.toUpperCase()]) {
-        const dir = track(
-          project('attest-pin-', {
-            'attest.json': { pin: { tag: 'v0.5.0', commit } },
-          }),
-        );
-        const out = run(['gate'], { cwd: dir });
-        expect([commit, out.status]).toEqual([commit, 1]);
-        expect(
-          out.lines.filter((l) =>
-            invalidLine(
-              'pin.commit must be 40 lowercase hex characters',
-            ).includes(l),
-          ),
-        ).toHaveLength(1);
-      }
-    },
-  );
+  test('a 7-character or uppercase commit is INVALID attest.json: pin.commit must be 40 lowercase hex characters', () => {
+    const sha = up.commits['v0.5.0'];
+    for (const commit of [sha.slice(0, 7), sha.toUpperCase()]) {
+      const dir = track(
+        project('attest-pin-', {
+          'attest.json': { pin: { tag: 'v0.5.0', commit } },
+        }),
+      );
+      const out = run(['gate'], { cwd: dir });
+      expect([commit, out.status]).toEqual([commit, 1]);
+      expect(
+        out.lines.filter((l) =>
+          invalidLine(
+            'pin.commit must be 40 lowercase hex characters',
+          ).includes(l),
+        ),
+      ).toHaveLength(1);
+    }
+  });
 
-  test.failing(
-    'a tag such as v0.5.0;curl x|sh, --help or main is INVALID attest.json: pin.tag must look like v1.2.3',
-    () => {
-      for (const tag of ['v0.5.0;curl x|sh', '--help', 'main']) {
-        const dir = track(
-          project('attest-pin-', {
-            'attest.json': { pin: { tag, commit: up.commits['v0.5.0'] } },
-          }),
-        );
-        const out = run(['gate'], { cwd: dir });
-        expect([tag, out.status]).toEqual([tag, 1]);
-        expect(
-          out.lines.filter((l) =>
-            invalidLine('pin.tag must look like v1.2.3').includes(l),
-          ),
-        ).toHaveLength(1);
-      }
-    },
-  );
+  test('a tag such as v0.5.0;curl x|sh, --help or main is INVALID attest.json: pin.tag must look like v1.2.3', () => {
+    for (const tag of ['v0.5.0;curl x|sh', '--help', 'main']) {
+      const dir = track(
+        project('attest-pin-', {
+          'attest.json': { pin: { tag, commit: up.commits['v0.5.0'] } },
+        }),
+      );
+      const out = run(['gate'], { cwd: dir });
+      expect([tag, out.status]).toEqual([tag, 1]);
+      expect(
+        out.lines.filter((l) =>
+          invalidLine('pin.tag must look like v1.2.3').includes(l),
+        ),
+      ).toHaveLength(1);
+    }
+  });
 
   test.failing(
     'when the tag and the commit disagree, CI fetches the commit and fails with PIN MISMATCH',
@@ -409,15 +400,12 @@ describe('R:pin-weakening: only a move to an older release needs a person', () =
     },
   );
 
-  test.failing(
-    'a pull request from v0.5.0 to v0.6.0 prints no WEAKENED line and needs no label',
-    () => {
-      const out = run(['gate', '--base', 'main'], {
-        cwd: pullRequest('v0.5.0', 'v0.6.0'),
-      });
-      expect([out.status, weakened(out)]).toEqual([0, []]);
-    },
-  );
+  test('a pull request from v0.5.0 to v0.6.0 prints no WEAKENED line and needs no label', () => {
+    const out = run(['gate', '--base', 'main'], {
+      cwd: pullRequest('v0.5.0', 'v0.6.0'),
+    });
+    expect([out.status, weakened(out)]).toEqual([0, []]);
+  });
 
   test.failing(
     'versions compare as three numbers: v0.9.0 to v0.10.0 is newer, and v0.10.0 to v0.9.0 is WEAKENED',
@@ -452,15 +440,12 @@ describe('R:pin-weakening: only a move to an older release needs a person', () =
     },
   );
 
-  test.failing(
-    'a first pin on a base without one prints no WEAKENED line',
-    () => {
-      const out = run(['gate', '--base', 'main'], {
-        cwd: pullRequest(null, 'v0.5.0'),
-      });
-      expect([out.status, weakened(out)]).toEqual([0, []]);
-    },
-  );
+  test('a first pin on a base without one prints no WEAKENED line', () => {
+    const out = run(['gate', '--base', 'main'], {
+      cwd: pullRequest(null, 'v0.5.0'),
+    });
+    expect([out.status, weakened(out)]).toEqual([0, []]);
+  });
 
   test.failing(
     "CI judges a pull request with the newer of the base branch's pin and the pull request's pin",
@@ -730,7 +715,7 @@ describe('R:local-mismatch: the machine runs the plugin and names the difference
     },
   );
 
-  test.failing('with equal versions the line is absent', () => {
+  test('with equal versions the line is absent', () => {
     const dir = pinned('v0.5.0');
     for (const args of [['gate'], ['next']]) {
       const out = run(args, { plugin: copies['0.5.0'], cwd: dir });

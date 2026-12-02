@@ -19,17 +19,19 @@ import { gate } from './core/gate.mjs';
 import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
+import { init } from './core/init.mjs';
 import { invalidProblem, note, problem } from './core/util.mjs';
 import { DEFAULT_SOURCE, readVersion, sync, tampered } from './core/vendor.mjs';
 
 const USAGE =
-  'usage: attest cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
+  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
 
 // Every option a command takes, and whether it is followed by a value. An option a command
 // does not take is refused, so a typo such as --mrege can never quietly run a weaker gate.
 const VALUE = 'value';
 const OPTIONAL = 'optional';
 const OPTIONS = {
+  init: {},
   cases: {},
   gate: {
     '--merge': false,
@@ -207,6 +209,14 @@ try {
     !target
   ) {
     entries = [problem('USAGE', USAGE)];
+  } else if (command === 'init') {
+    let version;
+    try {
+      ({ version } = JSON.parse(
+        readFileSync(join(here, 'package.json'), 'utf8'),
+      ));
+    } catch {}
+    entries = init(root, String(version));
   } else if (command === 'cases') {
     const ctx = { root, config: loadConfig(root) };
     entries = generateIds(loadSpec(root, target), loadAxes(ctx)).map(note);
