@@ -214,8 +214,8 @@
       "name": "the machine is not stamped",
       "requirement": "N-2",
       "file": "core/receipts.cjs",
-      "find": "machine,\n      tests,",
-      "replace": "tests,",
+      "find": "machine,\n        tests: partial",
+      "replace": "tests: partial",
       "test": "test/needs.test.js",
       "testName": "writes this machine operating system and node version into every file entry, and no swift when no spec names a swift condition",
       "why": "the gate would have no machine to judge a condition by"
@@ -474,8 +474,8 @@
       "name": "a job pass with a negative assertion count counts",
       "requirement": "N-5",
       "file": "core/proof.mjs",
-      "find": "if (!(test.assertions > 0)) return run(`${where}, no assertion`);",
-      "replace": "if (test.assertions === 0) return run(`${where}, no assertion`);",
+      "find": "if (assertsNothing(ref, test)) return run(`${where}, no assertion`);",
+      "replace": "if (!isSwiftRef(ref) && test.assertions === 0) return run(`${where}, no assertion`);",
       "test": "test/needs.test.js",
       "testName": "never clears PROVEN NOWHERE with a darwin job whose pass has a negative assertion count",
       "why": "a hand-made count of -1 would prove a test"
@@ -484,8 +484,8 @@
       "name": "a local pass with a negative assertion count counts",
       "requirement": "N-4",
       "file": "core/proof.mjs",
-      "find": "if (!(test.assertions > 0)) return { problem: 'no-assertion', test, machine };",
-      "replace": "if (test.assertions === 0) return { problem: 'no-assertion', test, machine };",
+      "find": "  if (assertsNothing(ref, test))\n    return { problem: 'no-assertion', test, machine };",
+      "replace": "  if (!isSwiftRef(ref) && test.assertions === 0)\n    return { problem: 'no-assertion', test, machine };",
       "test": "test/needs.test.js",
       "testName": "prints NO ASSERTION for a test with no needs that passed with a negative assertion count",
       "why": "a hand-made count of -1 would prove a test"

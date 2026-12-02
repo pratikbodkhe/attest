@@ -131,7 +131,7 @@
       "name": "a test with no assertion counts",
       "requirement": "A-1",
       "file": "core/proof.mjs",
-      "find": "if (!(test.assertions > 0)) return { problem: 'no-assertion', test, machine };",
+      "find": "  if (assertsNothing(ref, test))\n    return { problem: 'no-assertion', test, machine };",
       "replace": "",
       "test": "test/gate.mobile.test.js",
       "testName": "fails a test that passed without checking anything",

@@ -30,6 +30,12 @@ import {
 } from 'path';
 import { fileURLToPath } from 'url';
 import receipts from './receipts.cjs';
+import {
+  NOTHING_RAN,
+  inSupport,
+  supportFiles,
+  swiftPackage,
+} from './swift.mjs';
 import { invalid, readJson } from './util.mjs';
 
 const KINDS = [
@@ -46,6 +52,7 @@ const KINDS = [
 const KINDS_BY_TIER = { T1: 2, T2: 3, T3: 6, T4: 9 };
 const FIELDS = ['impact', 'blastRadius', 'security', 'ui', 'devops'];
 const JEST_TIMEOUT_MS = 300000;
+const SWIFT_TIMEOUT_MS = 900000;
 const EQUIVALENT_SHARE = 5;
 const ALWAYS_SKIPPED = ['.git', 'node_modules'];
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -70,6 +77,7 @@ function testExists(root, ref, { printed = false } = {}) {
   if (!existsSync(path)) return false;
   const title = name.join(' > ');
   if (!title) return /\.(ya?ml|sql)$/.test(file);
+  if (file.endsWith('.swift')) return true;
   return testTitles(path).some(
     (t) =>
       t.title === title ||
@@ -233,15 +241,30 @@ function anchorLine(c, found) {
   return null;
 }
 
-const killGroup = (child) => {
+const GRACE_MS = 3000;
+const killGroup = (child, signal = 'SIGKILL') => {
   try {
-    process.kill(-child.pid, 'SIGKILL');
+    process.kill(-child.pid, signal);
   } catch {}
 };
 
+// SIGTERM first, so an attest run in the group kills its own swift group and removes its temporary folder;
+// SIGKILL when the group has not exited after the grace.
+const terminate = (child) =>
+  new Promise((done) => {
+    if (child.exitCode !== null || child.signalCode !== null) return done();
+    const timer = setTimeout(done, GRACE_MS);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      done();
+    });
+    killGroup(child, 'SIGTERM');
+  }).then(() => killGroup(child));
+
 // Input closed and its own process group, killed whole when it ends, times out or the run is stopped.
 function runProcess(run, command, commandArgs, cwd, timeoutMs, gitEnv) {
-  return new Promise((done) => {
+  return new Promise((resolveRun) => {
+    const done = (result) => run.stopping || resolveRun(result);
     const child = spawn(command, commandArgs, {
       cwd,
       detached: true,
@@ -250,24 +273,74 @@ function runProcess(run, command, commandArgs, cwd, timeoutMs, gitEnv) {
     });
     run.active = child;
     let text = '';
+    let timedOut = false;
     child.stdout.on('data', (chunk) => (text += chunk));
     child.stderr.on('data', (chunk) => (text += chunk));
-    const timer = setTimeout(() => {
-      killGroup(child);
-      done({ code: null, text, timedOut: true });
+    const timer = setTimeout(async () => {
+      timedOut = true;
+      await terminate(child);
+      done({ code: null, text, timedOut });
     }, timeoutMs);
     child.on('close', (code) => {
       clearTimeout(timer);
       killGroup(child);
-      done({ code, text, timedOut: false });
+      done({ code, text, timedOut });
     });
   });
 }
 
 const RUNNER_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
+const isSwift = (c) => !c.cmd && c.test?.endsWith('.swift');
+const limitOf = (c) =>
+  c.timeoutMs ?? (isSwift(c) ? SWIFT_TIMEOUT_MS : JEST_TIMEOUT_MS);
+
+// attest run in the package folder of the copy, with a receipts file holding only this run: the filter
+// must have run exactly one test function.
+async function runSwiftTest(run, c, copy) {
+  const dir = join(copy, c.pkg.dir);
+  rmSync(join(copy, '.receipts'), { recursive: true, force: true });
+  const left = run.deadline - Date.now();
+  if (left <= 0) return { passed: false, timedOut: true };
+  const r = await runProcess(
+    run,
+    process.execPath,
+    [
+      join(RUNNER_ROOT, 'cli.mjs'),
+      'run',
+      '--',
+      'swift',
+      'test',
+      '--filter',
+      c.pkg.filter,
+    ],
+    dir,
+    left,
+    run.gitEnv,
+  );
+  let files;
+  try {
+    files = JSON.parse(
+      readFileSync(join(copy, '.receipts', 'receipts.json'), 'utf8'),
+    ).files;
+  } catch {}
+  const ran = files
+    ? Object.entries(files).flatMap(([file, f]) =>
+        f.tests.map((t) => ({ ...t, file })),
+      )
+    : r.text.includes(NOTHING_RAN)
+      ? []
+      : null;
+  return {
+    ...r,
+    ran,
+    passed: ran?.length === 1 && ran[0].outcome === 'passed',
+  };
+}
+
 async function runTest(run, c, copy) {
-  const timeoutMs = c.timeoutMs ?? JEST_TIMEOUT_MS;
+  if (isSwift(c)) return runSwiftTest(run, c, copy);
+  const timeoutMs = limitOf(c);
   if (c.cmd) {
     const r = await runProcess(
       run,
@@ -340,9 +413,52 @@ const isAssertion = (a) =>
     );
   });
 
+// Why a Swift case has no verdict yet, or null when exactly one test ran and it is the named one (by file,
+// suite type names and function name): the filter is a regular expression over the id, so it can also match
+// a test of another module.
+function swiftInvalid(c, r, when) {
+  if (!r.ran) return `swift test gave no result for the test ${when}`;
+  const parts = c.testName.split(' > ');
+  const [test] = r.ran;
+  const named =
+    test?.file === c.test &&
+    test.name === parts.at(-1) &&
+    test.suites.join(' > ') === parts.slice(0, -1).join(' > ');
+  const count = r.ran.length === 1 && !named ? 0 : r.ran.length;
+  return count === 1 ? null : `the filter ran ${count} tests`;
+}
+
+// The word kept for a baseline that did not pass, and the line that says why.
+function baselineLine(c, r) {
+  if (!isSwift(c))
+    return [
+      'baseline',
+      `BASELINE FAILED: ${c.name} (${label(c)} fails before any change)`,
+    ];
+  if (r.timedOut) return ['timeout', verdict(c, r)];
+  const why = swiftInvalid(c, r, 'before the break');
+  return why
+    ? ['invalid', `INVALID: ${c.name} (${why})`]
+    : [
+        'baseline',
+        `BASELINE FAILED: ${c.name} (swift test: ${r.ran[0].outcome} before any change)`,
+      ];
+}
+
 function verdict(c, r) {
-  if (r.timedOut)
-    return `TIMEOUT: ${c.name} (after ${c.timeoutMs ?? JEST_TIMEOUT_MS} ms)`;
+  if (r.timedOut) return `TIMEOUT: ${c.name} (after ${limitOf(c)} ms)`;
+  if (isSwift(c)) {
+    const why = swiftInvalid(c, r, 'with the break');
+    if (why) return `INVALID: ${c.name} (${why})`;
+    const [test] = r.ran;
+    if (test.outcome === 'passed') return null;
+    if (test.outcome === 'failed' && test.failure === 'check') return 'caught';
+    return `INVALID: ${c.name} (${
+      test.outcome === 'failed'
+        ? 'the test failed on something other than a failed #expect or #require'
+        : 'swift test skipped the test with the break'
+    })`;
+  }
   if (c.cmd) {
     if (r.code === 0) return null;
     return new RegExp(c.expect).test(r.text)
@@ -393,21 +509,34 @@ function changedFiles(root, base) {
 // and skipped paths (relative, with / separators) are left out, even when the copy lies inside them.
 function copyTree(from, to, skip, rel = '') {
   mkdirSync(to, { recursive: true });
-  for (const name of readdirSync(from)) {
+  let names;
+  try {
+    names = readdirSync(from);
+  } catch {
+    return false;
+  }
+  for (const name of names) {
     const path = rel ? `${rel}/${name}` : name;
     if (skip(path)) continue;
     const source = join(from, name);
     const target = join(to, name);
     const stat = lstatSync(source);
     if (stat.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
-    else if (stat.isDirectory()) copyTree(source, target, skip, path);
-    else if (stat.isFile()) copyFileSync(source, target);
-    else continue;
+    else if (stat.isDirectory()) {
+      if (!copyTree(source, target, skip, path)) continue;
+    } else if (stat.isFile()) {
+      try {
+        copyFileSync(source, target);
+      } catch {
+        continue;
+      }
+    } else continue;
     if (!stat.isSymbolicLink()) {
       chmodSync(target, stat.mode & 0o7777);
       utimesSync(target, stat.atime, stat.mtime);
     }
   }
+  return true;
 }
 
 // A fresh folder per run, so two runs at once never share a copy or a report.
@@ -425,8 +554,12 @@ function makeCopy(run) {
   ];
   const copy = join(mkdtempSync(join(work, 'run-')), 'copy');
   try {
-    copyTree(root, copy, (rel) =>
-      skipped.some((s) => rel === s || rel.startsWith(`${s}/`)),
+    copyTree(
+      root,
+      copy,
+      (rel) =>
+        /(^|\/)\.(build|swiftpm)$/.test(rel) ||
+        skipped.some((s) => rel === s || rel.startsWith(`${s}/`)),
     );
   } catch (error) {
     throw new Error(`could not copy the repo: ${error.message}`);
@@ -478,7 +611,7 @@ const sha1Of = (root, rel) => {
  * names. A verdict counts while these are unchanged, so sabotage --changed keeps earlier verdicts
  * for cases it did not need to run again.
  */
-export function caseInputs(root, c) {
+export function caseInputs(root, c, support) {
   const {
     feature,
     name,
@@ -510,9 +643,24 @@ export function caseInputs(root, c) {
         },
         code: file ? sha1Of(root, file) : null,
         test: test ? sha1Of(root, test) : null,
+        support: Array.isArray(support?.production)
+          ? supportFiles(root, support).map((rel) => [rel, sha1Of(root, rel)])
+          : isSwift(c)
+            ? null
+            : undefined,
       }),
     )
     .digest('hex');
+}
+
+/** The inputs of a case, or the path of the unreadable folder or file of its Swift proof. */
+export function inputsOf(root, c, support) {
+  try {
+    return { inputs: caseInputs(root, c, support) };
+  } catch (error) {
+    if (!error.unreadable) throw error;
+    return { unreadable: error.unreadable };
+  }
 }
 
 /** Every case in the sabotage maps, with its feature. */
@@ -571,9 +719,15 @@ export async function sabotage(root, config, opts = {}) {
   if (opts.check) {
     const problems = [...mapErrors];
     for (const c of cases) {
-      const why = refusal(root, c, run.testFiles, run.guardRoots);
+      let why = refusal(root, c, run.testFiles, run.guardRoots);
+      const pkg = !why && isSwift(c) ? swiftPackage(run, c) : null;
+      why ??= pkg?.refused;
       if (why) {
         problems.push(`REFUSED: ${c.name} (${why})`);
+        continue;
+      }
+      if (pkg?.invalid) {
+        problems.push(`INVALID: ${c.name} (${pkg.invalid})`);
         continue;
       }
       const path = join(root, c.file);
@@ -625,12 +779,35 @@ export async function sabotage(root, config, opts = {}) {
       say(`CHANGED FAILED: git could not compare with ${base}`);
       return done(1);
     }
-    selected = cases.filter(
-      (c) =>
-        changed.has(c.file) ||
-        changed.has(c.test) ||
-        changed.has(c.featurePath),
-    );
+    let verdicts = [];
+    try {
+      verdicts = JSON.parse(
+        readFileSync(join(root, '.receipts', 'sabotage.json'), 'utf8'),
+      ).cases;
+    } catch {}
+    selected = cases.filter((c) => {
+      if (!isSwift(c))
+        return (
+          changed.has(c.file) ||
+          changed.has(c.test) ||
+          changed.has(c.featurePath)
+        );
+      const last = verdicts.find(
+        (r) => r.feature === c.feature && r.name === c.name,
+      );
+      return last
+        ? inputsOf(root, c, last.support).inputs !== last.inputs
+        : changed.has(c.file) ||
+            changed.has(c.test) ||
+            changed.has(c.featurePath) ||
+            (() => {
+              const { support } = swiftPackage(run, c);
+              return (
+                support &&
+                [...changed].some((rel) => inSupport(root, support, rel))
+              );
+            })();
+    });
     if (!selected.length) {
       say('nothing changed that a case covers');
       return done(0);
@@ -640,9 +817,24 @@ export async function sabotage(root, config, opts = {}) {
   // Taken before any case runs, so no test or command a case starts can read the key.
   run.key = receipts.signingKey({ consume: true });
   run.results = [];
+  // Hashed before the copy is made, so an edit of the repository while the copy is made or a case runs
+  // leaves the recorded inputs different from the current ones.
+  for (const c of selected) {
+    c.pkg =
+      !refusal(run.root, c, run.testFiles, run.guardRoots) && isSwift(c)
+        ? swiftPackage(run, c)
+        : null;
+    const { inputs, unreadable } = inputsOf(run.root, c, c.pkg?.support);
+    c.inputs = inputs;
+    if (unreadable)
+      c.pkg = {
+        invalid: `a file of the proof cannot be read: ${unreadable}`,
+      };
+  }
   const copy = makeCopy(run);
-  const stop = () => {
-    if (run.active) killGroup(run.active);
+  const stop = async () => {
+    run.stopping = true;
+    if (run.active) await terminate(run.active);
     const failed = run.restore?.();
     if (failed) out.push(failed);
     rmSync(dirname(copy), { recursive: true, force: true, maxRetries: 3 });
@@ -676,7 +868,8 @@ function record(run, c, verdict) {
     testName: c.testName ?? null,
     cmd: c.cmd !== undefined,
     verdict,
-    inputs: caseInputs(run.root, c),
+    support: c.pkg?.support,
+    inputs: c.inputs,
     tree: run.tree,
   });
 }
@@ -775,11 +968,18 @@ async function runCases(run, selected, copy, say) {
   let counted = 0;
   let excused = 0;
   for (const c of selected) {
-    const why = refusal(run.root, c, run.testFiles, run.guardRoots);
+    let why = refusal(run.root, c, run.testFiles, run.guardRoots);
+    why ??= c.pkg?.refused;
     if (why) {
       counted++;
       record(run, c, 'refused');
       say(`REFUSED: ${c.name} (${why})`);
+      continue;
+    }
+    if (c.pkg?.invalid) {
+      counted++;
+      record(run, c, 'invalid');
+      say(`INVALID: ${c.name} (${c.pkg.invalid})`);
       continue;
     }
     const inPlace = c.inPlace === true;
@@ -820,12 +1020,18 @@ async function runCases(run, selected, copy, say) {
       continue;
     }
     const key = JSON.stringify([c.cmd, c.test, c.testName, c.runAll, inPlace]);
-    if (!baselines.has(key))
-      baselines.set(key, (await runTest(run, c, base)).passed);
-    if (!baselines.get(key)) {
+    // One limit for the baseline and both broken runs of a Swift case together.
+    run.deadline = Date.now() + limitOf(c);
+    let baseline = baselines.get(key);
+    if (!baseline) {
+      baseline = await runTest(run, c, base);
+      if (!(isSwift(c) && baseline.timedOut)) baselines.set(key, baseline);
+    }
+    if (!baseline.passed) {
       counted++;
-      record(run, c, 'baseline');
-      say(`BASELINE FAILED: ${c.name} (${label(c)} fails before any change)`);
+      const [word, line] = baselineLine(c, baseline);
+      record(run, c, word);
+      say(line);
       continue;
     }
     if (
@@ -860,11 +1066,14 @@ async function runCases(run, selected, copy, say) {
       if (c.settleMs) await new Promise((r) => setTimeout(r, c.settleMs));
       result = verdict(c, await runTest(run, c, base));
       // A flaky test fails at random; a real catch fails again on the same broken code.
-      if (
-        result === 'caught' &&
-        verdict(c, await runTest(run, c, base)) !== 'caught'
-      )
-        result = `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
+      if (result === 'caught') {
+        const again = verdict(c, await runTest(run, c, base));
+        if (again !== 'caught')
+          result =
+            isSwift(c) && again !== null
+              ? again
+              : `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
+      }
     } finally {
       if (inPlace) failure = restore();
       else writeFileSync(path, bytes);

@@ -101,7 +101,7 @@ Each case has `name`, `requirement`, `file`, `find`, `replace`, `test`, `testNam
 | `TIMEOUT` | The run took too long. A timeout never counts. |
 | `CHANGED FAILED` | git cannot compare with the base. Run `git fetch` for the base. Do not skip the check. |
 | `NO MATCH` | `--case` or `--feature` names nothing. |
-| `REFUSED` | The case points outside the repository, through a link, or into `node_modules`. |
+| `REFUSED` | The case points outside the repository, through a link, or into `node_modules`, or breaks a test file or a test target. |
 | `TOO MANY EQUIVALENT` | More than one case in five is excused. |
 
 `--check` reports map errors as `MAP: <feature> <id>: <what is missing>`.
@@ -117,6 +117,30 @@ Code gives each verdict. People or models write the maps.
 - Jest comes from the `node_modules` of the project, or from attest.
 
 One gap stays open. A press handler that crashes leaves the screen the same. A query that then finds nothing counts as an assertion. Examine cases for handlers carefully.
+
+## Swift cases
+
+A case whose `test` ends in `.swift` breaks code under a Swift Testing test.
+
+- `testName` is `<suite> > ... > <test>`: every suite from the outermost in by its type name, then the function name as Swift prints it (such as `adds()`). Never a display name. A test outside any suite is the function name alone.
+- attest runs `attest run -- swift test` in the folder of the nearest `Package.swift` above the test file, in the copy, with only `--filter` set to `^` and the escaped id `<module>.<suite>/.../<function>/`. The copy never holds `.build` or `.swiftpm` from the repository, so the first case builds from the sources of the copy and later cases reuse that build.
+- The case is `caught` only when exactly one test ran each time, it passed before the break, and with the break it failed twice with a failed `#expect` or `#require`. A test that throws, a crash and a break that does not build are `INVALID`.
+- The limit is `timeoutMs`, or 900000 ms. It counts the baseline and both broken runs together.
+- A Swift case counts only while its support files are unchanged. They are every file on disk under the package folder, of any kind and whether or not git tracks it, with links followed to what they point at (`.build`, `.swiftpm` and `.git` are left out, and so is every path the tree ignores in `attest.json`: `spec/`, `docs/`, `.receipts/` and `*.md` unless the project says otherwise). A file is left out only when the deepest target folder that holds it is a production folder, so a test target or test-support target nested inside a production folder (for example `Sources/CoreTests` inside `Sources`) stays in the set. A production target is a target that is neither a test target nor a test-support target; a test-support target is a target that is no product and that only test targets, or other test-support targets, depend on. So `Package.swift`, every `Package@swift-*.swift` and `Package.resolved` are in the set, and so is a fixture in a folder no target owns. A change to any of them, adding a file or deleting one, brings back `UNVERIFIED` for the refs of the case, and `attest sabotage --changed` runs the case again. A change to a production file the case does not break leaves the case caught. The verdict records the package folder, the production folders and the other target folders, so the gate lists the same files without Swift installed. A Swift verdict recorded without them never counts. The state of the files is read before the copy is made, so a file edited in the repository while the copy is made or a case runs leaves that case not counted. For a Swift case, `--changed` compares the files as they are now, listed from the recorded set, with the state recorded in the last verdict, and runs the case when they differ, so it also sees files git ignores, folders linked from outside the repository and a production target at the package root. A case with no verdict yet runs when git shows a file of its set changed since the base.
+- A break in a test target of the package is `REFUSED: <name> (the break is in test code)`, in a run and in `--check`.
+
+| Line | Meaning |
+|---|---|
+| `INVALID: <name> (the filter ran <n> tests)` | The name selects no test, or more than one. |
+| `INVALID: <name> (swift test gave no result for the test before the break)` | The package does not build or its dependencies cannot be got. |
+| `INVALID: <name> (swift test gave no result for the test with the break)` | The break crashes the test or does not build. |
+| `INVALID: <name> (the test failed on something other than a failed #expect or #require)` | The break throws or records an issue. |
+| `INVALID: <name> (a file of the proof cannot be read: <path>)` | A folder or file of the proof cannot be read, or a link loops back on itself. `<path>` is relative to the top of the repository; for a loop it is the first link of the loop in name order. The next case still runs and the gate never counts this one. |
+| `BASELINE FAILED: <name> (swift test: <outcome> before any change)` | The test did not pass on the unbroken code. |
+| `INVALID: <name> (swift package describe failed)` | attest could not read the test targets. |
+| `REFUSED: <name> (no Package.swift above <test file>)` | The test is not in a Swift package. |
+
+**A known gap.** The stamps of a receipt cover the test file and the tree. A check that a build flag changes inside `#if` (for example a `-D` flag in `swift test -Xswiftc`) is not seen by the stamps: a receipt from one flag still counts after a run with another. Run the cases with the flags that you ship.
 
 ## Device cases
 

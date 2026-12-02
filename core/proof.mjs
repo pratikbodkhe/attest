@@ -38,20 +38,44 @@ function fileProblem(ctx, ref) {
 }
 
 export const isJestRef = (ref) => ref.includes(' > ');
+export const isSwiftRef = (ref) =>
+  isJestRef(ref) && ref.split(' > ')[0].endsWith('.swift');
 
-const testsNamed = (receipt, title) => {
-  const full = (t) => [...(t.ancestors ?? []), t.title].join(' > ');
-  const exact = receipt.tests.filter((t) => full(t) === title);
-  return exact.length ? exact : receipt.tests.filter((t) => t.title === title);
+// A Swift ref names every suite from the outermost in, each by its type name or display name, then the test
+// by its function name or display name, byte for byte.
+const swiftMatches = (parts) => (t) => {
+  const suites = parts.slice(0, -1);
+  return (
+    t.suites.length === suites.length &&
+    suites.every((p, i) => p === t.suites[i] || p === t.suiteNames[i]) &&
+    [t.name, t.displayName].includes(parts.at(-1))
+  );
 };
+
+// The tests a ref names in one receipt, a Swift test read with its outcome as its status.
+const testsFor = (ref, tests) => {
+  const name = ref.split(' > ').slice(1);
+  if (isSwiftRef(ref))
+    return tests
+      .filter((t) => Array.isArray(t.suites) && Array.isArray(t.suiteNames))
+      .filter(swiftMatches(name))
+      .map((t) => ({ ...t, status: t.outcome, layers: [] }));
+  const title = name.join(' > ');
+  const full = (t) => [...(t.ancestors ?? []), t.title].join(' > ');
+  const exact = tests.filter((t) => full(t) === title);
+  return exact.length ? exact : tests.filter((t) => t.title === title);
+};
+
+// Swift Testing reports no passing checks, so a Swift pass needs no assertion count.
+const assertsNothing = (ref, test) =>
+  !isSwiftRef(ref) && !(test.assertions > 0);
 
 export function lookup(ctx, ref) {
   const { root } = ctx;
-  const [file, ...name] = ref.split(' > ');
-  const title = name.join(' > ');
+  const [file] = ref.split(' > ');
   const path = inside(root, file);
   if (!path) return { problem: 'outside' };
-  const receipt = ctx.receipts.files?.[relative(root, path)];
+  const receipt = ctx.receipts?.files?.[relative(root, path)];
   ctx.tree ??= receipts.treeOf(root, ctx.config.tree);
   if (
     !receipt ||
@@ -60,13 +84,15 @@ export function lookup(ctx, ref) {
     receipt.tree !== ctx.tree
   )
     return { problem: 'not-run' };
-  const found = testsNamed(receipt, title);
+  const found = testsFor(ref, receipt.tests);
   if (!found.length) return { problem: 'missing' };
   if (found.length > 1) return { problem: 'ambiguous', count: found.length };
   const [test] = found;
   const { machine } = receipt;
+  if (test.stale) return { problem: 'not-run' };
   if (test.status !== 'passed') return { problem: 'skipped', test, machine };
-  if (!(test.assertions > 0)) return { problem: 'no-assertion', test, machine };
+  if (assertsNothing(ref, test))
+    return { problem: 'no-assertion', test, machine };
   return { test, machine };
 }
 
@@ -148,7 +174,7 @@ export function loadJobs(ctx) {
 // carries the test; one that does not says why.
 function runsOf(ctx, ref, conditions) {
   const { root } = ctx;
-  const [file, ...name] = ref.split(' > ');
+  const [file] = ref.split(' > ');
   const rel = relative(root, inside(root, file));
   const now = receipts.sha1(readFileSync(join(root, rel)));
   return [{ name: 'this run', files: ctx.receipts.files }, ...ctx.jobs].map(
@@ -164,14 +190,14 @@ function runsOf(ctx, ref, conditions) {
       if (conditions.some((c) => verdict(machine, c) !== 'met'))
         return run(`${where}, needs not met`);
       const tests = Array.isArray(entry.tests) ? entry.tests : [];
-      const found = testsNamed({ tests }, name.join(' > '));
-      if (found.length !== 1) return run(`${where}, not run`);
+      const found = testsFor(ref, tests);
+      if (found.length !== 1 || found[0].stale) return run(`${where}, not run`);
       const [test] = found;
       if (test.status !== 'passed')
         return run(
           `${where}, ${test.status === 'failed' ? 'failed' : 'skipped'}`,
         );
-      if (!(test.assertions > 0)) return run(`${where}, no assertion`);
+      if (assertsNothing(ref, test)) return run(`${where}, no assertion`);
       return run(where, test);
     },
   );
@@ -322,7 +348,10 @@ export function refProblem(ctx, spec, id, ref) {
   return {
     outside: ['MISSING TEST', `MISSING TEST ${where} is outside the repo`],
     missing: ['MISSING TEST', `MISSING TEST ${where}`],
-    'not-run': ['NOT RUN', `NOT RUN ${where}: run npm test`],
+    'not-run': [
+      'NOT RUN',
+      `NOT RUN ${where}: ${isSwiftRef(ref) ? 'run attest run -- swift test' : 'run npm test'}`,
+    ],
     ambiguous: [
       'AMBIGUOUS TEST',
       `AMBIGUOUS TEST ${where}: ${count} tests have this title`,
