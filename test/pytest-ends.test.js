@@ -1361,18 +1361,22 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
     const { child, done } = attestRunAsync(dir, ['pytest']);
     const locked = await until(() => existsSync(lockOf(dir)), 60000);
     if (locked) process.kill(toGroup ? -child.pid : child.pid, signal);
-    await pause(500);
-    let fed;
-    try {
-      const fd = openSync(
-        receiptsFile(dir),
-        constants.O_WRONLY | constants.O_NONBLOCK,
-      );
-      writeSync(fd, JSON.stringify({ files: {} }));
-      closeSync(fd);
-      fed = true;
-    } catch (error) {
-      fed = error.code;
+    // A FIFO opens for writing only once attest has it open for reading; on a busy machine that takes a while.
+    let fed = 'ENXIO';
+    const until30s = Date.now() + 30000;
+    while (fed === 'ENXIO' && Date.now() < until30s) {
+      try {
+        const fd = openSync(
+          receiptsFile(dir),
+          constants.O_WRONLY | constants.O_NONBLOCK,
+        );
+        writeSync(fd, JSON.stringify({ files: {} }));
+        closeSync(fd);
+        fed = true;
+      } catch (error) {
+        fed = error.code;
+        if (fed === 'ENXIO') await pause(50);
+      }
     }
     const out = await done;
     // Reading the stand-in FIFO with no writer would block for ever, so only a file the run wrote is read.

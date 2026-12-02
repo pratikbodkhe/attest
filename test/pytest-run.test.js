@@ -21,6 +21,7 @@ const {
   NOTHING_RAN,
   PYTEST_ONLY,
   PYTHON,
+  RECEIPTS_PATH,
   attest,
   attestOptionsBefore,
   attestRun,
@@ -2315,8 +2316,7 @@ describe('R:file-skipped: a test file pytest skips as a whole', () => {
 
 describe('R:signed: receipts signed with the key only CI holds', () => {
   const KEY = 'a-secret-only-ci-holds';
-  const UNSIGNED =
-    'UNSIGNED RECEIPTS .receipts/receipts.json: not signed with the receipt key, so a test run did not write it';
+  const UNSIGNED = `UNSIGNED RECEIPTS ${RECEIPTS_PATH}: not signed with the receipt key, so a test run did not write it`;
   const NO_KEY =
     'NO RECEIPT KEY: attest.json asks for signed receipts; set ATTEST_RECEIPT_KEY';
 
