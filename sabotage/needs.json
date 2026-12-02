@@ -619,6 +619,46 @@
       "replace": "entry.needs = {};",
       "testName": "covers a case proven by a file named constructor, __proto__ or toString",
       "why": "a file proof named constructor would read a built-in as its needs and crash the gate"
+    },
+    {
+      "name": "a stale Swift test in a job counts",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "if (found.length !== 1 || found[0].stale) return run(`${where}, not run`);",
+      "replace": "if (found.length !== 1) return run(`${where}, not run`);",
+      "test": "test/needs.test.js",
+      "testName": "prints PROVEN NOWHERE when the darwin job holds the Swift test from older runs, as not run",
+      "why": "a Swift pass left from older code would prove the test"
+    },
+    {
+      "name": "a Swift pass needs an assertion count",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "  !isSwiftRef(ref) && !(test.assertions > 0);",
+      "replace": "  !(test.assertions > 0);",
+      "test": "test/needs.test.js",
+      "testName": "counts a darwin job where the Swift test passed with no assertion count",
+      "why": "Swift Testing reports no checks, so no Swift test could ever be proven elsewhere"
+    },
+    {
+      "name": "a job Swift test without suites is read",
+      "requirement": "N-6",
+      "file": "core/proof.mjs",
+      "find": ".filter((t) => Array.isArray(t.suites) && Array.isArray(t.suiteNames))",
+      "replace": ".filter(() => true)",
+      "test": "test/needs.test.js",
+      "testName": "reads a job test written without suites as not run, with no INVALID line and no crash",
+      "why": "a hand-written job file would crash the gate"
+    },
+    {
+      "name": "a local stale Swift test counts",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "  if (test.stale) return { problem: 'not-run' };\n",
+      "replace": "",
+      "test": "test/swift-run.test.js",
+      "testName": "after a full run and an edit of the code, a filtered run of adds() alone leaves doubles() NOT RUN with the attest run hint, never MISSING TEST or UNVERIFIED",
+      "why": "a Swift pass left from older code would prove the test"
     }
   ]
 }

@@ -1489,3 +1489,93 @@ describe('job receipts are found wherever the gate is pointed', () => {
     });
   });
 });
+
+describe('a Swift test carries needs like any test', () => {
+  let repo;
+  const SWIFT = 'Tests/LockTests/LockTests.swift';
+  const SWIFT_REF = `${SWIFT} > LockTests > locks the file`;
+  const swiftTest = (outcome, extra = {}) => ({
+    suites: ['LockTests'],
+    suiteNames: ['LockTests'],
+    name: 'locksTheFile()',
+    displayName: 'locks the file',
+    outcome,
+    assertions: undefined,
+    ...extra,
+  });
+  const swiftAt = (machine, test, extra = {}) =>
+    repo.entry({ machine, file: SWIFT, tests: [test], ...extra });
+  const swiftNeeds = [{ test: SWIFT_REF, needs: ['darwin'] }];
+  const excusedLine = `EXCUSED chflags R:locked ${SWIFT_REF}: needs darwin, this run was on linux; gate --merge still needs a run where it passed`;
+  const nowhere = (runs) =>
+    `PROVEN NOWHERE chflags R:locked ${SWIFT_REF}: needs darwin, and no run on such a machine passed it (${runs})`;
+
+  beforeEach(() => {
+    repo = needsRepo();
+    repo.put(
+      SWIFT,
+      '@Suite struct LockTests { @Test("locks the file") func locksTheFile() {} }\n',
+    );
+    repo.writeSpec(lockSpec(swiftNeeds, { status: 'done' }));
+    repo.receipts({ [SWIFT]: swiftAt(LINUX, swiftTest('skipped')) });
+  });
+  afterEach(() => repo.cleanup());
+
+  const withJob = (test, extra) =>
+    repo.job('macos', { [SWIFT]: swiftAt(DARWIN, test, extra) });
+  const merge = () => repo.gate(['--merge']);
+  const proofLines = () =>
+    merge().lines.filter((l) => l.startsWith('PROVEN NOWHERE'));
+
+  it('excuses a Swift test that needs darwin and was skipped on linux, and passes the job', () => {
+    expect(repo.gate()).toEqual({
+      status: 0,
+      lines: [excusedLine, COVERED],
+    });
+  });
+
+  it('counts a darwin job where the Swift test passed with no assertion count', () => {
+    withJob(swiftTest('passed'));
+    expect(merge().lines).toEqual([
+      `UNVERIFIED chflags R:locked ${SWIFT_REF}: passed, but nothing shows it fails when the code is broken. Add a sabotage case.`,
+    ]);
+  });
+
+  it('prints PROVEN NOWHERE when the darwin job holds the Swift test from older runs, as not run', () => {
+    withJob(swiftTest('passed', { stale: true }));
+    expect(proofLines()).toEqual([
+      nowhere(
+        'this run: linux node 22, needs not met; macos: darwin node 22, not run',
+      ),
+    ]);
+  });
+
+  it('prints PROVEN NOWHERE when the darwin job failed the Swift test', () => {
+    withJob(swiftTest('failed'));
+    expect(proofLines()).toEqual([
+      nowhere(
+        'this run: linux node 22, needs not met; macos: darwin node 22, failed',
+      ),
+    ]);
+  });
+
+  it('reads a job test written without suites as not run, with no INVALID line and no crash', () => {
+    withJob(swiftTest('passed', { suites: undefined }));
+    const out = merge();
+    expect(out.lines.filter((l) => l.startsWith('INVALID'))).toEqual([]);
+    expect(proofLines()).toEqual([
+      nowhere(
+        'this run: linux node 22, needs not met; macos: darwin node 22, not run',
+      ),
+    ]);
+  });
+
+  it('reads a job test written without suiteNames as not run', () => {
+    withJob(swiftTest('passed', { suiteNames: undefined }));
+    expect(proofLines()).toEqual([
+      nowhere(
+        'this run: linux node 22, needs not met; macos: darwin node 22, not run',
+      ),
+    ]);
+  });
+});

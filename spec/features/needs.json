@@ -223,7 +223,13 @@
       "tests": [
         "test/needs.test.js > job receipts are found wherever the gate is pointed > reads the jobs folder under --root, never the one in the folder it runs from",
         "test/needs.test.js > job receipts are found wherever the gate is pointed > counts a pass from a job with any folder name",
-        "test/needs.test.js > job receipts are found wherever the gate is pointed > ignores a file sitting directly in the jobs folder"
+        "test/needs.test.js > job receipts are found wherever the gate is pointed > ignores a file sitting directly in the jobs folder",
+        "test/needs.test.js > a Swift test carries needs like any test > excuses a Swift test that needs darwin and was skipped on linux, and passes the job",
+        "test/needs.test.js > a Swift test carries needs like any test > counts a darwin job where the Swift test passed with no assertion count",
+        "test/needs.test.js > a Swift test carries needs like any test > prints PROVEN NOWHERE when the darwin job holds the Swift test from older runs, as not run",
+        "test/needs.test.js > a Swift test carries needs like any test > prints PROVEN NOWHERE when the darwin job failed the Swift test",
+        "test/needs.test.js > a Swift test carries needs like any test > reads a job test written without suites as not run, with no INVALID line and no crash",
+        "test/needs.test.js > a Swift test carries needs like any test > reads a job test written without suiteNames as not run"
       ]
     }
   }
