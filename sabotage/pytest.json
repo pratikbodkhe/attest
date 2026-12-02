@@ -210,9 +210,71 @@
           "test/pytest-run.test.js > in a repository with no receipts file at all a pytest ref prints NOT RUN with the attest run -- pytest hint, never NO RECEIPTS"
         ]
       }
+    },
+    {
+      "id": "PY-11",
+      "requirement": "A launcher typed before pytest after -- runs pytest through it exactly as pytest typed alone, and anything between its run word and pytest is still refused",
+      "tier": "T2",
+      "impact": "uv run pytest after -- writes no receipts, or runs pytest without the plugin or with the person's options in the launcher's place",
+      "blastRadius": "every pytest repository that runs its tests through uv, poetry, pipenv, pdm or hatch",
+      "security": "words between run and pytest (uv run --with, hatch run env:) would run a pytest attest never checked",
+      "ui": "none, a CLI",
+      "devops": "CI that runs attest run -- uv run pytest fails, or passes on a run that wrote nothing",
+      "tests": {
+        "positive": [
+          "test/pytest-run.test.js > a launcher typed before pytest after -- runs pytest through it, with attest's options right after pytest and before the person's, and writes the same receipts as attest run -- pytest"
+        ],
+        "edge": [
+          "test/pytest-run.test.js > a launcher that is not on the PATH prints the not found line naming it as the only output, exit 127, receipts byte for byte as before"
+        ],
+        "negative": [
+          "test/pytest-run.test.js > anything typed between run and pytest keeps the put-it-before-attest line, exit 1, and runs nothing"
+        ]
+      }
     }
   ],
   "cases": [
+    {
+      "name": "a launcher counts whatever word follows it",
+      "requirement": "PY-11",
+      "file": "core/pytest.mjs",
+      "near": "export function pytestForm",
+      "find": "args[1] === 'run'",
+      "replace": "args[1] !== undefined",
+      "test": "test/pytest-run.test.js",
+      "testName": "a launcher counts only when the next word is exactly run: uv RUN pytest, poetry exec pytest, uv tool run pytest, uvx pytest and nox run pytest print the supports line, exit 1, and run nothing",
+      "why": "uv RUN pytest would start uv with words it does not know instead of printing the supports line"
+    },
+    {
+      "name": "options between run and pytest are skipped",
+      "requirement": "PY-11",
+      "file": "core/pytest.mjs",
+      "find": "launched ? args.slice(2) : args",
+      "replace": "launched ? args.slice(2).filter((a) => !a.startsWith('-')) : args",
+      "test": "test/pytest-run.test.js",
+      "testName": "anything typed between run and pytest keeps the put-it-before-attest line, exit 1, and runs nothing",
+      "why": "poetry run -q pytest would run, with the person's -q dropped"
+    },
+    {
+      "name": "a launcher typed inside run counts too",
+      "requirement": "PY-11",
+      "file": "core/pytest.mjs",
+      "find": "typedAlone(launched ? args.slice(2) : args)",
+      "replace": "(launched ? pytestForm(args.slice(2)) : typedAlone(args))",
+      "test": "test/pytest-run.test.js",
+      "testName": "anything typed between run and pytest keeps the put-it-before-attest line, exit 1, and runs nothing",
+      "why": "uv run uv run pytest would run a second launcher attest never checked"
+    },
+    {
+      "name": "attest's options go right after the launcher's run word",
+      "requirement": "PY-11",
+      "file": "core/pytest.mjs",
+      "find": "prefix: ['run', form.command, ...form.prefix], rest: form.rest",
+      "replace": "prefix: ['run'], rest: [form.command, ...form.prefix, ...form.rest]",
+      "test": "test/pytest-run.test.js",
+      "testName": "a launcher typed before pytest after -- runs pytest through it, with attest's options right after pytest and before the person's, and writes the same receipts as attest run -- pytest",
+      "why": "the launcher would get attest's -p option as the command to run, and no test would run"
+    },
     {
       "name": "python3.N is not a pytest form",
       "requirement": "PY-1",

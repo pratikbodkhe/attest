@@ -373,6 +373,46 @@ const standInPytest = (config = {}) => {
   };
 };
 
+// Launchers that are not the real ones: one script per name in its own temp folder, put first on the PATH by
+// env(). Each records the words it was called with, then runs the words after run the way uv run, poetry run,
+// pipenv run, pdm run and hatch run do, and exits the way they exited. The one named in LAUNCHER_FAIL prints the
+// line poetry prints for a command it cannot find instead, and exits 1.
+const STAND_IN_LAUNCHER = `#!/usr/bin/env node
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const name = path.basename(process.argv[1]);
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.LAUNCHER_LOG, JSON.stringify({ launcher: name, argv: args, cwd: process.cwd() }) + '\\n');
+if (process.env.LAUNCHER_FAIL === name) { console.error('Command not found: ' + args[1]); process.exit(1); }
+if (args[0] !== 'run' || !args[1]) { console.error(name + ': expected run <command>'); process.exit(2); }
+const r = spawnSync(args[1], args.slice(2), { stdio: 'inherit' });
+if (r.error) { console.error(name + ': ' + args[1] + ' ' + r.error.code); process.exit(1); }
+process.exit(r.status === null ? 1 : r.status);
+`;
+const standInLaunchers = (names) => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'attest-launchers-')));
+  const bin = join(home, 'bin');
+  mkdirSync(bin);
+  for (const name of names) {
+    writeFileSync(join(bin, name), STAND_IN_LAUNCHER);
+    chmodSync(join(bin, name), 0o755);
+  }
+  const logFile = join(home, 'calls.jsonl');
+  return {
+    env: (over = {}) => ({
+      ...over,
+      PATH: `${bin}:${over.PATH ?? process.env.PATH}`,
+      LAUNCHER_LOG: logFile,
+    }),
+    calls: () =>
+      existsSync(logFile)
+        ? lines(readFileSync(logFile, 'utf8')).map((l) => JSON.parse(l))
+        : [],
+    cleanup: () => rmSync(home, { recursive: true, force: true }),
+  };
+};
+
 // What the person typed, with the options attest adds before it taken off the front.
 const typedPart = (argv, typed) => argv.slice(argv.length - typed.length);
 const attestOptionsBefore = (argv, typed) => {
@@ -520,6 +560,7 @@ module.exports = {
   skippedTest,
   skippedXfail,
   staleRun,
+  standInLaunchers,
   standInPytest,
   tempEntries,
   tempInside,

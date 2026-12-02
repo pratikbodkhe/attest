@@ -33,6 +33,7 @@ const {
   needsRewrite,
   neverEnds,
   noRun,
+  notFound,
   notRun,
   outcomesIn,
   ownOption,
@@ -45,6 +46,7 @@ const {
   skippedFile,
   skippedTest,
   skippedXfail,
+  standInLaunchers,
   standInPytest,
   STOPPED_EARLY,
   testsIn,
@@ -370,28 +372,411 @@ describe('R:command-forms: pytest, python -m pytest and swift test only', () => 
     expect(receiptsBytes(dir)).toBe(null);
   });
 
-  test('a launcher typed after -- runs nothing and says to put it before attest', () => {
+  const LAUNCHER_NAMES = ['uv', 'poetry', 'pipenv', 'pdm', 'hatch'];
+  const TYPED = ['-q', TOTALS];
+  // attest names a new run folder in --basetemp each run; every other word must match.
+  const sameRun = (argv = []) =>
+    argv.map((a) =>
+      a.startsWith('--basetemp=') ? '--basetemp=<run folder>' : a,
+    );
+  const kept = (dir, out) => ({
+    status: out.status,
+    said: attestSaid(out.lines),
+    files: Object.keys(receiptsOf(dir) ?? {}),
+    totals: testsIn(receiptsOf(dir), TOTALS),
+  });
+  // How attest run -- pytest calls pytest, the oracle for the words a launcher must get after pytest.
+  const barePytestWords = (dir, pytestStand) => {
+    fresh(dir);
+    const out = attestRun(dir, ['pytest', ...TYPED], { env: pytestStand.env });
+    const argv = pytestStand.started().at(-1)?.argv ?? [];
+    expect({
+      ...kept(dir, out),
+      attestFirst: attestOptionsBefore(argv, TYPED),
+      typed: typedPart(argv, TYPED),
+    }).toEqual({
+      status: 0,
+      said: [],
+      files: [TOTALS],
+      totals: CORE_TOTALS,
+      attestFirst: true,
+      typed: TYPED,
+    });
+    return sameRun(argv);
+  };
+  // Each command run once through stand-in launchers: what the person keeps and the words each launcher and the
+  // stand-in pytest got.
+  const throughLaunchers = (dir, commands, launchers, pytestStand) =>
+    commands.map((command) => {
+      fresh(dir);
+      const from = {
+        launcher: launchers.calls().length,
+        pytest: pytestStand.started().length,
+      };
+      const out = attestRun(dir, command, {
+        env: launchers.env(pytestStand.env),
+      });
+      return {
+        command,
+        ...kept(dir, out),
+        launcherGot: launchers
+          .calls()
+          .slice(from.launcher)
+          .map((c) => [c.launcher, sameRun(c.argv), c.cwd]),
+        pytestGot: pytestStand
+          .started()
+          .slice(from.pytest)
+          .map((c) => sameRun(c.argv)),
+      };
+    });
+
+  test("a launcher typed before pytest after -- runs pytest through it, with attest's options right after pytest and before the person's, and writes the same receipts as attest run -- pytest", () => {
     expect(pytestReady()).toBe('ok');
     const dir = repo();
+    const pytestStand = standInPytest();
+    const launchers = standInLaunchers(['poetry', 'pipenv', 'pdm', 'hatch']);
+    try {
+      const words = barePytestWords(dir, pytestStand);
+      const commands = ['poetry', 'pipenv', 'pdm', 'hatch'].map((launcher) => [
+        launcher,
+        'run',
+        'pytest',
+        ...TYPED,
+      ]);
+      expect(throughLaunchers(dir, commands, launchers, pytestStand)).toEqual(
+        commands.map((command) => ({
+          command,
+          status: 0,
+          said: [],
+          files: [TOTALS],
+          totals: CORE_TOTALS,
+          launcherGot: [[command[0], ['run', 'pytest', ...words], dir]],
+          pytestGot: [words],
+        })),
+      );
+    } finally {
+      pytestStand.cleanup();
+      launchers.cleanup();
+    }
+  });
+
+  test("python3 -m pytest typed after a launcher runs through it, with attest's options right after -m pytest, and writes the same receipts as attest run -- pytest", () => {
+    expect(pytestReady()).toBe('ok');
+    const dir = repo();
+    const [exe, minor] = pythonInfo();
+    const versioned = join(dirname(exe), `python3.${minor}`);
+    const pytestStand = standInPytest();
+    const launchers = standInLaunchers(['poetry', 'pdm', 'hatch']);
+    try {
+      const words = barePytestWords(dir, pytestStand);
+      const pythons = [
+        ['pdm', 'python3'],
+        ['poetry', 'python3'],
+        ['hatch', existsSync(versioned) ? versioned : exe],
+      ];
+      const commands = pythons.map(([launcher, python]) => [
+        launcher,
+        'run',
+        python,
+        '-m',
+        'pytest',
+        ...TYPED,
+      ]);
+      expect(throughLaunchers(dir, commands, launchers, pytestStand)).toEqual(
+        pythons.map(([launcher, python], i) => ({
+          command: commands[i],
+          status: 0,
+          said: [],
+          files: [TOTALS],
+          totals: CORE_TOTALS,
+          launcherGot: [
+            [launcher, ['run', python, '-m', 'pytest', ...words], dir],
+          ],
+          pytestGot: [],
+        })),
+      );
+    } finally {
+      pytestStand.cleanup();
+      launchers.cleanup();
+    }
+  });
+
+  test('uv run pytest and uv run python3 -m pytest after -- run the tests through uv and write the same receipts as attest run -- pytest, and uv run pytest -k that matches nothing exits 5 with the no pytest test ran line', () => {
+    expect(pytestReady()).toBe('ok');
+    expect(spawnSync('uv', ['--version']).status).toBe(0);
+    const dir = repo();
+    const [exe] = pythonInfo();
+    // uv runs the test python, never downloads one, and reads no uv config from outside the test.
+    const env = {
+      UV_PYTHON: exe,
+      UV_PYTHON_DOWNLOADS: 'never',
+      UV_OFFLINE: '1',
+      UV_NO_CONFIG: '1',
+    };
+    fresh(dir);
+    const bare = kept(dir, attestRun(dir, ['pytest', ...TYPED], { env }));
+    expect(bare).toEqual({
+      status: 0,
+      said: [],
+      files: [TOTALS],
+      totals: CORE_TOTALS,
+    });
     const commands = [
-      [['uv', 'run', 'pytest'], 'uv'],
-      [['poetry', 'run', 'pytest', '-q'], 'poetry'],
-      [['pipenv', 'run', 'pytest'], 'pipenv'],
-      [['pdm', 'run', 'python', '-m', 'pytest'], 'pdm'],
-      [['hatch', 'run', 'pytest'], 'hatch'],
+      ['uv', 'run', 'pytest', ...TYPED],
+      ['uv', 'run', 'python3', '-m', 'pytest', ...TYPED],
     ];
-    const seen = commands.map(([command]) => {
-      const out = attestRun(dir, command, { env: stand.env });
-      return { command, status: out.status, lines: out.lines };
+    const seen = commands.map((command) => {
+      fresh(dir);
+      return { command, ...kept(dir, attestRun(dir, command, { env })) };
+    });
+    expect(seen).toEqual(commands.map((command) => ({ command, ...bare })));
+    const before = receiptsBytes(dir);
+    const none = attestRun(
+      dir,
+      ['uv', 'run', 'pytest', '-k', 'no_such_test', TOTALS],
+      { env },
+    );
+    expect({
+      status: none.status,
+      said: attestSaid(none.lines),
+      kept: receiptsBytes(dir).equals(before),
+    }).toEqual({ status: 5, said: [NOTHING_RAN], kept: true });
+  });
+
+  test('anything typed between run and pytest keeps the put-it-before-attest line, exit 1, and runs nothing', () => {
+    const dir = repo();
+    const pytestStand = standInPytest();
+    const launchers = standInLaunchers(LAUNCHER_NAMES);
+    try {
+      const commands = [
+        [['uv', 'run', '--python', '3.12', 'pytest'], 'uv'],
+        [['uv', 'run', '--with', 'x', 'pytest'], 'uv'],
+        [['hatch', 'run', 'test:pytest'], 'hatch'],
+        [['poetry', 'run', '-q', 'pytest'], 'poetry'],
+        [['pipenv', 'run', 'env', 'pytest'], 'pipenv'],
+        [['pdm', 'run', 'python3', '-O', '-m', 'pytest'], 'pdm'],
+        [['uv', 'run', 'poetry', 'run', 'pytest'], 'uv'],
+        [['uv', 'run', 'uv', 'run', 'pytest'], 'uv'],
+        [['uv', 'run', 'tox'], 'uv'],
+        [['hatch', 'run'], 'hatch'],
+      ];
+      const seen = commands.map(([command]) => {
+        const out = attestRun(dir, command, {
+          env: launchers.env(pytestStand.env),
+        });
+        return { command, status: out.status, lines: out.lines };
+      });
+      expect(seen).toEqual(
+        commands.map(([command, launcher]) => ({
+          command,
+          status: 1,
+          lines: [launcherFirst(launcher)],
+        })),
+      );
+      expect({
+        launchers: launchers.calls(),
+        pytest: pytestStand.started(),
+        receipts: receiptsBytes(dir),
+      }).toEqual({ launchers: [], pytest: [], receipts: null });
+    } finally {
+      pytestStand.cleanup();
+      launchers.cleanup();
+    }
+  });
+
+  test('a launcher counts only when the next word is exactly run: uv RUN pytest, poetry exec pytest, uv tool run pytest, uvx pytest and nox run pytest print the supports line, exit 1, and run nothing', () => {
+    const dir = repo();
+    const pytestStand = standInPytest();
+    const launchers = standInLaunchers([...LAUNCHER_NAMES, 'uvx', 'nox']);
+    try {
+      const commands = [
+        ['uv', 'RUN', 'pytest'],
+        ['poetry', 'exec', 'pytest'],
+        ['uv', 'tool', 'run', 'pytest'],
+        ['uvx', 'pytest'],
+        ['nox', 'run', 'pytest'],
+      ];
+      const seen = commands.map((command) => {
+        const out = attestRun(dir, command, {
+          env: launchers.env(pytestStand.env),
+        });
+        return { command, status: out.status, lines: out.lines };
+      });
+      expect(seen).toEqual(
+        commands.map((command) => ({
+          command,
+          status: 1,
+          lines: [PYTEST_ONLY],
+        })),
+      );
+      expect({
+        launchers: launchers.calls(),
+        pytest: pytestStand.started(),
+        receipts: receiptsBytes(dir),
+      }).toEqual({ launchers: [], pytest: [], receipts: null });
+    } finally {
+      pytestStand.cleanup();
+      launchers.cleanup();
+    }
+  });
+
+  test('a launcher that is not on the PATH prints the not found line naming it as the only output, exit 127, receipts byte for byte as before', () => {
+    expect(pytestReady()).toBe('ok');
+    const dir = repo();
+    expect(pytest(dir).status).toBe(0);
+    const before = receiptsBytes(dir);
+    // A PATH with node and the system tools only: no launcher anywhere on it.
+    const bin = realpathSync(mkdtempSync(join(tmpdir(), 'attest-node-only-')));
+    made.push(bin);
+    symlinkSync(process.execPath, join(bin, 'node'));
+    const env = { PATH: `${bin}:/usr/bin:/bin` };
+    expect(
+      LAUNCHER_NAMES.filter(
+        (l) => existsSync(`/usr/bin/${l}`) || existsSync(`/bin/${l}`),
+      ),
+    ).toEqual([]);
+    const commands = [
+      ['uv', 'run', 'pytest'],
+      ['poetry', 'run', 'pytest', '-q'],
+      ['pipenv', 'run', 'pytest'],
+      ['pdm', 'run', 'python3', '-m', 'pytest'],
+      ['hatch', 'run', 'pytest'],
+    ];
+    const seen = commands.map((command) => {
+      const out = attestRun(dir, command, { env });
+      return {
+        command,
+        status: out.status,
+        lines: out.lines,
+        kept: before !== null && receiptsBytes(dir).equals(before),
+      };
     });
     expect(seen).toEqual(
-      commands.map(([command, launcher]) => ({
+      commands.map((command) => ({
         command,
-        status: 1,
-        lines: [launcherFirst(launcher)],
+        status: 127,
+        lines: [notFound(command[0])],
+        kept: true,
       })),
     );
-    expect(stand.started()).toEqual([]);
+  });
+
+  test('a launcher that starts but cannot start pytest shows its own error, then the stopped before any test ran line, exit 1, receipts byte for byte as before', () => {
+    expect(pytestReady()).toBe('ok');
+    const dir = repo();
+    expect(pytest(dir).status).toBe(0);
+    const before = receiptsBytes(dir);
+    const pytestStand = standInPytest();
+    const launchers = standInLaunchers(['poetry']);
+    try {
+      const out = attestRun(dir, ['poetry', 'run', 'pytest', TOTALS], {
+        env: { ...launchers.env(pytestStand.env), LAUNCHER_FAIL: 'poetry' },
+      });
+      expect({
+        status: out.status,
+        said: attestSaid(out.lines),
+        launcherSaid: out.lines.filter((l) => !attestSaid([l]).length),
+        kept: before !== null && receiptsBytes(dir).equals(before),
+        launchers: launchers.calls().map((c) => [c.launcher, c.argv[0]]),
+        pytest: pytestStand.started(),
+      }).toEqual({
+        status: 1,
+        said: [STOPPED_EARLY],
+        launcherSaid: ['Command not found: pytest'],
+        kept: true,
+        launchers: [['poetry', 'run']],
+        pytest: [],
+      });
+    } finally {
+      pytestStand.cleanup();
+      launchers.cleanup();
+    }
+  });
+
+  test('a pytest option attest refuses, typed after a launcher and pytest or python3 -m pytest, prints the same refusal as after bare pytest, exit 1, and runs nothing', () => {
+    const dir = repo();
+    const pytestStand = standInPytest();
+    const launchers = standInLaunchers(LAUNCHER_NAMES);
+    try {
+      const rows = [
+        [['uv', 'run'], ['pytest', '--collect-only'], noRun('--collect-only')],
+        [
+          ['poetry', 'run'],
+          ['python3', '-m', 'pytest', '-p', 'no:attest_pytest_plugin'],
+          ownOption('-p no:attest_pytest_plugin'),
+        ],
+        [
+          ['hatch', 'run'],
+          ['pytest', '--assert=plain'],
+          needsRewrite('--assert=plain'),
+        ],
+        [['pipenv', 'run'], ['pytest', '-f'], neverEnds('-f')],
+        [
+          ['pdm', 'run'],
+          ['pytest', '-o', 'enable_assertion_pass_hook=false'],
+          ownOption('-o enable_assertion_pass_hook=false'),
+        ],
+      ];
+      const env = launchers.env(pytestStand.env);
+      const seen = rows.map(([launcher, typed]) => {
+        const bare = attestRun(dir, typed, { env });
+        const out = attestRun(dir, [...launcher, ...typed], { env });
+        return {
+          typed,
+          bare: [bare.status, bare.lines],
+          launched: [out.status, out.lines],
+        };
+      });
+      expect(seen).toEqual(
+        rows.map(([, typed, line]) => ({
+          typed,
+          bare: [1, [line]],
+          launched: [1, [line]],
+        })),
+      );
+      expect({
+        launchers: launchers.calls(),
+        pytest: pytestStand.started(),
+        receipts: receiptsBytes(dir),
+      }).toEqual({ launchers: [], pytest: [], receipts: null });
+    } finally {
+      pytestStand.cleanup();
+      launchers.cleanup();
+    }
+  });
+
+  test('with PYTEST_ADDOPTS=--setup-only, hatch run pytest prints the same cannot run with line as bare pytest, exit 1, no receipts written', () => {
+    expect(pytestReady()).toBe('ok');
+    const dir = repo();
+    const pytestStand = standInPytest();
+    const launchers = standInLaunchers(['hatch']);
+    try {
+      const env = {
+        ...launchers.env(pytestStand.env),
+        PYTEST_ADDOPTS: '--setup-only',
+      };
+      const seen = [['pytest'], ['hatch', 'run', 'pytest']].map((command) => {
+        const out = attestRun(dir, command, { env });
+        return [command, out.status, attestSaid(out.lines)];
+      });
+      expect({
+        seen,
+        launchers: launchers.calls().map((c) => [c.launcher, c.argv[1]]),
+        pytestRuns: pytestStand.started().length,
+        receipts: receiptsBytes(dir),
+      }).toEqual({
+        seen: [
+          [['pytest'], 1, [cannotRunWith('--setup-only')]],
+          [['hatch', 'run', 'pytest'], 1, [cannotRunWith('--setup-only')]],
+        ],
+        launchers: [['hatch', 'pytest']],
+        pytestRuns: 2,
+        receipts: null,
+      });
+    } finally {
+      pytestStand.cleanup();
+      launchers.cleanup();
+    }
   });
 
   test('pytest by a path, python3 -m pytest and python3.N by a path run pytest and write receipts', () => {
