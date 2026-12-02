@@ -1,7 +1,7 @@
 {
   "feature": "pytest",
   "tier": "T3",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/pytest/request.md"],
     "quotes": [
