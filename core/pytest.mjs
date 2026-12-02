@@ -79,6 +79,18 @@ export function unsupported(args) {
 
 /** The command and its options when the words are pytest or python -m pytest, else null. */
 export function pytestForm(args) {
+  const launched = LAUNCHERS.includes(args[0]) && args[1] === 'run';
+  const form = typedAlone(launched ? args.slice(2) : args);
+  return form && launched
+    ? {
+        command: args[0],
+        prefix: ['run', form.command, ...form.prefix],
+        rest: form.rest,
+      }
+    : form;
+}
+
+function typedAlone(args) {
   const [first, ...rest] = args;
   if (first === undefined) return null;
   if (base(first) === 'pytest') return { command: first, prefix: [], rest };

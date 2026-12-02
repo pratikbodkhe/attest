@@ -69,7 +69,7 @@ The tiers `T1` to `T4` set the depth of the checks. `T3` and `T4` add rules for 
 - The run needs Swift 6.0 or newer, and `TMPDIR` outside the repository.
 - attest is checked against Swift 6.4 event streams. An older stream that lacks a field attest reads gives `UNREADABLE RUN` for `attest run` and `INVALID` for a sabotage case, never a pass.
 
-`attest run -- pytest [options]` and `attest run -- python -m pytest [options]` do the same for pytest tests, with a count of checks for each passing test. Read [the pytest adapter](adapters.md#the-pytest-adapter) for the options attest refuses, what a receipt holds and the lines it prints. `uv run`, `poetry run`, `pipenv run`, `pdm run` and `hatch run` go before `attest`, never after `--`.
+`attest run -- pytest [options]` and `attest run -- python -m pytest [options]` do the same for pytest tests, with a count of checks for each passing test. Read [the pytest adapter](adapters.md#the-pytest-adapter) for the options attest refuses, what a receipt holds and the lines it prints. `attest run -- uv run pytest` works, and so do `poetry run`, `pipenv run`, `pdm run` and `hatch run`. Put launcher options (anything between `run` and `pytest`) before `attest` instead.
 
 A spec names a Swift test as `<test file> > <suite> > ... > <test>`. List each suite from the outermost in. Spell each suite by its type name or its display name, and the test by its function name (such as `adds()`) or its display name. A test outside any suite is `<test file> > <function>`.
 
