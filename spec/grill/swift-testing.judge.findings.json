@@ -1,0 +1,393 @@
+{
+  "side": "judge",
+  "dropped": 18,
+  "droppedWhy": [
+    {
+      "from": "for#1",
+      "why": "decided: R:stamped stamps the test file and the tree only, and docs/configuration.md:85 puts tools/attest/ in the tree, so an attest upgrade already makes receipts stale; the toolchain is no more stamped than Node is for Jest"
+    },
+    {
+      "from": "for#4",
+      "why": "decided: docs/commands.md:110 prints SKIPPED TEST for a test that did not pass in the last run, so a skipped receipt never proves a case"
+    },
+    {
+      "from": "for#5",
+      "why": "decided: docs/trust.md:19-25, signed receipts and signed .receipts/sabotage.json; the gate refuses unsigned receipts and ignores unsigned sabotage results"
+    },
+    {
+      "from": "for#6",
+      "why": "decided: docs/sabotage.md:78, each case names one test; a broad break that fails the named test on a failed check is a valid catch for that test"
+    },
+    {
+      "from": "for#11",
+      "why": "decided: docs/configuration.md:79-82, the tree is the tracked and staged files minus ignore; untracked files such as .build and .swiftpm are never in it"
+    },
+    {
+      "from": "for#13",
+      "why": "decided: docs/sabotage.md:115, the copy has its own empty git history through a .git file, so R:needs-git passes in the copy"
+    },
+    {
+      "from": "against#2",
+      "why": "decided: docs/configuration.md:64, requireSabotage needs a caught case per rule (NOT SABOTAGED); R:kill-proof is per test, the same as NO ASSERTION is per test for Jest"
+    },
+    {
+      "from": "against#3",
+      "why": "out of scope: a test that checks source text survives sabotage for Jest too; it is a general sabotage limit like the press-handler gap in docs/sabotage.md:119, not a Swift adapter decision"
+    },
+    {
+      "from": "against#4",
+      "why": "decided: docs/trust.md:23 and :25 (sabotage results live in .receipts/sabotage.json, signed) and docs/configuration.md:64 (the case runs on the current tree)"
+    },
+    {
+      "from": "against#6",
+      "why": "decided: docs/trust.md:23 drops every entry it cannot verify when a key is set, and docs/trust.md:101 the guard hook denies writes to .receipts; without a key a Jest test can write .receipts the same way"
+    },
+    {
+      "from": "against#8",
+      "why": "decided: docs/trust.md:107 (controls make a weakening visible, not impossible) and docs/configuration.md:74 (.github/ is protected, so CI's PATH is reviewed); a fake jest in node_modules is the same boundary"
+    },
+    {
+      "from": "against#12",
+      "why": "decided: docs/configuration.md:79-82 defines the tree; a Package.resolved written by the first run gives one STALE RUN and the next run passes, as R:stale-run says"
+    },
+    {
+      "from": "against#15",
+      "why": "decided: docs/trust.md:100, a cmd case never counts"
+    },
+    {
+      "from": "against#29",
+      "why": "out of scope: the spec's outOfScope note fixes NOT RUN for XCTest and Xcode-only tests until their own story"
+    },
+    {
+      "from": "glm#1",
+      "why": "decided: docs/commands.md:110 SKIPPED TEST"
+    },
+    {
+      "from": "glm#2",
+      "why": "decided: docs/trust.md:23 and docs/configuration.md:64, a sabotage result counts only on the current tree"
+    },
+    {
+      "from": "glm#3",
+      "why": "decided: docs/trust.md:19-25 signed receipts"
+    },
+    {
+      "from": "glm#5",
+      "why": "decided: docs/configuration.md:79-82, the whole repository's tracked files from the top level"
+    }
+  ],
+  "findings": [
+    {
+      "rank": 1,
+      "score": 9,
+      "axis": "faked-proof",
+      "scenario": "A Swift sabotage case says test Tests/CoreTests/TotalsTests.swift, testName adds(). The file has Totals > adds() and Rounding > adds(), the spec cites Totals > \"adds two prices\" (the display name), and swift test --filter is a regular expression over ids like CoreTests.Totals/adds(), so a filter built from adds() also runs addsTax() and a second target's Totals/adds(). The map format today has only testName, the title Jest prints.",
+      "missing": "The form of testName for a Swift case, how a kill is matched to a spec ref that spells the same test another way, how the runner selects exactly one test, and the line when the filter ran more than one.",
+      "severity": "high",
+      "routeTo": "fable",
+      "question": "How does a Swift sabotage case name its test, and how does the runner prove that only that test ran?",
+      "recommended": "testName uses the spec's form after the file, `<suite> > ... > <test>`, with type and function names only (display names cannot be filtered on); a display name prints `REFUSED: <name> (testName must use type and function names)` in a run and in --check. The runner filters on the full id built from module, suites and function, regex-escaped and anchored, and counts the case only when the copy's stream shows exactly that one test function ran in that file; otherwise it prints `INVALID: <name> (the filter ran 3 tests)`. The gate matches a kill to a spec ref by resolved identity (file, suite types, function), so a ref by display name and a case by type name meet. needs check: that swift test --filter matches Swift Testing tests against `Module.Suite/func()`, honours ^ and $ with escaped parentheses, and how nested suites appear in that id.",
+      "options": [
+        "testName in the spec's form with type and function names; anchored full-id filter; INVALID when more than one test ran",
+        "testName is the function name alone and the runner takes the first match"
+      ],
+      "alsoTouches": ["R:sabotage-swift", "R:kill-proof", "R:names"],
+      "from": ["against#13", "against#14"],
+      "answer": "testName is `<suite> > ... > <test>` with type names and the function name as Swift prints it, never a display name; a test outside a suite is the function name alone. The runner filters on the regex-escaped id `<module>.<suite>/.../<function>` followed by `/` (verified: `ProbeTests.adds\\(\\)/` ran exactly adds(); an anchored `^...$` ran nothing because the id carries the file location). Proof that only that test ran is the copy's own stream: exactly one test function, suite records ignored; otherwise `INVALID: <name> (the filter ran <n> tests)`, which also covers a display name or a missing suite (0 tests), so no separate REFUSED line. The module comes from the test target that holds the file in swift package describe. The gate matches a kill to a spec ref by file, suite type names and function name, so a ref by display name and a case by type name meet.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:sabotage-name", "R:sabotage-swift", "R:kill-proof"]
+    },
+    {
+      "rank": 2,
+      "score": 9,
+      "axis": "faked-proof",
+      "scenario": "Walk the issue kinds on one test: Issue.record with no _expression, a warning-severity issue (swift test still passes), a known issue that stopped happening (knownIssueNotRecorded), a time limit, a thrown error, Test.cancel() before any check, --iterations 3 that fails once then passes, an issue that arrives after testEnded from a detached task, and a parameterized test given no arguments. R:outcome says failed for any issue that is not known and passed otherwise; R:sabotage-swift needs to know the failure was a failed #expect or #require, but R:records stores only an outcome.",
+      "missing": "The outcome for each issue kind, severity, iteration and cancel, and what a failed receipt records so the sabotage verdict is computed from the receipt by code.",
+      "severity": "high",
+      "routeTo": "fable",
+      "question": "What outcome does each kind of issue give a test, and what does a failed receipt record for sabotage to read?",
+      "recommended": "One outcome per test from every record with its test id, all iterations and arguments together. failed: any issue that is a failure and not known (failed #expect or #require, thrown error, time limit, Issue.record, a known issue not recorded, an issue that arrives after testEnded). A warning-severity issue never fails a test. skipped: testSkipped or testCancelled arrived and no failing issue did (a parameterized test with no arguments is skipped). passed otherwise, including a test whose only issues are known, which therefore can never be killed and stays UNVERIFIED. A failed receipt carries `\"failure\": \"check\"` when every failing issue had an _expression and `\"failure\": \"other\"` otherwise; sabotage counts caught only on `check`, prints INVALID on `other`, and prints BASELINE FAILED when the baseline is skipped. needs check: which field marks a warning in event stream version 0 on Swift 6.4.2 (issue.severity or issue.isFailure), that swift test exits 0 with only warnings, and the exact payload kind name for a cancelled test.",
+      "options": [
+        "Failure-and-not-known fails, warnings never fail, cancel is skipped; receipt records failure check or other",
+        "Any issue that is not known fails, cancel is passed, the receipt holds only an outcome (the spec as written)"
+      ],
+      "alsoTouches": [
+        "R:outcome",
+        "R:sabotage-swift",
+        "R:records",
+        "R:kill-proof"
+      ],
+      "from": [
+        "for#7",
+        "against#16",
+        "against#17",
+        "against#21",
+        "against#22",
+        "against#30"
+      ],
+      "answer": "One outcome per test from every record with its id, all arguments and repeats together. failed: any issue that is not known (failed #expect or #require, thrown error, Issue.record, time limit, a known issue that did not happen, an issue after the test ended). skipped: skipped or cancelled, the test or any argument, and no failing issue. passed otherwise. Warnings need no rule: verified that a warning-severity issue never appears in the version 0 stream and the test ends passed with exit 0. A failed receipt records `failure: check` when every failing issue carries an expression and `failure: other` otherwise; sabotage counts caught only on check, twice; other is INVALID; a skipped baseline is BASELINE FAILED. A test whose only issues are known cannot be killed and stays UNVERIFIED.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:outcome", "R:sabotage-swift", "R:kill-proof"]
+    },
+    {
+      "rank": 3,
+      "score": 9,
+      "axis": "elsewhere",
+      "scenario": "jeera's Package.swift may sit in a subfolder, and one repository can hold two Swift packages plus Jest tests. The person runs attest run -- swift test inside the package, from the git top level with --package-path, or in a second package. R:records says paths are taken from the git top level but not where .receipts is, and R:partial-merge keeps other receipts only for --filter or --skip, so a full run in one package may drop the other package's and the Jest receipts.",
+      "missing": "Where receipts are written in every layout, and what a run without --filter or --skip replaces.",
+      "severity": "high",
+      "routeTo": "fable",
+      "question": "Where does attest run write receipts, and which receipts does a full run replace?",
+      "recommended": "One .receipts at the git top level, the same receipts.json the Jest adapter writes, wherever attest run starts and whatever --package-path says; receipt paths start at the git top level. A run without --filter or --skip replaces the Swift receipts of every test file under the package folder that swift test used and keeps every other receipt (Jest, other packages) while its file and the tree are unchanged. A run with --filter or --skip replaces only the receipts of the tests that ran (R:partial-merge). needs check: whether swift test finds Package.swift in a parent folder when started in a subfolder, so attest knows the package folder without --package-path.",
+      "options": [
+        ".receipts at the git top level; a full run replaces only that package's Swift receipts",
+        ".receipts in the current folder; a full run replaces the whole receipts file"
+      ],
+      "alsoTouches": ["R:records", "R:partial-merge", "R:no-repo-change"],
+      "from": ["for#12", "against#24"],
+      "answer": "One .receipts/receipts.json at the git top level, the Jest adapter's file, with keys from the git top level, wherever the run starts and whatever --package-path says. Simpler than the recommendation: every run, filtered or full, replaces only the receipts of the tests it ran and keeps every other receipt while its file and the tree are unchanged, so attest never needs to know the package folder or whether --filter was given; a deleted test changes the tree, which already makes its receipt NOT RUN. Verified: swift test does not search upward for Package.swift, so a run in a folder without one ends in the stopped before any test line.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:one-receipts-file", "R:partial-merge", "R:records"]
+    },
+    {
+      "rank": 4,
+      "score": 6,
+      "axis": "stale-proof",
+      "scenario": "R:exit-code passes every option through. The person runs swift build, edits Sources so a test would fail, then runs attest run -- swift test --skip-build: the old binary runs and the receipts, stamped with the edited tree, say passed. -Xswiftc -DFLAG, -c release or --traits can change a test body under #if while the stamp is the same. R:sabotage-swift does not say which options the runner uses in the copy.",
+      "missing": "Which swift test options attest refuses, and whether the sabotage runner uses the person's options or none, so a kill and a receipt describe the same build.",
+      "severity": "high",
+      "routeTo": "fable",
+      "question": "Which swift test options does attest refuse, and which options does the sabotage runner use?",
+      "recommended": "attest run refuses --skip-build: it runs nothing, prints `attest run cannot use --skip-build, because the tests could run a build of older code. Remove --skip-build.` and exits 1. Every other option passes through, and receipts record nothing about options. The sabotage runner never uses the person's options: it runs swift test with only its own filter, in the default debug configuration, in the copy. docs/sabotage.md states the gap beside the press-handler one: a check that a build flag changes under #if is not caught by stamps. needs check: whether SwiftPM rebuilds a source whose content changed but whose modification time was set back (touch -r); if it does not, docs/sabotage.md names that gap too.",
+      "options": [
+        "Refuse --skip-build only; sabotage runs with no person options",
+        "Refuse every option that changes the build (-Xswiftc, -Xcc, -c, --traits, --skip-build, --build-path, --scratch-path)"
+      ],
+      "alsoTouches": ["R:exit-code", "R:stamped", "R:sabotage-swift"],
+      "from": ["against#9", "against#10", "glm#6"],
+      "answer": "attest run refuses --skip-build only: runs nothing, prints `attest run cannot use --skip-build, because the tests could run a build of older code. Remove --skip-build.`, exit 1. Every other option passes through and receipts record nothing about options. The sabotage runner never uses the person's options: only its own filter, default debug build, in the copy. The #if build flag gap goes to docs/sabotage.md as a stated gap; the set-back modification time is left as an assumption for the test-architect.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:no-skip-build", "R:sabotage-swift", "R:exit-code"]
+    },
+    {
+      "rank": 5,
+      "score": 6,
+      "axis": "hostile-input",
+      "scenario": "The stream's sourceLocation._filePath says /private/var/folders/... while git rev-parse in the sabotage copy says /var/folders/..., so the relative path is ../../private/...; or it points into a local package dependency, a submodule, or contains ../; or a file uses #sourceLocation to claim another test file. R:records writes the receipt under that path from the git top level.",
+      "missing": "How the path is resolved, what the run does with a test whose file is outside the repository, and whether a receipt path can ever land outside .receipts.",
+      "severity": "high",
+      "routeTo": "fable",
+      "question": "How does attest turn the stream's file path into a receipt path, and what happens when it is outside the repository?",
+      "recommended": "attest resolves links in both _filePath and the git top level (realpath) and uses the path between them. A test whose file resolves outside the git top level, or inside a git submodule, makes the run write no receipts, print `UNREADABLE RUN: <Swift test id> is in <path>, which is outside this repository`, and exit 1. The path is a key in receipts.json, never a place attest writes, so nothing lands outside .receipts. A test that claims another file through #sourceLocation gets a second receipt under that key, which the duplicate rule turns into AMBIGUOUS TEST, and a kill must still fail it in the copy. needs check: whether swift test runs the tests of a local path dependency (.package(path:)) at all.",
+      "options": [
+        "Realpath both; outside the repository is UNREADABLE RUN",
+        "Realpath both; skip tests outside the repository and write the rest"
+      ],
+      "alsoTouches": [
+        "R:records",
+        "R:no-repo-change",
+        "R:sabotage-swift",
+        "R:unreadable"
+      ],
+      "from": ["for#2", "against#7", "against#25", "glm#4"],
+      "answer": "attest resolves links in both the stream's file path and the git top level and uses the path between them. A test whose file is outside the git top level or inside a submodule stops the run: no receipts, `UNREADABLE RUN: <Swift test id> is in <path>, which is outside this repository`, exit 1. The path is only a key in receipts.json, never a place attest writes. A #sourceLocation claim on another file gets a receipt under that key, where a twin gives AMBIGUOUS TEST, and a kill must still fail it in the copy.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:outside-repo", "R:records"]
+    },
+    {
+      "rank": 6,
+      "score": 6,
+      "axis": "partial-run",
+      "scenario": "swift test fails to compile or to resolve packages, so the stream file is missing or empty and swift test exits 1. R:unreadable (no end of run), R:nothing-ran (no test ran) and R:old-toolchain all claim it; a stream without runEnded and a tree change at once is claimed by R:unreadable and R:stale-run. A compile error shown as UNREADABLE RUN sends the person hunting for a crash.",
+      "missing": "The order of the end-state checks, the line for a build failure, and how attest tells an old toolchain from a build failure.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "In what order does attest run check how swift test ended, and what does a build failure print?",
+      "recommended": "Exactly one line per run, first match wins. 1: swift test refused the event stream options: the R:old-toolchain line, exit 1. 2: the stream file is missing or has no runStarted (a build or package failure): no receipts, `attest run: swift test stopped before any test ran. Its output above says why.`, exit with swift test's exit code, or 1 if that was 0. 3: a file in the tree changed: STALE RUN, exit 1. 4: any unreadable reason: UNREADABLE RUN, exit 1. 5: runEnded with no Swift Testing test: the R:nothing-ran line. needs check: the exact stderr text and exit code swift test gives for an unknown option on a toolchain older than 6.0, so step 1 matches it and nothing else.",
+      "options": [
+        "Old toolchain, stopped before any test, stale, unreadable, nothing ran",
+        "Stale first, then the rest in the spec's order"
+      ],
+      "alsoTouches": [
+        "R:unreadable",
+        "R:nothing-ran",
+        "R:stale-run",
+        "R:old-toolchain",
+        "R:exit-code"
+      ],
+      "from": ["for#9", "against#20", "glm#7"],
+      "answer": "At most one attest line per run, first match wins: 1 old toolchain (swift test errored, wrote no stream and named an event stream option as unknown), exit 1; 2 stream file missing or without a start of run (build or package failure): `attest run: swift test stopped before any test ran. Its output above says why.`, exit with swift test's code or 1 if it was 0; 3 STALE RUN; 4 UNREADABLE RUN; 5 no Swift Testing test ran; 6 could not write. The exact unknown option text of a pre 6.0 toolchain is left for the test-architect to record.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:end-order", "R:old-toolchain", "R:nothing-ran"]
+    },
+    {
+      "rank": 7,
+      "score": 6,
+      "axis": "faked-proof",
+      "scenario": "A case for TotalsTests.swift > Totals > adds(), whose only check is #expect(Fixtures.ok), sets file to Tests/CoreTests/Support/Fixtures.swift and breaks ok to false. Baseline passes, the break fails twice on a failed #expect, the case is caught, and a test that checks nothing in the product is proven. docs/trust.md:100 refuses a case that breaks a test file, but a helper or fixture in a test target is not the test file.",
+      "missing": "Which files a Swift case may break: only product code, or any file outside the named test file.",
+      "severity": "high",
+      "routeTo": "fable",
+      "question": "May a Swift sabotage case break a helper or fixture in a test target?",
+      "recommended": "No. A Swift case whose file lies in the folder of any test target prints `REFUSED: <name> (the break is in test code)` in a run and in --check, the same refusal docs/trust.md:100 gives a Jest case that breaks a test file. attest reads the test target folders once per sabotage run from `swift package describe --type json`. needs check: that swift package describe --type json lists each test target's path without building, and how long it takes on jeera.",
+      "options": [
+        "Refuse any file in a test target",
+        "Refuse only the named test file"
+      ],
+      "alsoTouches": ["R:sabotage-swift", "R:kill-proof"],
+      "from": ["against#1"],
+      "answer": "No. A Swift case whose file lies in the folder of any test target prints `REFUSED: <name> (the break is in test code)` in a run and in --check and does not run. Test target folders come from swift package describe --type json, read once per sabotage run; the same call gives the module for the filter.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:sabotage-test-code"]
+    },
+    {
+      "rank": 8,
+      "score": 6,
+      "axis": "elsewhere",
+      "scenario": "The sabotage copy needs a build. Copying .build carries absolute paths, module caches and old objects that point at the real repository, so a binary can run the real code, and jeera's .build is large. Not copying it means a cold build and maybe a dependency fetch per case, minutes for jeera, against a timeout the spec never sets.",
+      "missing": "Whether the copy holds .build, what an offline dependency fetch prints, and the default timeout for a Swift case.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "Does the sabotage copy carry the Swift build folder, and what is the default time limit for a Swift case?",
+      "recommended": "The copy never holds .build or .swiftpm, the way it never holds node_modules (docs/sabotage.md:113), so every binary is built from the copy's own sources. SwiftPM gets dependencies from its shared cache; when that needs the network and there is none, the case prints `INVALID: <name> (swift test could not get the package dependencies)`. A Swift case's default timeoutMs is 900000 for the baseline and both broken runs together; timeoutMs still overrides it and TIMEOUT never counts. needs check: jeera's cold build time for its Swift package, to size the default.",
+      "options": [
+        "No .build in the copy; 15 minute default per Swift case",
+        "Copy .build to save time"
+      ],
+      "alsoTouches": ["R:sabotage-swift"],
+      "from": ["against#26"],
+      "answer": "The copy never holds .build or .swiftpm from the repository, so every binary is built from the copy's sources; later cases of the same sabotage run reuse the build the copy made. Default limit for a Swift case is 900000 ms for baseline and both broken runs together; timeoutMs overrides; TIMEOUT never counts. Simpler than the recommendation: no special line for a failed dependency fetch; any baseline that gives no result prints `INVALID: <name> (swift test gave no result for the test before the break)` and swift's own output says why. jeera's cold build time stays an assumption to measure.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:sabotage-copy", "R:sabotage-swift"]
+    },
+    {
+      "rank": 9,
+      "score": 6,
+      "axis": "hostile-input",
+      "scenario": "After an Xcode update, a test that attaches a value writes a valueAttached record, or records gain new fields. R:unreadable stops every run with UNREADABLE RUN until attest ships an update. In the other direction, a known record with a missing or wrong-typed field, a testEnded with no testStarted, or two testEnded for one test are in no listed reason, and the exact reason text for each listed case is not given.",
+      "missing": "Which unknown content is fatal, which is ignored, and the exact UNREADABLE RUN reasons.",
+      "severity": "medium",
+      "routeTo": "owner",
+      "question": "When a newer Xcode adds a record kind attest does not know, should the run stop, or go on when the kind cannot change a test's outcome?",
+      "recommended": "Go on for a short fixed list, stop for the rest. attest asks for --event-stream-version 0, ignores fields it does not know, and ignores the kind valueAttached. Any other unknown kind, a known record missing a field attest reads or with a wrong type, a testEnded with no testStarted, or a test that ends twice writes no receipts, exits 1 and prints one of: `UNREADABLE RUN: no end of run`, `UNREADABLE RUN: these tests started and did not end: <id>, <id>`, `UNREADABLE RUN: line <n> is not JSON`, `UNREADABLE RUN: unknown version <v>`, `UNREADABLE RUN: unknown record kind <kind> on line <n>`, `UNREADABLE RUN: line <n> is missing <field>`, `UNREADABLE RUN: <id> ended twice`. Earlier receipts stay and count while their stamps hold. The canary package in attest's CI meets new kinds before an adopter does. needs check: the full list of record and payload kinds the Testing library of Swift 6.4.2 writes in version 0, so the known list is exact.",
+      "options": [
+        "Ignore unknown fields and a short list of kinds that carry no outcome; stop on everything else",
+        "Stop on any unknown kind (the spec as written); unknown fields are ignored"
+      ],
+      "alsoTouches": [
+        "R:unreadable",
+        "R:old-toolchain",
+        "W:receipts:run-crashed"
+      ],
+      "from": ["for#2", "for#8", "against#22", "against#27", "glm#12"],
+      "answer": "DELEGATED BY THE OWNER, answered in his place: go on for a short fixed list, stop for the rest. attest asks for stream version 0, ignores fields it does not know and ignores valueAttached records, which cannot change an outcome. Every other unknown kind, a known record missing a field attest reads, a test that ended without starting, a test that never ended or a missing end of run writes no receipts, exits 1 and prints one exact UNREADABLE RUN reason; earlier receipts stay and count while their stamps hold. A test that ends twice is not an error (repeats), only more ends than starts is. Cancel records count as skipped. The canary package in attest's CI meets new kinds before an adopter does.",
+      "answeredBy": "fable, delegated by the owner",
+      "answeredIn": ["R:unreadable", "R:outcome"]
+    },
+    {
+      "rank": 10,
+      "score": 4,
+      "axis": "faked-proof",
+      "scenario": "The test process writes the event stream. A test reads CommandLine.arguments, finds --event-stream-output-path and appends a clean testEnded for every test, or another process plants the file first at a predictable path. Unlike Jest, where the runner reports status, here the outcome itself comes from a file test code can write. The spec says only that attest switches the stream on.",
+      "missing": "Where the stream file goes, whether attest refuses a file that existed before the run, and what attest promises about records that test code writes.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "Where does attest put the event stream, and what does it promise when test code writes into it?",
+      "recommended": "attest makes a new folder with a random name and mode 0700 outside the project for each run, passes a file path inside it that does not exist yet, and deletes the folder after reading. If the file exists before swift test starts, the run prints `UNREADABLE RUN: the event stream file existed before the run` and exits 1. attest does not try to tell test-written records from the library's: docs/trust.md gets an open row, test code can write records into the stream, with kill-proof and review of test files as the control (a test that always reports passed cannot be caught, so it stays UNVERIFIED).",
+      "options": [
+        "Private fresh path, refuse a pre-existing file, state the in-process gap in trust.md",
+        "Also scan Swift test sources for the event stream option, like FORGED RECEIPT does for recorder calls"
+      ],
+      "alsoTouches": ["R:records", "R:unreadable", "R:kill-proof"],
+      "from": ["against#5", "glm#10"],
+      "answer": "A new folder with a random name and mode 0700 in the system temporary folder for each run, the stream file inside it, deleted after reading. Because the folder is new, a file planted beforehand cannot exist, so there is no separate pre-existing file check; a temporary folder inside the repository is refused with its own line. attest does not try to tell records written by test code from the library's: that is an open row for docs/trust.md, with the kill proof and review of test files as the controls. No source scan for the option name.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:stream-private"]
+    },
+    {
+      "rank": 11,
+      "score": 4,
+      "axis": "hostile-input",
+      "scenario": "Overloads @Test(arguments:) func adds(_ x: Int) and func adds(_ x: String) both print adds(_:); a file in two test targets gives the same file, suite and name twice; @Suite(\"Totals > adds()\") contains the separator; a ref could match by suffix through a nested suite; a display name typed with a precomposed letter differs from the source's decomposed one.",
+      "missing": "What the run writes when two tests share a key, whether a ref must list every suite, how names are compared, and how a name containing ` > ` is named.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "How are Swift names matched, and what happens when two tests have the same name?",
+      "recommended": "A ref lists every suite from the outermost to the test, never a suffix; each part equals, byte for byte as Swift prints it, the type or function name or the display name, with no Unicode normalisation or trimming. The run writes a receipt for every test, also when two share file, suites and name; a ref that matches both prints AMBIGUOUS TEST and neither proves anything. A display name containing ` > ` cannot be used in a ref; the person uses the type or function name. A ref is a Swift ref when its file ends in .swift; a ref whose file has receipts and no matching test prints MISSING TEST (docs/commands.md:106). needs check: how a raw identifier function name (Swift 6.2 backtick names) appears in the stream's name field.",
+      "options": [
+        "Full path, exact bytes, keep both twins and print AMBIGUOUS TEST",
+        "Suffix match allowed; the last twin written wins"
+      ],
+      "alsoTouches": ["R:names", "R:records"],
+      "from": ["for#3", "against#18", "against#19", "glm#11"],
+      "answer": "A ref lists every suite from the outermost in, never a suffix; each part equals, byte for byte, the type or function name or the display name, with no Unicode normalisation or trimming. The run writes a receipt for every test, also for twins; a ref that matches two prints AMBIGUOUS TEST and proves neither. A display name containing ` > ` cannot be named; the person uses the type or function name. A ref is a Swift ref when its file ends in .swift; a file with receipts and no matching test prints MISSING TEST. The raw identifier spelling is whatever the stream prints, recorded by the test-architect.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:names", "R:records"]
+    },
+    {
+      "rank": 12,
+      "score": 4,
+      "axis": "partial-run",
+      "scenario": "The person runs attest run -- swift test while an agent runs it with --filter Totals; both read and write .receipts/receipts.json at the end, so the filtered run can erase receipts the full run wrote a second earlier. Ctrl-C, a crash or a full disk during the write leaves a torn or mixed file. W:receipts lists run-crashed, torn-line and stopped, but no rule says what each leaves behind.",
+      "missing": "Whether runs are serialised, how the write is made atomic, what Ctrl-C prints, and the exit code when swift test passed but receipts could not be written.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "How does attest run write receipts so that two runs, a stop or a full disk never leave a wrong file?",
+      "recommended": "attest run creates .receipts/.lock exclusively (holding its pid) before swift test and removes it after the write; a second run prints `attest run: another attest run is using this repository. Wait for it to finish.` and exits 1; a lock whose pid is no longer running is taken over. collect takes the same lock. Receipts are read and written under the lock, written to a new file in .receipts and renamed over receipts.json, so a stop leaves the old file or the new one. Ctrl-C stops swift test, writes no receipts, prints `attest run: stopped. No receipts written.` and exits 130. A failed write prints `attest run: could not write .receipts/receipts.json: <reason>` and exits 1, even when swift test passed. A torn file is already INVALID at the gate (docs/commands.md:114).",
+      "options": [
+        "One lock per repository, write by rename, exit 1 when the write fails",
+        "No lock; last writer wins"
+      ],
+      "alsoTouches": [
+        "W:receipts:torn-line",
+        "W:receipts:stopped",
+        "W:receipts:run-crashed",
+        "R:partial-merge",
+        "R:exit-code"
+      ],
+      "from": ["for#10", "against#23", "glm#8", "glm#9"],
+      "answer": "A short lock instead of a lock for the whole run: receipts.json is read, merged and written only under .receipts/.lock (exclusive create, wait up to 10 s, take over when older than 60 s), and the Jest collect takes the same lock, so no run is ever refused because another is in progress and no result is lost. The write goes to a new file and is renamed over receipts.json. Ctrl-C stops swift test, writes nothing, prints `attest run: stopped. No receipts written.`, exit 130. A failed lock or write prints `attest run: could not write .receipts/receipts.json: <reason>`, exit 1, also when swift test passed.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:write-safe", "R:stopped"]
+    },
+    {
+      "rank": 13,
+      "score": 2,
+      "axis": "hostile-input",
+      "scenario": "Command shapes after --: xcrun swift test, /usr/bin/swift test, env FOO=1 swift test, swift test list, --list-tests. Options in other spellings: --event-stream-output-path=/x with =, the --experimental-event-stream names, -Xswiftc --event-stream-output-path. R:swift-only and R:exit-code name only the plain forms.",
+      "missing": "The exact argv accepted as swift test, whether the refusal covers the = form and the experimental names, and what list does.",
+      "severity": "low",
+      "routeTo": "fable",
+      "question": "Which commands count as swift test, and which spellings of the event stream options does attest refuse?",
+      "recommended": "Only an argv whose first two words are exactly `swift` and `test`; anything else prints the R:swift-only line. Any later argument equal to or starting with --event-stream-output-path, --event-stream-version, --experimental-event-stream-output or --experimental-event-stream-version, with or without =value, gets the R:exit-code refusal. attest run swift test without -- prints UNEXPECTED ARGUMENT (docs/commands.md:11). swift test list and --list-tests pass through and end in the R:nothing-ran line. needs check: whether swift test list accepts the event stream options; if it refuses them, attest refuses list and --list-tests itself with `attest run runs tests. Use swift test list without attest.`",
+      "options": [
+        "Exact argv swift test; refuse every spelling of the stream options",
+        "Accept any command that ends in swift test"
+      ],
+      "alsoTouches": ["R:swift-only", "R:exit-code", "R:nothing-ran"],
+      "from": ["for#12", "for#14", "against#21", "against#28"],
+      "answer": "Only an argv whose first two words are exactly swift and test; anything else prints the swift test only line. Any argument equal to or starting with --event-stream-output-path, --event-stream-version, --experimental-event-stream-output or --experimental-event-stream-version is refused with `attest run sets the event stream itself. Remove <argument>.` swift test list accepts the stream options (verified) but runs no test, so attest refuses list and --list-tests up front with `attest run runs tests. Use swift test list without attest.`, exit 1, instead of listing and then failing.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:swift-only", "R:exit-code"]
+    },
+    {
+      "rank": 14,
+      "score": 2,
+      "axis": "stale-proof",
+      "scenario": "During a three minute run, a source file is replaced while swift build compiles it and put back before the tests end (an agent, or a save then undo in an editor). Hashes before and after are equal, so receipts are stamped with code that did not run. R:stale-run says a file that changes while swift test runs, which a before-and-after hash does not see.",
+      "missing": "Whether a change that was undone before the run ended counts as a change.",
+      "severity": "low",
+      "routeTo": "fable",
+      "question": "Does a change that is undone before swift test ends still make the run stale?",
+      "recommended": "Yes. Before and after swift test, attest records the content hash and the change time (ctime) of every file in the tree; any difference in either prints the STALE RUN line and exits 1. ctime cannot be set back by a person or a test. needs check: that swift test does not rewrite Package.resolved or another tracked file on every run with identical bytes, which would change its ctime and make every run stale.",
+      "options": [
+        "Hash and ctime of every tree file",
+        "Hash only; a change undone within the run is not seen"
+      ],
+      "alsoTouches": ["R:stale-run", "R:stamped"],
+      "from": ["against#11"],
+      "answer": "Yes. attest records the content hash and the change time (ctime) of every file in the tree before and after swift test; any difference in either prints the STALE RUN line and exits 1. Whether swift test rewrites Package.resolved on every run stays an assumption for the test-architect to measure.",
+      "answeredBy": "fable",
+      "answeredIn": ["R:stale-run"]
+    }
+  ]
+}

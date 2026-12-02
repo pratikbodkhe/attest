@@ -61,9 +61,13 @@ class ReceiptsReporter {
     try {
       this.complete(results);
     } catch (error) {
-      if (!error.invalidPath) throw error;
+      if (!error.invalidPath && !error.lockHeld) throw error;
       this.error = error;
-      console.error(`INVALID ${error.invalidPath}: ${error.message}`);
+      console.error(
+        error.lockHeld
+          ? `attest: could not write .receipts/receipts.json: ${error.message}`
+          : `INVALID ${error.invalidPath}: ${error.message}`,
+      );
     } finally {
       if (this.run) rmSync(this.run, { recursive: true, force: true });
     }

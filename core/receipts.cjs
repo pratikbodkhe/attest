@@ -48,7 +48,7 @@ const ignored = (ignore, path) =>
       : path.startsWith(entry),
   );
 
-const treeOf = (root, { extensions, ignore } = readTree(root)) => {
+const treeFiles = (root, { extensions, ignore } = readTree(root)) => {
   const ext = extensions && new RegExp(`\\.(${extensions.join('|')})$`);
   const listed = spawnSync('git', ['ls-files', '-c', '-z'], {
     cwd: root,
@@ -58,20 +58,29 @@ const treeOf = (root, { extensions, ignore } = readTree(root)) => {
   if (listed.error?.code === 'ENOENT')
     throw invalid(root, 'git is not installed or not on the PATH');
   if (listed.status !== 0) throw invalid(root, 'not a git repository');
-  return sha1(
-    [...new Set(listed.stdout.split('\0'))]
-      .filter(
-        (path) =>
-          path &&
-          (!ext || ext.test(path)) &&
-          !ignored(ignore, path) &&
-          isFile(join(root, path)),
-      )
-      .sort()
-      .map((path) => `${path}\0${sha1(readFileSync(join(root, path)))}\n`)
-      .join(''),
-  );
+  return [...new Set(listed.stdout.split('\0'))]
+    .filter(
+      (path) =>
+        path &&
+        (!ext || ext.test(path)) &&
+        !ignored(ignore, path) &&
+        isFile(join(root, path)),
+    )
+    .sort();
 };
+
+const shas = (root, config) =>
+  new Map(
+    treeFiles(root, config).map((path) => [
+      path,
+      sha1(readFileSync(join(root, path))),
+    ]),
+  );
+
+const hashOf = (map) =>
+  sha1([...map].map(([path, sum]) => `${path}\0${sum}\n`).join(''));
+
+const treeOf = (root, config) => hashOf(shas(root, config));
 
 const isFile = (path) =>
   statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
@@ -133,28 +142,143 @@ const signed = (key, record, field) => {
   return want.length === got.length && timingSafeEqual(want, got);
 };
 
-const mergeReceipts = (root, fresh, key) => {
-  const dir = join(root, '.receipts');
-  const file = join(dir, 'receipts.json');
-  const tree = treeOf(root);
-  const old = loadReceipts(root);
-  // A signer never blesses entries it did not sign itself: an unsigned or forged file starts over.
-  const files = !key || signed(key, old, 'files') ? (old?.files ?? {}) : {};
-  for (const [name, tests] of Object.entries(fresh))
-    files[name] = { sha1: sha1(readFileSync(join(root, name))), tree, tests };
-  mkdirSync(dir, { recursive: true });
-  const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+const sleep = (ms) =>
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+// Of the commands that find the same old lock, one makes the claim file named after that lock and removes
+// the lock; the others find the claim made and keep waiting, and a claim older than 10 seconds is abandoned. The lock is removed only while it is still the
+// one that was found old, so a command that comes late cannot remove a lock another has made since.
+const takeOver = (dir, lock, held) => {
+  const claim = join(dir, `.lock.takeover-${held.ino}-${held.mtimeMs}`);
   try {
-    writeFileSync(
-      temp,
-      JSON.stringify(key ? { files, sig: signatureOf(key, files) } : { files }),
-    );
-    renameSync(temp, file);
+    writeFileSync(claim, '', { flag: 'wx' });
   } catch (error) {
-    rmSync(temp, { force: true });
-    throw error;
+    if (error.code !== 'EEXIST') throw error;
+    const made = statSync(claim, { throwIfNoEntry: false });
+    if (made && Date.now() - made.mtimeMs > 10000)
+      rmSync(claim, { force: true });
+    else sleep(50);
+    return;
+  }
+  try {
+    const now = statSync(lock, { throwIfNoEntry: false });
+    if (now?.ino === held.ino && now.mtimeMs === held.mtimeMs)
+      rmSync(lock, { force: true });
+  } finally {
+    rmSync(claim, { force: true });
   }
 };
+
+// Every writer of receipts.json holds .receipts/.lock: created exclusively, waited for up to 10 seconds,
+// taken over when older than 60 seconds, removed after the write. The lock holds an owner token, and only
+// its owner removes it.
+const withLock = (root, write) => {
+  const dir = join(root, '.receipts');
+  const lock = join(dir, '.lock');
+  const token = `${process.pid}:${randomBytes(8).toString('hex')}`;
+  mkdirSync(dir, { recursive: true });
+  const giveUp = Date.now() + 10000;
+  for (;;) {
+    try {
+      writeFileSync(lock, token, { flag: 'wx' });
+      break;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      const held = statSync(lock, { throwIfNoEntry: false });
+      if (held && Date.now() - held.mtimeMs > 60000 && Date.now() <= giveUp)
+        takeOver(dir, lock, held);
+      else if (Date.now() > giveUp)
+        throw Object.assign(
+          new Error('another attest command holds .receipts/.lock'),
+          { lockHeld: true },
+        );
+      else sleep(50);
+    }
+  }
+  // A signal during the write is held until it ends (the write cannot be interrupted midway anyway), so
+  // the default kill never leaves the lock behind.
+  const hold = () => {};
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+    process.on(signal, hold);
+  try {
+    return write(dir);
+  } finally {
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+      process.off(signal, hold);
+    try {
+      if (readFileSync(lock, 'utf8') === token) rmSync(lock, { force: true });
+    } catch {}
+  }
+};
+
+// A partial merge (a Swift run) replaces only the tests it ran. A Swift test is the same test across runs by
+// its suites and function name, never by the position in its id, and all fresh receipts with one key replace
+// all kept ones with that key. Kept tests whose test file or tree changed stay in the file marked stale, which
+// the gate reads as not run, unless the run ran every test (`full`): then none of them is left, nor any kept receipt already marked stale in a
+// file it ran, since a test that did not run in it is gone. With `after`, the stamps come from the snapshot taken when the tests ended,
+// and the first path that differs now is returned: nothing is written.
+const swiftKey = (t) => JSON.stringify([t.suites, t.name]);
+
+const mergeReceipts = (
+  root,
+  fresh,
+  key,
+  { partial = false, after, full = false } = {},
+) =>
+  withLock(root, (dir) => {
+    const now = shas(root);
+    if (after) {
+      const changed = [...new Set([...after.keys(), ...now.keys()])]
+        .sort()
+        .find((path) => after.get(path) !== now.get(path));
+      if (changed) return changed;
+    }
+    const tree = hashOf(after ?? now);
+    const old = loadReceipts(root);
+    // A signer never blesses entries it did not sign itself: an unsigned or forged file starts over.
+    const files = !key || signed(key, old, 'files') ? (old?.files ?? {}) : {};
+    const shaOf = (name) =>
+      after?.get(name) ?? sha1(readFileSync(join(root, name)));
+    const stale = new Set();
+    if (partial)
+      for (const [name, entry] of Object.entries(files))
+        if (
+          entry.tree !== tree ||
+          !isFile(join(root, name)) ||
+          entry.sha1 !== shaOf(name)
+        ) {
+          stale.add(name);
+          if (!fresh[name]) delete files[name];
+        }
+    for (const [name, tests] of Object.entries(fresh)) {
+      const ran = new Set(tests.map(swiftKey));
+      files[name] = {
+        sha1: shaOf(name),
+        tree,
+        tests: partial
+          ? [
+              ...(full && stale.has(name) ? [] : (files[name]?.tests ?? []))
+                .filter((t) => !ran.has(swiftKey(t)) && !(full && t.stale))
+                .map((t) => (stale.has(name) ? { ...t, stale: true } : t)),
+              ...tests,
+            ]
+          : tests,
+      };
+    }
+    const temp = join(dir, `receipts.json.${process.pid}.tmp`);
+    try {
+      writeFileSync(
+        temp,
+        JSON.stringify(
+          key ? { files, sig: signatureOf(key, files) } : { files },
+        ),
+      );
+      renameSync(temp, join(dir, 'receipts.json'));
+    } catch (error) {
+      rmSync(temp, { force: true });
+      throw error;
+    }
+  });
 
 module.exports = {
   signatureOf,
@@ -168,5 +292,6 @@ module.exports = {
   readEvents,
   readTree,
   sha1,
+  treeFiles,
   treeOf,
 };
