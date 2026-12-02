@@ -142,6 +142,32 @@ const signed = (key, record, field) => {
   return want.length === got.length && timingSafeEqual(want, got);
 };
 
+// Where a test ran, so the gate judges a needs condition by the machine that ran the test.
+// swift is probed only when a spec names a swift condition: null means no swift, no key means
+// swift did not answer.
+const machineOf = (root) => {
+  const machine = { os: process.platform, node: process.versions.node };
+  const specs = join(root, 'spec', 'features');
+  const wanted = (
+    existsSync(specs) ? readdirSync(specs, { withFileTypes: true }) : []
+  ).some(
+    (d) =>
+      d.isFile() &&
+      d.name.endsWith('.json') &&
+      readFileSync(join(specs, d.name), 'utf8').includes('"swift >='),
+  );
+  if (!wanted) return machine;
+  const probe = spawnSync('swift', ['--version'], {
+    timeout: 10000,
+    encoding: 'utf8',
+  });
+  if (probe.error?.code === 'ENOENT') return { ...machine, swift: null };
+  const version =
+    probe.status === 0 &&
+    /Swift version (\d+(?:\.\d+){0,2})/.exec(probe.stdout + probe.stderr)?.[1];
+  return version ? { ...machine, swift: version } : machine;
+};
+
 const sleep = (ms) =>
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -224,8 +250,9 @@ const mergeReceipts = (
   fresh,
   key,
   { partial = false, after, full = false } = {},
-) =>
-  withLock(root, (dir) => {
+) => {
+  const machine = machineOf(root);
+  return withLock(root, (dir) => {
     const now = shas(root);
     if (after) {
       const changed = [...new Set([...after.keys(), ...now.keys()])]
@@ -255,6 +282,7 @@ const mergeReceipts = (
       files[name] = {
         sha1: shaOf(name),
         tree,
+        machine,
         tests: partial
           ? [
               ...(full && stale.has(name) ? [] : (files[name]?.tests ?? []))
@@ -279,6 +307,7 @@ const mergeReceipts = (
       throw error;
     }
   });
+};
 
 module.exports = {
   signatureOf,

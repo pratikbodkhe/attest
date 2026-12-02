@@ -52,6 +52,8 @@ jobs:
         run: printf '%s' "$KEY" > "$ATTEST_RECEIPT_KEY_FILE"
         env:
           KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
+      # npm test ends with the plain gate (posttest), so each job still fails on its own skipped,
+      # failed or stale tests; only the checks that need every job's receipts move to the merge job.
       - run: npm test
       # Sabotage also reads and deletes the key before any case runs.
       - name: Receipt key for sabotage
@@ -61,6 +63,47 @@ jobs:
           KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
       - name: Every sabotage case is caught
         run: node cli.mjs sabotage
+      # The merge job judges every job's receipts together, so a test that can run only on some
+      # machines must have passed on one of them. Only the receipts and sabotage results travel.
+      - name: Keep this job's receipts for the merge gate
+        uses: actions/upload-artifact@v4
+        with:
+          name: receipts-${{ matrix.os }}-node${{ matrix.node }}
+          path: |
+            .receipts/receipts.json
+            .receipts/sabotage.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 5
+  merge:
+    needs: test
+    runs-on: ubuntu-latest
+    name: merge gate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # One job's receipts are this job's own; the other jobs' are where a test that needs
+      # another machine can show it passed. A missing artifact fails the download.
+      - uses: actions/download-artifact@v4
+        with:
+          name: receipts-ubuntu-latest-node22
+          path: .receipts
+      - uses: actions/download-artifact@v4
+        with:
+          name: receipts-ubuntu-latest-node24
+          path: .receipts/jobs/ubuntu-latest-node24
+      - uses: actions/download-artifact@v4
+        with:
+          name: receipts-macos-latest-node22
+          path: .receipts/jobs/macos-latest-node22
+      - uses: actions/download-artifact@v4
+        with:
+          name: receipts-macos-latest-node24
+          path: .receipts/jobs/macos-latest-node24
       - name: Merge gate
         run: node cli.mjs gate --merge
         env:
@@ -70,7 +113,7 @@ jobs:
       # person's attest-weakening-approved label is on the pull request, and every new push drops
       # the label, so an approval covers exactly the lines the person read.
       - name: A new push needs a fresh approval
-        if: github.event_name == 'pull_request' && github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'attest-weakening-approved') && matrix.os == 'ubuntu-latest' && matrix.node == 22
+        if: github.event_name == 'pull_request' && github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'attest-weakening-approved')
         run: gh pr edit "$PR" --repo "$REPO" --remove-label attest-weakening-approved || true
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,236 @@
+{
+  "feature": "needs",
+  "tier": "T3",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/needs/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/needs/request.md",
+        "text": "Some proofs can only run on one OS or toolchain (for example chflags on macOS, swift test --maximum-repetitions on Swift 6.4+)."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/needs/request.md",
+        "text": "Every CI job gates alone, so a test skipped on a machine that cannot run it shows SKIPPED TEST and fails the job."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/needs/request.md",
+        "text": "A test ref in a spec case can carry needs (for example darwin, linux, swift >= 6.4, node >= 22)."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/needs/request.md",
+        "text": "The gate evaluates the condition on the machine and excuses a skip only where the condition is false."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/needs/request.md",
+        "text": "Under gate --merge, at least one signed receipt for that test must come from a job where the condition held, so a test can never be skipped everywhere."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/needs/request.md",
+        "text": "Keep the condition grammar tiny and closed (unknown keys are INVALID, not ignored)."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "needs-shape",
+      "from": ["Q3", "Q6"],
+      "ears": "THE spec loader SHALL accept a test as text or as an object with exactly the keys test and needs, where test names a test that leaves a receipt and needs lists one to three conditions, each darwin, linux, node >= V or swift >= V with V one to three numbers joined by dots and at most one condition on each of os, node and swift, and SHALL report anything else as INVALID naming the case and the condition"
+    },
+    {
+      "id": "machine-recorded",
+      "from": ["Q4", "Q5"],
+      "ears": "WHEN a test run writes receipts THE run SHALL record the operating system and the node version inside each signed file entry, and the swift version or its absence when any spec names a swift condition, so the gate judges a condition by the machine that ran the test and never by the machine that runs the gate"
+    },
+    {
+      "id": "skip-excused",
+      "from": ["Q1", "Q2", "Q4"],
+      "ears": "WHEN a test with needs was skipped in a run whose recorded machine is known not to meet a condition THE gate without --merge SHALL print an EXCUSED note in place of SKIPPED TEST and SHALL not fail for it"
+    },
+    {
+      "id": "no-other-excuse",
+      "from": ["Q4"],
+      "ears": "IF a test with needs failed, checked nothing, was skipped on a machine that meets every condition, or was skipped where the recorded machine cannot settle a condition THE gate SHALL report it exactly as it reports a test without needs"
+    },
+    {
+      "id": "proven-where-held",
+      "from": ["Q5"],
+      "ears": "WHILE the gate runs with --merge, IF no receipt for the current code, signed when a receipt key is set, from a machine that meets every condition shows the test passed with an assertion THE gate SHALL report PROVEN NOWHERE for that test naming each run it read and why it did not count"
+    },
+    {
+      "id": "job-receipts",
+      "from": ["Q2", "Q5"],
+      "ears": "WHEN the gate runs with --merge THE gate SHALL also read .receipts/jobs/<name>/receipts.json from other CI jobs only to find where a test with needs passed, and IF any file there is malformed, or not signed with the receipt key when one is set, THE gate SHALL name its path, take no pass from it and fail"
+    },
+    {
+      "id": "needs-weakens",
+      "from": ["Q4", "Q5"],
+      "ears": "WHEN gate --base finds a test that now carries a needs condition the base branch did not give that test THE gate SHALL report WEAKENED naming the test and the condition"
+    }
+  ],
+  "cases": {
+    "R:needs-shape": {
+      "sees": "a spec whose case names {\"test\": \"<ref>\", \"needs\": [\"darwin\", \"swift >= 6.4\"]} is judged like any other; \"needs\": [\"macos\"] prints INVALID spec/features/<name>.json: case <id> needs \"macos\" is not a condition: use darwin, linux, node >= 22 or swift >= 6.4; an empty list, an extra key, a needs that is not a list or a test that is not text prints INVALID spec/features/<name>.json: case <id> tests must be text or {test, needs}; two conditions on the same thing prints INVALID spec/features/<name>.json: case <id> needs more than one condition on <os|node|swift>; needs on a test with no \" > \" prints INVALID spec/features/<name>.json: case <id> needs works only on a test that leaves a receipt, and <ref> is a file; a waiver test written as an object prints INVALID spec/features/<name>.json: case <id> waiver test must be text; the other specs are still judged",
+      "tests": [
+        "test/needs.test.js > a spec names the machines a test can run on > judges a test that needs darwin and swift >= 6.4 like any other test once it passed on such a machine",
+        "test/needs.test.js > a spec names the machines a test can run on > accepts linux, node >= V and swift >= V with one to three numbers, at most one per kind",
+        "test/needs.test.js > a spec names the machines a test can run on > names a condition outside the grammar as not a condition, case by case",
+        "test/needs.test.js > a spec names the machines a test can run on > names an empty list, an extra key, a needs that is not a list of text or a test that is not text as the wrong shape",
+        "test/needs.test.js > a spec names the machines a test can run on > names two conditions on the same thing",
+        "test/needs.test.js > a spec names the machines a test can run on > refuses needs on a file proof that leaves no receipt",
+        "test/needs.test.js > a spec names the machines a test can run on > keeps a waiver test as text",
+        "test/needs.test.js > a spec names the machines a test can run on > still judges the other specs when one names a bad condition"
+      ]
+    },
+    "R:machine-recorded": {
+      "sees": "after a test run every file entry in .receipts/receipts.json holds machine: {os, node} with this machine's process.platform and node version; when a spec names a swift condition it also holds swift: the version swift --version prints, or null when swift is not installed, and no swift key when swift did not answer; the signature over files still verifies; editing the recorded machine breaks the signature, so the gate prints UNSIGNED RECEIPTS",
+      "tests": [
+        "test/needs.test.js > a test run records the machine it ran on > writes this machine operating system and node version into every file entry, and no swift when no spec names a swift condition",
+        "test/needs.test.js > a test run records the machine it ran on > signs the machine with the rest of the file entry, so editing it fails the gate as unsigned receipts",
+        "test/needs.test.js > a test run records the machine it ran on > records the swift version swift --version prints when a spec names a swift condition",
+        "test/needs.test.js > a test run records the machine it ran on > records swift as null when swift is not installed",
+        "test/needs.test.js > a test run records the machine it ran on > records no swift when swift fails or prints no version in its usual words",
+        "test/needs.test.js > a test run records the machine it ran on > records the machine when attest collect writes receipts for another runner",
+        "test/needs.test.js > a test run records the machine it ran on > still records the machine when a folder named like a spec sits in spec/features",
+        "test/needs.test.js > a test run records the machine it ran on > collect still records the machine when a folder named like a spec sits in spec/features"
+      ]
+    },
+    "R:skip-excused": {
+      "sees": "a test that needs darwin, skipped in a run on linux, prints \"EXCUSED <feature> <id> <ref>: needs darwin, this run was on linux; gate --merge still needs a run where it passed\" and the plain gate exits 0; swift >= 6.4 with swift recorded as null names \"needs swift >= 6.4, this run had no swift\"; with swift 6.3 \"needs swift >= 6.4, this run had swift 6.3\"; with node 22.3.0 and node >= 24 \"needs node >= 24, this run had node 22.3.0\"; only the conditions not met are named, joined with and; a case whose test is excused prints no WRONG LAYER",
+      "tests": [
+        "test/needs.test.js > a skip on a machine that cannot run the test is excused in its own job > excuses a test that needs darwin and was skipped on linux, and passes the job",
+        "test/needs.test.js > a skip on a machine that cannot run the test is excused in its own job > says this run had no swift when swift was not installed",
+        "test/needs.test.js > a skip on a machine that cannot run the test is excused in its own job > names the swift and node versions the run had when they are too old",
+        "test/needs.test.js > a skip on a machine that cannot run the test is excused in its own job > names only the conditions not met, joined with and, in the order the spec lists them",
+        "test/needs.test.js > a skip on a machine that cannot run the test is excused in its own job > excuses on the condition known not met even when another condition cannot be settled",
+        "test/needs.test.js > an excused test asks for no layer in its own job > prints no WRONG LAYER for a case whose only test is excused",
+        "test/needs.test.js > an excused test asks for no layer in its own job > still prints WRONG LAYER when the same test passed on darwin without the layer",
+        "test/needs.test.js > an excused test silences nothing else in its case or its spec > counts the excused case as covered beside the other cases of the spec",
+        "test/needs.test.js > an excused test silences nothing else in its case or its spec > still prints TOO MANY WAIVERS when the spec with an excused case is over 40 percent waived"
+      ]
+    },
+    "R:no-other-excuse": {
+      "sees": "a test that needs darwin and failed on linux prints FAILED TEST; one that passed with no assertion prints NO ASSERTION; one skipped on a darwin run prints SKIPPED TEST, each exactly as without needs; a test that needs darwin and passed on linux prints no line in the plain gate; gate --merge never prints EXCUSED",
+      "tests": [
+        "test/needs.test.js > a test with needs gets no excuse for anything but a skip where it cannot run > prints FAILED TEST for a test that needs darwin and failed on linux",
+        "test/needs.test.js > a test with needs gets no excuse for anything but a skip where it cannot run > prints NO ASSERTION for a test that needs darwin and checked nothing on linux",
+        "test/needs.test.js > a test with needs gets no excuse for anything but a skip where it cannot run > prints SKIPPED TEST for a test skipped on a machine that meets every condition",
+        "test/needs.test.js > a test with needs gets no excuse for anything but a skip where it cannot run > prints no line in the plain gate for a test that needs darwin and passed on linux",
+        "test/needs.test.js > a test with needs gets no excuse for anything but a skip where it cannot run > never prints EXCUSED under gate --merge",
+        "test/needs.test.js > an excused test silences nothing else in its case or its spec > prints STILL RED for a sibling test marked failing next to the EXCUSED note, and fails",
+        "test/needs.test.js > an excused test silences nothing else in its case or its spec > prints NO ASSERTION for a sibling test that checked nothing next to the EXCUSED note, and fails",
+        "test/needs.test.js > an excused test silences nothing else in its case or its spec > prints SKIPPED TEST for a sibling test with no needs that was skipped, next to the EXCUSED note, and fails",
+        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > prints NO ASSERTION under --merge for a linux test that passed with a negative or non-number assertion count",
+        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > prints NO ASSERTION for a test with no needs that passed with a negative assertion count"
+      ]
+    },
+    "R:proven-where-held": {
+      "sees": "gate --merge on a linux node 22 run with a test that needs darwin and no other receipt prints \"PROVEN NOWHERE <feature> <id> <ref>: needs darwin, and no run on such a machine passed it (this run: linux node 22, needs not met)\" and exits 1; each job read is added the same way after a semicolon, by its folder name, with needs not met, skipped, failed, no assertion, not run, older code or no machine recorded; the same test passing on linux still prints PROVEN NOWHERE; a darwin receipt where it passed clears the line and its layers count; node >= 999 always prints PROVEN NOWHERE; a rule under requireSabotage whose only tests have needs this run does not meet prints NOT SABOTAGED",
+      "tests": [
+        "test/needs.test.js > gate --merge asks for a pass on a machine that meets the needs > prints PROVEN NOWHERE when the only run was on linux and skipped the test",
+        "test/needs.test.js > gate --merge asks for a pass on a machine that meets the needs > still prints PROVEN NOWHERE when the test passed on linux",
+        "test/needs.test.js > gate --merge asks for a pass on a machine that meets the needs > names every job it read, by folder name in order, with why each did not count",
+        "test/needs.test.js > gate --merge asks for a pass on a machine that meets the needs > clears with a pass on darwin in this run",
+        "test/needs.test.js > gate --merge asks for a pass on a machine that meets the needs > always prints PROVEN NOWHERE for node >= 999, even after a pass",
+        "test/needs.test.js > gate --merge asks for a pass on a machine that meets the needs > names every condition in PROVEN NOWHERE, joined with and",
+        "test/needs.test.js > a pass held in another job brings its own layers and red flag > counts the layers the darwin job recorded",
+        "test/needs.test.js > a pass held in another job brings its own layers and red flag > prints WRONG LAYER when the darwin job recorded no screen layer",
+        "test/needs.test.js > a pass held in another job brings its own layers and red flag > prints STILL RED when the darwin pass was a test marked failing",
+        "test/needs.test.js > a rule under requireSabotage still needs a caught sabotage case > prints NOT SABOTAGED for a rule whose only test has needs this run does not meet",
+        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > never clears PROVEN NOWHERE with a darwin job whose pass has a negative assertion count"
+      ]
+    },
+    "R:job-receipts": {
+      "sees": "a signed .receipts/jobs/macos-22/receipts.json from a darwin run where the test passed clears PROVEN NOWHERE in gate --merge on linux; a job file for older code (other tree or other file content) does not; with the key set, an unsigned or wrongly signed job file prints UNSIGNED RECEIPTS .receipts/jobs/<name>/receipts.json: not signed with the receipt key, so a test run did not write it and exits 1 even when another job proves the test; with no key set a job file is trusted like .receipts/receipts.json; a job file that is not JSON or has no files prints INVALID .receipts/jobs/<name>/receipts.json: malformed and exits 1; the plain gate never reads the jobs folder",
+      "tests": [
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > clears PROVEN NOWHERE on linux with a signed darwin job where the test passed",
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > does not clear with a darwin job for other code or another version of the test file",
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > with the key set, fails an unsigned or wrongly signed job file even when another job proves the test",
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > takes no pass from an unsigned job file and does not list it as a run",
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > trusts an unsigned job file like the local receipts when no key is set",
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > names a job file that is not JSON or has no files as malformed and takes no pass from it",
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > fails a malformed job file even when another job proves the test",
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > never reads the jobs folder in the plain gate",
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > names a job file whose files is a list, or whose entries or tests are not well formed, as malformed and takes no pass from it"
+      ]
+    },
+    "R:needs-weakens": {
+      "sees": "gate --base on a change that adds needs darwin to a test prints WEAKENED <feature> <id>: <ref> now needs darwin, one line per condition the base did not give that test; changing swift >= 6.4 to swift >= 6.5 or to swift >= 6.3 prints the line for the new text; a test that drops a condition, or a test new to the case that arrives with needs, prints nothing; an unchanged test rewritten from text to {test, needs} with the same ref prints no \"no longer proven by\"; a renamed test prints no longer proven by <old ref>",
+      "tests": [
+        "test/needs.test.js > gate --base names a test that newly carries a condition > names each condition the base did not give the test, and no lost proof for the same ref rewritten as an object",
+        "test/needs.test.js > gate --base names a test that newly carries a condition > names the new text when a version moves either way",
+        "test/needs.test.js > gate --base names a test that newly carries a condition > prints nothing when a test drops a condition, loses all of them, or keeps the same ones",
+        "test/needs.test.js > gate --base names a test that newly carries a condition > prints nothing for a test new to the case that arrives with needs",
+        "test/needs.test.js > gate --base names a test that newly carries a condition > names a renamed test as no longer proven by its old ref, and nothing about its needs"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "a darwin receipt recorded before the code or the test file changed never clears PROVEN NOWHERE; NOT RUN still wins over EXCUSED when the local receipt is stale",
+      "tests": [
+        "test/needs.test.js > proof from before the code changed never counts > never clears PROVEN NOWHERE with a darwin pass recorded before the code changed",
+        "test/needs.test.js > proof from before the code changed never counts > never clears PROVEN NOWHERE with a darwin pass recorded before the test file changed",
+        "test/needs.test.js > proof from before the code changed never counts > prints NOT RUN and no EXCUSED when the local receipt is stale",
+        "test/needs.test.js > proof from before the code changed never counts > prints NOT RUN and nothing else under --merge when the local receipt is stale"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "needs \"darwin \", \"swift>=6.4\", \"swift >= 6.4.1.2\", \"node > 22\", \"windows\", a number or null each print the INVALID line naming the case; a version is compared by number, so swift 6.10 meets swift >= 6.4 and 6.3.9 does not; \"node >= 022\", \"swift >= v6.4\" and \"swift >= 6.4-rc1\" are INVALID; \"node >= 22.0\" is accepted; a recorded swift of 6.4-dev counts as 6.4",
+      "tests": [
+        "test/needs.test.js > a spec names the machines a test can run on > names a condition outside the grammar as not a condition, case by case",
+        "test/needs.test.js > a spec names the machines a test can run on > names an empty list, an extra key, a needs that is not a list of text or a test that is not text as the wrong shape",
+        "test/needs.test.js > a spec names the machines a test can run on > accepts linux, node >= V and swift >= V with one to three numbers, at most one per kind",
+        "test/needs.test.js > versions are compared by number > counts swift 6.10 as meeting swift >= 6.4, and the exact version as meeting it",
+        "test/needs.test.js > versions are compared by number > counts swift 6.3.9 as below swift >= 6.4",
+        "test/needs.test.js > versions are compared by number > reads node 22.0.0 as meeting node >= 22 and node >= 22.0, and 21.99.99 as not",
+        "test/needs.test.js > versions are compared by number > reads a recorded swift 6.4-dev as 6.4",
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > prints SKIPPED TEST, not EXCUSED, for a skip whose recorded machine is missing its os or has a bad os or node",
+        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > prints NO ASSERTION under --merge for a linux test that passed with a negative or non-number assertion count",
+        "test/needs.test.js > gate --merge reads receipts other CI jobs left under the jobs folder > names a job file whose files is a list, or whose entries or tests are not well formed, as malformed and takes no pass from it",
+        "test/needs.test.js > a file proof named like a built-in property is judged as any file proof > covers a case proven by a file named constructor, __proto__ or toString",
+        "test/needs.test.js > a file proof named like a built-in property is judged as any file proof > covers a file named constructor next to a test with needs, and still excuses that test",
+        "test/needs.test.js > a file proof named like a built-in property is judged as any file proof > asks --merge for a darwin pass of the test with needs, and nothing of the file named __proto__"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a file entry with no machine recorded (an older attest), or with no swift key when the test needs swift, settles nothing: a skipped test prints SKIPPED TEST exactly as without needs, and that entry never clears PROVEN NOWHERE; other entries are judged normally",
+      "tests": [
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > prints SKIPPED TEST for an entry with no machine, and judges the other entries normally",
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > prints SKIPPED TEST for a test that needs swift skipped where no swift was recorded or it could not be read",
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > prints SKIPPED TEST for a test that needs node skipped where the node version could not be read",
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > never clears PROVEN NOWHERE with a job entry that has no machine",
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > never clears PROVEN NOWHERE with a darwin job that recorded no swift for a test that needs swift",
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > prints SKIPPED TEST, not EXCUSED, for a skip whose recorded machine is missing its os or has a bad os or node",
+        "test/needs.test.js > a run that cannot settle a condition excuses nothing and proves nothing > reads a job entry with no os or a non-text os as no machine recorded under --merge"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "adding needs to dodge a skip shows WEAKENED under --base and still demands a pass on a matching machine under --merge; a hand-written job file without the signature is UNSIGNED RECEIPTS; a job receipt on darwin where the test was skipped or had no assertion does not clear PROVEN NOWHERE; a job file committed to the repo is read like any other",
+      "tests": [
+        "test/needs.test.js > a proof faked to dodge a skip is caught > shows WEAKENED under --base and still asks for a darwin pass under --merge",
+        "test/needs.test.js > a proof faked to dodge a skip is caught > refuses a hand-written job file without the signature when the key is set",
+        "test/needs.test.js > a proof faked to dodge a skip is caught > does not clear with a darwin job where the test was skipped or checked nothing",
+        "test/needs.test.js > a proof faked to dodge a skip is caught > reads a job file committed to the repo like any other"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "gate --merge --root <dir> from another folder reads <dir>/.receipts/jobs; the same test proven by a job named anything under .receipts/jobs counts; a jobs folder entry that is a file rather than a folder is ignored",
+      "tests": [
+        "test/needs.test.js > job receipts are found wherever the gate is pointed > reads the jobs folder under --root, never the one in the folder it runs from",
+        "test/needs.test.js > job receipts are found wherever the gate is pointed > counts a pass from a job with any folder name",
+        "test/needs.test.js > job receipts are found wherever the gate is pointed > ignores a file sitting directly in the jobs folder",
+        "test/needs.test.js > a Swift test carries needs like any test > excuses a Swift test that needs darwin and was skipped on linux, and passes the job",
+        "test/needs.test.js > a Swift test carries needs like any test > counts a darwin job where the Swift test passed with no assertion count",
+        "test/needs.test.js > a Swift test carries needs like any test > prints PROVEN NOWHERE when the darwin job holds the Swift test from older runs, as not run",
+        "test/needs.test.js > a Swift test carries needs like any test > prints PROVEN NOWHERE when the darwin job failed the Swift test",
+        "test/needs.test.js > a Swift test carries needs like any test > reads a job test written without suites as not run, with no INVALID line and no crash",
+        "test/needs.test.js > a Swift test carries needs like any test > reads a job test written without suiteNames as not run"
+      ]
+    }
+  }
+}

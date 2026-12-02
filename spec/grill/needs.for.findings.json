@@ -1,0 +1,77 @@
+{
+  "side": "for",
+  "findings": [
+    {
+      "axis": "partial-run",
+      "scenario": "swift >= V condition: where does the swift version come from?",
+      "missing": "R:machine-recorded records only operating system and node version, yet R:skip-excused and R:needs-shape judge swift >= V. No rule records swift, so every swift condition is unmet on every machine and a Swift-only proof can never clear PROVEN NOWHERE.",
+      "severity": "high",
+      "routeTo": "fable",
+      "rules": ["R:machine-recorded", "R:skip-excused", "R:proven-where-held"]
+    },
+    {
+      "axis": "faked-proof",
+      "scenario": "Two machines, one test, different outcomes: a matching job receipt shows passed while another matching job receipt shows failed, skipped or no assertion",
+      "missing": "No rule says whether a failed or assertion-less result in a job receipt on a matching machine is reported at --merge; a pass in one job hides a FAILED result in another.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "rules": ["R:job-receipts", "R:proven-where-held", "R:no-other-excuse"]
+    },
+    {
+      "axis": "faked-proof",
+      "scenario": "No key and signedReceipts off, gate --merge reading .receipts/jobs",
+      "missing": "A hand-written job file claiming {os: darwin} clears PROVEN NOWHERE when no key is set; no rule decides whether job files need a key.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "rules": ["R:job-receipts", "R:proven-where-held"]
+    },
+    {
+      "axis": "elsewhere",
+      "scenario": "An older released attest reads a spec that uses {test, needs}",
+      "missing": "No rule says what an attest that predates needs prints for an object test.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "rules": ["R:needs-shape", "R:machine-recorded"]
+    },
+    {
+      "axis": "hostile-input",
+      "scenario": "needs on a waiver's test, and the exact version token V",
+      "missing": "Whether waiver.test may carry needs, and which version tokens ('6', '06.4', 'v22') are valid.",
+      "severity": "low",
+      "routeTo": "fable",
+      "rules": ["R:needs-shape"]
+    },
+    {
+      "axis": "hostile-input",
+      "scenario": "A job receipts.json that is valid JSON but the wrong shape, or a job folder with no receipts.json",
+      "missing": "Only 'not JSON' has a stated line.",
+      "severity": "low",
+      "routeTo": "owner",
+      "rules": ["R:job-receipts"]
+    },
+    {
+      "axis": "partial-run",
+      "scenario": "An EXCUSED skip: does it count as covered and as proving its layer?",
+      "missing": "A case with no problem line adds its test's layers and counts as covered, so an excused skip could satisfy a layer requirement in the plain gate.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "rules": ["R:skip-excused", "R:proven-where-held"]
+    },
+    {
+      "axis": "faked-proof",
+      "scenario": "gate --base where a test's needs change rather than appear",
+      "missing": "Whether swapping a condition or raising a version bound counts as a new condition.",
+      "severity": "low",
+      "routeTo": "fable",
+      "rules": ["R:needs-weakens"]
+    },
+    {
+      "axis": "stale-proof",
+      "scenario": "Machine recorded under an environment override",
+      "missing": "R:machine-recorded does not say that no override is read, so a run could record another machine inside a validly signed entry.",
+      "severity": "low",
+      "routeTo": "fable",
+      "rules": ["R:machine-recorded"]
+    }
+  ]
+}

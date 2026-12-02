@@ -12,6 +12,8 @@ const { tmpdir } = require('os');
 const { join } = require('path');
 const { ADAPTER, sha1, treeOf } = require('./support/repo');
 
+const MACHINE = { os: process.platform, node: process.versions.node };
+
 const ABC_SHA1 = 'a9993e364706816aba3e25717850c26c9cd0d89d';
 
 // The reporter under test tells its own jest run where events go; this suite's own run must keep
@@ -99,6 +101,7 @@ describe('the jest adapter reporter', () => {
         'a.test.ts': {
           sha1: ABC_SHA1,
           tree: treeOf(root),
+          machine: MACHINE,
           tests: [
             {
               title: 'last week shows',
@@ -157,6 +160,7 @@ describe('the jest adapter reporter', () => {
         'test/flows/home.flow.test.tsx': {
           sha1: ABC_SHA1,
           tree: treeOf(root),
+          machine: MACHINE,
           tests: [
             {
               title: 'last week shows',
@@ -311,6 +315,7 @@ describe('the jest adapter reporter', () => {
         'a.test.ts': {
           sha1: ABC_SHA1,
           tree: treeOf(root),
+          machine: MACHINE,
           tests: [
             {
               title: 'new',
