@@ -70,7 +70,7 @@ You need Node 22 or newer and git. Your project can use any language.
 1. Add attest to your repository. Run this command from the repository root:
 
    ```bash
-   npx github:pratikbodkhe/attest#v0.4.0 sync v0.4.0
+   npx github:pratikbodkhe/attest#v0.5.0 sync v0.5.0
    ```
 
    The command writes attest to `tools/attest/` and the agents to `.claude/`. Commit both folders.
