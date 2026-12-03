@@ -36,8 +36,8 @@ const sha256 = (value) =>
     .update(JSON.stringify(value ?? null))
     .digest('hex');
 
-/** The fingerprint of approved content: full-length item hashes, named as their change lines name them. */
-export function digestOf(content) {
+/** The fingerprint of approved content: item hashes named as their change lines name them and cut to 12 characters, and one whole hash over the full ones. */
+function digestOf(content) {
   const items = {};
   const add = (kind, list) => {
     for (const e of list ?? []) items[`${kind} ${e.id}`] = sha256(e);
@@ -51,44 +51,48 @@ export function digestOf(content) {
   for (const [id, sees] of Object.entries(content.sees))
     items[`sees ${id}`] = sha256(sees);
   const whole = sha256([content.tier, Object.entries(items).sort()]);
+  for (const name of Object.keys(items)) items[name] = items[name].slice(0, 12);
   return { v: 1, sha256: whole, tier: content.tier, items };
 }
 
 const isObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
-const wellFormed = ({ content, digest, by, at }) =>
+const wellFormed = ({ digest, by, at }) =>
   filled(by) &&
   filled(at) &&
-  (content && !digest
-    ? isObject(content)
-    : !content &&
-      isObject(digest) &&
-      digest.v === 1 &&
-      /^[0-9a-f]{64}$/.test(digest.sha256) &&
-      filled(digest.tier) &&
-      isObject(digest.items) &&
-      Object.keys(digest.items).length > 0 &&
-      Object.values(digest.items).every(
-        (h) => typeof h === 'string' && /^[0-9a-f]{12}$/.test(h),
-      ));
+  isObject(digest) &&
+  digest.v === 1 &&
+  /^[0-9a-f]{64}$/.test(digest.sha256) &&
+  filled(digest.tier) &&
+  isObject(digest.items) &&
+  Object.keys(digest.items).length > 0 &&
+  Object.values(digest.items).every(
+    (h) => typeof h === 'string' && /^[0-9a-f]{12}$/.test(h),
+  );
 
 export function readApproval(root, feature) {
   const file = join(root, approvalPath(feature));
   if (!existsSync(file)) return undefined;
   try {
     const approval = JSON.parse(readFileSync(file, 'utf8'));
+    // A full copy saved by an earlier attest is fingerprinted as it is read. A cut-off copy throws, and a
+    // file that holds both shapes keeps no fingerprint, so both read as malformed.
+    if (isObject(approval) && 'content' in approval)
+      approval.digest =
+        !('digest' in approval) && isObject(approval.content)
+          ? digestOf(approval.content)
+          : undefined;
     if (isObject(approval) && wellFormed(approval)) return approval;
   } catch {}
   throw invalid(approvalPath(feature), 'malformed');
 }
 
 /** What changed between the approved fingerprint and the spec's fingerprint now, one short phrase each. */
-export function changesSince(before, after) {
+function changesSince(before, after) {
   const out = [];
   if (before.tier !== after.tier)
     out.push(`tier ${before.tier} -> ${after.tier}`);
-  const short = (hash) => hash?.slice(0, 12);
   const named = (items, kind) =>
     Object.keys(items)
       .filter((name) => name.startsWith(`${kind} `))
@@ -99,13 +103,13 @@ export function changesSince(before, after) {
     const now = named(after.items, kind);
     for (const id of now)
       if (!was.includes(id)) out.push(`${kind} ${id} added`);
-      else if (short(before.items[key(id)]) !== short(after.items[key(id)]))
+      else if (before.items[key(id)] !== after.items[key(id)])
         out.push(`${kind} ${id} changed`);
     for (const id of was)
       if (!now.includes(id)) out.push(`${kind} ${id} removed`);
   };
   compare('quote');
-  if (short(before.items.sources) !== short(after.items.sources))
+  if (before.items.sources !== after.items.sources)
     out.push('intent sources changed');
   compare('rule');
   compare('fact');
@@ -116,9 +120,7 @@ export function changesSince(before, after) {
   for (const id of [...new Set([...was, ...now])].sort())
     if (!now.includes(id)) out.push(`what the person sees in ${id} removed`);
     else if (!was.includes(id)) out.push(`what the person sees in ${id} added`);
-    else if (
-      short(before.items[`sees ${id}`]) !== short(after.items[`sees ${id}`])
-    )
+    else if (before.items[`sees ${id}`] !== after.items[`sees ${id}`])
       out.push(`what the person sees in ${id} changed`);
   if (!out.length && before.sha256 !== after.sha256)
     out.push('the approved spec changed');
@@ -137,13 +139,13 @@ export function approvalProblems(root, spec) {
         feature,
       ),
     ];
-  const before = approval.digest ?? digestOf(approval.content);
-  return changesSince(before, digestOf(approvedContent(spec))).map((change) =>
-    problem(
-      'CHANGED SINCE APPROVAL',
-      `CHANGED SINCE APPROVAL ${feature}: ${change}; ${approval.by} approved it on ${approval.at.slice(0, 10)}`,
-      feature,
-    ),
+  return changesSince(approval.digest, digestOf(approvedContent(spec))).map(
+    (change) =>
+      problem(
+        'CHANGED SINCE APPROVAL',
+        `CHANGED SINCE APPROVAL ${feature}: ${change}; ${approval.by} approved it on ${approval.at.slice(0, 10)}`,
+        feature,
+      ),
   );
 }
 
@@ -185,13 +187,6 @@ export function summaryLines(spec) {
   return lines;
 }
 
-const savedDigest = (spec) => {
-  const digest = digestOf(approvedContent(spec));
-  for (const name of Object.keys(digest.items))
-    digest.items[name] = digest.items[name].slice(0, 12);
-  return digest;
-};
-
 /** attest approve: shows the spec, or records the approval when a person's name is given. */
 export function approve(root, rel, spec, ids, by) {
   if (!spec.intent)
@@ -227,7 +222,7 @@ export function approve(root, rel, spec, ids, by) {
   const at = new Date().toISOString();
   writeFileSync(
     file,
-    `${JSON.stringify({ feature: spec.feature, by, at, digest: savedDigest(spec) }, null, 2)}\n`,
+    `${JSON.stringify({ feature: spec.feature, by, at, digest: digestOf(approvedContent(spec)) }, null, 2)}\n`,
   );
   return [
     note(

@@ -97,6 +97,13 @@ jobs:
             echo "::notice::attest $tag predates a key this attest.json uses; it cannot judge this change"
             exit 0
           fi
+          # An approval saved as a fingerprint is malformed to a release that only reads full copies. That is
+          # excused only when it is the one kind of failure; anything else the release finds still fails.
+          approvals='^INVALID spec/approvals/[^ ]*: malformed$'
+          if echo "$out" | grep -q "$approvals" && ! echo "$out" | grep -E '^[A-Z]{2,}' | grep -vE "$approvals|^PASSING" | grep -q .; then
+            echo "::notice::attest $tag cannot read an approval saved by a newer attest; it cannot judge those specs"
+            exit 0
+          fi
           exit $code
         env:
           ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}

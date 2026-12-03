@@ -98,7 +98,7 @@ The person approves with `--by "<name>"`. attest saves who approved, when, and a
 
 A spec with an `intent` block that is `building` or `done` needs an approval. Without one, the gate prints `NOT APPROVED`.
 
-After the approval, the gate prints `CHANGED SINCE APPROVAL` for each rule, fact, write, quote or `sees` text that changed. Test names, waivers and the status are not part of the approval. A change to them needs no new approval. If only the whole fingerprint differs, the gate prints `CHANGED SINCE APPROVAL <feature>: the approved spec changed`.
+After the approval, the gate prints `CHANGED SINCE APPROVAL` for each quote, rule, fact, dependency, write or `sees` text added, changed or removed, and when the intent sources or the tier changed. Test names, waivers and the status are not part of the approval. A change to them needs no new approval. If only the whole fingerprint differs, the gate prints `CHANGED SINCE APPROVAL <feature>: the approved spec changed`.
 
 The fingerprint shows what changed; it is not a signature. Anyone who can edit the repository can edit the approval file, so review changes to `spec/approvals/` like code.
 

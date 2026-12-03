@@ -21,7 +21,7 @@
     {
       "id": "fingerprint-only",
       "from": ["Q2"],
-      "ears": "WHEN a person approves a spec THE cli SHALL save who approved it, when, the fingerprint version 1, the tier, one fingerprint for each approved item (intent sources, each quote, rule, fact, dependency, write and sees, each the sha256 of the item as JSON, the same equality a full copy uses) and one whole sha256 over the tier and all full item hashes, and SHALL NOT save any text of the spec"
+      "ears": "WHEN a person approves a spec THE cli SHALL save who approved it, when, the fingerprint version 1, the tier, one fingerprint for each approved item (intent sources, each quote, rule, fact, dependency, write and sees, each the first 12 characters of the sha256 of the item as JSON, the same equality a full copy uses) and one whole sha256 over the tier and the full item hashes, and SHALL NOT save any text of the spec"
     },
     {
       "id": "same-change-list",
@@ -98,6 +98,51 @@
       "tests": [
         "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > fails with only the whole-spec line when the whole fingerprint was edited by hand",
         "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > names only the rule when a rule is really edited, never the whole-spec line"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "any edit to an approved quote, rule, fact, dependency, write, sees, source or the tier after approval fails the gate with its own CHANGED SINCE APPROVAL line, from a fingerprint approval and from a full copy alike",
+      "tests": [
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > names a rule, quote, fact, dependency, write, sees, sources and tier changed at once in the same lines a full copy gives",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > names an item added or removed in the same lines a full copy gives",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > keeps reading a full copy an earlier attest saved: passes, then names a rule edited after it"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "an approval file that is null, holds both shapes, a fingerprint version 2, a fingerprint that is false, an item fingerprint that is a number, or no name or date gives INVALID spec/approvals/<feature>.json: malformed as its only line",
+      "tests": [
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval file holding nothing but null as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with both a full copy and a fingerprint as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with a fingerprint version 2 as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval file holding a full copy and a fingerprint that is false as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with an item fingerprint that is a number as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with no by as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with no at as approved: INVALID is the only line"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a cut-off approval (a full copy cut to nothing, no items, no whole fingerprint, no tier) is never read as approved: INVALID is its only line",
+      "tests": [
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval file holding a full copy cut off to nothing as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with no items as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with no whole fingerprint as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with no tier as approved: INVALID is the only line"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a whole fingerprint or an item fingerprint edited by hand fails the gate with CHANGED SINCE APPROVAL, never reads as approved; approve with a name always writes the fingerprint, never a copy",
+      "tests": [
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > fails with only the whole-spec line when the whole fingerprint was edited by hand",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > names only that rule when its item fingerprint was edited by hand, never the whole spec",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > saves who approved it, when, and one fingerprint per item, with no text of the spec"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "an approval saved by an earlier attest gives the same verdict and change lines as a fingerprint, and reordered items give no change line",
+      "tests": [
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > keeps reading a full copy an earlier attest saved: passes, then names a rule edited after it",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > replaces a full copy with a fingerprint the next time a person approves with a name",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > does not count reordered rules and quotes, a renamed test or a changed status as a change"
       ]
     }
   }

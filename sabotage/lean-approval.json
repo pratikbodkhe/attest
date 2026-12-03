@@ -18,7 +18,9 @@
         ],
         "edge": [
           "test/lean-approval.test.js > keeps reading a full copy an earlier attest saved: passes, then names a rule edited after it",
-          "test/lean-approval.test.js > fails with only the whole-spec line when the whole fingerprint was edited by hand"
+          "test/lean-approval.test.js > fails with only the whole-spec line when the whole fingerprint was edited by hand",
+          "test/lean-approval.test.js > does not count reordered rules and quotes, a renamed test or a changed status as a change",
+          "test/lean-approval.test.js > names only the rule when a rule is really edited, never the whole-spec line"
         ],
         "negative": [
           "test/lean-approval.test.js > never reads an approval with %s as approved: INVALID is the only line"
@@ -31,7 +33,7 @@
       "name": "item fingerprints always match",
       "requirement": "L-1",
       "file": "core/approval.mjs",
-      "find": "else if (short(before.items[key(id)]) !== short(after.items[key(id)]))",
+      "find": "else if (before.items[key(id)] !== after.items[key(id)])",
       "replace": "else if (false)",
       "test": "test/lean-approval.test.js",
       "testName": "names a rule, quote, fact, dependency, write, sees, sources and tier changed at once in the same lines a full copy gives",
@@ -68,16 +70,6 @@
       "why": "a change the item fingerprints miss would pass as approved"
     },
     {
-      "name": "a full copy read as the spec now",
-      "requirement": "L-1",
-      "file": "core/approval.mjs",
-      "find": "const before = approval.digest ?? digestOf(approval.content);",
-      "replace": "const before = approval.digest ?? digestOf(approvedContent(spec));",
-      "test": "test/lean-approval.test.js",
-      "testName": "keeps reading a full copy an earlier attest saved: passes, then names a rule edited after it",
-      "why": "an old approval would never report a change"
-    },
-    {
       "name": "empty fingerprint read as approved",
       "requirement": "L-1",
       "file": "core/approval.mjs",
@@ -101,8 +93,8 @@
       "name": "a file with both shapes read as approved",
       "requirement": "L-1",
       "file": "core/approval.mjs",
-      "find": ": !content &&",
-      "replace": ":",
+      "find": "!('digest' in approval) && isObject(approval.content)",
+      "replace": "isObject(approval.content)",
       "test": "test/lean-approval.test.js",
       "testName": "never reads an approval with both a full copy and a fingerprint as approved: INVALID is the only line",
       "why": "an ambiguous file would be trusted"
@@ -111,11 +103,121 @@
       "name": "approve still saves a full copy",
       "requirement": "L-1",
       "file": "core/approval.mjs",
-      "find": "digest: savedDigest(spec) }",
-      "replace": "content: approvedContent(spec) }",
+      "find": "digest: digestOf(approvedContent(spec))",
+      "replace": "content: approvedContent(spec)",
       "test": "test/lean-approval.test.js",
       "testName": "saves who approved it, when, and one fingerprint per item, with no text of the spec",
       "why": "the copy and its bulk would come back"
+    },
+    {
+      "name": "a full copy is never read",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "if (isObject(approval) && 'content' in approval)",
+      "replace": "if (false)",
+      "test": "test/lean-approval.test.js",
+      "testName": "keeps reading a full copy an earlier attest saved: passes, then names a rule edited after it",
+      "why": "every approval an earlier attest saved would stop working"
+    },
+    {
+      "name": "whole line printed beside an item line",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "if (!out.length && before.sha256 !== after.sha256)",
+      "replace": "if (before.sha256 !== after.sha256)",
+      "test": "test/lean-approval.test.js",
+      "testName": "names only the rule when a rule is really edited, never the whole-spec line",
+      "why": "a real edit would print a second, vaguer line"
+    },
+    {
+      "name": "whole fingerprint depends on order",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "sha256([content.tier, Object.entries(items).sort()])",
+      "replace": "sha256([content.tier, Object.entries(items)])",
+      "test": "test/lean-approval.test.js",
+      "testName": "does not count reordered rules and quotes, a renamed test or a changed status as a change",
+      "why": "reordering rules would ask for a new approval"
+    },
+    {
+      "name": "who approved not checked",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "filled(by) &&\n  filled(at) &&",
+      "replace": "filled(at) &&",
+      "test": "test/lean-approval.test.js",
+      "testName": "never reads an approval with no by as approved: INVALID is the only line",
+      "why": "an approval with no name would count"
+    },
+    {
+      "name": "when not checked",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "filled(by) &&\n  filled(at) &&",
+      "replace": "filled(by) &&",
+      "test": "test/lean-approval.test.js",
+      "testName": "never reads an approval with no at as approved: INVALID is the only line",
+      "why": "an approval with no date would count"
+    },
+    {
+      "name": "tier not required",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "filled(digest.tier) &&",
+      "replace": "",
+      "test": "test/lean-approval.test.js",
+      "testName": "never reads an approval with no tier as approved: INVALID is the only line",
+      "why": "a fingerprint without its tier could hide a tier change"
+    },
+    {
+      "name": "whole fingerprint not required",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "/^[0-9a-f]{64}$/.test(digest.sha256) &&",
+      "replace": "",
+      "test": "test/lean-approval.test.js",
+      "testName": "never reads an approval with no whole fingerprint as approved: INVALID is the only line",
+      "why": "a cut-off file would be compared item by item only"
+    },
+    {
+      "name": "item fingerprint type not checked",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "(h) => typeof h === 'string' && /^[0-9a-f]{12}$/.test(h),",
+      "replace": "(h) => /^[0-9a-f]{12}$/.test(h),",
+      "test": "test/lean-approval.test.js",
+      "testName": "never reads an approval with an item fingerprint that is a number as approved: INVALID is the only line",
+      "why": "a number would be read as a fingerprint"
+    },
+    {
+      "name": "added item not named",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "if (!was.includes(id)) out.push(`${kind} ${id} added`);",
+      "replace": "if (!was.includes(id)) ;",
+      "test": "test/lean-approval.test.js",
+      "testName": "names an item added or removed in the same lines a full copy gives",
+      "why": "a new rule would not name itself"
+    },
+    {
+      "name": "removed item not named",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "if (!now.includes(id)) out.push(`${kind} ${id} removed`);",
+      "replace": "",
+      "test": "test/lean-approval.test.js",
+      "testName": "names an item added or removed in the same lines a full copy gives",
+      "why": "a dropped rule would not name itself"
+    },
+    {
+      "name": "intent sources not compared",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "if (before.items.sources !== after.items.sources)\n    out.push('intent sources changed');",
+      "replace": "",
+      "test": "test/lean-approval.test.js",
+      "testName": "names a rule, quote, fact, dependency, write, sees, sources and tier changed at once in the same lines a full copy gives",
+      "why": "a changed source of what was asked would not name itself"
     }
   ]
 }
