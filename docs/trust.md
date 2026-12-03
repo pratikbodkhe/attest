@@ -29,7 +29,7 @@ The reporter reads the key when it starts. Code that Jest runs before the report
 ### In CI
 
 1. Keep the key in a secret.
-2. Write the key to a file immediately before `npm test`. Do this again immediately before `sabotage`.
+2. Write the key to a file immediately before `npm test`. Do this again immediately before `sabotage`. Every command that takes the key deletes the file, `sabotage --check` and `--changed` included, so write it again before each one.
 3. Give the key to `gate --merge` as `ATTEST_RECEIPT_KEY`.
 
 The workflow of this repository, [`.github/workflows/test.yml`](https://github.com/pratikbodkhe/attest/blob/main/.github/workflows/test.yml), shows the steps.
