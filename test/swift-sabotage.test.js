@@ -1,6 +1,6 @@
 // Swift sabotage cases and the proof they give at the gate. One real sabotage run (one cold build of
 // the copy) covers the decisive verdicts; a fake swift covers what real swift cannot do on purpose.
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const {
   appendFileSync,
   chmodSync,
@@ -720,6 +720,84 @@ describe('Swift sabotage with a fake swift', () => {
     }).toEqual({
       lines: ['caught: adds is broken', '1 of 1 caught'],
       keys: [[IOS_TOTALS], [IOS_TOTALS], [IOS_TOTALS]],
+    });
+  });
+
+  // attest sabotage with the receipt key handed over the way CI does, in its variable and in its file. Each
+  // swift package describe evaluates Package.swift, so the fake records what a hostile one could read: the
+  // distinct sightings, none when describe never ran.
+  const KEY = 'a-secret-only-ci-holds';
+  const NOTHING_SEEN = { env: null, fileEnv: null, file: false };
+  const sabotageWithKey = (args, config) => {
+    const keyFile = `${dir}.key`;
+    const seenFile = join(fake.home, 'seen.jsonl');
+    writeFileSync(keyFile, KEY);
+    fake.set({ ...config, seen: { file: seenFile, keyFile } });
+    try {
+      const out = spawnSync(
+        'node',
+        [CLI, 'sabotage', '--work', work, ...args],
+        {
+          cwd: dir,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            ...fake.env,
+            ATTEST_RECEIPT_KEY: KEY,
+            ATTEST_RECEIPT_KEY_FILE: keyFile,
+          },
+        },
+      );
+      const seen = existsSync(seenFile)
+        ? readFileSync(seenFile, 'utf8').split('\n').filter(Boolean)
+        : [];
+      return {
+        status: out.status,
+        lines: `${out.stdout}${out.stderr}`.split('\n').filter((l) => l.trim()),
+        seen: [...new Set(seen)].map((s) => JSON.parse(s)),
+      };
+    } finally {
+      rmSync(keyFile, { force: true });
+    }
+  };
+
+  test('sabotage --changed takes the receipt key before it reads the Swift package, so Package.swift cannot see it', () => {
+    writeMap(dir, [swiftCase('adds is broken')]);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'map');
+    appendFileSync(
+      join(dir, 'Tests/CoreTests/Support/Fixtures.swift'),
+      '// touched\n',
+    );
+    expect(
+      sabotageWithKey(['--changed', 'HEAD'], {
+        honorFilter: true,
+        bySource: {
+          file: SOURCE,
+          contains: 'a - b',
+          broken: BROKEN,
+          clean: CLEAN,
+        },
+      }),
+    ).toEqual({
+      status: 0,
+      lines: ['caught: adds is broken', '1 of 1 caught'],
+      seen: [NOTHING_SEEN],
+    });
+  });
+
+  test('sabotage --check takes the receipt key before it reads the Swift package, so Package.swift cannot see it', () => {
+    writeMap(dir, [swiftCase('adds is broken')]);
+    expect(
+      sabotageWithKey(['--check'], { honorFilter: true, ...CLEAN }),
+    ).toEqual({
+      status: 0,
+      lines: [
+        'pending: totals T-1 positive (ATT-19)',
+        'pending: totals T-1 edge (ATT-19)',
+        'checked 1 case in 1 feature',
+      ],
+      seen: [NOTHING_SEEN],
     });
   });
 
