@@ -134,3 +134,15 @@ Averages of PR #8 and PR #11. "Owner" means the change touches default output, t
 | 10 | Cache the tree hash | 0 | 15 ms per call | | not worth doing |
 
 Not worth doing: a compact gate mode (the gate already prints 543 bytes and has `--json`), and lowering jest start-up per sabotage case (0.25 s of a 46 s run each, and each break needs its own process).
+
+## After ATT-032: approvals keep a fingerprint
+
+Same specs, the approval file each would get. Measured with `approvedContent` from `core/approval.mjs` and the fingerprint shape `approve --by` now saves.
+
+| Spec | Full copy (lines / bytes) | Fingerprint (lines / bytes) | Bytes saved |
+|---|---|---|---|
+| swift-testing | 270 / 35,649 | 77 / 3,017 | 92% |
+| harness | 184 / 9,595 | 54 / 1,996 | 79% |
+| pytest | 436 / 77,143 | 115 / 4,658 | 94% |
+
+Proof is unchanged: the gate prints the same CHANGED SINCE APPROVAL lines (tests compare both shapes on the same edit), all 19 lean-approval sabotage cases are caught, and the full suite passes. Existing full copies keep working and shrink the next time a person approves them.
