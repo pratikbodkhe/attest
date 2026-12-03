@@ -19,7 +19,6 @@ const {
   symlinkSync,
   utimesSync,
   writeFileSync,
-  writeSync,
 } = require('fs');
 const { tmpdir } = require('os');
 const { basename, dirname, join } = require('path');
@@ -1361,30 +1360,42 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
     const { child, done } = attestRunAsync(dir, ['pytest']);
     const locked = await until(() => existsSync(lockOf(dir)), 60000);
     if (locked) process.kill(toGroup ? -child.pid : child.pid, signal);
-    // A FIFO opens for writing only once attest has it open for reading; on a busy machine that takes a while.
-    let fed = 'ENXIO';
-    const until30s = Date.now() + 30000;
-    while (fed === 'ENXIO' && Date.now() < until30s) {
-      try {
-        const fd = openSync(
-          receiptsFile(dir),
-          constants.O_WRONLY | constants.O_NONBLOCK,
-        );
-        writeSync(fd, JSON.stringify({ files: {} }));
-        closeSync(fd);
-        fed = true;
-      } catch (error) {
-        fed = error.code;
-        if (fed === 'ENXIO') await pause(50);
-      }
+    // A FIFO opens for writing only once attest opens it for reading, however long a busy machine takes. If attest
+    // ends first, a reader of our own releases the pending open.
+    const opening = require('fs').promises.open(receiptsFile(dir), 'w');
+    const first = await Promise.race([
+      opening.then((handle) => ({ handle })),
+      done.then(() => ({})),
+    ]);
+    let fed = false;
+    if (first.handle) {
+      await first.handle.write(JSON.stringify({ files: {} }));
+      await first.handle.close();
+      fed = true;
+    } else {
+      const reader = openSync(
+        receiptsFile(dir),
+        constants.O_RDONLY | constants.O_NONBLOCK,
+      );
+      await (await opening).close();
+      closeSync(reader);
     }
-    const out = await done;
+    // An attest that read the receipts file a second time would wait for ever: it is stopped and reads as hung.
+    let hung;
+    const out = await Promise.race([
+      done,
+      pause(120000).then(() => {
+        hung = 'hung';
+        process.kill(-child.pid, 'SIGKILL');
+        return done;
+      }),
+    ]);
     // Reading the stand-in FIFO with no writer would block for ever, so only a file the run wrote is read.
     const replaced = require('fs').statSync(receiptsFile(dir)).isFile();
     return {
       locked,
       fed,
-      status: out.status,
+      status: hung ?? out.status,
       said: attestSaid(out.lines),
       written: replaced ? testsIn(receiptsOf(dir), TOTALS).length : 0,
       lock: existsSync(lockOf(dir)),
