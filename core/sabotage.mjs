@@ -716,6 +716,10 @@ export async function sabotage(root, config, opts = {}) {
   const maps = features.map((feature) => checkMap(root, feature));
   const mapErrors = maps.flatMap((m) => m.errors);
 
+  // Taken before swift package describe runs the project's Package.swift, so no project code, test or
+  // command a case starts can read the key.
+  run.key = receipts.signingKey({ consume: true });
+
   if (opts.check) {
     const problems = [...mapErrors];
     for (const c of cases) {
@@ -814,8 +818,6 @@ export async function sabotage(root, config, opts = {}) {
     }
   }
 
-  // Taken before any case runs, so no test or command a case starts can read the key.
-  run.key = receipts.signingKey({ consume: true });
   run.results = [];
   // Hashed before the copy is made, so an edit of the repository while the copy is made or a case runs
   // leaves the recorded inputs different from the current ones.

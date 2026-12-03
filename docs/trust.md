@@ -18,7 +18,7 @@ Use all of these controls when an agent works without a person present:
 
 Receipts are files. A process in the CI job can write a receipt manually. With a receipt key, only receipts signed with that key count.
 
-- The Jest reporter and `sabotage` read the key from `ATTEST_RECEIPT_KEY_FILE` (or `ATTEST_RECEIPT_KEY`) before a test or a case runs. Then they delete the file and both variables. Test code that starts later cannot read the key.
+- The Jest reporter and `sabotage` (also `sabotage --check` and `--changed`) read the key from `ATTEST_RECEIPT_KEY_FILE` (or `ATTEST_RECEIPT_KEY`) before a test, a case or a Swift `Package.swift` runs. Then they delete the file and both variables. Project code that starts later cannot read the key.
 - Use the key file, not the variable. On Linux, a process can read the start environment of its parent.
 - They sign `.receipts/receipts.json` and `.receipts/sabotage.json` with HMAC-SHA256. They drop each entry in an existing file that they cannot verify. They never sign such an entry.
 - `collect` signs with `ATTEST_RECEIPT_KEY`. Run it in a step after the tests. Do not give the key to the test step.

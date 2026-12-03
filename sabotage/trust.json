@@ -190,6 +190,16 @@
       "why": "a test could read the key and sign forged receipts"
     },
     {
+      "name": "a Swift package is read before the key is taken",
+      "requirement": "T-3",
+      "file": "core/sabotage.mjs",
+      "find": "  run.key = receipts.signingKey({ consume: true });\n\n  if (opts.check) {",
+      "replace": "  if (opts.check) {",
+      "test": "test/swift-sabotage.test.js",
+      "testName": "sabotage --changed takes the receipt key before it reads the Swift package, so Package.swift cannot see it",
+      "why": "a hostile Package.swift could read the key and sign forged results"
+    },
+    {
       "name": "a merge passes without the key",
       "requirement": "T-3",
       "file": "core/gate.mjs",
