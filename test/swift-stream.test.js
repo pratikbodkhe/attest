@@ -19,7 +19,6 @@ const {
   symlinkSync,
   utimesSync,
   writeFileSync,
-  writeSync,
 } = require('fs');
 const { tmpdir } = require('os');
 const { dirname, join } = require('path');
@@ -75,6 +74,36 @@ const run = (args, env = {}) =>
   attestRun(dir, ['swift', 'test', ...args], { env: { ...fake.env, ...env } });
 const scratch = (prefix) => realpathSync(mkdtempSync(join(tmpdir(), prefix)));
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// A FIFO opens for writing only once attest opens it for reading, however long a busy machine takes. If attest
+// ends first, a reader of our own releases the pending open. An attest still running two minutes later is
+// killed and reads as hung, so the run can never wait for ever.
+const feedPipe = async (file, child, done) => {
+  const opening = require('fs').promises.open(file, 'w');
+  const first = await Promise.race([
+    opening.then((handle) => ({ handle })),
+    done.then(() => ({})),
+  ]);
+  let fed = false;
+  if (first.handle) {
+    await first.handle.write(JSON.stringify({ files: {} }));
+    await first.handle.close();
+    fed = true;
+  } else {
+    const reader = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK);
+    await (await opening).close();
+    closeSync(reader);
+  }
+  let hung;
+  const out = await Promise.race([
+    done,
+    pause(120000).then(() => {
+      hung = 'hung';
+      process.kill(-child.pid, 'SIGKILL');
+      return done;
+    }),
+  ]);
+  return { fed, out: { ...out, status: hung ?? out.status } };
+};
 const OUTCOMES = 'Tests/CoreTests/OutcomeTests.swift';
 
 beforeEach(() => {
@@ -1045,25 +1074,14 @@ describe('writing the receipts file', () => {
     });
     expect(await until(() => existsSync(lockFile()), 15000)).toBe(true);
     process.kill(-child.pid, 'SIGINT');
-    await pause(500);
-    try {
-      const fd = openSync(
-        receiptsFile(dir),
-        constants.O_WRONLY | constants.O_NONBLOCK,
-      );
-      writeSync(fd, JSON.stringify({ files: {} }));
-      closeSync(fd);
-    } catch (error) {
-      // No reader left: attest is gone.
-      if (error.code !== 'ENXIO') throw error;
-    }
-    await done;
+    const { out } = await feedPipe(receiptsFile(dir), child, done);
     expect({
+      hung: out.status === 'hung',
       lock: existsSync(lockFile()),
       others: readdirSync(join(dir, '.receipts')).filter(
         (name) => name !== 'receipts.json',
       ),
-    }).toEqual({ lock: false, others: [] });
+    }).toEqual({ hung: false, lock: false, others: [] });
   });
 
   test('Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results', async () => {
@@ -1075,27 +1093,15 @@ describe('writing the receipts file', () => {
     });
     const locked = await until(() => existsSync(lockFile()), 15000);
     process.kill(-child.pid, 'SIGINT');
-    await pause(500);
-    let fed;
-    try {
-      const fd = openSync(
-        receiptsFile(dir),
-        constants.O_WRONLY | constants.O_NONBLOCK,
-      );
-      writeSync(fd, JSON.stringify({ files: {} }));
-      closeSync(fd);
-      fed = true;
-    } catch (error) {
-      // ENXIO: no reader left, attest is gone before its write ended.
-      fed = error.code;
-    }
-    const out = await done;
+    const { fed, out } = await feedPipe(receiptsFile(dir), child, done);
     expect({
       locked,
       fed,
       status: out.status,
       lines: out.lines,
-      written: testsIn(receiptsOf(dir), TOTALS).length,
+      written: statSync(receiptsFile(dir)).isFile()
+        ? testsIn(receiptsOf(dir), TOTALS).length
+        : 0,
       lock: existsSync(lockFile()),
       others: readdirSync(join(dir, '.receipts')).filter(
         (name) => name !== 'receipts.json',
