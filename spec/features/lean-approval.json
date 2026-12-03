@@ -60,7 +60,8 @@
       "sees": "after a fingerprint approval, editing a rule, a quote, a fact, a dependency, a write, a sees, the intent sources and the tier at once gives one CHANGED SINCE APPROVAL line for each, in the same words and order as before this change, and exit 1",
       "tests": [
         "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > names a rule, quote, fact, dependency, write, sees, sources and tier changed at once in the same lines a full copy gives",
-        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > names an item added or removed in the same lines a full copy gives"
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > names an item added or removed in the same lines a full copy gives",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > names only that rule when its item fingerprint was edited by hand, never the whole spec"
       ]
     },
     "R:reorder-quiet": {
@@ -86,7 +87,10 @@
         "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with no items as approved: INVALID is the only line",
         "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with an item fingerprint that is a number as approved: INVALID is the only line",
         "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with no at as approved: INVALID is the only line",
-        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with no by as approved: INVALID is the only line"
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval with no by as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval file holding a full copy cut off to nothing as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval file holding a full copy and a fingerprint that is false as approved: INVALID is the only line",
+        "test/lean-approval.test.js > an approval keeps a fingerprint of the spec, not a copy > never reads an approval file holding nothing but null as approved: INVALID is the only line"
       ]
     },
     "R:whole-hash": {

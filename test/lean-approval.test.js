@@ -315,6 +315,56 @@ describe('an approval keeps a fingerprint of the spec, not a copy', () => {
     },
   );
 
+  it.each([
+    [
+      'a full copy cut off to nothing',
+      () => ({
+        ...fullCopy(fixture(), 'Sam', '2026-11-02T09:30:00.000Z'),
+        content: {},
+      }),
+    ],
+    [
+      'a full copy and a fingerprint that is false',
+      () => ({
+        ...fullCopy(fixture(), 'Sam', '2026-11-02T09:30:00.000Z'),
+        digest: false,
+      }),
+    ],
+    ['nothing but null', () => null],
+  ])(
+    'never reads an approval file holding %s as approved: INVALID is the only line',
+    (_label, body) => {
+      write(
+        repo.dir,
+        APPROVAL,
+        JSON.stringify(fullCopy(fixture(), 'Sam', '2026-11-02T09:30:00.000Z')),
+      );
+      expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+      saveApproval(body());
+      expect(gate()).toEqual({
+        status: 1,
+        lines: [`INVALID ${APPROVAL}: malformed`],
+      });
+    },
+  );
+
+  it('names only that rule when its item fingerprint was edited by hand, never the whole spec', () => {
+    approve();
+    expect(shape()).toEqual(FINGERPRINT_SHAPE);
+    const edited = approval();
+    const was = edited.digest.items['rule R1'];
+    edited.digest.items['rule R1'] =
+      was === 'abcdef012345' ? '543210fedcba' : 'abcdef012345';
+    saveApproval(edited);
+    expect(gate()).toEqual({
+      status: 1,
+      lines: [
+        `CHANGED SINCE APPROVAL daily-recap: rule R1 changed${stamp()}`,
+        PASSING,
+      ],
+    });
+  });
+
   it('fails with only the whole-spec line when the whole fingerprint was edited by hand', () => {
     approve();
     expect(shape()).toEqual(FINGERPRINT_SHAPE);
