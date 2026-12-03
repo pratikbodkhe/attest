@@ -204,7 +204,7 @@
       "requirement": "L-1",
       "file": "core/approval.mjs",
       "find": "if (!now.includes(id)) out.push(`${kind} ${id} removed`);",
-      "replace": "",
+      "replace": ";",
       "test": "test/lean-approval.test.js",
       "testName": "names an item added or removed in the same lines a full copy gives",
       "why": "a dropped rule would not name itself"
