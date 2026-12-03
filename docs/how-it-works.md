@@ -94,11 +94,13 @@ The spec has an `intent` block. The block lists the sources and the quotes:
 - what the person will see in each case
 - what the agent will not build, and why
 
-The person approves with `--by "<name>"`. attest saves a copy in `spec/approvals/<feature>.json`.
+The person approves with `--by "<name>"`. attest saves who approved, when, and a short fingerprint of each approved item in `spec/approvals/<feature>.json`, never a second copy of the spec. An approval saved by an earlier attest holds a full copy; it keeps working, and the next `approve --by` replaces it.
 
 A spec with an `intent` block that is `building` or `done` needs an approval. Without one, the gate prints `NOT APPROVED`.
 
-After the approval, the gate prints `CHANGED SINCE APPROVAL` for each rule, fact, write, quote or `sees` text that changed. Test names, waivers and the status are not part of the approval. A change to them needs no new approval.
+After the approval, the gate prints `CHANGED SINCE APPROVAL` for each rule, fact, write, quote or `sees` text that changed. Test names, waivers and the status are not part of the approval. A change to them needs no new approval. If only the whole fingerprint differs, the gate prints `CHANGED SINCE APPROVAL <feature>: the approved spec changed`.
+
+The fingerprint shows what changed; it is not a signature. Anyone who can edit the repository can edit the approval file, so review changes to `spec/approvals/` like code.
 
 ## Next
 

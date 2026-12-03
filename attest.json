@@ -12,7 +12,8 @@
   ],
   "requireSabotage": [
     "trust",
-    "cli"
+    "cli",
+    "lean-approval"
   ],
   "signedReceipts": true,
   "drafts": [
