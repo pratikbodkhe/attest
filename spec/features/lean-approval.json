@@ -1,0 +1,78 @@
+{
+  "feature": "lean-approval",
+  "tier": "T2",
+  "status": "grilling",
+  "intent": {
+    "sources": ["intent/lean/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/lean/request.md",
+        "text": "we need to make the attest lean towards AI usage, without compromising the quality"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/lean/request.md",
+        "text": "Not saying attest not doing its job it it makes PRs super bulky"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "fingerprint-only",
+      "from": ["Q2"],
+      "ears": "WHEN a person approves a spec THE cli SHALL save who approved it, when, the fingerprint version 1, the tier, one fingerprint for each approved item (intent sources, each quote, rule, fact, dependency, write and sees, each the sha256 of the item as JSON, the same equality a full copy uses) and one whole sha256 over the tier and all full item hashes, and SHALL NOT save any text of the spec"
+    },
+    {
+      "id": "same-change-list",
+      "from": ["Q1"],
+      "ears": "WHILE a spec with a fingerprint approval is being built or done THE gate SHALL name each quote, rule, fact, dependency, write or sees added, changed or removed, the intent sources changed and the tier changed, with the same CHANGED SINCE APPROVAL lines as an approval that holds a full copy"
+    },
+    {
+      "id": "reorder-quiet",
+      "from": ["Q1"],
+      "ears": "THE gate SHALL NOT count reordered items, changed test names or a changed status as a change since approval"
+    },
+    {
+      "id": "legacy-works",
+      "from": ["Q1"],
+      "ears": "WHILE an approval file holds the full copy an earlier attest saved THE gate SHALL keep reading it as before, and the next attest approve with a name SHALL replace it with the fingerprint shape"
+    },
+    {
+      "id": "fail-closed",
+      "from": ["Q1"],
+      "ears": "IF an approval file holds both a full copy and a fingerprint, or a fingerprint with a version other than 1, no whole fingerprint, no tier, no items, an item fingerprint that is not text, or no text for who approved it and when THE gate SHALL report INVALID spec/approvals/<feature>.json: malformed and SHALL NOT read the spec as approved"
+    },
+    {
+      "id": "whole-hash",
+      "from": ["Q1"],
+      "ears": "IF the whole fingerprint differs from the one the spec now gives while no item fingerprint and not the tier does THE gate SHALL fail the spec with the one line CHANGED SINCE APPROVAL <feature>: the approved spec changed; <name> approved it on <date>, and SHALL NOT print that line when an item or the tier is named"
+    }
+  ],
+  "cases": {
+    "R:fingerprint-only": {
+      "sees": "after attest approve --by \"Sam\", spec/approvals/<feature>.json holds feature, by, at and a digest with version 1, a 64 character whole fingerprint, the tier and one 12 character fingerprint per item named like \"rule tax\", \"quote Q1\", \"sees R:tax\" and \"sources\"; no rule, quote or sees text from the spec appears anywhere in the file",
+      "tests": []
+    },
+    "R:same-change-list": {
+      "sees": "after a fingerprint approval, editing a rule, a quote, a fact, a dependency, a write, a sees, the intent sources and the tier at once gives one CHANGED SINCE APPROVAL line for each, in the same words and order as before this change, and exit 1",
+      "tests": []
+    },
+    "R:reorder-quiet": {
+      "sees": "after a fingerprint approval, reversing the order of rules and quotes, renaming a test and changing the status leaves the gate with no CHANGED SINCE APPROVAL line",
+      "tests": []
+    },
+    "R:legacy-works": {
+      "sees": "a spec approved with a full copy file passes the gate with no approval line; after one rule is edited the gate prints CHANGED SINCE APPROVAL <feature>: rule <id> changed; <name> approved it on <date>; running attest approve --by again rewrites the file in the fingerprint shape",
+      "tests": []
+    },
+    "R:fail-closed": {
+      "sees": "an approval file with both a full copy and a digest, or a digest with version 2, no whole fingerprint, no tier, empty items, an item fingerprint that is a number, or no at, gives INVALID spec/approvals/<feature>.json: malformed as the only line, and exit 1",
+      "tests": []
+    },
+    "R:whole-hash": {
+      "sees": "a fingerprint approval whose whole fingerprint was edited by hand, items and tier untouched, gives CHANGED SINCE APPROVAL <feature>: the approved spec changed; <name> approved it on <date> as the only line, and exit 1; a real rule edit gives only its rule line, never this one",
+      "tests": []
+    }
+  }
+}
