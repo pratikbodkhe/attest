@@ -97,10 +97,11 @@ jobs:
             echo "::notice::attest $tag predates a key this attest.json uses; it cannot judge this change"
             exit 0
           fi
-          # An approval saved as a fingerprint is malformed to a release that only reads full copies. That is
-          # excused only when it is the one kind of failure; anything else the release finds still fails.
+          # An approval saved as a fingerprint is malformed to a release that only reads full copies, which then also
+          # finds no spec for that feature in requireSabotage or requireJudge. Only those lines are excused.
           approvals='^INVALID spec/approvals/[^ ]*: malformed$'
-          if echo "$out" | grep -q "$approvals" && ! echo "$out" | grep -E '^[A-Z]{2,}' | grep -vE "$approvals|^PASSING" | grep -q .; then
+          names=$(echo "$out" | sed -n 's#^INVALID spec/approvals/\(.*\)\.json: malformed$#\1#p' | paste -sd'|' -)
+          if [ -n "$names" ] && ! echo "$out" | grep -E '^[A-Z]{2,}' | grep -vE "$approvals|^UNKNOWN NAME (requireSabotage|requireJudge) ($names):" | grep -q .; then
             echo "::notice::attest $tag cannot read an approval saved by a newer attest; it cannot judge those specs"
             exit 0
           fi

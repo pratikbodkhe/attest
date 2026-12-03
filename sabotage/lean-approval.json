@@ -218,6 +218,36 @@
       "test": "test/lean-approval.test.js",
       "testName": "names a rule, quote, fact, dependency, write, sees, sources and tier changed at once in the same lines a full copy gives",
       "why": "a changed source of what was asked would not name itself"
+    },
+    {
+      "name": "a falsy fingerprint beside a full copy is ignored",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "!('digest' in approval) && isObject(approval.content)",
+      "replace": "!approval.digest && isObject(approval.content)",
+      "test": "test/lean-approval.test.js",
+      "testName": "never reads an approval file holding a full copy and a fingerprint that is false as approved: INVALID is the only line",
+      "why": "a file with both shapes would be read as the copy"
+    },
+    {
+      "name": "removed sees not named",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "if (!now.includes(id)) out.push(`what the person sees in ${id} removed`);",
+      "replace": "if (!now.includes(id)) ;",
+      "test": "test/lean-approval.test.js",
+      "testName": "names an item added or removed in the same lines a full copy gives",
+      "why": "a dropped promise to the person would not name itself"
+    },
+    {
+      "name": "added sees not named",
+      "requirement": "L-1",
+      "file": "core/approval.mjs",
+      "find": "else if (!was.includes(id)) out.push(`what the person sees in ${id} added`);",
+      "replace": "else if (!was.includes(id)) ;",
+      "test": "test/lean-approval.test.js",
+      "testName": "names an item added or removed in the same lines a full copy gives",
+      "why": "a new promise to the person would not name itself"
     }
   ]
 }
