@@ -29,7 +29,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `judge [--feature f] [--json]` | Lists the cases that wait for the judge, with the data that the judge needs. |
 | `judge <feature> <case> --verdict <v> --reason <text>` | Records one verdict. |
 | `report <spec> [--out file] [--json]` | Writes the proof report for one feature. The default file is `.receipts/report/<feature>.html`. |
-| `findings <file>` | Checks a grill findings file against the hostile axes. |
+| `findings <file>` | Checks a grill findings file against the hostile axes. For a file in `spec/grill/`, it also makes git ignore that folder, so grill notes stay on the machine that ran the grill. |
 | `collect` | Merges the `.receipts/events/*.jsonl` files from an adapter into `.receipts/receipts.json`. |
 | `run -- swift test [options]`, `run -- pytest [options]` | Runs `swift test` or pytest and writes one receipt for each test. Read [run](#run). |
 | `sync <tag>` | Puts a tagged version of attest into the project. |
