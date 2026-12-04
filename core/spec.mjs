@@ -243,15 +243,23 @@ function keepLocal(root, rel) {
   const parts = relative(root, resolve(root, rel)).split(sep);
   if (parts.length !== 3 || parts[0] !== 'spec' || parts[1] !== 'grill')
     return [];
-  if (git(root, 'rev-parse', '--git-dir') !== 0) return [];
   const folder = join(root, 'spec', 'grill');
   // root is a real path, so any link on the way to spec/grill makes these differ.
   if (realpathSync(folder) !== folder) return [];
+  const path = parts.join('/');
+  // Outside git, or when git cannot read its index, ls-files exits with neither 0 nor 1.
+  const tracked = git(
+    root,
+    'ls-files',
+    '--error-unmatch',
+    '--',
+    `:(literal)${path}`,
+  );
+  if (tracked !== 0 && tracked !== 1) return [];
   try {
     writeFileSync(join(folder, '.gitignore'), '*\n', { flag: 'wx' });
   } catch {}
-  const path = parts.join('/');
-  if (git(root, 'ls-files', '--error-unmatch', '--', path) === 0) {
+  if (tracked === 0) {
     const quoted = /^[\w./-]+$/.test(rel)
       ? rel
       : `'${rel.replace(/'/g, "'\\''")}'`;

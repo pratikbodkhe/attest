@@ -39,14 +39,14 @@
       "why": "attest would write a .gitignore into any folder"
     },
     {
-      "name": "a folder outside git gets a .gitignore",
+      "name": "a .gitignore is written when git cannot answer",
       "requirement": "G-1",
       "file": "core/spec.mjs",
-      "find": "if (git(root, 'rev-parse', '--git-dir') !== 0) return [];",
+      "find": "if (tracked !== 0 && tracked !== 1) return [];",
       "replace": ";",
       "test": "test/lean-grill.test.js",
-      "testName": "a findings file outside spec/grill, in a subfolder of it, or outside git prints only the validity line and writes nothing",
-      "why": "attest writes files where no repo asked for them"
+      "testName": "with git missing or a broken git index prints only the validity line and writes nothing",
+      "why": "attest writes files where git cannot confirm a repo"
     },
     {
       "name": "a link on the way to spec/grill is followed",
@@ -82,8 +82,8 @@
       "name": "a tracked note is never named",
       "requirement": "G-1",
       "file": "core/spec.mjs",
-      "find": "git(root, 'ls-files', '--error-unmatch', '--', path) === 0",
-      "replace": "false",
+      "find": "if (tracked === 0) {",
+      "replace": "if (false) {",
       "test": "test/lean-grill.test.js",
       "testName": "a committed findings file prints the validity line, then the git rm --cached line, exit 0",
       "why": "committed grill notes stay in the repo unseen"
@@ -92,8 +92,8 @@
       "name": "a staged note is never named",
       "requirement": "G-1",
       "file": "core/spec.mjs",
-      "find": "'ls-files', '--error-unmatch', '--', path",
-      "replace": "'cat-file', '-e', `HEAD:${path}`",
+      "find": "'ls-files',\n    '--error-unmatch',\n    '--',\n    `:(literal)${path}`",
+      "replace": "'cat-file',\n    '-e',\n    `HEAD:${path}`",
       "test": "test/lean-grill.test.js",
       "testName": "a staged findings file prints the git rm --cached line too",
       "why": "a staged note ships in the next commit"
@@ -127,6 +127,16 @@
       "test": "test/lean-grill.test.js",
       "testName": "writes no .gitignore when the findings file is invalid",
       "why": "an invalid run changes the repo"
+    },
+    {
+      "name": "a pattern character in a note name matches other notes",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "`:(literal)${path}`",
+      "replace": "path",
+      "test": "test/lean-grill.test.js",
+      "testName": "treats pattern characters in a note name as plain characters, never as a pattern",
+      "why": "an untracked note is reported as in git and the suggested git rm fails"
     }
   ]
 }
