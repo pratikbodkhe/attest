@@ -1,0 +1,132 @@
+{
+  "feature": "lean-grill",
+  "requirements": [
+    {
+      "id": "G-1",
+      "requirement": "Grill notes stay on the machine that ran the grill, and a note says when one is in git or not ignored",
+      "tier": "T2",
+      "impact": "grill notes land in every PR again, or attest writes through a link outside the repo",
+      "blastRadius": "every repo that runs the grill",
+      "security": "a link at spec/grill/.gitignore or spec/grill could point a write outside the repo",
+      "ui": "none, a CLI",
+      "devops": "none",
+      "tests": {
+        "positive": [
+          "test/lean-grill.test.js > makes git ignore spec/grill the first time a valid findings file is checked, and prints only the validity line"
+        ],
+        "edge": [
+          "test/lean-grill.test.js > leaves an existing spec/grill/.gitignore with other lines as it was and prints the not-ignored line",
+          "test/lean-grill.test.js > quotes a path with a space in the git rm --cached command"
+        ],
+        "negative": [
+          "test/lean-grill.test.js > never follows a link at spec/grill/.gitignore: the link and its target stay as they were",
+          "test/lean-grill.test.js > writes nothing when spec/grill is a link to a folder outside the repo",
+          "test/lean-grill.test.js > writes no .gitignore when the findings file is invalid",
+          "test/lean-grill.test.js > a findings file outside spec/grill, in a subfolder of it, or outside git prints only the validity line and writes nothing"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a file outside spec/grill is treated as a grill note",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "parts.length !== 3 || parts[0] !== 'spec' || parts[1] !== 'grill'",
+      "replace": "parts.length !== 3",
+      "test": "test/lean-grill.test.js",
+      "testName": "a findings file outside spec/grill, in a subfolder of it, or outside git prints only the validity line and writes nothing",
+      "why": "attest would write a .gitignore into any folder"
+    },
+    {
+      "name": "a folder outside git gets a .gitignore",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "if (git(root, 'rev-parse', '--git-dir') !== 0) return [];",
+      "replace": ";",
+      "test": "test/lean-grill.test.js",
+      "testName": "a findings file outside spec/grill, in a subfolder of it, or outside git prints only the validity line and writes nothing",
+      "why": "attest writes files where no repo asked for them"
+    },
+    {
+      "name": "a link on the way to spec/grill is followed",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "if (realpathSync(folder) !== folder) return [];",
+      "replace": ";",
+      "test": "test/lean-grill.test.js",
+      "testName": "writes nothing when spec/grill is a link to a folder outside the repo",
+      "why": "a write lands outside the repo"
+    },
+    {
+      "name": "an existing .gitignore is overwritten",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "{ flag: 'wx' }",
+      "replace": "{}",
+      "test": "test/lean-grill.test.js",
+      "testName": "never follows a link at spec/grill/.gitignore: the link and its target stay as they were",
+      "why": "a link target outside the repo is overwritten"
+    },
+    {
+      "name": "the .gitignore ignores nothing",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "'*\\n'",
+      "replace": "'notes.txt\\n'",
+      "test": "test/lean-grill.test.js",
+      "testName": "makes git ignore spec/grill the first time a valid findings file is checked, and prints only the validity line",
+      "why": "grill notes reach the PR again"
+    },
+    {
+      "name": "a tracked note is never named",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "git(root, 'ls-files', '--error-unmatch', '--', path) === 0",
+      "replace": "false",
+      "test": "test/lean-grill.test.js",
+      "testName": "a committed findings file prints the validity line, then the git rm --cached line, exit 0",
+      "why": "committed grill notes stay in the repo unseen"
+    },
+    {
+      "name": "a staged note is never named",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "'ls-files', '--error-unmatch', '--', path",
+      "replace": "'cat-file', '-e', `HEAD:${path}`",
+      "test": "test/lean-grill.test.js",
+      "testName": "a staged findings file prints the git rm --cached line too",
+      "why": "a staged note ships in the next commit"
+    },
+    {
+      "name": "a path with a space is not quoted",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "/^[\\w./-]+$/.test(rel)",
+      "replace": "true",
+      "test": "test/lean-grill.test.js",
+      "testName": "quotes a path with a space in the git rm --cached command",
+      "why": "the git rm command removes the wrong files"
+    },
+    {
+      "name": "a note that is not ignored is never named",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "git(root, 'check-ignore', '-q', '--', path) === 1",
+      "replace": "false",
+      "test": "test/lean-grill.test.js",
+      "testName": "leaves an existing spec/grill/.gitignore with other lines as it was and prints the not-ignored line",
+      "why": "notes that will be committed get no warning"
+    },
+    {
+      "name": "the .gitignore is written before the file is checked",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "const body = readJson(root, rel);",
+      "replace": "keepLocal(root, rel);\n  const body = readJson(root, rel);",
+      "test": "test/lean-grill.test.js",
+      "testName": "writes no .gitignore when the findings file is invalid",
+      "why": "an invalid run changes the repo"
+    }
+  ]
+}

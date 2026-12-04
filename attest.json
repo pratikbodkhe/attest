@@ -13,7 +13,8 @@
   "requireSabotage": [
     "trust",
     "cli",
-    "pytest"
+    "pytest",
+    "lean-grill"
   ],
   "signedReceipts": true,
   "drafts": [
