@@ -152,6 +152,28 @@ describe('help, version and errors that say what went wrong', () => {
     });
   });
 
+  it('says a file named on the command line that does not exist is not found, never not JSON', () => {
+    const notFound = {
+      status: 1,
+      lines: ['INVALID spec/features/nowhere.json: not found'],
+    };
+    expect(
+      runCli(['approve', 'spec/features/nowhere.json', '--by', 'Sam'], {
+        cwd: dir,
+      }),
+    ).toEqual(notFound);
+    expect(
+      runCli(['trace', 'spec/features/nowhere.json'], { cwd: dir }),
+    ).toEqual(notFound);
+    write(dir, 'spec/features/broken.json', '{ nope');
+    expect(
+      runCli(['trace', 'spec/features/broken.json'], { cwd: dir }),
+    ).toEqual({
+      status: 1,
+      lines: ['INVALID spec/features/broken.json: not JSON'],
+    });
+  });
+
   it('prints the tag of a vendored copy, so a stale copy shows', () => {
     const vendored = join(dir, 'tools', 'attest');
     copyRuntime(vendored);

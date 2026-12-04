@@ -18,6 +18,10 @@
     {
       "id": "clear-errors",
       "ears": "IF a command fails without naming a file THE cli SHALL say which command failed and why"
+    },
+    {
+      "id": "missing-file",
+      "ears": "IF a command names a spec or another JSON file that does not exist THE cli SHALL print INVALID <file>: not found and exit 1, and SHALL NOT say the file is not JSON"
     }
   ],
   "cases": {
@@ -47,6 +51,12 @@
       "sees": "\"FAILED sabotage: <reason>\", never undefined",
       "tests": [
         "test/cli.test.js > help, version and errors that say what went wrong > says what failed when an error names no file, never \"undefined\""
+      ]
+    },
+    "R:missing-file": {
+      "sees": "attest approve spec/features/nowhere.json --by \"Sam\" and attest trace spec/features/nowhere.json each print INVALID spec/features/nowhere.json: not found as the only line and exit 1; a spec file that exists but holds { nope still prints INVALID spec/features/<name>.json: not JSON",
+      "tests": [
+        "test/cli.test.js > help, version and errors that say what went wrong > says a file named on the command line that does not exist is not found, never not JSON"
       ]
     },
     "X:stale-proof": {
