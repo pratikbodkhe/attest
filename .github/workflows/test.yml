@@ -46,6 +46,14 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      # The pytest adapter tests run real pytest. Those that need another Python or a plugin build their own
+      # environment with uv.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+      - name: Install pytest
+        run: python -m pip install pytest
       # The reporter reads the key file and deletes it before any test runs.
       - name: Receipt key for the test run
         if: env.HAS_KEY == 'true'

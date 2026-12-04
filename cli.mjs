@@ -17,7 +17,7 @@ import { writeReport } from './core/report.mjs';
 import { loadAxes, loadConfig } from './core/config.mjs';
 import { gate } from './core/gate.mjs';
 import { sabotage } from './core/sabotage.mjs';
-import { run } from './core/swift.mjs';
+import { run } from './core/run.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
 import { init } from './core/init.mjs';
 import { invalidProblem, note, problem } from './core/util.mjs';

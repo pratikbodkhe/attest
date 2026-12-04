@@ -142,6 +142,32 @@ A case whose `test` ends in `.swift` breaks code under a Swift Testing test.
 
 **A known gap.** The stamps of a receipt cover the test file and the tree. A check that a build flag changes inside `#if` (for example a `-D` flag in `swift test -Xswiftc`) is not seen by the stamps: a receipt from one flag still counts after a run with another. Run the cases with the flags that you ship.
 
+## Pytest cases
+
+A case whose `test` ends in `.py` breaks code under a pytest test.
+
+- `testName` is `<class> > ... > <test>`: every class from the outermost in, then the test as pytest prints it. A parameter id in brackets (`test_doubles[2]`) names one parameter set; without brackets (`test_doubles`) the name covers every parameter set of the function. A test outside any class is the test alone. A name without its class, or a class alone, is `INVALID`.
+- attest runs `attest run -- <python> -m pytest <test file>::<class>::<test>` in the copy, in the folder of the nearest config pytest itself would load for the test file (`pytest.ini`, `.pytest.ini`, `pytest.toml`, `.pytest.toml`, a `pyproject.toml` with a `[tool.pytest]` or `[tool.pytest.ini_options]` table, a `tox.ini` with `[pytest]`, a `setup.cfg` with `[tool:pytest]`), or the top of the copy when there is none. No option of yours is passed, `PYTEST_ADDOPTS` is taken out of the environment and standard input is closed, so a `breakpoint()` never waits.
+- The python is the one of the active virtual environment (`VIRTUAL_ENV`), else `.venv/bin/python` or `venv/bin/python` at the git top level, else `python3` on the `PATH`. When it cannot import pytest, the case is `INVALID: <name> (<python> cannot run pytest)` and runs nothing.
+- The case is `caught` only when the tests that ran are exactly the named test, or every parameter set of the named function, they all passed before the break, and with the break at least one failed, every failed one with failure `check`, none skipped, twice. A test that raises, a break in the code of the project that trips an `assert` there, a skipped test and a break that stops collection are `INVALID`.
+- The limit is `timeoutMs`, or 300000 ms. It counts the baseline and both broken runs together.
+- The copy never holds `__pycache__`, `.pytest_cache`, `.tox`, `.nox` or a virtual environment (any folder with a `pyvenv.cfg`) from the repository, and has its own git history, so `attest run` in the copy writes receipts only into the copy.
+- A break in `conftest.py`, a `test_*.py` or `*_test.py` file, or a file in or under a folder named `tests` or `test` is `REFUSED: <name> (the break is in test code)`, in a run and in `--check`.
+- A case counts only while its proof files are unchanged: the file it breaks, the test file, every `conftest.py`, `test_*.py` and `*_test.py` and every file under a folder named `tests` or `test` below the folder pytest runs in, and `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`, `pyproject.toml`, `tox.ini`, `setup.cfg`, `setup.py`, `requirements*.txt`, `uv.lock`, `poetry.lock` and `Pipfile.lock` in that folder and at the git top level. The verdict lists them, so the gate needs no Python. A verdict written without the list never counts, and `attest sabotage --changed` runs the case again when any of them changed.
+
+| Line | Meaning |
+|---|---|
+| `INVALID: <name> (pytest gave no result for the test before the break)` | Collection fails, pytest crashes or stops before the break. |
+| `INVALID: <name> (pytest gave no result for the test with the break)` | The break stops collection or crashes pytest. |
+| `INVALID: <name> (pytest ran no test named <testName>)` | The name selects no test. |
+| `INVALID: <name> (pytest also ran <node id>)` | The name selects a test that is not the named one, for example a class. |
+| `INVALID: <name> (pytest skipped the test with the break)` | The break makes pytest skip or xfail the test. |
+| `INVALID: <name> (the test failed on something other than a failed assert, pytest.raises or pytest.warns)` | The break raises, or an `assert` of the project's own code fails. |
+| `INVALID: <name> (pytest imported <file> from the repository, not from the copy)` | The code is installed for editing from the repository, so the break never reached the test. |
+| `INVALID: <name> (<python> cannot run pytest)` | The chosen python has no pytest. |
+| `FLAKY: <name> (failed once, then passed on the same broken code)` | The two broken runs disagree. |
+| `BASELINE FAILED: <name> (pytest: <outcome> before any change)` | The test was skipped or failed on the unbroken code. |
+
 ## Device cases
 
 Some cases drive an app, for example Maestro on an iOS simulator or Playwright on a dev server. The app usually loads code from a dev server such as Metro. That server reads the real work tree, not the copy from attest. Thus a break in the copy does not reach the device. The case can show `SURVIVED` for a good test, or `caught` for a reason that is not the break. The break is visible only in files that the command reads itself, for example a script or a Maestro YAML file.

@@ -29,6 +29,18 @@ import {
   sep,
 } from 'path';
 import { fileURLToPath } from 'url';
+import { NOTHING_RAN as PYTEST_NOTHING_RAN } from './pytest.mjs';
+import {
+  canRunPytest,
+  isPytest,
+  nameParts,
+  pythonOf,
+  pytestBaseline,
+  pytestInvalid,
+  pytestPackage,
+  pytestTestCode,
+  pytestVerdict,
+} from './pytest-proof.mjs';
 import receipts from './receipts.cjs';
 import {
   NOTHING_RAN,
@@ -77,7 +89,7 @@ function testExists(root, ref, { printed = false } = {}) {
   if (!existsSync(path)) return false;
   const title = name.join(' > ');
   if (!title) return /\.(ya?ml|sql)$/.test(file);
-  if (file.endsWith('.swift')) return true;
+  if (file.endsWith('.swift') || file.endsWith('.py')) return true;
   return testTitles(path).some(
     (t) =>
       t.title === title ||
@@ -188,6 +200,7 @@ function refusal(root, c, testFiles = new Set(), guardRoots = []) {
   ) {
     return 'cmd must be a list of arguments';
   }
+  if (isPytest(c) && pytestTestCode(c.file)) return 'the break is in test code';
   if (breaksATest(c, testFiles, guardRoots))
     return 'file is a test: break the code it checks, not the test';
   if (c.cmd === undefined && !c.test) return 'needs a test or a cmd';
@@ -261,15 +274,31 @@ const terminate = (child) =>
     killGroup(child, 'SIGTERM');
   }).then(() => killGroup(child));
 
+// A variable set to undefined is taken out of the environment.
+const withEnv = (env, changes) => {
+  const next = { ...env, ...changes };
+  for (const name of Object.keys(changes))
+    if (changes[name] === undefined) delete next[name];
+  return next;
+};
+
 // Input closed and its own process group, killed whole when it ends, times out or the run is stopped.
-function runProcess(run, command, commandArgs, cwd, timeoutMs, gitEnv) {
+function runProcess(
+  run,
+  command,
+  commandArgs,
+  cwd,
+  timeoutMs,
+  gitEnv,
+  drop = {},
+) {
   return new Promise((resolveRun) => {
     const done = (result) => run.stopping || resolveRun(result);
     const child = spawn(command, commandArgs, {
       cwd,
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ...gitEnv, FORCE_COLOR: '0' },
+      env: withEnv({ ...process.env, ...gitEnv, FORCE_COLOR: '0' }, drop),
     });
     run.active = child;
     let text = '';
@@ -294,6 +323,64 @@ const RUNNER_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const isSwift = (c) => !c.cmd && c.test?.endsWith('.swift');
 const limitOf = (c) =>
   c.timeoutMs ?? (isSwift(c) ? SWIFT_TIMEOUT_MS : JEST_TIMEOUT_MS);
+
+// attest run in the folder of the copy where pytest finds its config, with a receipts file holding only
+// this run: the node id must have run exactly the named test, or every parameter set of the named function.
+async function runPytestTest(run, c, copy) {
+  rmSync(join(copy, '.receipts'), { recursive: true, force: true });
+  const left = run.deadline - Date.now();
+  if (left <= 0) return { passed: false, timedOut: true };
+  const imports = join(dirname(copy), 'imports.json');
+  rmSync(imports, { force: true });
+  const parts = nameParts(c.testName);
+  const r = await runProcess(
+    run,
+    process.execPath,
+    [
+      join(RUNNER_ROOT, 'cli.mjs'),
+      'run',
+      '--',
+      run.python,
+      '-m',
+      'pytest',
+      [join(copy, c.test), ...parts].join('::'),
+    ],
+    join(copy, c.pkg.dir),
+    left,
+    run.gitEnv,
+    { PYTEST_ADDOPTS: undefined, ATTEST_RUN_IMPORTS: imports },
+  );
+  let files;
+  try {
+    files = JSON.parse(
+      readFileSync(join(copy, '.receipts', 'receipts.json'), 'utf8'),
+    ).files;
+  } catch {}
+  const ran = files
+    ? Object.entries(files).flatMap(([file, f]) =>
+        f.tests.map((t) => ({ ...t, file })),
+      )
+    : r.text.includes(PYTEST_NOTHING_RAN)
+      ? []
+      : null;
+  let imported;
+  try {
+    imported = JSON.parse(readFileSync(imports, 'utf8'));
+  } catch {}
+  let repoFile;
+  try {
+    repoFile = realpathSync(join(run.root, c.file));
+  } catch {}
+  const fileSkipped = !!files?.[c.test]?.skipped;
+  const result = { ...r, ran, imported, repoFile, fileSkipped };
+  return {
+    ...result,
+    passed:
+      !r.timedOut &&
+      pytestInvalid(c, result, '') === null &&
+      ran.every((t) => t.outcome === 'passed'),
+  };
+}
 
 // attest run in the package folder of the copy, with a receipts file holding only this run: the filter
 // must have run exactly one test function.
@@ -340,6 +427,7 @@ async function runSwiftTest(run, c, copy) {
 
 async function runTest(run, c, copy) {
   if (isSwift(c)) return runSwiftTest(run, c, copy);
+  if (isPytest(c)) return runPytestTest(run, c, copy);
   const timeoutMs = limitOf(c);
   if (c.cmd) {
     const r = await runProcess(
@@ -430,6 +518,8 @@ function swiftInvalid(c, r, when) {
 
 // The word kept for a baseline that did not pass, and the line that says why.
 function baselineLine(c, r) {
+  if (isPytest(c))
+    return r.timedOut ? ['timeout', verdict(c, r)] : pytestBaseline(c, r);
   if (!isSwift(c))
     return [
       'baseline',
@@ -447,6 +537,7 @@ function baselineLine(c, r) {
 
 function verdict(c, r) {
   if (r.timedOut) return `TIMEOUT: ${c.name} (after ${limitOf(c)} ms)`;
+  if (isPytest(c)) return pytestVerdict(c, r, r.repoFile);
   if (isSwift(c)) {
     const why = swiftInvalid(c, r, 'with the break');
     if (why) return `INVALID: ${c.name} (${why})`;
@@ -559,6 +650,8 @@ function makeCopy(run) {
       copy,
       (rel) =>
         /(^|\/)\.(build|swiftpm)$/.test(rel) ||
+        /(^|\/)(__pycache__|\.pytest_cache|\.tox|\.nox)$/.test(rel) ||
+        existsSync(join(root, rel, 'pyvenv.cfg')) ||
         skipped.some((s) => rel === s || rel.startsWith(`${s}/`)),
     );
   } catch (error) {
@@ -625,6 +718,14 @@ export function caseInputs(root, c, support) {
     expect,
     runAll,
   } = c;
+  if (isPytest(c)) {
+    const pkg = pytestPackage({ root }, c);
+    if (pkg.unreadable)
+      throw Object.assign(new Error('unreadable'), {
+        unreadable: pkg.unreadable,
+      });
+    support = pkg.support;
+  }
   return createHash('sha1')
     .update(
       JSON.stringify({
@@ -645,9 +746,11 @@ export function caseInputs(root, c, support) {
         test: test ? sha1Of(root, test) : null,
         support: Array.isArray(support?.production)
           ? supportFiles(root, support).map((rel) => [rel, sha1Of(root, rel)])
-          : isSwift(c)
-            ? null
-            : undefined,
+          : Array.isArray(support?.files)
+            ? support.files.map((rel) => [rel, sha1Of(root, rel)])
+            : isSwift(c) || isPytest(c)
+              ? null
+              : undefined,
       }),
     )
     .digest('hex');
@@ -786,6 +889,18 @@ export async function sabotage(root, config, opts = {}) {
       ).cases;
     } catch {}
     selected = cases.filter((c) => {
+      if (isPytest(c)) {
+        const last = verdicts.find(
+          (r) => r.feature === c.feature && r.name === c.name,
+        );
+        const { support } = pytestPackage(run, c);
+        return last
+          ? inputsOf(root, c, last.support).inputs !== last.inputs
+          : changed.has(c.file) ||
+              changed.has(c.test) ||
+              changed.has(c.featurePath) ||
+              (support && support.files.some((rel) => changed.has(rel)));
+      }
       if (!isSwift(c))
         return (
           changed.has(c.file) ||
@@ -820,10 +935,14 @@ export async function sabotage(root, config, opts = {}) {
   // Hashed before the copy is made, so an edit of the repository while the copy is made or a case runs
   // leaves the recorded inputs different from the current ones.
   for (const c of selected) {
-    c.pkg =
-      !refusal(run.root, c, run.testFiles, run.guardRoots) && isSwift(c)
+    const allowed = !refusal(run.root, c, run.testFiles, run.guardRoots);
+    c.pkg = !allowed
+      ? null
+      : isSwift(c)
         ? swiftPackage(run, c)
-        : null;
+        : isPytest(c)
+          ? pytestPackage(run, c)
+          : null;
     const { inputs, unreadable } = inputsOf(run.root, c, c.pkg?.support);
     c.inputs = inputs;
     if (unreadable)
@@ -850,6 +969,7 @@ export async function sabotage(root, config, opts = {}) {
     } catch {
       run.tree = null;
     }
+    run.python = pythonOf(root);
     const code = await runCases(run, selected, copy, say);
     writeResults(run);
     return done(code);
@@ -982,6 +1102,17 @@ async function runCases(run, selected, copy, say) {
       say(`INVALID: ${c.name} (${c.pkg.invalid})`);
       continue;
     }
+    if (isPytest(c)) {
+      run.runnable ??= new Map();
+      if (!run.runnable.has(run.python))
+        run.runnable.set(run.python, canRunPytest(run.python));
+      if (!run.runnable.get(run.python)) {
+        counted++;
+        record(run, c, 'invalid');
+        say(`INVALID: ${c.name} (${run.python} cannot run pytest)`);
+        continue;
+      }
+    }
     const inPlace = c.inPlace === true;
     if (inPlace) {
       const dirty = gitRefusal(run.root, c.file);
@@ -1025,7 +1156,8 @@ async function runCases(run, selected, copy, say) {
     let baseline = baselines.get(key);
     if (!baseline) {
       baseline = await runTest(run, c, base);
-      if (!(isSwift(c) && baseline.timedOut)) baselines.set(key, baseline);
+      if (!((isSwift(c) || isPytest(c)) && baseline.timedOut))
+        baselines.set(key, baseline);
     }
     if (!baseline.passed) {
       counted++;
