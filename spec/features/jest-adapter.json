@@ -54,6 +54,34 @@
     {
       "id": "broken-receipts",
       "ears": "IF the receipts file is not JSON THE reporter SHALL fail the run with the broken file named"
+    },
+    {
+      "id": "run-keeps-others",
+      "ears": "WHEN a jest run starts while another jest run on the same root is still running THE adapter SHALL leave the events of the other run in place"
+    },
+    {
+      "id": "run-own-counts",
+      "ears": "WHEN two jest runs on the same root record a test with the same file and name THE reporter SHALL give each run's receipt only the checks and layers its own run recorded"
+    },
+    {
+      "id": "run-cleans-own",
+      "ears": "WHEN a jest run finishes, even when it fails, THE reporter SHALL remove its own events and no events of any other run"
+    },
+    {
+      "id": "stale-runs",
+      "ears": "WHEN a jest run starts THE reporter SHALL remove the events of other jest runs that nothing has written to for 24 hours, and keep the events of every other run"
+    },
+    {
+      "id": "run-in-test",
+      "ears": "WHEN a test starts a run of a reporter of its own THE adapter SHALL keep that test's events, and every later test's, in the run they belong to"
+    },
+    {
+      "id": "run-folder-gone",
+      "ears": "IF the events of a jest run are removed before it finishes THE reporter SHALL fail the run, say its events were removed, and leave the receipts as they were"
+    },
+    {
+      "id": "receipts-whole",
+      "ears": "WHEN a jest run writes the receipts file THE reporter SHALL replace it whole, so another run never reads it half-written"
     }
   ],
   "writes": [
@@ -104,7 +132,8 @@
       "sees": "receipts in the rootDir with the real counts; nothing in the starting folder",
       "tests": [
         "test/probe.test.js > where a real jest run leaves its receipts > records what each test did under the jest rootDir, though jest was started from another folder",
-        "test/probe.test.js > receipts written by a real jest run > runs every probe file"
+        "test/probe.test.js > receipts written by a real jest run > runs every probe file",
+        "test/runs.test.js > a jest run given RECEIPTS_ROOT as a relative path > hands its tests the events folder as an absolute path, so their checks land wherever a test moves to"
       ]
     },
     "R:stamped": {
@@ -150,7 +179,8 @@
     "X:partial-run": {
       "sees": "a new run starts with no events from the run before",
       "tests": [
-        "test/reporter.test.js > the jest adapter reporter > starts every run with no events left from the run before"
+        "test/reporter.test.js > the jest adapter reporter > starts every run with no events left from the run before",
+        "test/reporter.test.js > the jest adapter reporter > refuses to finish a run that never started: says so, fails the run and leaves the receipts as they were"
       ]
     },
     "X:faked-proof": {
@@ -190,13 +220,68 @@
     "R:needs-reporter": {
       "sees": "\"attest: add tools/attest/adapters/jest/reporter.cjs to jest reporters\", a failed run, no events",
       "tests": [
-        "test/probe.test.js > the jest setup without the attest reporter > fails the run, says to add the reporter, and leaves no events anywhere"
+        "test/probe.test.js > the jest setup without the attest reporter > fails the run, says to add the reporter, and leaves no events anywhere",
+        "test/probe.test.js > the jest setup without the attest reporter, with RECEIPTS_ROOT set > fails the run, says to add the reporter, and leaves no events anywhere, though RECEIPTS_ROOT names where they would go"
       ]
     },
     "R:broken-receipts": {
       "sees": "\"INVALID .receipts/receipts.json: malformed\", a failed run, the file unchanged",
       "tests": [
         "test/probe.test.js > a jest run whose receipts file is not JSON > fails the run with the broken file named, and leaves it as it was"
+      ]
+    },
+    "R:run-keeps-others": {
+      "sees": "a run whose tests are still running when a second run starts gets its real counts, never 0",
+      "tests": [
+        "test/runs.test.js > two jest runs on one root, the second starting and finishing while the first is still running > keeps the real counts of the run whose tests were still running when the second run started and finished",
+        "test/runs.test.js > two jest runs on one root, the second starting and finishing while the first is still running > leaves the events of every other run in place, byte for byte, and removes each run's own",
+        "test/runs.test.js > two jest runs on one root, the first running its files in workers > keeps the real counts of tests that ran in workers while the second run started and finished",
+        "test/runs.test.js > two jest runs on one root, the first running its files in workers > leaves the events of every other run in place, byte for byte, and removes each run's own"
+      ]
+    },
+    "R:run-own-counts": {
+      "sees": "two runs of the same test file each record the count their own run made; neither gets the other run's count",
+      "tests": [
+        "test/runs.test.js > two jest runs on one root, the second starting and finishing while the first is still running > gives each run's receipt only the checks and layers its own run made, never the other run's",
+        "test/runs.test.js > two jest runs on one root, the first running its files in workers > gives the run that finished first only its own counts, while the workers' run still had events",
+        "test/reporter.test.js > the jest adapter reporter > starts every run with no events left from the run before"
+      ]
+    },
+    "R:run-cleans-own": {
+      "sees": "after a run, passed or failed, its own events are gone and a live run's events are untouched",
+      "tests": [
+        "test/runs.test.js > a jest run that finishes > removes its own events and no other run's after a run that passed",
+        "test/runs.test.js > a jest run that finishes > removes its own events and no other run's after a run that failed",
+        "test/runs.test.js > a jest run that finishes > removes its own events and no other run's after a run that could not write its receipts",
+        "test/runs.test.js > two jest runs on one root, the second starting and finishing while the first is still running > leaves the events of every other run in place, byte for byte, and removes each run's own",
+        "test/reporter.test.js > the jest adapter reporter > still removes its own events when finishing the run breaks with an error, and hands that error on"
+      ]
+    },
+    "R:stale-runs": {
+      "sees": "events of a run untouched for more than 24 hours are gone after the next run starts; a run written to within 24 hours keeps its events",
+      "tests": [
+        "test/reporter.test.js > the jest adapter reporter > removes, when a run starts, the events of other runs nothing has written to for 24 hours, and keeps every other run and every flat file"
+      ]
+    },
+    "R:run-in-test": {
+      "sees": "the test that starts a reporter run of its own, and the tests after it, keep their real counts",
+      "tests": [
+        "test/runs.test.js > a test that starts a reporter run of its own, in one process > keeps its own checks, and every later test's, in the run they belong to, and leaves nothing of that run in the other root",
+        "test/runs.test.js > a test that starts a reporter run of its own, in workers > keeps its own checks, and every later test's, in the run they belong to, and leaves nothing of that run in the other root"
+      ]
+    },
+    "R:run-folder-gone": {
+      "sees": "\"INVALID .receipts/events/<run folder>: removed before the run finished\", a failed run, receipts.json unchanged",
+      "tests": [
+        "test/runs.test.js > a jest run whose events are removed before it finishes > fails the run, says its events were removed, and leaves the receipts as they were",
+        "test/runs.test.js > a jest run whose events folder turns into a file mid-run > fails the run with the reason the check could not be saved, instead of showing the test passed with 0 checks"
+      ]
+    },
+    "R:receipts-whole": {
+      "sees": "a run reading receipts.json while another run writes it never fails with \"INVALID .receipts/receipts.json: malformed\"",
+      "tests": [
+        "test/reporter.test.js > the jest adapter reporter > replaces the receipts file whole, so a run already reading it reads the whole old file, and leaves no temp file",
+        "test/reporter.test.js > the jest adapter reporter > leaves no temp file and hands the error on when the receipts file cannot be replaced, and the old receipts stay"
       ]
     }
   }

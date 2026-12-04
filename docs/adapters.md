@@ -48,7 +48,7 @@ It prints one `dropped <n> events: <reason>` line for each reason.
 - `adapters/jest/setup.js` is a `setupFilesAfterEnv` entry. It gives tests `globalThis.__recordReceipt(layer)` and `globalThis.__attestEvidence(label, value)`.
 - The setup file counts the assertions in the test body. Hooks, module load and late async work do not count.
 - If the project has `fast-check`, the setup file records the `invariant` layer when a property ran.
-- `adapters/jest/reporter.cjs` merges the events into the receipts at the end of the run. At the start, it sets `ATTEST_ROOT` to the Jest `rootDir`. Events go to `<RECEIPTS_ROOT or ATTEST_ROOT>/.receipts/events/`.
+- `adapters/jest/reporter.cjs` merges the events into the receipts at the end of the run. At the start, it sets `ATTEST_ROOT` to the Jest `rootDir`. Each run keeps its events in its own `jest-<pid>-<id>` folder under `<RECEIPTS_ROOT or ATTEST_ROOT>/.receipts/events/`, and the reporter removes that folder when the run ends. It also removes other `jest-*` run folders that nobody has touched for 24 hours. It never touches flat `*.jsonl` files there, which belong to other adapters and `attest collect`. Flat `<pid>.jsonl` files left by an older Jest adapter are never read again; `attest collect` reports them as `dropped <n> events: not a file`, and you can delete them.
 - Without the reporter, the setup file throws an error that tells you to add the reporter.
 - Project recorders, such as a render helper or a mock, stay in the project. They call `globalThis.__recordReceipt(layer)`.
 

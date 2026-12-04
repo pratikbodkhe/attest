@@ -1,0 +1,274 @@
+{
+  "feature": "jest-adapter",
+  "requirements": [
+    {
+      "id": "J-1",
+      "requirement": "Two jest runs at once on one root each keep only their own counts",
+      "tier": "T3",
+      "impact": "a run shows 0 checks for tests that checked, or a borrowed count for a test that checked nothing",
+      "blastRadius": "every test receipt a jest run writes on that machine",
+      "security": "a test that checks nothing could look proven",
+      "ui": "none, a CLI",
+      "devops": "two runs at once on one checkout, a killed run, CI on macOS and Linux",
+      "tests": {
+        "positive": [
+          "test/runs.test.js > keeps the real counts of the run whose tests were still running when the second run started and finished"
+        ],
+        "edge": [
+          "test/runs.test.js > keeps the real counts of tests that ran in workers while the second run started and finished"
+        ],
+        "negative": [
+          "test/runs.test.js > gives each run's receipt only the checks and layers its own run made, never the other run's"
+        ],
+        "persistence": [
+          "test/reporter.test.js > starts every run with no events left from the run before"
+        ],
+        "failure": [
+          "test/runs.test.js > fails the run, says its events were removed, and leaves the receipts as they were"
+        ],
+        "database": [
+          "test/reporter.test.js > replaces the receipts file whole, so a run already reading it reads the whole old file, and leaves no temp file",
+          "test/reporter.test.js > leaves no temp file and hands the error on when the receipts file cannot be replaced, and the old receipts stay"
+        ]
+      }
+    },
+    {
+      "id": "J-2",
+      "requirement": "A run removes its own events when it ends and only the events of runs quiet for a day when it starts",
+      "tier": "T3",
+      "impact": "a live run loses its events, or leftovers pile up forever",
+      "blastRadius": "every test receipt a jest run writes on that machine",
+      "security": "a test that checks nothing could look proven",
+      "ui": "none, a CLI",
+      "devops": "two runs at once on one checkout, a killed run, CI on macOS and Linux",
+      "tests": {
+        "positive": [
+          "test/runs.test.js > removes its own events and no other run's after a run that %s"
+        ],
+        "edge": [
+          "test/reporter.test.js > removes, when a run starts, the events of other runs nothing has written to for 24 hours, and keeps every other run and every flat file"
+        ],
+        "negative": [
+          "test/runs.test.js > leaves the events of every other run in place, byte for byte, and removes each run's own"
+        ],
+        "persistence": [
+          "test/reporter.test.js > removes, when a run starts, the events of other runs nothing has written to for 24 hours, and keeps every other run and every flat file"
+        ],
+        "failure": [
+          "test/reporter.test.js > still removes its own events when finishing the run breaks with an error, and hands that error on"
+        ],
+        "database": [
+          "test/reporter.test.js > replaces the receipts file whole, so a run already reading it reads the whole old file, and leaves no temp file",
+          "test/reporter.test.js > leaves no temp file and hands the error on when the receipts file cannot be replaced, and the old receipts stay"
+        ]
+      }
+    },
+    {
+      "id": "J-3",
+      "requirement": "A run whose events cannot be kept fails and says why instead of showing 0 checks",
+      "tier": "T3",
+      "impact": "a test that checked shows 0 checks with no reason, or a run passes that wrote nothing",
+      "blastRadius": "every test receipt a jest run writes on that machine",
+      "security": "a test that checks nothing could look proven",
+      "ui": "none, a CLI",
+      "devops": "two runs at once on one checkout, a killed run, CI on macOS and Linux",
+      "tests": {
+        "positive": [
+          "test/runs.test.js > fails the run, says its events were removed, and leaves the receipts as they were"
+        ],
+        "edge": [
+          "test/runs.test.js > fails the run with the reason the check could not be saved, instead of showing the test passed with 0 checks"
+        ],
+        "negative": [
+          "test/probe.test.js > fails the run, says to add the reporter, and leaves no events anywhere, though RECEIPTS_ROOT names where they would go"
+        ],
+        "persistence": [
+          "test/runs.test.js > hands its tests the events folder as an absolute path, so their checks land wherever a test moves to"
+        ],
+        "failure": [
+          "test/reporter.test.js > refuses to finish a run that never started: says so, fails the run and leaves the receipts as they were"
+        ],
+        "database": [
+          "test/reporter.test.js > replaces the receipts file whole, so a run already reading it reads the whole old file, and leaves no temp file",
+          "test/reporter.test.js > leaves no temp file and hands the error on when the receipts file cannot be replaced, and the old receipts stay"
+        ]
+      }
+    },
+    {
+      "id": "J-4",
+      "requirement": "The receipts file is always replaced whole",
+      "tier": "T3",
+      "impact": "another run fails with a malformed receipts file",
+      "blastRadius": "every test receipt a jest run writes on that machine",
+      "security": "a test that checks nothing could look proven",
+      "ui": "none, a CLI",
+      "devops": "two runs at once on one checkout, a killed run, CI on macOS and Linux",
+      "tests": {
+        "positive": [
+          "test/reporter.test.js > replaces the receipts file whole, so a run already reading it reads the whole old file, and leaves no temp file"
+        ],
+        "edge": [
+          "test/reporter.test.js > leaves no temp file and hands the error on when the receipts file cannot be replaced, and the old receipts stay"
+        ],
+        "negative": [
+          "test/reporter.test.js > leaves no temp file and hands the error on when the receipts file cannot be replaced, and the old receipts stay"
+        ],
+        "persistence": [
+          "test/reporter.test.js > replaces the receipts file whole, so a run already reading it reads the whole old file, and leaves no temp file"
+        ],
+        "failure": [
+          "test/reporter.test.js > leaves no temp file and hands the error on when the receipts file cannot be replaced, and the old receipts stay"
+        ],
+        "database": [
+          "test/reporter.test.js > replaces the receipts file whole, so a run already reading it reads the whole old file, and leaves no temp file",
+          "test/reporter.test.js > leaves no temp file and hands the error on when the receipts file cannot be replaced, and the old receipts stay"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a run wipes every events folder when it starts",
+      "requirement": "J-1",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "this.sweep();",
+      "replace": "rmSync(this.events, { recursive: true, force: true });\n    mkdirSync(this.events, { recursive: true });",
+      "test": "test/runs.test.js",
+      "testName": "keeps the real counts of the run whose tests were still running when the second run started and finished",
+      "why": "the second run zeroes the first run's counts, the original bug",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "a run reads every run folder",
+      "requirement": "J-1",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "for (const event of readEvents(this.run))",
+      "replace": "for (const event of readdirSync(this.events).filter((n) => n.startsWith('jest-')).flatMap((n) => readEvents(join(this.events, n))))",
+      "test": "test/runs.test.js",
+      "testName": "gives each run's receipt only the checks and layers its own run made, never the other run's",
+      "why": "a test that checked nothing borrows another run's count",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "a run never removes its own events",
+      "requirement": "J-2",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "if (this.run) rmSync(this.run, { recursive: true, force: true });",
+      "replace": "",
+      "test": "test/runs.test.js",
+      "testName": "removes its own events and no other run's after a run that passed",
+      "why": "every run leaves its events behind",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "the sweep waits two days",
+      "requirement": "J-2",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "if (Date.now() - newest > STALE_MS)",
+      "replace": "if (Date.now() - newest > STALE_MS * 2)",
+      "test": "test/reporter.test.js",
+      "testName": "removes, when a run starts, the events of other runs nothing has written to for 24 hours, and keeps every other run and every flat file",
+      "why": "a killed run's events stay a day longer than promised",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "the sweep ignores the folder's own time",
+      "requirement": "J-2",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "statSync(dir).mtimeMs,",
+      "replace": "0,",
+      "test": "test/reporter.test.js",
+      "testName": "removes, when a run starts, the events of other runs nothing has written to for 24 hours, and keeps every other run and every flat file",
+      "why": "a run whose folder was touched today is removed",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "a removed run folder is read as zero checks",
+      "requirement": "J-3",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "if (!existsSync(this.run))",
+      "replace": "if (false)",
+      "test": "test/runs.test.js",
+      "testName": "fails the run, says its events were removed, and leaves the receipts as they were",
+      "why": "every test shows 0 checks with no reason given",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "setup swallows every failed write",
+      "requirement": "J-3",
+      "file": "adapters/jest/setup.js",
+      "find": "if (error.code !== 'ENOENT') throw error;",
+      "replace": "",
+      "test": "test/runs.test.js",
+      "testName": "fails the run with the reason the check could not be saved, instead of showing the test passed with 0 checks",
+      "why": "a check that could not be saved shows as a pass with 0 checks",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "setup runs without the reporter when RECEIPTS_ROOT is set",
+      "requirement": "J-3",
+      "file": "adapters/jest/setup.js",
+      "find": "if (!projectRoot || !eventsDir)",
+      "replace": "if (!projectRoot)",
+      "test": "test/probe.test.js",
+      "testName": "fails the run, says to add the reporter, and leaves no events anywhere, though RECEIPTS_ROOT names where they would go",
+      "why": "a run without the reporter writes events nobody reads",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "setup reads the run folder at each write",
+      "requirement": "J-1",
+      "file": "adapters/jest/setup.js",
+      "find": "appendFileSync(join(eventsDir,",
+      "replace": "appendFileSync(join(process.env.ATTEST_EVENTS ?? eventsDir,",
+      "test": "test/runs.test.js",
+      "testName": "keeps its own checks, and every later test's, in the run they belong to, and leaves nothing of that run in the other root",
+      "why": "a test that starts its own reporter run moves its checks out of its run",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "a run that never started crashes",
+      "requirement": "J-3",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "if (!this.run) throw invalid('.receipts/events', 'the run never started');",
+      "replace": "",
+      "test": "test/reporter.test.js",
+      "testName": "refuses to finish a run that never started: says so, fails the run and leaves the receipts as they were",
+      "why": "the person sees a path type error instead of what went wrong",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "a relative RECEIPTS_ROOT stays relative",
+      "requirement": "J-3",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "this.events = resolve(",
+      "replace": "this.events = join(",
+      "test": "test/runs.test.js",
+      "testName": "hands its tests the events folder as an absolute path, so their checks land wherever a test moves to",
+      "why": "checks made after a test changes folder are lost",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "receipts are written in place",
+      "requirement": "J-4",
+      "file": "core/receipts.cjs",
+      "find": "renameSync(temp, join(dir, 'receipts.json'));",
+      "replace": "writeFileSync(join(dir, 'receipts.json'), readFileSync(temp));\n      rmSync(temp);",
+      "test": "test/reporter.test.js",
+      "testName": "replaces the receipts file whole, so a run already reading it reads the whole old file, and leaves no temp file",
+      "why": "a run reading the receipts can see half a file",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "a failed receipts write leaves its temp file",
+      "requirement": "J-4",
+      "file": "core/receipts.cjs",
+      "find": "rmSync(temp, { force: true });\n      throw error;",
+      "replace": "throw error;",
+      "test": "test/reporter.test.js",
+      "testName": "leaves no temp file and hands the error on when the receipts file cannot be replaced, and the old receipts stay",
+      "why": "temp files pile up beside the receipts",
+      "timeoutMs": 240000
+    }
+  ]
+}
