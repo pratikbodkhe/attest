@@ -1,0 +1,991 @@
+{
+  "feature": "pytest",
+  "requirements": [
+    {
+      "id": "PY-1",
+      "requirement": "attest run refuses an option, a command form or a pytest it cannot prove, before pytest starts, naming the first in rule order",
+      "tier": "T2",
+      "impact": "a run that cannot count asserts or never runs a test passes for proof",
+      "blastRadius": "every pytest repository that runs attest",
+      "security": "a model switches the counting off and its tests pass unproven",
+      "ui": "none, a CLI",
+      "devops": "CI runs a weaker check without a trace",
+      "tests": {
+        "positive": [
+          "test/pytest-run.test.js > each spelling of the plugin and assert counting options is refused before pytest starts, naming it as typed"
+        ],
+        "edge": [
+          "test/pytest-run.test.js > with several refused arguments only the line of the first one prints, and pytest does not start"
+        ],
+        "negative": [
+          "test/pytest-run.test.js > pytest -xq is not refused and is a partial run; a shortened option pytest refuses gives its usage error, then the stopped before any test ran line, exit 4"
+        ]
+      }
+    },
+    {
+      "id": "PY-2",
+      "requirement": "Nothing the tests run can read the receipt key or the report path, and the run changes nothing in the project",
+      "tier": "T2",
+      "impact": "a test signs or edits its own receipts",
+      "blastRadius": "every pytest repository that runs attest",
+      "security": "code in the project or its environment forges proof",
+      "ui": "none, a CLI",
+      "devops": "a CI secret leaks into test code",
+      "tests": {
+        "positive": [
+          "test/pytest-ends.test.js > code in the active virtual environment never gets the receipt key: a .pth file that runs at every python start finds no key, no key file and no key text, when attest asks that python about pytest and during the run"
+        ],
+        "edge": [
+          "test/pytest-ends.test.js > with TMPDIR inside the repository, or a TMPDIR link that leads into it, the run starts nothing and says to set TMPDIR outside it"
+        ],
+        "negative": [
+          "test/pytest-ends.test.js > a test that reads os.environ sees no variable naming a path in the system temporary folder other than the bytecode folder"
+        ]
+      }
+    },
+    {
+      "id": "PY-3",
+      "requirement": "A report attest cannot read in full writes nothing and names the first reason in rule order",
+      "tier": "T2",
+      "impact": "a torn or forged report becomes receipts",
+      "blastRadius": "every pytest repository that runs attest",
+      "security": "a test writes report lines that pass for proof",
+      "ui": "none, a CLI",
+      "devops": "CI trusts a run that crashed",
+      "tests": {
+        "positive": [
+          "test/pytest-ends.test.js > with several problems the first reason in the rule order wins, not the first line"
+        ],
+        "edge": [
+          "test/pytest-ends.test.js > a test file outside the git top level writes no receipts and names the node id and its path, exit 1"
+        ],
+        "negative": [
+          "test/pytest-ends.test.js > a test that rewrites a source file with the same bytes gives STALE RUN naming that file, exit 1, no receipts written"
+        ]
+      }
+    },
+    {
+      "id": "PY-4",
+      "requirement": "A receipt says failed when any report of the test failed, skipped for xfail, and check only for a failed assert of the test",
+      "tier": "T2",
+      "impact": "a flaky or broken test reads as passed",
+      "blastRadius": "every pytest repository that runs attest",
+      "security": "a rerun plugin hides a failure",
+      "ui": "none, a CLI",
+      "devops": "CI goes green on a test that failed once",
+      "tests": {
+        "positive": [
+          "test/pytest-run.test.js > each way a pytest test can end gives the outcome and failure the person reads in the receipt, and the run exits 1 with its receipts written"
+        ],
+        "edge": [
+          "test/pytest-plugins.test.js > a test whose first attempt failed and whose rerun by pytest-rerunfailures passed is failed, although pytest prints passed for it"
+        ],
+        "negative": [
+          "test/pytest-run.test.js > xfail tests that fail, pass, call pytest.xfail or do not run are skipped with xfail true, strict and wrong-error ones fail with failure other, and the gate says which"
+        ]
+      }
+    },
+    {
+      "id": "PY-5",
+      "requirement": "The count of checks is the lowest count of the passing asserts of the test body over its call phases, and no count when counting is off",
+      "tier": "T2",
+      "impact": "a test that checks nothing counts as proof",
+      "blastRadius": "every pytest repository that runs attest",
+      "security": "a constant assert fakes a check",
+      "ui": "none, a CLI",
+      "devops": "CI accepts hollow tests",
+      "tests": {
+        "positive": [
+          "test/pytest-run.test.js > each assert that passes in the test body counts once per pass; fixtures, setup and teardown, other threads, modules pytest did not rewrite, unittest asserts, pytest.raises, pytest.warns and constant asserts count nothing"
+        ],
+        "edge": [
+          "test/pytest-run.test.js > with --keep-duplicates, a test whose two call phases pass 2 and 1 asserts counts 1"
+        ],
+        "negative": [
+          "test/pytest-run.test.js > with assertion rewriting off in PYTEST_ADDOPTS, -p no:assertion or addopts, every receipt has no count, the could not count line prints, and the exit code is pytest’s"
+        ]
+      }
+    },
+    {
+      "id": "PY-6",
+      "requirement": "A whole run replaces the pytest receipts, a narrowed run keeps the others, and a skipped file is named",
+      "tier": "T2",
+      "impact": "a renamed test keeps a stale passed receipt, or a partial run deletes proof",
+      "blastRadius": "every pytest repository that runs attest",
+      "security": "a narrowed run erases failing receipts",
+      "ui": "none, a CLI",
+      "devops": "the gate passes on old results",
+      "tests": {
+        "positive": [
+          "test/pytest-run.test.js > a run with no narrowing is whole: the renamed test leaves no receipt and its ref prints MISSING TEST"
+        ],
+        "edge": [
+          "test/pytest-run.test.js > pytest -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail, --pyargs, a path or a node id in any spelling make the run partial: the renamed test keeps its receipt and prints NOT RUN"
+        ],
+        "negative": [
+          "test/pytest-run.test.js > a file that importorskips a missing module: the other files get receipts, exit 0, and the gate prints the whole file skipped line, never NOT RUN or MISSING TEST, until the module is there"
+        ]
+      }
+    },
+    {
+      "id": "PY-7",
+      "requirement": "Each way a run ends prints at most one attest line and the exit code the spec names",
+      "tier": "T2",
+      "impact": "the person reads success for a run that stopped, or the wrong cause",
+      "blastRadius": "every pytest repository that runs attest",
+      "security": "a stopped run passes for a whole one",
+      "ui": "none, a CLI",
+      "devops": "CI reads exit 0 for a broken run",
+      "tests": {
+        "positive": [
+          "test/pytest-ends.test.js > a test file with a syntax error shows pytest’s collection error, then the could not collect line, exit 2, receipts as they were"
+        ],
+        "edge": [
+          "test/pytest-ends.test.js > pytest.exit with returncode 0 prints the same line and exits 1; -x where a test calls pytest.exit before any failure prints the same line and writes nothing"
+        ],
+        "negative": [
+          "test/pytest-run.test.js > a repository whose only tests are doctests shows them passing, prints the no pytest test ran line and exits 1"
+        ]
+      }
+    },
+    {
+      "id": "PY-8",
+      "requirement": "Receipts land in one file at the git top level, whole, by a rename, with the stopped line saying whether they were written",
+      "tier": "T2",
+      "impact": "receipts are lost, torn or in the wrong folder",
+      "blastRadius": "every pytest repository that runs attest",
+      "security": "a crash mid-write leaves a mix of runs",
+      "ui": "none, a CLI",
+      "devops": "CI reads receipts of another run",
+      "tests": {
+        "positive": [
+          "test/pytest-ends.test.js > Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results"
+        ],
+        "edge": [
+          "test/pytest-run.test.js > a run started in py/ writes the receipts file at the git top level with keys from the top level, keeps the node id pytest prints, and makes no receipts folder in py/"
+        ],
+        "negative": [
+          "test/pytest-ends.test.js > a receipts folder that cannot be written prints the could not write line with the reason, exit 1, although pytest passed"
+        ]
+      }
+    },
+    {
+      "id": "PY-9",
+      "requirement": "A pytest sabotage case counts only when exactly the named test failed on a check, in a clean copy, with the python of the project",
+      "tier": "T2",
+      "impact": "a case that broke nothing counts as proof",
+      "blastRadius": "every pytest repository that runs attest",
+      "security": "a case on test code or an import from the repository fakes a catch",
+      "ui": "none, a CLI",
+      "devops": "the merge gate trusts a sabotage run that proved nothing",
+      "tests": {
+        "positive": [
+          "test/pytest-sabotage.test.js > testName with classes runs that one test, a parameter set runs one set, a function runs every set, and a test named without its class or a class alone never counts"
+        ],
+        "edge": [
+          "test/pytest-sabotage.test.js > a case whose file is a test helper, a helper package under tests, a conftest.py, a test file or a *_test.py is REFUSED in a run and in --check, runs nothing and exits 1, while a case on src/totals.py runs"
+        ],
+        "negative": [
+          "test/pytest-sabotage.test.js > in a project installed for editing from the repository, a case whose test imports the code from the repository is INVALID and never counts; the same case in a project that imports from its own folder is caught"
+        ]
+      }
+    },
+    {
+      "id": "PY-10",
+      "requirement": "The gate finds a pytest ref byte for byte and proves it only by a count or a caught case on the current tree",
+      "tier": "T2",
+      "impact": "a stale or misnamed ref passes",
+      "blastRadius": "every pytest repository that runs attest",
+      "security": "a ref that names nothing passes for proof",
+      "ui": "none, a CLI",
+      "devops": "the merge gate passes a test that never ran",
+      "tests": {
+        "positive": [
+          "test/pytest-run.test.js > refs by file, every class from the outermost in and the test as pytest prints it find the test; a test part without brackets finds every parameter set"
+        ],
+        "edge": [
+          "test/pytest-run.test.js > a passing test with checks needs no sabotage case, while one with 0 checks, or a function one of whose parameter sets has 0, prints UNVERIFIED: a note without --merge, a gate failure with it"
+        ],
+        "negative": [
+          "test/pytest-run.test.js > in a repository with no receipts file at all a pytest ref prints NOT RUN with the attest run -- pytest hint, never NO RECEIPTS"
+        ]
+      }
+    },
+    {
+      "id": "PY-11",
+      "requirement": "A launcher typed before pytest after -- runs pytest through it exactly as pytest typed alone, and anything between its run word and pytest is still refused",
+      "tier": "T2",
+      "impact": "uv run pytest after -- writes no receipts, or runs pytest without the plugin or with the person's options in the launcher's place",
+      "blastRadius": "every pytest repository that runs its tests through uv, poetry, pipenv, pdm or hatch",
+      "security": "words between run and pytest (uv run --with, hatch run env:) would run a pytest attest never checked",
+      "ui": "none, a CLI",
+      "devops": "CI that runs attest run -- uv run pytest fails, or passes on a run that wrote nothing",
+      "tests": {
+        "positive": [
+          "test/pytest-run.test.js > a launcher typed before pytest after -- runs pytest through it, with attest's options right after pytest and before the person's, and writes the same receipts as attest run -- pytest"
+        ],
+        "edge": [
+          "test/pytest-run.test.js > a launcher that is not on the PATH prints the not found line naming it as the only output, exit 127, receipts byte for byte as before"
+        ],
+        "negative": [
+          "test/pytest-run.test.js > anything typed between run and pytest keeps the put-it-before-attest line, exit 1, and runs nothing"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a launcher counts whatever word follows it",
+      "requirement": "PY-11",
+      "file": "core/pytest.mjs",
+      "near": "export function pytestForm",
+      "find": "args[1] === 'run'",
+      "replace": "args[1] !== undefined",
+      "test": "test/pytest-run.test.js",
+      "testName": "a launcher counts only when the next word is exactly run: uv RUN pytest, poetry exec pytest, uv tool run pytest, uvx pytest and nox run pytest print the supports line, exit 1, and run nothing",
+      "why": "uv RUN pytest would start uv with words it does not know instead of printing the supports line"
+    },
+    {
+      "name": "options between run and pytest are skipped",
+      "requirement": "PY-11",
+      "file": "core/pytest.mjs",
+      "find": "launched ? args.slice(2) : args",
+      "replace": "launched ? args.slice(2).filter((a) => !a.startsWith('-')) : args",
+      "test": "test/pytest-run.test.js",
+      "testName": "anything typed between run and pytest keeps the put-it-before-attest line, exit 1, and runs nothing",
+      "why": "poetry run -q pytest would run, with the person's -q dropped"
+    },
+    {
+      "name": "a launcher typed inside run counts too",
+      "requirement": "PY-11",
+      "file": "core/pytest.mjs",
+      "find": "typedAlone(launched ? args.slice(2) : args)",
+      "replace": "(launched ? pytestForm(args.slice(2)) : typedAlone(args))",
+      "test": "test/pytest-run.test.js",
+      "testName": "anything typed between run and pytest keeps the put-it-before-attest line, exit 1, and runs nothing",
+      "why": "uv run uv run pytest would run a second launcher attest never checked"
+    },
+    {
+      "name": "attest's options go right after the launcher's run word",
+      "requirement": "PY-11",
+      "file": "core/pytest.mjs",
+      "find": "prefix: ['run', form.command, ...form.prefix], rest: form.rest",
+      "replace": "prefix: ['run'], rest: [form.command, ...form.prefix, ...form.rest]",
+      "test": "test/pytest-run.test.js",
+      "testName": "a launcher typed before pytest after -- runs pytest through it, with attest's options right after pytest and before the person's, and writes the same receipts as attest run -- pytest",
+      "why": "the launcher would get attest's -p option as the command to run, and no test would run"
+    },
+    {
+      "name": "python3.N is not a pytest form",
+      "requirement": "PY-1",
+      "file": "core/pytest.mjs",
+      "find": "/^python(?:3(?:\\.\\d+)?)?$/.test(base(first))",
+      "replace": "/^python$/.test(base(first))",
+      "test": "test/pytest-run.test.js",
+      "testName": "pytest by a path, python3 -m pytest and python3.N by a path run pytest and write receipts",
+      "why": "python3 -m pytest would be refused"
+    },
+    {
+      "name": "refusals checked from the last argument",
+      "requirement": "PY-1",
+      "file": "core/pytest.mjs",
+      "find": "for (let i = 0; i < rest.length; i++) {",
+      "replace": "for (let i = rest.length - 1; i >= 0; i--) {",
+      "test": "test/pytest-run.test.js",
+      "testName": "with several refused arguments only the line of the first one prints, and pytest does not start",
+      "why": "the line would name the wrong option"
+    },
+    {
+      "name": "-pno:attest_pytest_plugin passes",
+      "requirement": "PY-1",
+      "file": "core/pytest.mjs",
+      "find": "if (a.startsWith('-p') && OWN_PLUGIN.includes(a.slice(2)))",
+      "replace": "if (false)",
+      "test": "test/pytest-run.test.js",
+      "testName": "each spelling of the plugin and assert counting options is refused before pytest starts, naming it as typed",
+      "why": "the plugin could be switched off"
+    },
+    {
+      "name": "--assert=plain passes",
+      "requirement": "PY-1",
+      "file": "core/pytest.mjs",
+      "find": "if (a === '--assert=plain') return needsRewrite(a);",
+      "replace": "",
+      "test": "test/pytest-run.test.js",
+      "testName": "turning assertion rewriting off on the command line is refused before pytest starts, naming the option as typed",
+      "why": "asserts would not be counted"
+    },
+    {
+      "name": "--co runs",
+      "requirement": "PY-1",
+      "file": "core/pytest.mjs",
+      "find": "if (NO_RUN.has(a))",
+      "replace": "if (NO_RUN.has(a) && a !== '--co')",
+      "test": "test/pytest-run.test.js",
+      "testName": "options that list instead of running tests are refused before pytest starts, naming the first as typed",
+      "why": "a run that lists tests would end as nothing ran"
+    },
+    {
+      "name": "-f runs",
+      "requirement": "PY-1",
+      "file": "core/pytest.mjs",
+      "find": "if (a === '-f' || a === '--looponfail')",
+      "replace": "if (a === '--looponfail')",
+      "test": "test/pytest-run.test.js",
+      "testName": "pytest -f and --looponfail are refused before pytest starts, because pytest would never end",
+      "why": "the run would never end"
+    },
+    {
+      "name": "--setup-only from addopts runs",
+      "requirement": "PY-1",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "(\"setuponly\", \"--setup-only\"),",
+      "replace": "",
+      "test": "test/pytest-run.test.js",
+      "testName": "pytest --setup-only from PYTEST_ADDOPTS runs no test, writes no receipts, names the option, exit 1",
+      "why": "an option from the environment would turn the run into a listing"
+    },
+    {
+      "name": "pytest 7 is accepted",
+      "requirement": "PY-1",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "if _major(pytest.__version__) < 8:",
+      "replace": "if _major(pytest.__version__) < 7:",
+      "test": "test/pytest-plugins.test.js",
+      "testName": "with pytest 7.4.4 or 7.0.1 the run runs no test, prints the needs pytest 8.0 line naming the version, exit 1, no receipts written",
+      "why": "an unsupported pytest would write receipts"
+    },
+    {
+      "name": "bare pytest ignores the active environment",
+      "requirement": "PY-2",
+      "file": "core/pytest.mjs",
+      "find": ": { command: python, prefix: ['-m', 'pytest'] };",
+      "replace": ": { command, prefix };",
+      "test": "test/pytest-ends.test.js",
+      "testName": "code in the active virtual environment never gets the receipt key: a .pth file that runs at every python start finds no key, no key file and no key text, when attest asks that python about pytest and during the run",
+      "why": "another Python would run without the environment's packages"
+    },
+    {
+      "name": "key taken after python is asked",
+      "requirement": "PY-2",
+      "file": "core/pytest.mjs",
+      "find": "const key = receipts.signingKey({ consume: true });\n  const { command, prefix } = inActiveEnvironment(form);",
+      "replace": "const { command, prefix } = inActiveEnvironment(form);\n  const key = receipts.signingKey({ consume: true });",
+      "test": "test/pytest-ends.test.js",
+      "testName": "code in the active virtual environment never gets the receipt key: a .pth file that runs at every python start finds no key, no key file and no key text, when attest asks that python about pytest and during the run",
+      "why": "a .pth file would read the key"
+    },
+    {
+      "name": "python asked from the repository",
+      "requirement": "PY-2",
+      "file": "core/pytest-proof.mjs",
+      "find": "spawnSync(python, ['-I', '-c', 'import pytest'], {\n    stdio: 'ignore',\n    cwd: tmpdir(),",
+      "replace": "spawnSync(python, ['-c', 'import pytest'], {\n    stdio: 'ignore',\n    cwd: process.cwd(),",
+      "test": "test/pytest-ends.test.js",
+      "testName": "attest asks the active virtual environment about pytest without importing from the repository: a pytest.py at the git top level is never imported as pytest and never sees the receipt key",
+      "why": "a pytest.py in the repository would run with the key"
+    },
+    {
+      "name": "report path left in the environment",
+      "requirement": "PY-2",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "REPORT = os.environ.pop(\"ATTEST_PYTEST_REPORT\", \"\")",
+      "replace": "REPORT = os.environ.get(\"ATTEST_PYTEST_REPORT\", \"\")",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a test that reads os.environ sees no variable naming a path in the system temporary folder other than the bytecode folder",
+      "why": "a test could write its own report"
+    },
+    {
+      "name": "TMPDIR inside the repository accepted",
+      "requirement": "PY-2",
+      "file": "core/pytest.mjs",
+      "find": "if (temp === top || temp.startsWith(top + sep))",
+      "replace": "if (temp === top)",
+      "test": "test/pytest-ends.test.js",
+      "testName": "with TMPDIR inside the repository, or a TMPDIR link that leads into it, the run starts nothing and says to set TMPDIR outside it",
+      "why": "the report would sit in the tree a test can edit"
+    },
+    {
+      "name": "TMPDIR link not resolved",
+      "requirement": "PY-2",
+      "file": "core/pytest.mjs",
+      "find": "const temp = realpathSync.native(tmpdir());",
+      "replace": "const temp = tmpdir();",
+      "test": "test/pytest-ends.test.js",
+      "testName": "with TMPDIR inside the repository, or a TMPDIR link that leads into it, the run starts nothing and says to set TMPDIR outside it",
+      "why": "a link would lead the report into the repository"
+    },
+    {
+      "name": "plugin works outside attest run",
+      "requirement": "PY-2",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "def pytest_configure(config):\n    global _state\n    if not config.getini(\"attest_top\"):\n        return\n    _state = State(config)",
+      "replace": "def pytest_configure(config):\n    global _state\n    _state = State(config)",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a test that runs pytest through pytester adds no receipt for the inner test, and its count holds only its own passing asserts",
+      "why": "an inner session would add receipts",
+      "equivalent": "no attest run reaches this guard: attest always passes -o attest_top, and an inner pytester or subprocess session never loads the plugin; it only matters for pytest -p attest_pytest_plugin typed by hand, which no rule covers"
+    },
+    {
+      "name": "bytecode written into the project",
+      "requirement": "PY-2",
+      "file": "core/pytest.mjs",
+      "find": "env.PYTHONPYCACHEPREFIX = bytecode;",
+      "replace": "",
+      "test": "test/pytest-ends.test.js",
+      "testName": "after attest run, git status shows no change to a conftest.py, pytest.ini or test file, the only new paths are .receipts and .pytest_cache, and no __pycache__ appears in the project or in attest",
+      "why": "the run would leave __pycache__ in the project"
+    },
+    {
+      "name": "no git repository goes on",
+      "requirement": "PY-2",
+      "file": "core/pytest.mjs",
+      "find": "return refuse('attest run needs a git repository. Run git init first.');",
+      "replace": "return refuse('attest run: no repository.');",
+      "test": "test/pytest-ends.test.js",
+      "testName": "the run starts nothing and says to run git init",
+      "why": "the person would not know to run git init"
+    },
+    {
+      "name": "last reason wins",
+      "requirement": "PY-3",
+      "file": "core/pytest.mjs",
+      "find": "report.error.find(Boolean)",
+      "replace": "report.error.findLast(Boolean)",
+      "test": "test/pytest-ends.test.js",
+      "testName": "with several problems the first reason in the rule order wins, not the first line",
+      "why": "the line would name a later problem"
+    },
+    {
+      "name": "unknown kind read as known",
+      "requirement": "PY-3",
+      "file": "core/pytest.mjs",
+      "find": "const fields = Object.hasOwn(FIELDS, r.kind) ? FIELDS[r.kind] : null;",
+      "replace": "const fields = Object.hasOwn(FIELDS, r.kind) ? FIELDS[r.kind] : [];",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a record kind attest does not know prints its kind and line",
+      "why": "a forged record would pass"
+    },
+    {
+      "name": "a hung test is not seen",
+      "requirement": "PY-3",
+      "file": "core/pytest.mjs",
+      "find": "const hung = ids((t) => t.open > 0);",
+      "replace": "const hung = [];",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a test that calls os._exit(1) ends the run with the started and did not end line naming it, receipts byte for byte as before, and they still count at the gate",
+      "why": "a crash would write receipts"
+    },
+    {
+      "name": "a test with no call passes",
+      "requirement": "PY-3",
+      "file": "core/pytest.mjs",
+      "find": "if (idle) first[6] = `${idle} ended without running`;",
+      "replace": "",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a conftest.py hook that makes test_free end after setup and teardown with no call and no skip prints ended without running, and no receipt says passed",
+      "why": "a test that never ran would read passed"
+    },
+    {
+      "name": "outside the repository accepted",
+      "requirement": "PY-3",
+      "file": "core/pytest.mjs",
+      "find": "(outside &&\n        `${outside[0]} is in ${outside[1]}, which is outside this repository`) ??",
+      "replace": "(false &&\n        `${outside[0]} is in ${outside[1]}, which is outside this repository`) ??",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a test file outside the git top level writes no receipts and names the node id and its path, exit 1",
+      "why": "receipts of another tree would land here"
+    },
+    {
+      "name": "a changed file is not stale",
+      "requirement": "PY-3",
+      "file": "core/pytest.mjs",
+      "find": "if (changed) return staleRun(changed);",
+      "replace": "",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a test that rewrites a source file with the same bytes gives STALE RUN naming that file, exit 1, no receipts written",
+      "why": "receipts would stamp code that changed"
+    },
+    {
+      "name": "collection error before stale",
+      "requirement": "PY-3",
+      "file": "core/pytest.mjs",
+      "find": "if (changed) return staleRun(changed);",
+      "replace": "if (changed && !report.collectErrors.length) return staleRun(changed);",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a collection error while a file also changed prints only the STALE RUN line",
+      "why": "the wrong first line would print"
+    },
+    {
+      "name": "a rerun is not failed",
+      "requirement": "PY-4",
+      "file": "core/pytest.mjs",
+      "find": "(r) => !r.xfail && r.outcome !== 'passed' && r.outcome !== 'skipped',",
+      "replace": "(r) => !r.xfail && r.outcome === 'failed',",
+      "test": "test/pytest-plugins.test.js",
+      "testName": "a test whose first attempt failed and whose rerun by pytest-rerunfailures passed is failed, although pytest prints passed for it",
+      "why": "a flaky test would read passed"
+    },
+    {
+      "name": "product assert is a check",
+      "requirement": "PY-4",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "            if not (_outside(path, top) or _test_code(path, tb.tb_frame.f_globals, top)):\n                return \"other\"",
+      "replace": "            pass",
+      "test": "test/pytest-run.test.js",
+      "testName": "each way a pytest test can end gives the outcome and failure the person reads in the receipt, and the run exits 1 with its receipts written",
+      "why": "an assert in product code would read as a test check"
+    },
+    {
+      "name": "xfail mark dropped",
+      "requirement": "PY-4",
+      "file": "core/pytest.mjs",
+      "find": "const xfail = !bad.length && t.reports.some((r) => r.xfail);",
+      "replace": "const xfail = false;",
+      "test": "test/pytest-run.test.js",
+      "testName": "xfail tests that fail, pass, call pytest.xfail or do not run are skipped with xfail true, strict and wrong-error ones fail with failure other, and the gate says which",
+      "why": "an expected failure would read failed or passed"
+    },
+    {
+      "name": "plugin never marks xfail",
+      "requirement": "PY-4",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "\"xfail\": hasattr(report, \"wasxfail\"),",
+      "replace": "\"xfail\": False,",
+      "test": "test/pytest-run.test.js",
+      "testName": "xfail tests that fail, pass, call pytest.xfail or do not run are skipped with xfail true, strict and wrong-error ones fail with failure other, and the gate says which",
+      "why": "xfail would not reach attest"
+    },
+    {
+      "name": "a failed test keeps the run green under --sw",
+      "requirement": "PY-4",
+      "file": "core/pytest.mjs",
+      "find": "code: code === 2 && report.end.stopped && failed ? 1 : code,",
+      "replace": "code,",
+      "test": "test/pytest-ends.test.js",
+      "testName": "pytest --sw with a failing first test, and a conftest.py that sets session.shouldstop after the second test, give a partial run with the receipts of the tests that ended",
+      "why": "a failed run would exit 2 like an interrupted one"
+    },
+    {
+      "name": "highest count of the call phases",
+      "requirement": "PY-5",
+      "file": "core/pytest.mjs",
+      "find": "counting && !skipped && checks.length ? Math.min(...checks) : null,",
+      "replace": "counting && !skipped && checks.length ? Math.max(...checks) : null,",
+      "test": "test/pytest-run.test.js",
+      "testName": "with --keep-duplicates, a test whose two call phases pass 2 and 1 asserts counts 1",
+      "why": "a test that checked less once counts more"
+    },
+    {
+      "name": "a tuple assert counts",
+      "requirement": "PY-5",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "    if isinstance(tree, ast.Tuple):\n        return False",
+      "replace": "    pass",
+      "test": "test/pytest-run.test.js",
+      "testName": "a test whose only asserts are a tuple and an or with a true constant counts 0 and prints UNVERIFIED at the gate",
+      "why": "an assert that is always true would count"
+    },
+    {
+      "name": "other threads count",
+      "requirement": "PY-5",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "if call is None or call.item is not item or call.thread != threading.get_ident():",
+      "replace": "if call is None or call.item is not item:",
+      "test": "test/pytest-run.test.js",
+      "testName": "each assert that passes in the test body counts once per pass; fixtures, setup and teardown, other threads, modules pytest did not rewrite, unittest asserts, pytest.raises, pytest.warns and constant asserts count nothing",
+      "why": "asserts of another thread would count"
+    },
+    {
+      "name": "counting always on",
+      "requirement": "PY-5",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "return config.getoption(\"assertmode\", \"plain\") == \"rewrite\" and config.pluginmanager.hasplugin(\"assertion\")",
+      "replace": "return True",
+      "test": "test/pytest-run.test.js",
+      "testName": "with assertion rewriting off in PYTEST_ADDOPTS, -p no:assertion or addopts, every receipt has no count, the could not count line prints, and the exit code is pytest’s",
+      "why": "a run that counted nothing would read 0 checks"
+    },
+    {
+      "name": "could not count line dropped",
+      "requirement": "PY-5",
+      "file": "core/pytest.mjs",
+      "find": "lines: report.end.counting ? [] : [COUNTING_OFF],",
+      "replace": "lines: [],",
+      "test": "test/pytest-run.test.js",
+      "testName": "with assertion rewriting off in PYTEST_ADDOPTS, -p no:assertion or addopts, every receipt has no count, the could not count line prints, and the exit code is pytest’s",
+      "why": "the person would not know counting was off"
+    },
+    {
+      "name": "every run is whole",
+      "requirement": "PY-6",
+      "file": "core/pytest.mjs",
+      "find": "replace: report.end.whole,",
+      "replace": "replace: true,",
+      "test": "test/pytest-run.test.js",
+      "testName": "pytest -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail, --pyargs, a path or a node id in any spelling make the run partial: the renamed test keeps its receipt and prints NOT RUN",
+      "why": "a partial run would delete receipts"
+    },
+    {
+      "name": "no run is whole",
+      "requirement": "PY-6",
+      "file": "core/pytest.mjs",
+      "find": "replace: report.end.whole,",
+      "replace": "replace: false,",
+      "test": "test/pytest-run.test.js",
+      "testName": "a run with no narrowing is whole: the renamed test leaves no receipt and its ref prints MISSING TEST",
+      "why": "a renamed test would keep a passed receipt"
+    },
+    {
+      "name": "-k is not narrowing",
+      "requirement": "PY-6",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "        getattr(option, \"keyword\", None),\n",
+      "replace": "",
+      "test": "test/pytest-run.test.js",
+      "testName": "pytest -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail, --pyargs, a path or a node id in any spelling make the run partial: the renamed test keeps its receipt and prints NOT RUN",
+      "why": "-k would delete the other receipts"
+    },
+    {
+      "name": "a conftest that drops a test is not narrowing",
+      "requirement": "PY-6",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "if _on() and len(items) < before:",
+      "replace": "if False:",
+      "test": "test/pytest-run.test.js",
+      "testName": "a conftest.py that takes test_b out of the list, telling pytest or not, makes the run partial and test_b keeps its receipt",
+      "why": "a dropped test would lose its receipt"
+    },
+    {
+      "name": "skipped files are not named",
+      "requirement": "PY-6",
+      "file": "core/pytest.mjs",
+      "find": ".filter((path) => path && !fresh[path]);",
+      "replace": ".filter(() => false);",
+      "test": "test/pytest-run.test.js",
+      "testName": "a file that importorskips a missing module: the other files get receipts, exit 0, and the gate prints the whole file skipped line, never NOT RUN or MISSING TEST, until the module is there",
+      "why": "a skipped file would read as not run"
+    },
+    {
+      "name": "the plugin reports no skipped file",
+      "requirement": "PY-6",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "if report.outcome not in (\"failed\", \"skipped\"):",
+      "replace": "if report.outcome not in (\"failed\",):",
+      "test": "test/pytest-run.test.js",
+      "testName": "a file that calls pytest.skip with allow_module_level gives the same line",
+      "why": "a skipped file would read as not run"
+    },
+    {
+      "name": "stopped early exits 1",
+      "requirement": "PY-7",
+      "file": "core/pytest.mjs",
+      "find": "if (!report.hasStart) return { lines: [STOPPED_EARLY], code: code || 1 };",
+      "replace": "if (!report.hasStart) return { lines: [STOPPED_EARLY], code: 1 };",
+      "test": "test/pytest-ends.test.js",
+      "testName": "an unknown option shows pytest’s usage error, then the same line, exit 4; a conftest.py that raises ImportError gives the same line with pytest’s exit code",
+      "why": "the exit code would hide pytest's"
+    },
+    {
+      "name": "xdist collection error exits 1",
+      "requirement": "PY-7",
+      "file": "core/pytest.mjs",
+      "find": ": code === 1 ? 2 : code || 1,",
+      "replace": ": code || 1,",
+      "test": "test/pytest-plugins.test.js",
+      "testName": "a broken file under -n 2 prints the could not collect line once",
+      "why": "a collection error would exit like a failed test"
+    },
+    {
+      "name": "continued collection error exits 2",
+      "requirement": "PY-7",
+      "file": "core/pytest.mjs",
+      "find": "code: report.end?.continued ? code || 1 : code === 1 ? 2 : code || 1,",
+      "replace": "code: code === 1 ? 2 : code || 1,",
+      "test": "test/pytest-ends.test.js",
+      "testName": "with --continue-on-collection-errors the other tests run, the same line prints, exit 1, and no receipts are written",
+      "why": "the exit code would differ from pytest's"
+    },
+    {
+      "name": "collection errors named in report order",
+      "requirement": "PY-7",
+      "file": "core/pytest.mjs",
+      "find": ".map((path) => relative(top, realTarget(path)).split(sep).join('/'))\n        .sort(byBytes);",
+      "replace": ".map((path) => relative(top, realTarget(path)).split(sep).join('/'))\n        .reverse();",
+      "test": "test/pytest-ends.test.js",
+      "testName": "with two broken files the line names the first in byte order, and a broken conftest.py in a subfolder is named by the path pytest reports",
+      "why": "the line would name a different file each run"
+    },
+    {
+      "name": "cut short exits 0",
+      "requirement": "PY-7",
+      "file": "core/pytest.mjs",
+      "find": "if (report.cutShort) return { lines: [CUT_SHORT], code: code || 1 };",
+      "replace": "if (report.cutShort) return { lines: [CUT_SHORT], code };",
+      "test": "test/pytest-ends.test.js",
+      "testName": "pytest.exit with returncode 0 prints the same line and exits 1; -x where a test calls pytest.exit before any failure prints the same line and writes nothing",
+      "why": "a stopped run would exit 0"
+    },
+    {
+      "name": "KeyboardInterrupt not cut short",
+      "requirement": "PY-7",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "if not _on() or type(excinfo.value).__name__ == \"Interrupted\":\n        return\n    _cut()",
+      "replace": "return",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a test that raises KeyboardInterrupt or calls pytest.exit prints the stopped before the run ended line, exits with pytest’s code (2), and writes no receipts",
+      "why": "a stopped run would write receipts"
+    },
+    {
+      "name": "nothing ran exits 0",
+      "requirement": "PY-7",
+      "file": "core/pytest.mjs",
+      "find": "if (nothing && !skipped.length)\n      return { lines: [NOTHING_RAN], code: code || 1 };",
+      "replace": "if (nothing && !skipped.length)\n      return { lines: [NOTHING_RAN], code };",
+      "test": "test/pytest-run.test.js",
+      "testName": "a repository whose only tests are doctests shows them passing, prints the no pytest test ran line and exits 1",
+      "why": "a run with no test would exit 0"
+    },
+    {
+      "name": "an internal error passes",
+      "requirement": "PY-7",
+      "file": "core/pytest.mjs",
+      "find": "if (code === 3) return { lines: [INTERNAL_ERROR], code: 3 };",
+      "replace": "",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a conftest.py hook that raises in pytest_runtest_logfinish of the last test prints the internal error line, exit 3, receipts as they were",
+      "why": "a crashed pytest would write receipts"
+    },
+    {
+      "name": "exit code flattened",
+      "requirement": "PY-7",
+      "file": "core/pytest.mjs",
+      "find": "child.on('close', (status) => done(status ?? 1));",
+      "replace": "child.on('close', (status) => done(status ? 1 : 0));",
+      "test": "test/pytest-run.test.js",
+      "testName": "pytest -k that matches nothing and --deselect of every test print the no pytest test ran line, exit 5, receipts as they were",
+      "why": "the exit code would not be pytest's"
+    },
+    {
+      "name": "attest sets a time limit",
+      "requirement": "PY-7",
+      "file": "core/pytest.mjs",
+      "find": "        detached: true,\n        stdio: 'inherit',",
+      "replace": "        detached: true,\n        timeout: 10000,\n        stdio: 'inherit',",
+      "test": "test/pytest-ends.test.js",
+      "testName": "attest sets no time limit of its own: a test that sleeps for 30 seconds keeps attest and pytest running with no attest line, until Ctrl-C prints the stopped line and exits 130",
+      "why": "a slow test suite would be killed"
+    },
+    {
+      "name": "abandoned tests not reported when a session is stopped",
+      "requirement": "PY-7",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "if stopped or _state.cut:",
+      "replace": "if _state.cut:",
+      "test": "test/pytest-plugins.test.js",
+      "testName": "pytest -n 2 -x with a failing first test writes the receipts of the tests that ended, exits 1 and never prints UNREADABLE RUN",
+      "why": "a stopped xdist run would be unreadable",
+      "equivalent": "measured in the R:xdist -n 2 -x run and the --sw and shouldstop runs of R:cut-short: every test that started also ended before the session ended, so no record is left to abandon; no run was found where a stopped session leaves a started test open"
+    },
+    {
+      "name": "stopped line says nothing was written",
+      "requirement": "PY-8",
+      "file": "core/pytest.mjs",
+      "find": "    written = true;\n",
+      "replace": "",
+      "test": "test/pytest-ends.test.js",
+      "testName": "Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results",
+      "why": "the person would think the receipts were lost"
+    },
+    {
+      "name": "SIGTERM line says nothing was written",
+      "requirement": "PY-8",
+      "file": "core/pytest.mjs",
+      "find": "    written = true;\n",
+      "replace": "",
+      "test": "test/pytest-ends.test.js",
+      "testName": "kill -TERM of attest alone during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, with no lock and no temporary file left",
+      "why": "the person would think the receipts were lost"
+    },
+    {
+      "name": "could not write hides the reason",
+      "requirement": "PY-8",
+      "file": "core/pytest.mjs",
+      "find": "`attest run: could not write .receipts/receipts.json: ${failure.message}`,",
+      "replace": "`attest run: could not write .receipts/receipts.json`,",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a receipts folder that cannot be written prints the could not write line with the reason, exit 1, although pytest passed",
+      "why": "the person would not know why"
+    },
+    {
+      "name": "receipts written in the current folder",
+      "requirement": "PY-8",
+      "file": "core/pytest.mjs",
+      "find": "const moved = receipts.mergeReceipts(top, fresh, key, {",
+      "replace": "const moved = receipts.mergeReceipts(process.cwd(), fresh, key, {",
+      "test": "test/pytest-run.test.js",
+      "testName": "a run started in py/ writes the receipts file at the git top level with keys from the top level, keeps the node id pytest prints, and makes no receipts folder in py/",
+      "why": "a second receipts file would split the proof"
+    },
+    {
+      "name": "a doctest gets a receipt",
+      "requirement": "PY-8",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "\"function\": isinstance(item, pytest.Function) and str(path).endswith(\".py\"),",
+      "replace": "\"function\": True,",
+      "test": "test/pytest-run.test.js",
+      "testName": "a unittest.TestCase method gets a receipt like any test, while a doctest, a .txt doctest and items a conftest.py collector makes run and show but get no receipt and count as no test",
+      "why": "a doctest would pass for a test"
+    },
+    {
+      "name": "classes from the innermost",
+      "requirement": "PY-8",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "\"classes\": [n.name for n in item.listchain() if isinstance(n, pytest.Class)],",
+      "replace": "\"classes\": [n.name for n in reversed(item.listchain()) if isinstance(n, pytest.Class)],",
+      "test": "test/pytest-run.test.js",
+      "testName": "a nested class gives its classes from the outermost in, and a parameter id holding ::, / or a space is kept as pytest prints it",
+      "why": "a ref with its classes in order would not be found"
+    },
+    {
+      "name": "the signing key is dropped",
+      "requirement": "PY-8",
+      "file": "core/pytest.mjs",
+      "find": "const moved = receipts.mergeReceipts(top, fresh, key, {",
+      "replace": "const moved = receipts.mergeReceipts(top, fresh, undefined, {",
+      "test": "test/pytest-run.test.js",
+      "testName": "with ATTEST_RECEIPT_KEY_FILE set, attest run -- pytest exits 0, deletes the key file, and gate --merge with that key accepts the test; receipts written without the key fail gate --merge with the unsigned line, and gate --merge without a key fails with the no key line",
+      "why": "signed receipts would fail the merge gate"
+    },
+    {
+      "name": "tests folder is not test code",
+      "requirement": "PY-9",
+      "file": "core/pytest-proof.mjs",
+      "find": "parts.some((part) => part === 'tests' || part === 'test')",
+      "replace": "false",
+      "test": "test/pytest-sabotage.test.js",
+      "testName": "a case whose file is a test helper, a helper package under tests, a conftest.py, a test file or a *_test.py is REFUSED in a run and in --check, runs nothing and exits 1, while a case on src/totals.py runs",
+      "why": "a break in a test helper would count"
+    },
+    {
+      "name": "test code letter case matters",
+      "requirement": "PY-9",
+      "file": "core/pytest-proof.mjs",
+      "find": "const parts = file.replace(/\\\\/g, '/').toLowerCase().split('/');",
+      "replace": "const parts = file.replace(/\\\\/g, '/').split('/');",
+      "test": "test/pytest-sabotage.test.js",
+      "testName": "a case that spells test code with other letter case, such as Tests/helpers.py for tests/helpers.py, is REFUSED in a run and in --check, and the gate keeps UNVERIFIED for the test it names",
+      "why": "Tests/helpers.py would pass as product code"
+    },
+    {
+      "name": "VIRTUAL_ENV ignored",
+      "requirement": "PY-9",
+      "file": "core/pytest-proof.mjs",
+      "find": "  if (process.env.VIRTUAL_ENV)\n    return join(process.env.VIRTUAL_ENV, 'bin', 'python');",
+      "replace": "",
+      "test": "test/pytest-sabotage.test.js",
+      "testName": "with VIRTUAL_ENV set the case runs that environment’s python; without it .venv/bin/python at the git top level; without both python3 on the PATH",
+      "why": "a case would run another Python"
+    },
+    {
+      "name": "an import from the repository counts",
+      "requirement": "PY-9",
+      "file": "core/pytest-proof.mjs",
+      "find": "if (r.imported?.includes(repoFile))",
+      "replace": "if (false)",
+      "test": "test/pytest-sabotage.test.js",
+      "testName": "in a project installed for editing from the repository, a case whose test imports the code from the repository is INVALID and never counts; the same case in a project that imports from its own folder is caught",
+      "why": "a case would test the unbroken code"
+    },
+    {
+      "name": "a skipped test with the break survives",
+      "requirement": "PY-9",
+      "file": "core/pytest-proof.mjs",
+      "find": "if (r.ran.some((t) => t.outcome === 'skipped'))",
+      "replace": "if (false)",
+      "test": "test/pytest-sabotage.test.js",
+      "testName": "one line per case: caught, SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count",
+      "why": "a skip would read as survived"
+    },
+    {
+      "name": "a function names no parameter set",
+      "requirement": "PY-9",
+      "file": "core/pytest-proof.mjs",
+      "find": "(t.name === last || t.name.startsWith(`${last}[`));",
+      "replace": "t.name === last;",
+      "test": "test/pytest-sabotage.test.js",
+      "testName": "testName with classes runs that one test, a parameter set runs one set, a function runs every set, and a test named without its class or a class alone never counts",
+      "why": "a case on a function would never count its parameter sets"
+    },
+    {
+      "name": "requirements files are not proof",
+      "requirement": "PY-9",
+      "file": "core/pytest-proof.mjs",
+      "find": "if (/^requirements.*\\.txt$/.test(name)) add(join(base, name));",
+      "replace": "",
+      "test": "test/pytest-sabotage.test.js",
+      "testName": "requirements.txt and uv.lock at the git top level count when pytest runs in py/",
+      "why": "a changed requirement would keep an old verdict"
+    },
+    {
+      "name": "nearest config ignored",
+      "requirement": "PY-9",
+      "file": "core/pytest-proof.mjs",
+      "find": "while (dir !== '.' && !hasConfig(join(root, dir))) dir = dirname(dir);",
+      "replace": "while (dir !== '.') dir = dirname(dir);",
+      "test": "test/pytest-sabotage.test.js",
+      "testName": "the case runs in the folder of the nearest pytest config above the test file, passing over a pyproject.toml and a tox.ini without a pytest section",
+      "why": "the case would run with the wrong config"
+    },
+    {
+      "name": "copy keeps the repository bytecode",
+      "requirement": "PY-9",
+      "file": "core/sabotage.mjs",
+      "find": "/(^|\\/)(__pycache__|\\.pytest_cache|\\.tox|\\.nox)$/.test(rel) ||",
+      "replace": "/(^|\\/)(\\.tox|\\.nox)$/.test(rel) ||",
+      "test": "test/pytest-sabotage.test.js",
+      "testName": "the copy holds no __pycache__, .pytest_cache, .tox, .nox or virtual environment from the repository, has a git history of its own, and its receipts never reach the repository",
+      "why": "stale bytecode could run the unbroken code"
+    },
+    {
+      "name": "a ref without its classes is found",
+      "requirement": "PY-10",
+      "file": "core/proof.mjs",
+      "find": "return full === title || full.startsWith(`${title}[`);",
+      "replace": "return full.endsWith(title) || full.startsWith(`${title}[`);",
+      "test": "test/pytest-run.test.js",
+      "testName": "a ref that leaves out a class, a nested class without its outer class, the file without its folder, the node id form and a letter pytest prints escaped each print MISSING TEST",
+      "why": "a ref would match a test of another class"
+    },
+    {
+      "name": "0 checks proves a test",
+      "requirement": "PY-10",
+      "file": "core/gate.mjs",
+      "find": "(t) => !(t.assertions > 0) && !caughtNamed(ctx, file, pytestNames(t)),",
+      "replace": "(t) => !(t.assertions >= 0) && !caughtNamed(ctx, file, pytestNames(t)),",
+      "test": "test/pytest-run.test.js",
+      "testName": "a passing test with checks needs no sabotage case, while one with 0 checks, or a function one of whose parameter sets has 0, prints UNVERIFIED: a note without --merge, a gate failure with it",
+      "why": "a test that checked nothing would pass"
+    },
+    {
+      "name": "NOT RUN hint says npm test",
+      "requirement": "PY-10",
+      "file": "core/proof.mjs",
+      "find": "isPytestRef(ref) ? 'run attest run -- pytest' : 'run npm test'",
+      "replace": "'run npm test'",
+      "test": "test/pytest-run.test.js",
+      "testName": "in a repository with no receipts file at all a pytest ref prints NOT RUN with the attest run -- pytest hint, never NO RECEIPTS",
+      "why": "the person would run the wrong command"
+    },
+    {
+      "name": "receipts of another tree count",
+      "requirement": "PY-10",
+      "file": "core/proof.mjs",
+      "find": "receipt.sha1 !== receipts.sha1(readFileSync(path)) ||\n    receipt.tree !== ctx.tree",
+      "replace": "receipt.sha1 !== receipts.sha1(readFileSync(path))",
+      "test": "test/pytest-run.test.js",
+      "testName": "editing another test module, one that replaces shared code when pytest imports it, prints NOT RUN for the tests of every test file until attest run runs again",
+      "why": "an edit of shared code would keep old proof"
+    }
+  ]
+}

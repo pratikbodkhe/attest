@@ -61,7 +61,7 @@ Needs Claude Code 2.1.292 or newer.
 /plugin install attest@attest
 ```
 
-The plugin gives Claude Code the attest agents, the spec-grill skill and the guard. It does nothing in a repository without `attest.json`. Start Claude Code at the repository root: in a subfolder the guard does not run yet. Until `attest init` ships, set up each repository with the quick start below.
+The plugin gives Claude Code the attest agents, the spec-grill skill and the guard. It does nothing in a repository without `attest.json`. Start Claude Code at the repository root: in a subfolder the guard does not run yet. To set up a repository, ask Claude Code to set up attest: it runs `attest init`, which pins the attest release the repository uses. Without the plugin, use the quick start below.
 
 ## Quick start
 
@@ -70,7 +70,7 @@ You need Node 22 or newer and git. Your project can use any language.
 1. Add attest to your repository. Run this command from the repository root:
 
    ```bash
-   npx github:pratikbodkhe/attest#v0.4.0 sync v0.4.0
+   npx github:pratikbodkhe/attest#v0.5.0 sync v0.5.0
    ```
 
    The command writes attest to `tools/attest/` and the agents to `.claude/`. Commit both folders.

@@ -13,6 +13,7 @@
   "requireSabotage": [
     "trust",
     "cli",
+    "pytest",
     "lean-approval"
   ],
   "signedReceipts": true,
