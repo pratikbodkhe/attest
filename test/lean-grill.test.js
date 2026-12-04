@@ -27,6 +27,11 @@ const VALID = JSON.stringify({
     },
   ],
 });
+const GATE_EXPECTED = {
+  gate: { status: 1, lines: ['NO RECEIPTS: run npm test first'] },
+  next: { status: 0, lines: ['f: run the whole test suite, then ask again'] },
+  base: { status: 1, lines: ['NO RECEIPTS: run npm test first'] },
+};
 const NOTE = 'plan.for.findings.json';
 const FILE = `spec/grill/${NOTE}`;
 const VALID_LINE = '1 findings valid';
@@ -145,21 +150,23 @@ describe('grill notes stay on the machine that ran the grill', () => {
     expect(readdirSync(join(dir, 'spec/grill'))).toEqual([NOTE]);
   });
 
-  it('in a read-only spec/grill prints the validity line, then the not-ignored line, exit 0', () => {
-    if (process.getuid && process.getuid() === 0) return;
-    put(FILE, VALID);
-    chmodSync(join(dir, 'spec/grill'), 0o555);
-    try {
-      expect(check()).toEqual({
-        status: 0,
-        lines: [VALID_LINE, NOT_IGNORED(FILE)],
-      });
-      expect(existsSync(join(dir, 'spec/grill/.gitignore'))).toBe(false);
-      expect(readdirSync(join(dir, 'spec/grill'))).toEqual([NOTE]);
-    } finally {
-      chmodSync(join(dir, 'spec/grill'), 0o755);
-    }
-  });
+  (process.getuid?.() === 0 ? it.skip : it)(
+    'in a read-only spec/grill prints the validity line, then the not-ignored line, exit 0',
+    () => {
+      put(FILE, VALID);
+      chmodSync(join(dir, 'spec/grill'), 0o555);
+      try {
+        expect(check()).toEqual({
+          status: 0,
+          lines: [VALID_LINE, NOT_IGNORED(FILE)],
+        });
+        expect(existsSync(join(dir, 'spec/grill/.gitignore'))).toBe(false);
+        expect(readdirSync(join(dir, 'spec/grill'))).toEqual([NOTE]);
+      } finally {
+        chmodSync(join(dir, 'spec/grill'), 0o755);
+      }
+    },
+  );
 
   it('an invalid findings file in spec/grill prints the same INVALID line as anywhere else, exit 1', () => {
     const bad = '{"side":"x","findings":[]}';
@@ -265,31 +272,142 @@ describe('grill notes stay on the machine that ran the grill', () => {
     expect(porcelain()).toBe('');
   });
 
+  it('leaves a folder or a dangling link at spec/grill/.gitignore as it was and prints the not-ignored line', () => {
+    const out = outsideDir();
+    const missing = join(out, 'missing');
+    put(FILE, VALID);
+    put('spec/grill/.gitignore/keep.txt', 'keep\n');
+
+    expect(check()).toEqual({
+      status: 0,
+      lines: [VALID_LINE, NOT_IGNORED(FILE)],
+    });
+    expect(lstatSync(join(dir, 'spec/grill/.gitignore')).isDirectory()).toBe(
+      true,
+    );
+    expect(readdirSync(join(dir, 'spec/grill/.gitignore'))).toEqual([
+      'keep.txt',
+    ]);
+    expect(
+      readFileSync(join(dir, 'spec/grill/.gitignore/keep.txt'), 'utf8'),
+    ).toBe('keep\n');
+
+    rmSync(join(dir, 'spec/grill/.gitignore'), { recursive: true });
+    symlinkSync(missing, join(dir, 'spec/grill/.gitignore'));
+    expect(check()).toEqual({
+      status: 0,
+      lines: [VALID_LINE, NOT_IGNORED(FILE)],
+    });
+    expect(readlinkSync(join(dir, 'spec/grill/.gitignore'))).toBe(missing);
+    expect(existsSync(missing)).toBe(false);
+    expect(readdirSync(out)).toEqual([]);
+  });
+
+  it('with git missing or a broken git index prints only the validity line and writes nothing', () => {
+    put(FILE, VALID);
+    const bin = outsideDir();
+    symlinkSync(process.execPath, join(bin, 'node'));
+
+    expect(
+      runCli(['findings', FILE], { cwd: dir, env: { PATH: bin } }),
+    ).toEqual({ status: 0, lines: [VALID_LINE] });
+    expect(existsSync(join(dir, 'spec/grill/.gitignore'))).toBe(false);
+
+    writeFileSync(join(dir, '.git/index'), 'garbage');
+    expect(check()).toEqual({ status: 0, lines: [VALID_LINE] });
+    expect(existsSync(join(dir, 'spec/grill/.gitignore'))).toBe(false);
+  });
+
+  it('a path given as ./spec/grill/... is treated the same and printed as given', () => {
+    const tracked = './spec/grill/kept.for.findings.json';
+    put(`./${FILE}`, VALID);
+    put(tracked, VALID);
+    git(dir, 'add', '-f', tracked);
+    git(dir, 'commit', '-q', '-m', 'kept');
+
+    expect(check(tracked)).toEqual({
+      status: 0,
+      lines: [VALID_LINE, IN_GIT(tracked)],
+    });
+    rmSync(join(dir, 'spec/grill/.gitignore'), { force: true });
+    expect(check(`./${FILE}`)).toEqual({ status: 0, lines: [VALID_LINE] });
+    expect(readFileSync(join(dir, 'spec/grill/.gitignore'), 'utf8')).toBe(
+      '*\n',
+    );
+  });
+
+  it('quotes a path with a single quote in the git rm --cached command', () => {
+    const quoted = "spec/grill/a'b.json";
+    put(quoted, VALID);
+    git(dir, 'add', '-f', quoted);
+
+    expect(check(quoted)).toEqual({
+      status: 0,
+      lines: [VALID_LINE, IN_GIT(quoted, `'spec/grill/a'\\''b.json'`)],
+    });
+  });
+
+  it('an invalid findings file that is in git prints only the INVALID line, exit 1', () => {
+    put(FILE, '{"side":"x","findings":[]}');
+    git(dir, 'add', '-f', FILE);
+    git(dir, 'commit', '-q', '-m', 'bad notes');
+
+    expect(check()).toEqual({
+      status: 1,
+      lines: [`INVALID ${FILE}: side must be for, against or judge`],
+    });
+  });
+
+  it('treats pattern characters in a note name as plain characters, never as a pattern', () => {
+    const real = 'spec/grill/ab.for.findings.json';
+    const odd = 'spec/grill/a[b].for.findings.json';
+    put(real, VALID);
+    git(dir, 'add', '-f', real);
+    git(dir, 'commit', '-q', '-m', 'ab');
+    put(odd, VALID);
+    put('spec/grill/.gitignore', 'other\n');
+
+    expect(check(odd)).toEqual({
+      status: 0,
+      lines: [VALID_LINE, NOT_IGNORED(odd)],
+    });
+    expect(readFileSync(join(dir, 'spec/grill/.gitignore'), 'utf8')).toBe(
+      'other\n',
+    );
+  });
+
   it('gate, next and gate --base print the same with or without grill notes', () => {
+    put(
+      'spec/features/f.json',
+      JSON.stringify({
+        feature: 'f',
+        tier: 'T1',
+        status: 'building',
+        rules: [{ id: 'r', ears: 'THE app SHALL x' }],
+        cases: {
+          'R:r': { sees: 'x', tests: ['test/a.js > does x'] },
+          'X:stale-proof': { sees: 'y', tests: ['test/a.js > does x'] },
+        },
+      }),
+    );
+    put('test/a.js', 'x');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'feature');
     const all = () => ({
       gate: runCli(['gate'], { cwd: dir }),
       next: runCli(['next'], { cwd: dir }),
       base: runCli(['gate', '--base', 'HEAD'], { cwd: dir }),
     });
+    const expected = GATE_EXPECTED;
     put('spec/grill/a.for.findings.json', VALID);
     put('spec/grill/b.against.findings.json', VALID);
     git(dir, 'add', '-f', 'spec/grill');
     git(dir, 'commit', '-q', '-m', 'notes');
-    const with_ = all();
+    expect(all()).toEqual(expected);
 
     git(dir, 'rm', '-q', '-r', 'spec/grill');
-    const removedNotCommitted = all();
+    expect(all()).toEqual(expected);
     git(dir, 'commit', '-q', '-m', 'drop notes');
-    const without = all();
-
-    expect(with_.gate).toEqual(without.gate);
-    expect(with_.next).toEqual(without.next);
-    expect(with_.base).toEqual(without.base);
-    expect(
-      removedNotCommitted.base.lines.filter((l) => /WEAKENED/.test(l)),
-    ).toEqual([]);
-    expect(removedNotCommitted.base).toEqual(without.base);
-    expect(removedNotCommitted.gate).toEqual(without.gate);
-    expect(removedNotCommitted.next).toEqual(without.next);
+    expect(all()).toEqual(expected);
   });
 });

@@ -41,7 +41,7 @@
     {
       "id": "tracked-note",
       "from": ["Q3"],
-      "ears": "IF the checked findings file is valid and in the git index (committed or staged) THE command SHALL print after the validity line: <file> is in git; grill notes stay on this machine. Run: git rm --cached <file>, with <file> as given and wrapped in single quotes when it holds a character other than a letter, digit, dot, dash, underscore or slash, and exit 0"
+      "ears": "IF the checked findings file is valid and in the git index (committed or staged) THE command SHALL print after the validity line: <file> is in git; grill notes stay on this machine. Run: git rm --cached <file>, with <file> as given and wrapped in single quotes when it holds a character other than an ASCII letter, digit, dot, dash, underscore or slash, and exit 0"
     },
     {
       "id": "not-ignored-note",
@@ -64,7 +64,8 @@
       "sees": "in a git repo with no spec/grill/.gitignore, attest findings spec/grill/plan.for.findings.json on a valid file prints 1 findings valid as the only line and exits 0; spec/grill/.gitignore now holds exactly \"*\\n\"; git status --porcelain shows nothing under spec/grill/; a second run prints the same line and leaves .gitignore byte for byte",
       "tests": [
         "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > makes git ignore spec/grill the first time a valid findings file is checked, and prints only the validity line",
-        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > a second check writes nothing and prints the same line"
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > a second check writes nothing and prints the same line",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > a path given as ./spec/grill/... is treated the same and printed as given"
       ]
     },
     "R:never-overwrite": {
@@ -74,13 +75,15 @@
         "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > never follows a link at spec/grill/.gitignore: the link and its target stay as they were",
         "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > writes nothing when spec/grill is a link to a folder outside the repo",
         "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > writes no .gitignore when the findings file is invalid",
-        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > in a read-only spec/grill prints the validity line, then the not-ignored line, exit 0"
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > in a read-only spec/grill prints the validity line, then the not-ignored line, exit 0",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > leaves a folder or a dangling link at spec/grill/.gitignore as it was and prints the not-ignored line"
       ]
     },
     "R:same-verdict": {
       "sees": "an invalid findings file inside spec/grill/ prints the same INVALID line as outside it, exit 1; a valid one prints <n> findings valid first, exit 0",
       "tests": [
-        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > an invalid findings file in spec/grill prints the same INVALID line as anywhere else, exit 1"
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > an invalid findings file in spec/grill prints the same INVALID line as anywhere else, exit 1",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > an invalid findings file that is in git prints only the INVALID line, exit 1"
       ]
     },
     "R:tracked-note": {
@@ -88,19 +91,24 @@
       "tests": [
         "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > a committed findings file prints the validity line, then the git rm --cached line, exit 0",
         "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > a staged findings file prints the git rm --cached line too",
-        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > quotes a path with a space in the git rm --cached command"
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > quotes a path with a space in the git rm --cached command",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > a path given as ./spec/grill/... is treated the same and printed as given",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > quotes a path with a single quote in the git rm --cached command",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > treats pattern characters in a note name as plain characters, never as a pattern"
       ]
     },
     "R:not-ignored-note": {
-      "sees": "with spec/grill/.gitignore holding other lines, an untracked valid file prints 1 findings valid, then spec/grill/plan.for.findings.json is not ignored by git; grill notes stay on this machine. Add spec/grill/ to .gitignore, exit 0",
+      "sees": "with spec/grill/.gitignore holding other lines, an untracked valid file prints 1 findings valid, then spec/grill/plan.for.findings.json is not ignored by git; grill notes stay on this machine. Add spec/grill/ to .gitignore, exit 0; a note named a[b].for.findings.json next to a committed ab.for.findings.json is still named as not ignored, never as in git",
       "tests": [
-        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > leaves an existing spec/grill/.gitignore with other lines as it was and prints the not-ignored line"
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > leaves an existing spec/grill/.gitignore with other lines as it was and prints the not-ignored line",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > treats pattern characters in a note name as plain characters, never as a pattern"
       ]
     },
     "R:out-of-scope": {
-      "sees": "a valid findings file at the repo root, in spec/grill/old/, or in a folder that is not a git repository prints only 1 findings valid, exit 0, and no .gitignore appears anywhere",
+      "sees": "a valid findings file at the repo root, in spec/grill/old/, or in a folder that is not a git repository prints only 1 findings valid, exit 0, and no .gitignore appears anywhere; with git missing from PATH or a .git/index holding garbage, the check prints only 1 findings valid, exit 0, and writes no .gitignore",
       "tests": [
-        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > a findings file outside spec/grill, in a subfolder of it, or outside git prints only the validity line and writes nothing"
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > a findings file outside spec/grill, in a subfolder of it, or outside git prints only the validity line and writes nothing",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > with git missing or a broken git index prints only the validity line and writes nothing"
       ]
     },
     "R:gate-blind": {
@@ -121,13 +129,17 @@
         "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > never follows a link at spec/grill/.gitignore: the link and its target stay as they were",
         "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > writes nothing when spec/grill is a link to a folder outside the repo",
         "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > quotes a path with a space in the git rm --cached command",
-        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > writes no .gitignore when the findings file is invalid"
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > writes no .gitignore when the findings file is invalid",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > leaves a folder or a dangling link at spec/grill/.gitignore as it was and prints the not-ignored line",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > quotes a path with a single quote in the git rm --cached command",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > treats pattern characters in a note name as plain characters, never as a pattern"
       ]
     },
     "X:partial-run": {
       "sees": "a read-only spec/grill/ where the write fails still prints the validity line and the not-ignored line, exit 0",
       "tests": [
-        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > in a read-only spec/grill prints the validity line, then the not-ignored line, exit 0"
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > in a read-only spec/grill prints the validity line, then the not-ignored line, exit 0",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > with git missing or a broken git index prints only the validity line and writes nothing"
       ]
     },
     "X:faked-proof": {
@@ -139,7 +151,8 @@
     "X:elsewhere": {
       "sees": "run with --root from another folder, the check writes the same .gitignore and prints the same line as run inside the repo",
       "tests": [
-        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > run with --root from another folder, makes the same .gitignore and prints the same line"
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > run with --root from another folder, makes the same .gitignore and prints the same line",
+        "test/lean-grill.test.js > grill notes stay on the machine that ran the grill > a path given as ./spec/grill/... is treated the same and printed as given"
       ]
     }
   }
