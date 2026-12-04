@@ -230,12 +230,7 @@ export function findings(root, rel, axes) {
 }
 
 const git = (cwd, ...args) =>
-  spawnSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    timeout: 30000,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-  }).status;
+  spawnSync('git', args, { cwd, timeout: 30000 }).status;
 
 // Grill notes stay on the machine that ran the grill: a self-ignoring spec/grill/.gitignore, created
 // only if absent and never through a link, keeps them out of every commit.
