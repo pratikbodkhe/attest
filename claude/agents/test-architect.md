@@ -35,6 +35,7 @@ Then for each case write in the spec: `tests` as `"path > exact test title"` (or
 - Tests first, each written as `test.failing(...)` (or the runner's equivalent) so the suite stays green while the feature is missing: the runner passes a `.failing` test only while it fails. Run them, keep the output, and check each fails for the right reason (the feature is missing, not a typo). The implementer removes `.failing` as each case starts passing; the gate refuses a spec in `done` that still names a `.failing` test.
 - Exact user-visible text and numbers, the whole outcome, persistence after reload, and the wrong states that must not appear.
 - Seed preconditions through fixtures and launch arguments, never by clicking through setup.
+- Reuse the project's shared test helpers for setup and for the exact end-of-run check; when one is missing, add it there once instead of copying setup into each test. A helper still asserts the whole outcome, never a subset.
 - Never weaken a test to make it pass, never mark a case waived to save effort; a waiver must name the selector whose type makes the state impossible, or the test that proves it unreachable.
 
 ## Done is decided by code
