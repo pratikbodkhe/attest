@@ -137,6 +137,26 @@
       "test": "test/lean-grill.test.js",
       "testName": "treats pattern characters in a note name as plain characters, never as a pattern",
       "why": "an untracked note is reported as in git and the suggested git rm fails"
+    },
+    {
+      "name": "a grill note is held to a weaker check",
+      "requirement": "G-1",
+      "file": "core/spec.mjs",
+      "find": "includes(body?.side))",
+      "replace": "includes(body?.side) && !rel.startsWith('spec/grill/'))",
+      "test": "test/lean-grill.test.js",
+      "testName": "an invalid findings file in spec/grill prints the same INVALID line as anywhere else, exit 1",
+      "why": "an invalid grill note would pass as valid"
+    },
+    {
+      "name": "attest next reads the grill notes",
+      "requirement": "G-1",
+      "file": "core/next.mjs",
+      "find": "const specDir = join(root, 'spec', 'features');",
+      "replace": "const specDir = join(root, 'spec', existsSync(join(root, 'spec', 'grill')) ? 'grill' : 'features');",
+      "test": "test/lean-grill.test.js",
+      "testName": "gate, next and gate --base print the same with or without grill notes",
+      "why": "grill notes would change what attest next prints"
     }
   ]
 }
