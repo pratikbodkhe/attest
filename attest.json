@@ -14,6 +14,7 @@
     "trust",
     "cli",
     "pytest",
+    "lean-approval",
     "lean-grill"
   ],
   "signedReceipts": true,

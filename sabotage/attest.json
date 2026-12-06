@@ -126,6 +126,27 @@
           "test/sync.test.js > passes the doctor and the vendored gate when nothing was touched"
         ]
       }
+    },
+    {
+      "id": "A-7",
+      "requirement": "A command that names a file that does not exist says the file is not found",
+      "tier": "T2",
+      "impact": "a typo in a spec path reads as a broken file, so the agent or person edits a file that is fine",
+      "blastRadius": "every command that reads a spec or another JSON file",
+      "security": "none",
+      "ui": "none, a CLI",
+      "devops": "none",
+      "tests": {
+        "positive": [
+          "test/cli.test.js > says a file named on the command line that does not exist is not found, never not JSON"
+        ],
+        "edge": [
+          "test/cli.test.js > says a file named on the command line that does not exist is not found, never not JSON"
+        ],
+        "negative": [
+          "test/cli.test.js > says a file named on the command line that does not exist is not found, never not JSON"
+        ]
+      }
     }
   ],
   "cases": [
@@ -188,6 +209,16 @@
       "test": "test/sync.test.js",
       "testName": "names an edited file, and the vendored gate refuses to judge any spec",
       "why": "a patched gate would judge specs"
+    },
+    {
+      "name": "a missing file says not JSON",
+      "requirement": "A-7",
+      "file": "core/util.mjs",
+      "find": "error.code === 'ENOENT' ? 'not found' : 'not JSON'",
+      "replace": "'not JSON'",
+      "test": "test/cli.test.js",
+      "testName": "says a file named on the command line that does not exist is not found, never not JSON",
+      "why": "the person is sent to fix a file that does not exist"
     }
   ]
 }
