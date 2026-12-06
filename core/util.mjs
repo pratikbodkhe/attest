@@ -12,8 +12,14 @@ export const isFile = (path) =>
 export const readJson = (root, path) => {
   const full = inside(root, path);
   if (!full) throw invalid(path, 'outside the repo');
+  let text;
   try {
-    return JSON.parse(readFileSync(full, 'utf8'));
+    text = readFileSync(full, 'utf8');
+  } catch (error) {
+    throw invalid(path, error.code === 'ENOENT' ? 'not found' : 'not JSON');
+  }
+  try {
+    return JSON.parse(text);
   } catch {
     throw invalid(path, 'not JSON');
   }
