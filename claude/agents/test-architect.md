@@ -21,12 +21,12 @@ Read before designing anything: the project's `CLAUDE.md` and product docs, the 
 
 `node tools/attest/cli.mjs cases spec/features/<feature>.json` lists them. For each case, decide from all four angles, then pick the layer that can actually prove it. A layer that cannot see the failure is not proof.
 
-| Angle         | Ask                                                                                                                                                                | Layer that proves it                                                                                              |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| Frontend      | What exact words, numbers and controls does the person see in each state (loading, failed, empty, offline, after reload)? What must never flash?                    | A test that renders the real screens against fixtures; an end-to-end journey for native-only behaviour            |
+| Angle         | Ask                                                                                                                                                                | Layer that proves it                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Frontend      | What exact words, numbers and controls does the person see in each state (loading, failed, empty, offline, after reload)? What must never flash?                   | A test that renders the real screens against fixtures; an end-to-end journey for native-only behaviour           |
 | Backend       | Who can read, change or spend this row: owner, another account, signed out, service role? What do constraints, triggers and access rules really enforce?           | A test on a real database, never a mock. A fake backend is never the oracle for what the database enforces       |
-| System design | What must stay true across screens, devices and time: one fact told the same everywhere, two writers converging, midnight, zone change, retries?                    | Invariant or model-based tests, metamorphic relations for time, plus a test that renders every surface of a fact  |
-| Devops        | What differs in the release build: fixtures, seed data, keys, flags, a migration applied over real data, an install script one environment runs and another skips? | Release bundle and config checks per build profile; a migration over the previous schema with data in it          |
+| System design | What must stay true across screens, devices and time: one fact told the same everywhere, two writers converging, midnight, zone change, retries?                   | Invariant or model-based tests, metamorphic relations for time, plus a test that renders every surface of a fact |
+| Devops        | What differs in the release build: fixtures, seed data, keys, flags, a migration applied over real data, an install script one environment runs and another skips? | Release bundle and config checks per build profile; a migration over the previous schema with data in it         |
 
 Then for each case write in the spec: `tests` as `"path > exact test title"` (or a bare path for a file proof the project lists in `attest.json`). Never edit `sees`, rules, tier or waivers; anything vague or unprovable goes back to the grill.
 
@@ -43,13 +43,17 @@ Set the spec to `building` and hand back only when the gate passes. The gate doe
 
 A layer is earned only by what the test recorded at runtime: the recorder the project lists in `attest.json` was called inside the test, a path layer matched, or a file proof passed its content check. Which layers each case kind needs, per tier, is in `attest.json` (`needs`); the gate prints the missing one in the project's own words. Every named test must pass (or be `.failing` while building), check at least one thing in its own body, and have run since the last code change.
 
-Always run the whole suite before the gate. Any code change makes old receipts stale, and a partial run refreshes only the files it ran:
+Run the cheap checks while you work, and the whole suite once before you hand back:
 
 ```bash
-npm test                                  # whole suite; writes receipts
-node tools/attest/cli.mjs gate            # judges every spec
-node tools/attest/cli.mjs gate --json     # same verdict as one JSON object
+npx jest test/<feature>.test.js               # while working: only the test file you changed
+node tools/attest/cli.mjs sabotage --changed  # only the cases your change touched
+npm test                                      # once, before handing back: whole suite; writes receipts
+node tools/attest/cli.mjs gate                # judges every spec
+node tools/attest/cli.mjs gate --json         # same verdict as one JSON object
 ```
+
+A partial run refreshes only the files it ran, and any code change makes old receipts stale, so the gate reads `NOT RUN` until the whole suite runs again. Judge the gate only after the whole suite. CI runs every test and every sabotage case whatever you ran.
 
 ## Return
 
