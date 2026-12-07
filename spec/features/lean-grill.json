@@ -1,7 +1,7 @@
 {
   "feature": "lean-grill",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/lean-grill/request.md"],
     "quotes": [
