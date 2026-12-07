@@ -1,0 +1,213 @@
+{
+  "feature": "sabotage-workers",
+  "tier": "T2",
+  "status": "building",
+  "intent": {
+    "sources": ["intent/sabotage-workers/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/sabotage-workers/request.md",
+        "text": "also, we need to make the attest lean towards AI usage, without compromising the quality. currently it takes a lot of time and tokens"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/sabotage-workers/request.md",
+        "text": "later, work on the next queue for lossless optimization of attest."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/sabotage-workers/request.md",
+        "text": "ATT-038 here now",
+        "out": "it says where the work runs (this session), not what sabotage does"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "same-output",
+      "from": ["Q1"],
+      "ears": "THE sabotage command SHALL print the same lines, in the same order, and exit with the same status with 2 workers as with 1, for every mix of caught, SURVIVED, FLAKY, REFUSED, INVALID, ANCHOR MISSING, BASELINE FAILED, equivalent and timed-out cases, and the same summary and TOO MANY EQUIVALENT lines"
+    },
+    {
+      "id": "two-at-once",
+      "from": ["Q1", "Q2"],
+      "ears": "WHEN sabotage runs two or more groups of cases in a copy and sabotage.workers is 2 or more THE command SHALL make min(workers, groups) copies (at least 1), each with a run folder of its own holding its copy, its git folder and its report, run one group at a time per worker, and never run two cases at once in one copy"
+    },
+    {
+      "id": "default-two",
+      "from": ["Q1"],
+      "ears": "WHERE attest.json sets no sabotage.workers THE command SHALL use 2 workers, and sabotage.workers set to 1 SHALL run one case at a time in one copy as before"
+    },
+    {
+      "id": "workers-config",
+      "from": ["Q1"],
+      "ears": "IF sabotage.workers is set and is not a whole number from 1 to 8 (null included) THE command SHALL print the line INVALID attest.json: sabotage.workers is not a whole number from 1 to 8 when attest.json loads, before NO MATCH, --check and --changed, exit 1, and make no copy"
+    },
+    {
+      "id": "one-baseline",
+      "from": ["Q1"],
+      "ears": "WHEN two selected copy cases share a baseline (the same command, test file, test name, runAll and in-place setting), or are Swift cases of the same package, THE command SHALL put them in one group that runs on one worker, hand groups out in order of their first case to the first free worker, and run each baseline once per run as before"
+    },
+    {
+      "id": "in-place-alone",
+      "from": ["Q1"],
+      "ears": "WHILE an in-place case runs THE command SHALL run no other case: it starts only after every case before it in case order has finished, and no case after it starts before it has finished"
+    },
+    {
+      "id": "restore-stops",
+      "from": ["Q1"],
+      "ears": "IF putting back the file of an in-place case fails THE command SHALL print the RESTORE FAILED line or the INVALID changed-while-the-case-ran line as before, print and record no case that comes after it in case order, print the summary line counting only the cases up to and including it, and exit 1"
+    },
+    {
+      "id": "stop-all",
+      "from": ["Q1"],
+      "ears": "WHEN the command is stopped by SIGINT, SIGTERM or SIGHUP, also while the copies are made, THE command SHALL stop the test of every worker and wait for it to end, put back an in-place file, remove every run folder it made, print the lines of the finished cases that come before the first unfinished case in case order, write no results file, and exit 1"
+    },
+    {
+      "id": "copy-failed",
+      "from": ["Q1"],
+      "ears": "IF the copy of any worker cannot be made THE command SHALL print the same could not copy the repo line as before, remove every copy already made, run no case, and exit 1"
+    },
+    {
+      "id": "results-order",
+      "from": ["Q1"],
+      "ears": "THE command SHALL write .receipts/sabotage.json with the same entries, in the same order and with the same signature rules, with 2 workers as with 1"
+    },
+    {
+      "id": "one-snapshot",
+      "from": ["Q1"],
+      "ears": "THE command SHALL make every copy after the first from the first copy, before its git folder and node_modules link are added, and give each copy its own git folder and node_modules link, so every worker tests the same files even when the repository changes while the copies are made"
+    },
+    {
+      "id": "own-limit",
+      "from": ["Q1"],
+      "ears": "THE time limit of a case, and the remaining Swift and pytest budget, SHALL start when that case starts on its worker, never counting time spent waiting for a free worker or for an in-place case"
+    },
+    {
+      "id": "worker-error",
+      "from": ["Q1"],
+      "ears": "IF a worker throws an error while a case runs THE command SHALL stop the test of every other worker and wait for it to end, remove every run folder, write no results file, and fail with the same error line as with one worker"
+    }
+  ],
+  "cases": {
+    "R:same-output": {
+      "sees": "a map mixing a caught, a SURVIVED, a REFUSED, an ANCHOR MISSING, a BASELINE FAILED and an equivalent case prints byte for byte the same stdout and exit status with sabotage.workers 1 and 2; the case lines follow the map order even when a later case finishes first",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > prints the same lines in the same order with one worker and with two",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > keeps map order when a later case finishes before an earlier one"
+      ]
+    },
+    "R:two-at-once": {
+      "sees": "two cases whose tests each sleep 2 seconds finish in under 3.5 seconds with 2 workers and take 4 seconds or more with 1; each case sees a copy folder of its own and never the other case's break",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > runs two slow cases at once, each in a copy of its own",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > a case never sees the break of the case running beside it"
+      ]
+    },
+    "R:default-two": {
+      "sees": "with no sabotage.workers the two slow cases finish in under 3.5 seconds; with sabotage.workers 1 they take 4 seconds or more and the output is the same",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > uses two workers when attest.json does not say",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > sabotage.workers 1 runs one case at a time"
+      ]
+    },
+    "R:workers-config": {
+      "sees": "sabotage.workers 0, 9, 1.5, \"2\" and null each print INVALID attest.json: sabotage.workers is not a whole number from 1 to 8, exit 1, and leave no folder under the work folder; it prints before NO MATCH for a --feature that names nothing; workers 3 runs three 2-second cases in under 3.5 seconds and workers 8 prints the same lines as workers 1",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > refuses a workers value that is not a whole number from 1 to 8",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > accepts and uses any whole number of workers from 1 to 8"
+      ]
+    },
+    "R:one-baseline": {
+      "sees": "three cases naming the same test, whose baseline appends a line to a counter file outside the repo, append exactly one baseline line with 2 workers, the same as with 1; two Swift-style cases of one package run in the same run folder",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > runs a shared baseline once",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > keeps cases of one group on one worker"
+      ]
+    },
+    "R:in-place-alone": {
+      "sees": "with a slow copy case before and after an in-place case, the in-place test starts after the earlier case ended and the later case starts after the in-place test ended (start and end times written to a log outside the repo); the in-place file is back byte for byte",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > runs an in-place case with nothing beside it"
+      ]
+    },
+    "R:restore-stops": {
+      "sees": "an in-place case whose command leaves the file changed prints the INVALID changed-while-the-case-ran line as its last case line, no line for any later case, then the summary line counting only the cases up to it, exit 1, and .receipts/sabotage.json holds the entries before it and none after",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > stops at a failed restore and prints nothing for later cases"
+      ]
+    },
+    "R:stop-all": {
+      "sees": "SIGINT while two slow cases run kills both tests (no test process is left), removes every run- folder under the work folder, prints only the lines of finished cases before the first unfinished one, leaves .receipts/sabotage.json as it was, and exits 1; SIGINT while the copies are made prints nothing, leaves no run- folder and exits 1",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > Ctrl-C stops both workers, removes both copies and exits 1",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > Ctrl-C while the copies are made leaves nothing behind"
+      ]
+    },
+    "R:copy-failed": {
+      "sees": "a work folder where the second copy cannot be made prints the could not copy the repo line, exit 1, runs no test and leaves no run- folder",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > a copy that cannot be made stops the run before any case"
+      ]
+    },
+    "R:results-order": {
+      "sees": ".receipts/sabotage.json after a 2-worker run equals the file after a 1-worker run, entry for entry and in order, and with a key it is signed the same way",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > writes the same results file with one worker and with two"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "--changed with 2 workers runs the same cases as with 1 and each entry records the same inputs and tree",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > --changed picks the same cases with two workers"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a test that writes into its copy (a file the other case tests) cannot change the other worker's verdict; sabotage.workers values 0, 9, 1.5 and \"2\" are refused",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > a case never sees the break of the case running beside it",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > refuses a workers value that is not a whole number from 1 to 8"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "Ctrl-C mid-run, Ctrl-C while copying and a copy that cannot be made each leave no run folder behind and exit 1",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > Ctrl-C stops both workers, removes both copies and exits 1",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > Ctrl-C while the copies are made leaves nothing behind",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > a copy that cannot be made stops the run before any case"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a test that fails once and then passes on the same broken code is FLAKY with 2 workers, the same as with 1; with a key the results file is signed and the key file is gone before any case runs",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > a flaky test is FLAKY on two workers too",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > reads the key once before any copy and signs the results"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "run with --root from another folder and a work folder on another path, both copies are made under that work folder and removed, and the output is the same as with 1 worker",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > run with --root from another folder makes and removes both copies under the work folder"
+      ]
+    },
+    "R:one-snapshot": {
+      "sees": "a file in the repo edited by a test helper right after the first copy is made does not reach the second copy: both workers report the same verdict as one worker on the unedited file",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > every worker tests the same files"
+      ]
+    },
+    "R:own-limit": {
+      "sees": "two groups each holding a case with timeoutMs 3000 whose test sleeps 2 seconds, after a group of 4 seconds of work on one worker, are caught, never timed out, with 2 workers",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > a case's time limit starts when the case starts"
+      ]
+    },
+    "R:worker-error": {
+      "sees": "a case whose run makes attest itself throw (a real cause, for example a jest report file it cannot parse; no test-only hook in product code) while the other worker runs a slow case ends with the same error line and exit status as with one worker, no test process left, no run- folder left, and .receipts/sabotage.json as it was",
+      "tests": [
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > an error in one worker stops the other and leaves nothing behind"
+      ]
+    }
+  }
+}
