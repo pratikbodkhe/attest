@@ -1,0 +1,12 @@
+{
+  "feature": "booking",
+  "tier": "T2",
+  "status": "grilling",
+  "rules": [
+    {
+      "id": "remind",
+      "ears": "WHEN a booking is saved THE app SHALL send a reminder the evening before it starts"
+    }
+  ],
+  "cases": {}
+}

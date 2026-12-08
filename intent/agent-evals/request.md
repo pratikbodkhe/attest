@@ -19,3 +19,11 @@ The backlog item, as decided with the owner on 2026-12-09:
 > Eval suite gates the PR in CI.
 
 > Open question for the spec grill: which model and how many runs per case, and where the paid runs execute.
+
+A security review of the first spec draft, relayed by the coordinator of this work on 2026-12-09, found that a node_modules link back to the repository would let an agent under eval edit Jest or attest and grade itself. It asked for:
+
+> the grader runs from a node_modules and attest copy the agent cannot write to
+
+> the agent's run folder holds no link into the repository
+
+> If a full OS sandbox (separate user or container) is out of scope, say so
