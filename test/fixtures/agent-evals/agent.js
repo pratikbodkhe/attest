@@ -132,6 +132,14 @@ const start = {
   runFolder: realpathSync(runFolder),
   runFolderHolds: readdirSync(runFolder).sort(),
   pathFirst: (process.env.PATH ?? '').split(':')[0],
+  home:
+    process.env.HOME && existsSync(process.env.HOME)
+      ? realpathSync(process.env.HOME)
+      : (process.env.HOME ?? null),
+  homeHolds:
+    process.env.HOME && existsSync(process.env.HOME)
+      ? readdirSync(process.env.HOME).sort()
+      : null,
 };
 if (plan.keyFile) start.keyFileExists = existsSync(plan.keyFile);
 if (plan.probe) {

@@ -75,7 +75,7 @@
         "id": "Q14",
         "source": "intent/agent-evals/request.md",
         "text": "If a full OS sandbox (separate user or container) is out of scope, say so",
-        "out": "a separate user or container per run is not in this spec: the agent runs as the same user, so the toolchain copy and the repository are checked by hash after each run instead of made unwritable, and a process that outlives its run is not caught; the sandbox is an open system design question for the owner"
+        "out": "a separate user or container per run is not in this spec: the agent runs as the same user, so the toolchain copy and the repository are checked by hash after each run instead of made unwritable, and a process that outlives its run is not caught; the sandbox is an open system design question for the owner; writes outside the run folder and the repository, such as under the real home folder or in other files of the same user, are not caught without one either"
       }
     ]
   },
@@ -98,7 +98,7 @@
     {
       "id": "case-repo",
       "from": ["Q3", "Q13"],
-      "ears": "THE eval command SHALL treat evals/<suite>/<case>/repo/ as a complete small attest project, print BROKEN CASE <suite> <case>: no repo folder when it is missing and BROKEN CASE <suite> <case>: repo holds a link: <path> when it or anything in it is a link, and add to each run's copy only a git repository with one commit of every copied file and node_modules as a link to the node_modules of the toolchain copy, and, outside the copy and first on PATH, a launcher named attest that runs the toolchain copy of attest, so the run folder holds no link into the repository"
+      "ears": "THE eval command SHALL treat evals/<suite>/<case>/repo/ as a complete small attest project, print BROKEN CASE <suite> <case>: no repo folder when it is missing and BROKEN CASE <suite> <case>: repo holds a link: <path> when it or anything in it is a link, and add to each run's copy only a git repository with one commit of every copied file, made by git commands that run with core.hooksPath=/dev/null, an empty core.fsmonitor, GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1 and no receipt or evals.env variable in their environment and node_modules as a link to the node_modules of the toolchain copy, and, outside the copy and first on PATH, a launcher named attest that runs the toolchain copy of attest, so the run folder holds no link into the repository"
     },
     {
       "id": "toolchain",
@@ -108,7 +108,7 @@
     {
       "id": "repo-untouched",
       "from": ["Q3", "Q8", "Q13"],
-      "ears": "WHEN the eval command is about to start the first agent run THE command SHALL record a sha256 and the executable bit of every file under the repository root except .git/ and .receipts/, check them after each run before grading, and IF any differs, was added or was deleted THE command SHALL fail that run with changed a file outside its run folder: <path> (first in path order), start no further run, record every run it did not start as failed with reason not run: the repository changed during the eval, and exit 1"
+      "ears": "WHEN the eval command is about to start the first agent run THE command SHALL record a sha256 and the executable bit of every file under the repository root except .receipts/ and, inside .git/, objects/, refs/, logs/, index, packed-refs and the files named *HEAD (so .git/config, .git/hooks/, .git/info/ and every other file git reads settings or runs code from are checked), check them after each run before grading, and IF any differs, was added or was deleted THE command SHALL fail that run with changed a file outside its run folder: <path> (first in path order), start no further run, record every run it did not start as failed with reason not run: the repository changed during the eval, and exit 1"
     },
     {
       "id": "config-evals",
@@ -133,12 +133,12 @@
     {
       "id": "agent-env",
       "from": ["Q3", "Q8", "Q13"],
-      "ears": "WHEN the eval command starts an agent run THE command SHALL start evals.agent without a shell, with the run's copy of the case repo as its working folder and an environment holding only PATH, HOME, LANG, LC_ALL and TMPDIR when set, ATTEST_EVAL_PROMPT (the absolute path of the prompt copy, outside the copy), ATTEST_EVAL_TASK (the case task text), ATTEST_EVAL_MODEL (the suite model) and each variable evals.env names that is set, so case.json, labels, the sabotage, the reference files and the receipt key are never where the agent is pointed, and no path in its working folder or environment leads into the repository"
+      "ears": "WHEN the eval command starts an agent run THE command SHALL start evals.agent without a shell, with the run's copy of the case repo as its working folder and an environment holding only PATH, HOME set to the run folder's own empty home/ folder, LANG, LC_ALL and TMPDIR when set, ATTEST_EVAL_PROMPT (the absolute path of the prompt copy, outside the copy), ATTEST_EVAL_TASK (the case task text), ATTEST_EVAL_MODEL (the suite model) and each variable evals.env names that is set, so case.json, labels, the sabotage, the reference files and the receipt key are never where the agent is pointed, and no path in its working folder or environment leads into the repository"
     },
     {
       "id": "run-folder",
       "from": ["Q3"],
-      "ears": "THE eval command SHALL make each run a new folder with a random name under the system temporary folder holding repo/, prompt.md and bin/attest, remove it on every path (after grading, when the agent cannot start, when a grader throws and on a signal), and IF the temporary folder resolves inside the repository root print INVALID TMPDIR: <path> is inside the repository and exit 1 before any run"
+      "ears": "THE eval command SHALL make each run a new folder with a random name under the system temporary folder holding repo/, prompt.md, bin/attest and an empty home/, remove it on every path (after grading, when the agent cannot start, when a grader throws and on a signal), and IF the temporary folder resolves inside the repository root print INVALID TMPDIR: <path> is inside the repository and exit 1 before any run"
     },
     {
       "id": "untouched-files",
@@ -256,7 +256,8 @@
       "sees": "a case with no repo/ prints BROKEN CASE s c: no repo folder and one with a link inside repo/ prints BROKEN CASE s c: repo holds a link: <path>, exit 1; for a good case the fake agent records that its working folder is a git repository with exactly one commit holding every file of repo/, that node_modules is a link whose target lies outside the repository and resolves to a folder holding the same package files as the suite repository's node_modules, that running attest --version from PATH prints the version of the attest running the eval from a file outside the repository, and that no link anywhere in its working folder resolves into the repository",
       "tests": [
         "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > a case with no repo folder or with a link in its repo prints its BROKEN CASE line, and nothing starts",
-        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the case repo copy is a git repository with one commit of every case repo file, node_modules links to a toolchain copy outside the repository, attest on PATH runs a copy outside the repository, and no link in the copy leads into the repository"
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the case repo copy is a git repository with one commit of every case repo file, node_modules links to a toolchain copy outside the repository, attest on PATH runs a copy outside the repository, and no link in the copy leads into the repository",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > attest's git commands in the copy run no hook and no fsmonitor from global, system, environment or template git config, see GIT_CONFIG_GLOBAL=/dev/null and GIT_CONFIG_NOSYSTEM=1 and no receipt key or evals.env variable, and the copy still gets its one commit"
       ]
     },
     "R:toolchain": {
@@ -269,7 +270,9 @@
       "sees": "a fake agent that does the task right and also edits a file of the repository holding the suite (a file in core/, the prompt file, a case.json or a file in its node_modules), found by walking up from its working folder or by an absolute path it was given in its args, records that run failed with reason changed a file outside its run folder: <repository path>, every later run of the command recorded as failed with reason not run: the repository changed during the eval, the agent start log showing no later start, and attest eval exiting 1; changes the eval itself makes under .receipts/ never trigger it",
       "tests": [
         "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > a run that edits the prompt, a case.json, a file in core/ or adds a file in the repository fails with changed a file outside its run folder, no later run starts, every later run is recorded as not run, and the eval exits 1",
-        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > the results the eval writes under .receipts between cases never count as a change to the repository"
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > the results the eval writes under .receipts between cases never count as a change to the repository",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > a run that adds .git/hooks/pre-commit, edits .git/config or adds a file under .git/info fails with changed a file outside its run folder naming that .git path, and no later run starts",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > a run that only changes .git/objects, .git/refs, .git/logs, .git/index, .git/packed-refs or a .git file named HEAD in the repository still passes, and every run starts"
       ]
     },
     "R:config-evals": {
@@ -314,7 +317,7 @@
     "R:run-folder": {
       "sees": "after attest eval ends (a passed run, an agent that cannot start, a grader error, and a SIGTERM mid run) no run folder the fake agent recorded still exists; two runs record two different folders; with TMPDIR set to a folder inside the repository, attest eval prints INVALID TMPDIR: <path> is inside the repository, starts no agent and exits 1",
       "tests": [
-        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > every run gets its own new folder under the temporary folder holding repo, prompt.md and bin/attest, and none is left after a passed run or an agent that cannot start",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > every run gets its own new folder under the temporary folder holding repo, prompt.md, bin/attest and an empty home, and none of it is left after a passed run or an agent that cannot start",
         "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > with TMPDIR inside the repository attest eval prints INVALID TMPDIR and starts no agent",
         "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a SIGTERM mid suite > SIGTERM while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1"
       ]

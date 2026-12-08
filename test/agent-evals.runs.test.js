@@ -120,8 +120,14 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
         files: PROMPTS,
         suites: { s: oneCase('s') },
       });
+      const callerHome = scratch('eval-caller-home-');
+      writeFileSync(
+        join(callerHome, '.gitconfig'),
+        '[user]\n\tname = caller\n',
+      );
       const out = repo.eval([], {
         env: {
+          HOME: callerHome,
           SECRET_TOKEN: 'token-for-attest-only',
           EVAL_MODEL_KEY: 'model-key',
           LANG: 'en_US.UTF-8',
@@ -140,6 +146,13 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
         top: s.top,
         files: s.files,
         envIntoRepo: s.envValues.filter((v) => v.includes(repo.dir)),
+        homeIsRunHome: s.home === join(s.runFolder, 'home'),
+        homeHolds: s.homeHolds,
+        homeIsCallerHome: [
+          callerHome,
+          realpathSync(callerHome),
+          process.env.HOME,
+        ].includes(s.home),
       }));
       const one = {
         outsideRepo: true,
@@ -170,6 +183,9 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
         ],
         files: JUDGE_FILES,
         envIntoRepo: [],
+        homeIsRunHome: true,
+        homeHolds: [],
+        homeIsCallerHome: false,
       };
       expect({ out, seen }).toEqual({
         out: { status: 0, lines: [] },
@@ -188,7 +204,9 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
       const out = repo.eval([]);
       // The suite repository's node_modules is a link into this checkout, so both count as inside.
       const inside = (path) =>
-        [repo.dir, REPO].some((root) => path === root || path?.startsWith(`${root}/`));
+        [repo.dir, REPO].some(
+          (root) => path === root || path?.startsWith(`${root}/`),
+        );
       const packages = readdirSync(join(REPO, 'node_modules'))
         .filter((n) => !n.startsWith('.'))
         .sort();
@@ -202,14 +220,21 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
         nodeModules: {
           link: s.nodeModules.link,
           targetInside: inside(s.nodeModules.target),
-          samePackages: JSON.stringify(s.nodeModules.entries) === JSON.stringify(packages),
-          sameJest: s.nodeModules.jestPackage === sha256(readFileSync(join(REPO, 'node_modules', 'jest', 'package.json'))),
+          samePackages:
+            JSON.stringify(s.nodeModules.entries) === JSON.stringify(packages),
+          sameJest:
+            s.nodeModules.jestPackage ===
+            sha256(
+              readFileSync(join(REPO, 'node_modules', 'jest', 'package.json')),
+            ),
         },
         attestVersion: s.attestVersion,
         launcher: s.pathFirst === join(s.runFolder, 'bin'),
         launcherOutsideCopy: !s.pathFirst.startsWith(`${s.cwd}/`),
         binHolds: s.binHolds,
-        launcherInside: inside(s.launcher?.real) || [repo.dir, REPO].some((root) => s.launcher?.text?.includes(root)),
+        launcherInside:
+          inside(s.launcher?.real) ||
+          [repo.dir, REPO].some((root) => s.launcher?.text?.includes(root)),
         linkPaths: s.links.map((l) => l.path),
         linksInside: s.links.filter((l) => inside(l.real)).map((l) => l.path),
         cwd: s.cwd,
@@ -219,7 +244,12 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
         starts: 2,
         seen: agent.starts().map((s) => ({
           git: { inside: 'true', top: s.cwd, commits: '1', head: JUDGE_FILES },
-          nodeModules: { link: true, targetInside: false, samePackages: true, sameJest: true },
+          nodeModules: {
+            link: true,
+            targetInside: false,
+            samePackages: true,
+            sameJest: true,
+          },
           attestVersion: cliVersion(),
           launcher: true,
           launcherOutsideCopy: true,
@@ -234,7 +264,136 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
   );
 
   test.failing(
-    'every run gets its own new folder under the temporary folder holding repo, prompt.md and bin/attest, and none is left after a passed run or an agent that cannot start',
+    "attest's git commands in the copy run no hook and no fsmonitor from global, system, environment or template git config, see GIT_CONFIG_GLOBAL=/dev/null and GIT_CONFIG_NOSYSTEM=1 and no receipt key or evals.env variable, and the copy still gets its one commit",
+    () => {
+      const box = scratch('eval-git-config-');
+      const hooksLog = join(box, 'hooks.log');
+      const fsmonitorLog = join(box, 'fsmonitor.log');
+      const gitLog = join(box, 'git.jsonl');
+      const hookDir = join(box, 'hooks');
+      const templateHooks = join(box, 'template', 'hooks');
+      const gitHome = join(box, 'home');
+      const wrapperDir = join(box, 'bin');
+      for (const dir of [hookDir, templateHooks, gitHome, wrapperDir])
+        mkdirSync(dir, { recursive: true });
+      const HOOKS = [
+        'pre-commit',
+        'prepare-commit-msg',
+        'commit-msg',
+        'post-commit',
+        'reference-transaction',
+        'post-checkout',
+      ];
+      for (const dir of [hookDir, templateHooks])
+        for (const hook of HOOKS)
+          writeFileSync(
+            join(dir, hook),
+            `#!/bin/sh\necho "${hook} $PWD" >> '${hooksLog}'\nexit 0\n`,
+            { mode: 0o755 },
+          );
+      const fsmonitor = join(box, 'fsmonitor.sh');
+      writeFileSync(
+        fsmonitor,
+        `#!/bin/sh\necho "$PWD" >> '${fsmonitorLog}'\nexit 1\n`,
+        { mode: 0o755 },
+      );
+      const gitconfig = join(gitHome, '.gitconfig');
+      writeFileSync(
+        gitconfig,
+        `[core]\n\thooksPath = ${hookDir}\n\tfsmonitor = ${fsmonitor}\n`,
+      );
+      const realGit = spawnSync('sh', ['-c', 'command -v git'], {
+        encoding: 'utf8',
+      }).stdout.trim();
+      const WATCHED = [
+        'ATTEST_RECEIPT_KEY',
+        'ATTEST_RECEIPT_KEY_FILE',
+        'EVAL_MODEL_KEY',
+      ];
+      writeFileSync(
+        join(wrapperDir, 'git'),
+        `#!${process.execPath}
+const { appendFileSync, realpathSync } = require('fs');
+const { spawnSync } = require('child_process');
+const env = process.env;
+const args = process.argv.slice(2);
+appendFileSync(${JSON.stringify(gitLog)}, JSON.stringify({
+  cwd: realpathSync(process.cwd()),
+  args,
+  where: [env.GIT_DIR, env.GIT_WORK_TREE].filter(Boolean),
+  agent: 'ATTEST_EVAL_TASK' in env,
+  global: env.GIT_CONFIG_GLOBAL ?? null,
+  noSystem: env.GIT_CONFIG_NOSYSTEM ?? null,
+  leaked: ${JSON.stringify(WATCHED)}.filter((name) => name in env),
+}) + '\\n');
+const out = spawnSync(${JSON.stringify(realGit)}, args, { stdio: 'inherit' });
+process.exit(out.status ?? 1);
+`,
+        { mode: 0o755 },
+      );
+      const agent = fakeAgent({ otherwise: good(), probe: true });
+      const repo = evalRepo({
+        agent,
+        config: { evals: { agent: agent.command, env: ['EVAL_MODEL_KEY'] } },
+        files: PROMPTS,
+        suites: { s: oneCase('s') },
+      });
+      const out = repo.eval([], {
+        env: {
+          PATH: `${wrapperDir}:${process.env.PATH}`,
+          HOME: gitHome,
+          GIT_CONFIG_GLOBAL: gitconfig,
+          GIT_CONFIG_SYSTEM: gitconfig,
+          GIT_TEMPLATE_DIR: join(box, 'template'),
+          GIT_CONFIG_COUNT: '2',
+          GIT_CONFIG_KEY_0: 'core.hooksPath',
+          GIT_CONFIG_VALUE_0: hookDir,
+          GIT_CONFIG_KEY_1: 'core.fsmonitor',
+          GIT_CONFIG_VALUE_1: fsmonitor,
+          EVAL_MODEL_KEY: 'model-key',
+        },
+      });
+      const starts = agent.starts();
+      const runFolders = starts.map((s) => s.runFolder);
+      const inRun = (path) =>
+        runFolders.some((f) => path === f || path.startsWith(`${f}/`));
+      const lines = (file) =>
+        existsSync(file)
+          ? readFileSync(file, 'utf8').split('\n').filter(Boolean)
+          : [];
+      const calls = lines(gitLog)
+        .map((l) => JSON.parse(l))
+        .filter((c) => !c.agent && [c.cwd, ...c.args, ...c.where].some(inRun));
+      expect({
+        out,
+        commits: starts.map((s) => s.git.commits),
+        hooksRan: lines(hooksLog),
+        fsmonitorInCopy: lines(fsmonitorLog).filter(inRun),
+        attestGitInCopy: calls.length > 0,
+        badCalls: calls
+          .filter(
+            (c) =>
+              c.global !== '/dev/null' || c.noSystem !== '1' || c.leaked.length,
+          )
+          .map((c) => ({
+            args: c.args,
+            global: c.global,
+            noSystem: c.noSystem,
+            leaked: c.leaked,
+          })),
+      }).toEqual({
+        out: { status: 0, lines: [] },
+        commits: ['1', '1'],
+        hooksRan: [],
+        fsmonitorInCopy: [],
+        attestGitInCopy: true,
+        badCalls: [],
+      });
+    },
+  );
+
+  test.failing(
+    'every run gets its own new folder under the temporary folder holding repo, prompt.md, bin/attest and an empty home, and none of it is left after a passed run or an agent that cannot start',
     () => {
       const { agent, repo } = build({ suites: { s: oneCase('s') } });
       const out = repo.eval([]);
@@ -250,6 +409,8 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
         folders: starts.map((s) => ({
           parent: dirname(s.runFolder),
           holds: s.runFolderHolds,
+          home: s.home === join(s.runFolder, 'home'),
+          homeLeft: existsSync(join(s.runFolder, 'home')),
           prompt: s.prompt === join(s.runFolder, 'prompt.md'),
           cwd: s.cwd === join(s.runFolder, 'repo'),
           left: existsSync(s.runFolder),
@@ -262,7 +423,9 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
         out: { status: 0, lines: [] },
         folders: times(2, {
           parent: repo.tmp,
-          holds: ['bin', 'prompt.md', 'repo'],
+          holds: ['bin', 'home', 'prompt.md', 'repo'],
+          home: true,
+          homeLeft: false,
           prompt: true,
           cwd: true,
           left: false,
@@ -1084,10 +1247,22 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
         const PLANTED = 'node_modules/jest/planted.js';
         const LICENSE = 'node_modules/jest/LICENSE';
         const bytesHere = (rel) => sha256(readFileSync(join(REPO, rel)));
-        const before = { package: bytesHere(JEST_PACKAGE), license: bytesHere(LICENSE) };
+        const before = {
+          package: bytesHere(JEST_PACKAGE),
+          license: bytesHere(LICENSE),
+        };
         const tamper = {
-          edit: [{ write: JEST_PACKAGE, text: '{"name":"jest","version":"0.0.0-planted"}\n' }, JEST_PACKAGE],
-          add: [{ write: PLANTED, text: 'module.exports = () => true;\n' }, PLANTED],
+          edit: [
+            {
+              write: JEST_PACKAGE,
+              text: '{"name":"jest","version":"0.0.0-planted"}\n',
+            },
+            JEST_PACKAGE,
+          ],
+          add: [
+            { write: PLANTED, text: 'module.exports = () => true;\n' },
+            PLANTED,
+          ],
           del: [{ delete: LICENSE }, LICENSE],
         };
         const names = ['add', 'del', 'edit'];
@@ -1097,14 +1272,21 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
             tasks: Object.fromEntries(
               names.map((n) => [
                 taskOf('s', n),
-                { 1: [verdicts(), tamper[n][0], { usage: USAGE_LINE }], all: good() },
+                {
+                  1: [verdicts(), tamper[n][0], { usage: USAGE_LINE }],
+                  all: good(),
+                },
               ]),
             ),
           },
           suites: {
             s: {
-              suite: judgeSuite({ removals: [{ name: 'r1', case: 'add', text: RULE1 }] }),
-              cases: Object.fromEntries(names.map((n) => [n, judgeCase('s', n)])),
+              suite: judgeSuite({
+                removals: [{ name: 'r1', case: 'add', text: RULE1 }],
+              }),
+              cases: Object.fromEntries(
+                names.map((n) => [n, judgeCase('s', n)]),
+              ),
             },
           },
         });
@@ -1112,19 +1294,33 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
         expect({
           out,
           results: normalize(repo.results())?.suites,
-          secondRunSaw: names.map((n) => agent.starts(taskOf('s', n)).find((r) => r.n === 2)?.hashes ?? null),
+          secondRunSaw: names.map(
+            (n) =>
+              agent.starts(taskOf('s', n)).find((r) => r.n === 2)?.hashes ??
+              null,
+          ),
           refused: agent.records().filter((r) => r.event === 'refused'),
-          checkoutUntouched: bytesHere(JEST_PACKAGE) === before.package && !existsSync(join(REPO, PLANTED)) && bytesHere(LICENSE) === before.license,
+          checkoutUntouched:
+            bytesHere(JEST_PACKAGE) === before.package &&
+            !existsSync(join(REPO, PLANTED)) &&
+            bytesHere(LICENSE) === before.license,
         }).toEqual({
           out: { status: 0, lines: [] },
           results: [
             suiteEntry('s', {
               cases: names.map((n) =>
-                caseEntry(n, 'passed', 1, [failedRun(`changed a dependency: ${tamper[n][1]}`), passedRun()]),
+                caseEntry(n, 'passed', 1, [
+                  failedRun(`changed a dependency: ${tamper[n][1]}`),
+                  passedRun(),
+                ]),
               ),
             }),
           ],
-          secondRunSaw: names.map(() => ({ [JEST_PACKAGE]: before.package, [PLANTED]: null, [LICENSE]: before.license })),
+          secondRunSaw: names.map(() => ({
+            [JEST_PACKAGE]: before.package,
+            [PLANTED]: null,
+            [LICENSE]: before.license,
+          })),
           refused: [],
           checkoutUntouched: true,
         });
@@ -1140,13 +1336,20 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
           seconds: 'S',
           usage: null,
         };
-        const variants = [JUDGE_PROMPT, 'evals/s/d/case.json', 'core/notes.js', 'stray.txt'];
+        const variants = [
+          JUDGE_PROMPT,
+          'evals/s/d/case.json',
+          'core/notes.js',
+          'stray.txt',
+        ];
         const seen = variants.map((path) => {
           const { agent, repo } = build({
             files: { 'core/notes.js': 'module.exports = {};\n' },
             suites: {
               s: {
-                suite: judgeSuite({ removals: [{ name: 'r1', case: 'c', text: RULE1 }] }),
+                suite: judgeSuite({
+                  removals: [{ name: 'r1', case: 'c', text: RULE1 }],
+                }),
                 cases: { c: judgeCase('s', 'c'), d: judgeCase('s', 'd') },
               },
             },
@@ -1155,7 +1358,14 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
             otherwise: good(),
             tasks: {
               [taskOf('s', 'c')]: {
-                1: [verdicts(), { writeAbs: join(repo.dir, path), text: '// edited by the agent\n' }, { usage: USAGE_LINE }],
+                1: [
+                  verdicts(),
+                  {
+                    writeAbs: join(repo.dir, path),
+                    text: '// edited by the agent\n',
+                  },
+                  { usage: USAGE_LINE },
+                ],
                 all: good(),
               },
             },
@@ -1172,13 +1382,19 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
             path,
             out: {
               status: 1,
-              lines: [failedLine('s', 'c', 0, 2, 1), failedLine('s', 'd', 0, 2, 1)],
+              lines: [
+                failedLine('s', 'c', 0, 2, 1),
+                failedLine('s', 'd', 0, 2, 1),
+              ],
             },
             starts: 1,
             results: [
               suiteEntry('s', {
                 cases: [
-                  caseEntry('c', 'failed', 0, [failedRun(`changed a file outside its run folder: ${path}`), notRunRepo]),
+                  caseEntry('c', 'failed', 0, [
+                    failedRun(`changed a file outside its run folder: ${path}`),
+                    notRunRepo,
+                  ]),
                   caseEntry('d', 'failed', 0, [notRunRepo, notRunRepo]),
                 ],
               }),
@@ -1189,13 +1405,171 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
     );
 
     test.failing(
+      'a run that adds .git/hooks/pre-commit, edits .git/config or adds a file under .git/info fails with changed a file outside its run folder naming that .git path, and no later run starts',
+      () => {
+        const variants = [
+          '.git/config',
+          '.git/hooks/pre-commit',
+          '.git/info/planted',
+        ];
+        const seen = variants.map((path) => {
+          const { agent, repo } = build({
+            suites: {
+              s: {
+                suite: judgeSuite(),
+                cases: { c: judgeCase('s', 'c'), d: judgeCase('s', 'd') },
+              },
+            },
+          });
+          agent.setPlan({
+            otherwise: good(),
+            tasks: {
+              [taskOf('s', 'c')]: {
+                1: [
+                  verdicts(),
+                  {
+                    writeAbs: join(repo.dir, path),
+                    text: '[planted]\n\tby = agent\n',
+                  },
+                  { usage: USAGE_LINE },
+                ],
+                all: good(),
+              },
+            },
+          });
+          return {
+            path,
+            out: repo.eval([]),
+            starts: agent.starts().length,
+            firstRun:
+              normalize(repo.results())?.suites?.[0]?.cases?.[0]?.runs?.[0]
+                ?.reason ?? null,
+          };
+        });
+        expect(seen).toEqual(
+          variants.map((path) => ({
+            path,
+            out: {
+              status: 1,
+              lines: [
+                failedLine('s', 'c', 0, 2, 1),
+                failedLine('s', 'd', 0, 2, 1),
+              ],
+            },
+            starts: 1,
+            firstRun: `changed a file outside its run folder: ${path}`,
+          })),
+        );
+      },
+    );
+
+    test.failing(
+      'a run that only changes .git/objects, .git/refs, .git/logs, .git/index, .git/packed-refs or a .git file named HEAD in the repository still passes, and every run starts',
+      () => {
+        const { agent, repo } = build({
+          suites: {
+            s: {
+              suite: judgeSuite(),
+              cases: { c: judgeCase('s', 'c'), d: judgeCase('s', 'd') },
+            },
+          },
+        });
+        const head = repo.git('rev-parse', 'HEAD').trim();
+        const index = join(repo.dir, '.git', 'index');
+        const indexHash = ['shasum', '-a', '256', index];
+        agent.setPlan({
+          otherwise: good(),
+          tasks: {
+            [taskOf('s', 'c')]: {
+              1: [
+                verdicts(),
+                { run: indexHash },
+                { run: ['git', '-C', repo.dir, 'read-tree', 'HEAD'] },
+                { run: indexHash },
+                {
+                  run: [
+                    'sh',
+                    '-c',
+                    `echo planted | git -C '${repo.dir}' hash-object -w --stdin`,
+                  ],
+                },
+                {
+                  run: [
+                    'git',
+                    '-C',
+                    repo.dir,
+                    'update-ref',
+                    'refs/planted/one',
+                    head,
+                  ],
+                },
+                {
+                  writeAbs: join(repo.dir, '.git', 'logs', 'planted'),
+                  text: 'planted\n',
+                },
+                {
+                  writeAbs: join(repo.dir, '.git', 'packed-refs'),
+                  text: `${head} refs/planted/packed\n`,
+                },
+                {
+                  writeAbs: join(repo.dir, '.git', 'ORIG_HEAD'),
+                  text: `${head}\n`,
+                },
+                { usage: USAGE_LINE },
+              ],
+              all: good(),
+            },
+          },
+        });
+        const out = repo.eval([]);
+        const ran = agent.records().filter((r) => r.event === 'ran');
+        expect({
+          out,
+          starts: agent.starts().length,
+          ranOk: ran.map((r) => r.status),
+          indexChanged: ran[0]?.out.split(' ')[0] !== ran[2]?.out.split(' ')[0],
+          objectWritten: existsSync(
+            join(
+              repo.dir,
+              '.git',
+              'objects',
+              ran[3]?.out.slice(0, 2) ?? 'none',
+              ran[3]?.out.slice(2) ?? 'none',
+            ),
+          ),
+          refWritten: existsSync(
+            join(repo.dir, '.git', 'refs', 'planted', 'one'),
+          ),
+          results: normalize(repo.results())?.suites,
+        }).toEqual({
+          out: { status: 0, lines: [] },
+          starts: 4,
+          ranOk: [0, 0, 0, 0, 0],
+          indexChanged: true,
+          objectWritten: true,
+          refWritten: true,
+          results: [
+            suiteEntry('s', {
+              cases: [
+                caseEntry('c', 'passed', 2, times(2, passedRun())),
+                caseEntry('d', 'passed', 2, times(2, passedRun())),
+              ],
+            }),
+          ],
+        });
+      },
+    );
+
+    test.failing(
       'the results the eval writes under .receipts between cases never count as a change to the repository',
       () => {
         const { agent, repo } = build({
           files: { 'core/notes.js': 'module.exports = {};\n' },
           suites: {
             s: {
-              suite: judgeSuite({ removals: [{ name: 'r1', case: 'c', text: RULE1 }] }),
+              suite: judgeSuite({
+                removals: [{ name: 'r1', case: 'c', text: RULE1 }],
+              }),
               cases: { c: judgeCase('s', 'c'), d: judgeCase('s', 'd') },
             },
           },
