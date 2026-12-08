@@ -1,5 +1,8 @@
 {
   "recorders": [
+    "test/agent-evals.gate.test.js",
+    "test/agent-evals.repo.test.js",
+    "test/agent-evals.runs.test.js",
     "test/base.test.js",
     "test/collect.test.js",
     "test/config.test.js",
@@ -7,6 +10,7 @@
     "test/probe.test.js",
     "test/reporter.test.js",
     "test/signing.test.js",
+    "test/support/evals.js",
     "test/support/repo.js",
     "test/sync.test.js"
   ],
