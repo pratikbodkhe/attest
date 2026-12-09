@@ -42,6 +42,18 @@
     {
       "id": "settings-checked",
       "ears": "IF attest.json has a sabotage setting attest does not know or of the wrong kind THE sabotage runner SHALL refuse it as INVALID"
+    },
+    {
+      "id": "second-verdict",
+      "ears": "WHEN a case is caught on the first broken run and the second run on the same broken code is not caught THE sabotage runner SHALL print the second run's own verdict line for a jest, pytest, swift or command case, print FLAKY only when that second run passed, not count the case as caught and exit 1"
+    },
+    {
+      "id": "plain-test-env",
+      "ears": "WHEN the sabotage runner runs a jest, pytest, swift or command test THE runner SHALL neither set nor remove FORCE_COLOR, so the test gets the value the person's environment has, or none"
+    },
+    {
+      "id": "dash-name",
+      "ears": "WHEN the sabotage runner runs a jest test whose name starts with a dash THE runner SHALL select it by its name, never read it as a jest option"
     }
   ],
   "cases": {
@@ -155,6 +167,30 @@
       "tests": [
         "test/sabotage.test.js > the sabotage settings in attest.json > reads maps from its own folder, skips the ignored folders, keeps its work folder out of the copy and compares with its own base",
         "test/sabotage.test.js > the sabotage runner > what a case may touch > lets a case make a git repo of its own elsewhere, with no git setting leaking from the copy"
+      ]
+    },
+    "R:second-verdict": {
+      "sees": "a jest, pytest or command case whose second broken run times out prints \"TIMEOUT: <case> (after <ms> ms)\" and no FLAKY line; one whose second run fails another way prints that run's line, for jest \"INVALID: <case> (a different test failed: <title>)\" or \"INVALID: <case> (the test crashed instead of failing an assertion)\"; only a second run that passes prints \"FLAKY: <case> (failed once, then passed on the same broken code)\"; each exits 1 and the summary does not count the case as caught; a Swift case prints the same lines as before: FLAKY when the second run passes, else its own INVALID or TIMEOUT line",
+      "tests": [
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a jest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a jest case whose second broken run fails another test prints INVALID with that test, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a command case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a pytest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted",
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > counts a case only when the named test fails again on a second run of the broken code"
+      ]
+    },
+    "R:plain-test-env": {
+      "sees": "with FORCE_COLOR not set, a jest test that checks pytest output without color passes its baseline under attest sabotage as under plain npm test, never BASELINE FAILED; with FORCE_COLOR=1 set by the person the test sees 1 and a jest case is still caught",
+      "tests": [
+        "test/sabotage-verdicts.test.js > R:plain-test-env: the test gets the person's own FORCE_COLOR > with FORCE_COLOR not set the test sees none, passes its baseline and the case is caught",
+        "test/sabotage-verdicts.test.js > R:plain-test-env: the test gets the person's own FORCE_COLOR > with FORCE_COLOR=1 set by the person the test sees 1 and the case is still caught"
+      ]
+    },
+    "R:dash-name": {
+      "sees": "a case whose jest test is named \"-x drops tax\" prints \"caught: <case>\" when broken and \"SURVIVED: <case>\" when not, the same as a test without the dash, and no other test in the file runs",
+      "tests": [
+        "test/sabotage-verdicts.test.js > R:dash-name: a jest test named with a leading dash is selected by its name > a broken \"-x drops tax\" is caught and no other test in the file runs",
+        "test/sabotage-verdicts.test.js > R:dash-name: a jest test named with a leading dash is selected by its name > a \"-x drops tax\" whose break does nothing SURVIVED and no other test in the file runs"
       ]
     }
   }
