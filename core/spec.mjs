@@ -1,5 +1,5 @@
 import { invalid, filled, readJson } from './util.mjs';
-import { isJestRef } from './proof.mjs';
+import { isJestRef, isPytestRef } from './proof.mjs';
 
 const TIERS = ['T1', 'T2', 'T3', 'T4'];
 const EARS = /^(WHEN|IF|WHILE|WHERE|THE)\b/;
@@ -138,6 +138,10 @@ function normalizeTests(entry, id, bad) {
     if (!isJestRef(t.test))
       bad(
         `case ${id} needs works only on a test that leaves a receipt, and ${t.test} is a file`,
+      );
+    if (isPytestRef(t.test))
+      bad(
+        `case ${id} needs does not work on a pytest test yet, and ${t.test} is one`,
       );
     entry.needs[t.test] = t.needs;
     return t.test;
