@@ -13,13 +13,14 @@ import { existsSync, readFileSync, realpathSync } from 'fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
 
 // As a plugin the hook runs in every project, so it stands down unless the project has
-// attest.json, and while a vendored attest in tools/attest/ has its own guard registered in the
-// project's settings (.claude/ is protected, so an agent cannot fake that).
+// attest.json, and while a vendored attest decides there: tools/attest/ holds a synced copy (its
+// VERSION), or has its own guard registered in the project's settings (tools/attest/ and .claude/
+// are protected, so an agent cannot fake either).
 if (process.argv.includes('--plugin')) {
   const at = resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
-  let vendored = false;
+  let vendored = existsSync(join(at, 'tools', 'attest', 'VERSION'));
   try {
-    vendored =
+    vendored ||=
       existsSync(join(at, 'tools', 'attest', 'cli.mjs')) &&
       JSON.stringify(
         JSON.parse(readFileSync(join(at, '.claude', 'settings.json'), 'utf8'))
@@ -322,15 +323,77 @@ const deny = (reason) => {
   process.exit(0);
 };
 
+// The pin decides which attest CI runs, so it moves only by a person's attest pin, even where
+// protect.allow lets an agent change the rest of attest.json.
+const personPins = (tag) =>
+  `Only a person changes the attest version. A person runs: npx -y github:pratikbodkhe/attest pin ${tag || '<tag>'}`;
+const pinOf = (text) => {
+  try {
+    return JSON.parse(text)?.pin;
+  } catch {
+    return undefined;
+  }
+};
+/** The tag a command line runs attest pin with, or undefined. */
+const pinTag = (line) => {
+  for (const words of parse(line)) {
+    const at = words.findIndex(
+      (w, i) =>
+        w === 'pin' &&
+        /(^|\/)(attest|cli\.mjs)$|^github:pratikbodkhe\/attest\b/.test(
+          words[i - 1] ?? '',
+        ),
+    );
+    if (at !== -1) return words[at + 1] ?? '';
+    const flag = words.indexOf('-c');
+    const inner =
+      SHELLS.has(words[0]?.split('/').pop()) &&
+      flag !== -1 &&
+      words[flag + 1] !== undefined
+        ? pinTag(words[flag + 1])
+        : undefined;
+    if (inner !== undefined) return inner;
+  }
+  return undefined;
+};
+
 const tool = input.tool_name;
 const args = input.tool_input ?? {};
 if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
   const target = args.file_path ?? args.notebook_path;
   if (typeof target === 'string') {
+    const full = isAbsolute(target) ? resolve(target) : resolve(cwd, target);
+    if (
+      [
+        [root, full],
+        [realRoot, real(full)],
+      ].some(
+        ([base, path]) => relative(base, path).toLowerCase() === 'attest.json',
+      )
+    ) {
+      let before = '';
+      try {
+        before = readFileSync(join(root, 'attest.json'), 'utf8');
+      } catch {}
+      let after = tool === 'Write' ? String(args.content ?? '') : before;
+      for (const e of tool === 'MultiEdit' ? (args.edits ?? []) : [args])
+        if (
+          typeof e?.old_string === 'string' &&
+          typeof e.new_string === 'string'
+        )
+          after = e.replace_all
+            ? after.split(e.old_string).join(e.new_string)
+            : after.replace(e.old_string, () => e.new_string);
+      const now = pinOf(after);
+      if (JSON.stringify(pinOf(before)) !== JSON.stringify(now))
+        deny(personPins(now?.tag));
+    }
     const found = protectedBy(target);
     if (found) deny(why(found.rel));
   }
 } else if (tool === 'Bash' && typeof args.command === 'string') {
+  const tag = pinTag(args.command);
+  if (tag !== undefined) deny(personPins(tag));
   const { targets, scripts } = writeTargets(args.command);
   for (const target of targets) {
     const found = protectedBy(target);
