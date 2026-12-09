@@ -302,7 +302,7 @@ function runProcess(
       cwd,
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: withEnv({ ...process.env, ...gitEnv, FORCE_COLOR: '0' }, drop),
+      env: withEnv({ ...process.env, ...gitEnv }, drop),
     });
     run.active = child;
     let text = '';
@@ -460,7 +460,7 @@ async function runTest(run, c, copy) {
     '--cacheDirectory',
     join(run.work, 'jest-cache'),
     '--watchman=false',
-    ...(!c.runAll ? ['-t', escapeRegExp(c.testName)] : []),
+    ...(!c.runAll ? [`--testNamePattern=${escapeRegExp(c.testName)}`] : []),
   ];
   const r = await runProcess(
     run,
@@ -1235,9 +1235,8 @@ async function runCase(ctx, c, baselines) {
       const again = verdict(c, await runTest(ctx, c, base));
       if (again !== 'caught')
         result =
-          isSwift(c) && again !== null
-            ? again
-            : `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
+          again ??
+          `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
     }
   } finally {
     if (inPlace) failure = restore();

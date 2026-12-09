@@ -119,9 +119,7 @@
         "positive": [
           "test/sync.test.js > names an edited file, and the vendored gate refuses to judge any spec"
         ],
-        "edge": [
-          "test/sync.test.js > names a file added to the vendored copy"
-        ],
+        "edge": ["test/sync.test.js > names a file added to the vendored copy"],
         "negative": [
           "test/sync.test.js > passes the doctor and the vendored gate when nothing was touched"
         ]
@@ -145,6 +143,30 @@
         ],
         "negative": [
           "test/cli.test.js > says a file named on the command line that does not exist is not found, never not JSON"
+        ]
+      }
+    },
+    {
+      "id": "A-8",
+      "requirement": "Sabotage prints what the second broken run really did and runs each test as plain npm test would",
+      "tier": "T2",
+      "impact": "a timed out or crashed second run reads as FLAKY, a dash test name stops jest, and a forced color setting fails baselines that pass under npm test",
+      "blastRadius": "every sabotage run on jest, pytest, swift and command cases",
+      "security": "none",
+      "ui": "none, a CLI",
+      "devops": "busy CI runners where a second run times out",
+      "tests": {
+        "positive": [
+          "test/sabotage-verdicts.test.js > a broken \"-x drops tax\" is caught and no other test in the file runs",
+          "test/sabotage-verdicts.test.js > with FORCE_COLOR not set the test sees none, passes its baseline and the case is caught"
+        ],
+        "edge": [
+          "test/sabotage-verdicts.test.js > with FORCE_COLOR=1 set by the person the test sees 1 and the case is still caught",
+          "test/sabotage-verdicts.test.js > a jest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted"
+        ],
+        "negative": [
+          "test/sabotage-verdicts.test.js > a \"-x drops tax\" whose break does nothing SURVIVED and no other test in the file runs",
+          "test/sabotage-verdicts.test.js > a jest case whose second broken run crashes prints INVALID for the crash, never FLAKY, and is not counted"
         ]
       }
     }
@@ -219,6 +241,39 @@
       "test": "test/cli.test.js",
       "testName": "says a file named on the command line that does not exist is not found, never not JSON",
       "why": "the person is sent to fix a file that does not exist"
+    },
+    {
+      "requirement": "A-8",
+      "file": "core/sabotage.mjs",
+      "test": "test/sabotage-verdicts.test.js",
+      "timeoutMs": 240000,
+      "name": "a second run that is not caught always reads as FLAKY",
+      "find": "again ??",
+      "replace": "null ??",
+      "testName": "a jest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted",
+      "why": "a timed out or crashed second run hides behind FLAKY"
+    },
+    {
+      "requirement": "A-8",
+      "file": "core/sabotage.mjs",
+      "test": "test/sabotage-verdicts.test.js",
+      "timeoutMs": 240000,
+      "name": "sabotage forces FORCE_COLOR off",
+      "find": "{ ...process.env, ...gitEnv }",
+      "replace": "{ ...process.env, ...gitEnv, FORCE_COLOR: \"0\" }",
+      "testName": "with FORCE_COLOR not set the test sees none, passes its baseline and the case is caught",
+      "why": "a test that checks uncolored pytest output fails its baseline"
+    },
+    {
+      "requirement": "A-8",
+      "file": "core/sabotage.mjs",
+      "test": "test/sabotage-verdicts.test.js",
+      "timeoutMs": 240000,
+      "name": "the test name is passed as a separate -t argument",
+      "find": "[`--testNamePattern=${escapeRegExp(c.testName)}`]",
+      "replace": "[\"-t\", escapeRegExp(c.testName)]",
+      "testName": "a broken \"-x drops tax\" is caught and no other test in the file runs",
+      "why": "jest reads a name starting with a dash as an option"
     }
   ]
 }
