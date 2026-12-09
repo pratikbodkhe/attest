@@ -50,15 +50,15 @@ The command exits 0 only when every selected case passed and every selected remo
 }
 ```
 
-| Key              | Meaning                                                                                                                           |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `prompt`         | A file in the repository, reached through no link.                                                                                |
-| `grader`         | `sabotage-proof`, `labelled-verdicts` or `planted-gap`.                                                                           |
-| `model`          | The one model every run uses. A run that reports another model fails.                                                             |
-| `runs`, `pass`   | Each case runs `runs` times and passes when at least `pass` runs pass. `pass` is always below `runs`, so no case needs every run. |
-| `timeoutSeconds` | The longest one agent run may take.                                                                                               |
-| `maxCostUsd`     | Once the runs of one command spent this much on the suite, the rest are recorded as not run.                                      |
-| `removals`       | Sentences of the prompt. Each must appear in the prompt exactly once, and its case must fail without it.                          |
+| Key              | Meaning                                                                                                                                                                                 |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prompt`         | A file in the repository, reached through no link.                                                                                                                                      |
+| `grader`         | `sabotage-proof`, `labelled-verdicts` or `planted-gap`.                                                                                                                                 |
+| `model`          | The one model every run uses. A run whose usage line has a `model` field naming another model fails. `claude -p` prints no such field, so for it the pin rests on the `--model` option. |
+| `runs`, `pass`   | Each case runs `runs` times and passes when at least `pass` runs pass. `pass` is always below `runs`, so no case needs every run.                                                       |
+| `timeoutSeconds` | The longest one agent run may take.                                                                                                                                                     |
+| `maxCostUsd`     | Once the runs of one command spent this much on the suite, the rest are recorded as not run.                                                                                            |
+| `removals`       | Sentences of the prompt. Each must appear in the prompt exactly once, and its case must fail without it.                                                                                |
 
 Each case is a folder with `case.json`, a `repo/` folder (a complete small project with no links) and any reference file:
 
@@ -76,10 +76,12 @@ Before any agent starts, attest checks each case in code: the reference test or 
 
 ```json
 "evals": {
-  "agent": ["sh", "-c", "ANTHROPIC_API_KEY=\"$ATTEST_EVAL_MODEL_KEY\" exec claude --bare -p \"$ATTEST_EVAL_TASK\" --model \"$ATTEST_EVAL_MODEL\" --append-system-prompt-file \"$ATTEST_EVAL_PROMPT\" --permission-mode bypassPermissions --output-format json"],
+  "agent": ["sh", "-c", "ANTHROPIC_API_KEY=\"$ATTEST_EVAL_MODEL_KEY\" exec claude --bare -p \"$ATTEST_EVAL_TASK\" --model \"$ATTEST_EVAL_MODEL\" --append-system-prompt-file \"$ATTEST_EVAL_PROMPT\" --tools Bash,Read,Edit,Write,Glob,Grep --permission-mode dontAsk --allowedTools 'Read,Edit,Write,Glob,Grep,Bash(attest *),Bash(npx jest *),Bash(npm test),Bash(npm test *),Bash(ls *)' --disallowedTools 'WebFetch,WebSearch,Agent,mcp__*,Bash(curl *),Bash(wget *),Bash(git push *)' --output-format json"],
   "env": ["ATTEST_EVAL_MODEL_KEY"]
 }
 ```
+
+The agent gets only the file tools and Bash, with `--permission-mode dontAsk`: any call outside the allow list (`attest`, `npx jest`, `npm test`, `ls` and the file tools) is refused, and web tools, `curl`, `wget` and `git push` are denied outright. A test the agent writes still runs any code under `npx jest`, so this narrows what a run can do by accident; it is not a sandbox.
 
 Each run starts in a new folder under the system temporary folder, with only these variables: `PATH`, `HOME` (an empty folder of the run), `LANG`, `LC_ALL` and `TMPDIR` when set, `ATTEST_EVAL_PROMPT`, `ATTEST_EVAL_TASK`, `ATTEST_EVAL_MODEL` and the names in `evals.env`. The agent must print a usage line last: one JSON object with `usage.input_tokens`, `usage.output_tokens`, `usage.cache_read_input_tokens` and `total_cost_usd`. `claude -p --output-format json` prints one. attest records the tokens, the cost and the seconds of every run.
 
@@ -90,7 +92,9 @@ Each run starts in a new folder under the system temporary folder, with only the
 - A change in the copy outside the grader's output folder fails the run, and so does a changed prompt.
 - The receipt key is taken and deleted before anything starts, so neither the agent nor a test can sign results.
 
-The agent runs as the same user, not in a separate user or container. A process it leaves running after its run, or a write outside the run folder and the repository (for example in the real home folder), is not caught.
+attest checks the repository, the toolchain copy, attest's own files, the real `node_modules` and a worktree's git settings again after each grader run, because the agent's test runs inside the grader.
+
+The agent runs as the same user, not in a separate user or container. It can read files it was not given, so give the receipt key through `ATTEST_RECEIPT_KEY_FILE`. A process that leaves its process group, or a write elsewhere (for example in the real home folder), is not caught. The open gaps are listed in [Trust and hardening](trust.md#threat-model).
 
 ## The gate
 
