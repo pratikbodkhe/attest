@@ -684,11 +684,21 @@
       "name": "needs on a pytest test is allowed",
       "requirement": "N-1",
       "file": "core/spec.mjs",
-      "find": "needs does not work on a pytest test yet",
-      "replace": "needs does not work on a pytest test yet (refusal disabled)",
+      "find": "if (isPytestRef(t.test))",
+      "replace": "if (false)",
       "test": "test/needs.test.js",
       "testName": "refuses needs on a pytest test",
       "why": "a pytest test with needs would be judged by a path that cannot read its machine, and read as proven"
+    },
+    {
+      "name": "a kept test from another machine still counts",
+      "requirement": "N-2",
+      "file": "core/receipts.cjs",
+      "find": "(k) => entry.machine[k] !== machine[k],",
+      "replace": "() => false,",
+      "test": "test/needs.test.js",
+      "testName": "marks tests kept from a run on another machine as not run",
+      "why": "a pass recorded on one machine reads as passed on another after a filtered run, and clears PROVEN NOWHERE"
     }
   ]
 }
