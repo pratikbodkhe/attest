@@ -325,8 +325,6 @@ const mergeReceipts = (
         writers[name] = stampOf(root);
       const temp = join(dir, `receipts.json.${process.pid}.tmp`);
       try {
-        writeFileSync(temp, JSON.stringify(writers));
-        renameSync(temp, join(dir, WRITERS));
         writeFileSync(
           temp,
           JSON.stringify(
@@ -334,6 +332,9 @@ const mergeReceipts = (
           ),
         );
         renameSync(temp, join(dir, 'receipts.json'));
+        // Stamped only after the receipts landed, so a failed write never marks old receipts current.
+        writeFileSync(temp, JSON.stringify(writers));
+        renameSync(temp, join(dir, WRITERS));
       } catch (error) {
         rmSync(temp, { force: true });
         throw error;
