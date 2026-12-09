@@ -15,7 +15,8 @@
     "cli",
     "pytest",
     "lean-approval",
-    "pinned-run"
+    "pinned-run",
+    "portable"
   ],
   "signedReceipts": true,
   "drafts": [
