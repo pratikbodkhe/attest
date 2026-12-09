@@ -17,7 +17,15 @@ import { note, problem } from './util.mjs';
 
 export const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The files whose bytes decide how an eval runs and grades; a change to any makes every result stale.
-export const EVAL_CODE = ['core/eval.mjs', 'core/eval-run.mjs'];
+// The attest files a run's launcher and graders use, copied with node_modules into the toolchain.
+export const ATTEST_FILES = [
+  'cli.mjs',
+  'package.json',
+  'VERSION',
+  'core',
+  'adapters',
+  'defaults',
+];
 export const RESULTS = '.receipts/evals.json';
 export const GRADERS = ['sabotage-proof', 'labelled-verdicts', 'planted-gap'];
 export const VERDICTS = ['match', 'partial', 'mismatch'];
@@ -271,8 +279,12 @@ export function stampOf(root, name, config) {
   stamp['attest.json#evals'] = sha256(
     JSON.stringify([config.evals?.agent, config.evals?.env ?? []]),
   );
-  for (const rel of EVAL_CODE)
-    stamp[`attest#${rel}`] = sha256(readFileSync(join(HERE, rel)));
+  // Every attest file a run uses, and the lock that decides its dependencies.
+  for (const rel of [...ATTEST_FILES, 'package-lock.json'].flatMap((n) =>
+    filesUnder(HERE, n),
+  ))
+    if (!/(^|\/)(__pycache__|node_modules)\//.test(rel))
+      stamp[`attest#${rel}`] = sha256(bytesOf(join(HERE, rel)));
   return Object.fromEntries(
     Object.entries(stamp).sort(([a], [b]) => (a < b ? -1 : 1)),
   );

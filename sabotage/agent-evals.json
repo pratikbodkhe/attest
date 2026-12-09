@@ -202,8 +202,8 @@
       "name": "receipt key left in place",
       "requirement": "A-2",
       "file": "core/eval-run.mjs",
-      "find": "const key = receipts.signingKey({ consume: true });",
-      "replace": "const key = receipts.signingKey();",
+      "find": "const taken = receipts.signingKey({ consume: true });",
+      "replace": "const taken = receipts.signingKey();",
       "test": "test/agent-evals.validate.test.js",
       "testName": "attest eval deletes the key file it was given, in --check and when validation stops it",
       "why": "the agent or a reference test could read the key and sign forged results"

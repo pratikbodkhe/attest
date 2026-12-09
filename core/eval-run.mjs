@@ -38,25 +38,20 @@ import {
   survivedLine,
   trimSlash,
   within,
+  ATTEST_FILES,
 } from './eval.mjs';
 import receipts from './receipts.cjs';
 import { findings, generateIds, loadSpec } from './spec.mjs';
 
-// The attest files a run's launcher and graders use, copied with node_modules into the toolchain.
-const ATTEST_FILES = [
-  'cli.mjs',
-  'package.json',
-  'VERSION',
-  'core',
-  'adapters',
-  'defaults',
-];
 const GRACE_MS = 2000;
 const NO_AGENT =
   'NO AGENT: set evals.agent in attest.json to the command that runs one agent';
 const NO_KEY =
   'NO RECEIPT KEY: attest eval signs its results; set ATTEST_RECEIPT_KEY_FILE';
 const REPO_CHANGED = 'not run: the repository changed during the eval';
+
+// Failed runs the grader never judged: they never count toward a caught removal.
+const unjudged = new WeakSet();
 
 // Everything a signal must stop or remove: process groups and temporary folders.
 const live = { children: new Set(), folders: new Set() };
@@ -366,9 +361,11 @@ async function sabotageProof(c, copy, jestBin, work, timeoutSeconds, env) {
     tests.filter(
       (t) => t.title === c.test.title || t.fullName === c.test.title,
     );
-  // Each jest run gets its own copy of the answer and its own home, so the first run leaves nothing for the second.
-  const fresh = (name) => {
-    const dir = join(work, name);
+  // Both jest runs use one folder and one home, emptied and filled with a new copy of the answer before each, so
+  // the first run leaves nothing for the second and a test cannot tell them apart by path.
+  const fresh = () => {
+    const dir = join(work, 'jest');
+    rmSync(dir, { recursive: true, force: true });
     copyTree(copy, join(dir, 'repo'));
     mkdirSync(join(dir, 'home'));
     return {
@@ -377,8 +374,7 @@ async function sabotageProof(c, copy, jestBin, work, timeoutSeconds, env) {
       env: { ...env, HOME: join(dir, 'home') },
     };
   };
-  const first = fresh('real');
-  const second = fresh('sabotage');
+  const first = fresh();
   const real = await jestRun(
     jestBin,
     first.repo,
@@ -392,6 +388,7 @@ async function sabotageProof(c, copy, jestBin, work, timeoutSeconds, env) {
   if (!test || more.length) return { why: 'unnamed' };
   if (test.status !== 'passed') return { why: 'fails' };
   if (!(test.numPassingAsserts > 0)) return { why: 'nothing' };
+  const second = fresh();
   const file = join(second.repo, c.sabotage.file);
   const source = readFileSync(file, 'utf8');
   const at = source.indexOf(c.sabotage.find);
@@ -618,17 +615,22 @@ function usageOf(stdout) {
   };
 }
 
-const notRun = (reason) => ({
-  verdict: 'failed',
-  reason,
-  seconds: 0,
-  usage: null,
-});
+const notRun = (reason) => {
+  const run = { verdict: 'failed', reason, seconds: 0, usage: null };
+  unjudged.add(run);
+  return run;
+};
 
 /** attest eval: validate everything, then run each selected case (or removal) runs times and record it. */
 export async function evalCommand(root, opts) {
-  // Taken before evals/ is read or anything starts, in every mode.
-  const key = receipts.signingKey({ consume: true });
+  // Taken before evals/ is read or anything starts, in every mode; the key file wins over the variable.
+  const file = process.env.ATTEST_RECEIPT_KEY_FILE;
+  let fromFile;
+  try {
+    fromFile = (file && readFileSync(file, 'utf8').trim()) || undefined;
+  } catch {}
+  const taken = receipts.signingKey({ consume: true });
+  const key = fromFile ?? taken;
   const config = loadConfig(root);
   if (!opts.check && config.signedReceipts && !key)
     return { lines: [NO_KEY], code: 1 };
@@ -759,9 +761,11 @@ async function evalRun(root, opts, key, config, tmp) {
           verdict:
             passed >= p.suite.pass
               ? 'survived'
-              : runs.some((r) => r.reason?.startsWith('not run'))
-                ? 'not run'
-                : 'caught',
+              : runs.filter((r) => r.verdict === 'failed' && !unjudged.has(r))
+                    .length >=
+                  p.suite.runs - p.suite.pass + 1
+                ? 'caught'
+                : 'not run',
           passed,
           runs,
         });
@@ -867,21 +871,26 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
       seconds: r.seconds ?? 0,
       usage,
     });
+    const unjudgedRun = (reason) => {
+      const run = record(reason);
+      unjudged.add(run);
+      return run;
+    };
 
     const outside = outsideChange(root, state);
     if (outside) {
       state.repoChanged = true;
-      return record(`changed a file outside its run folder: ${outside}`);
+      return unjudgedRun(`changed a file outside its run folder: ${outside}`);
     }
     const dependency = toolchainChange(state);
-    if (dependency) return record(`changed a dependency: ${dependency}`);
-    if (r.error) return record('agent could not start');
+    if (dependency) return unjudgedRun(`changed a dependency: ${dependency}`);
+    if (r.error) return unjudgedRun('agent could not start');
     if (r.timedOut)
-      return record(`agent timed out after ${p.suite.timeoutSeconds}s`);
-    if (r.code !== 0) return record(`agent exited ${r.code ?? r.signal}`);
-    if (!usage) return record('no usage line');
+      return unjudgedRun(`agent timed out after ${p.suite.timeoutSeconds}s`);
+    if (r.code !== 0) return unjudgedRun(`agent exited ${r.code ?? r.signal}`);
+    if (!usage) return unjudgedRun('no usage line');
     if (model !== undefined && model !== p.suite.model)
-      return record(`ran on ${model}, not ${p.suite.model}`);
+      return unjudgedRun(`ran on ${model}, not ${p.suite.model}`);
 
     let prompt;
     try {
@@ -916,17 +925,17 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
     try {
       why = await grade(root, tmp, p, c, copy, tc, home);
     } catch (error) {
-      why = `grader error: ${error.message}`;
+      return unjudgedRun(`grader error: ${error.message}`);
     }
     // The agent's test runs inside the grader, so the repository and the toolchain are checked again after it.
     const late = outsideChange(root, state);
     if (late) {
       state.repoChanged = true;
-      return record(`changed a file outside its run folder: ${late}`);
+      return unjudgedRun(`changed a file outside its run folder: ${late}`);
     }
     const lateDependency = toolchainChange(state);
     if (lateDependency)
-      return record(`changed a dependency: ${lateDependency}`);
+      return unjudgedRun(`changed a dependency: ${lateDependency}`);
     return record(why);
   } finally {
     removeFolder(run);
