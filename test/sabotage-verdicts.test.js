@@ -297,7 +297,7 @@ test('tax is added to a price', () => {
     const result = jestRun(seen, [taxCase()]);
     expect({ status: result.status, lines: result.lines }).toEqual({
       status: 0,
-      lines: ['caught: tax is dropped', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
     });
   });
 
@@ -305,7 +305,7 @@ test('tax is added to a price', () => {
     const result = jestRun(colored, [taxCase()], { FORCE_COLOR: '1' });
     expect({ status: result.status, lines: result.lines }).toEqual({
       status: 0,
-      lines: ['caught: tax is dropped', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
     });
   });
 });
@@ -332,7 +332,7 @@ test('a zero price is free', () => {
       otherTestRan: existsSync(marker),
     }).toEqual({
       status: 0,
-      lines: ['caught: tax is dropped', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
       otherTestRan: false,
     });
   });

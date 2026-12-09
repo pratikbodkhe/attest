@@ -127,7 +127,7 @@ describe('the sabotage runner', () => {
     it('counts a case as caught when the named test fails on an assertion, and never touches the real file', () => {
       writeFeature([taxCase()]);
       const result = run();
-      expect(result.lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(result.lines).toEqual(['1 of 1 caught']);
       expect(result.status).toBe(0);
       expect(readFileSync(join(dir, 'src', 'price.js'), 'utf8')).toBe(PRICE);
     });
@@ -285,7 +285,6 @@ test('a zero price is free', () => {
       ]);
       const result = run();
       expect(result.lines).toEqual([
-        'caught: tax is dropped',
         'INVALID: tax doubled, wrong message expected (failed for another reason)',
         '1 of 2 caught',
       ]);
@@ -358,6 +357,94 @@ test('a zero price is free', () => {
     });
   });
 
+  describe('R:quiet-caught: a caught case prints no line', () => {
+    const receipts = () =>
+      JSON.parse(
+        readFileSync(join(dir, '.receipts', 'sabotage.json'), 'utf8'),
+      ).cases.map((c) => [c.name, c.verdict]);
+    const times = (n) =>
+      taxCase({ name: `tax times ${n}`, replace: `return amount * ${n};` });
+    const survivor = taxCase({
+      name: 'adds zero',
+      replace: 'return amount * 1.1 + 0;',
+    });
+
+    it('prints only "3 of 3 caught" and exits 0 for three caught cases, and the receipts hold all three', () => {
+      writeFeature([times(2), times(3), times(4)]);
+      const result = run();
+      expect({ lines: result.lines, status: result.status }).toEqual({
+        lines: ['3 of 3 caught'],
+        status: 0,
+      });
+      expect(receipts()).toEqual([
+        ['tax times 2', 'caught'],
+        ['tax times 3', 'caught'],
+        ['tax times 4', 'caught'],
+      ]);
+    });
+
+    it('prints only the SURVIVED line then "2 of 3 caught" and exits 1 when the second of three survives', () => {
+      writeFeature([times(2), survivor, times(4)]);
+      const result = run();
+      expect({ lines: result.lines, status: result.status }).toEqual({
+        lines: ['SURVIVED: adds zero', '2 of 3 caught'],
+        status: 1,
+      });
+      expect(receipts()).toEqual([
+        ['tax times 2', 'caught'],
+        ['adds zero', 'survived'],
+        ['tax times 4', 'caught'],
+      ]);
+    });
+
+    it('prints every other line of a mixed map as before, in map order, with no line for the caught cases', () => {
+      writeFileSync(
+        join(dir, 'check.js'),
+        `${CHECK}assert.fail('already broken');\n`,
+      );
+      writeFeature([
+        times(2),
+        survivor,
+        taxCase({ name: 'no test name', testName: undefined }),
+        times(3),
+        taxCase({ name: 'gone', find: 'return amount * 1.2;' }),
+        taxCase({
+          name: 'broken baseline',
+          test: undefined,
+          testName: undefined,
+          cmd: ['node', 'check.js'],
+          expect: 'tax is wrong',
+        }),
+        taxCase({
+          name: 'harmless',
+          replace: 'return amount * 1.1 + 0;',
+          equivalent: 'adding zero changes nothing',
+        }),
+      ]);
+      const result = run();
+      expect({ lines: result.lines, status: result.status }).toEqual({
+        lines: [
+          'SURVIVED: adds zero',
+          'REFUSED: no test name (a jest case needs the name of the test that must fail)',
+          'ANCHOR MISSING: gone (src/price.js)',
+          'BASELINE FAILED: broken baseline (node check.js fails before any change)',
+          'equivalent: harmless (adding zero changes nothing)',
+          '2 of 6 caught',
+        ],
+        status: 1,
+      });
+      expect(receipts()).toEqual([
+        ['tax times 2', 'caught'],
+        ['adds zero', 'survived'],
+        ['no test name', 'refused'],
+        ['tax times 3', 'caught'],
+        ['gone', 'anchor'],
+        ['broken baseline', 'baseline'],
+        ['harmless', 'equivalent'],
+      ]);
+    });
+  });
+
   describe('finding the code to break', () => {
     it('fails the run when the code a case breaks has moved or gone', () => {
       writeFeature([taxCase({ find: 'return amount * 1.2;' })]);
@@ -382,7 +469,7 @@ test('a zero price is free', () => {
           near: 'function withTax',
         }),
       ]);
-      expect(run().lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(run().lines).toEqual(['1 of 1 caught']);
     });
 
     it('still finds the code after a formatter rewraps it onto several lines', () => {
@@ -394,7 +481,7 @@ test('a zero price is free', () => {
         ),
       );
       writeFeature([taxCase({ find: 'return ( amount * 1.1 );' })]);
-      expect(run().lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(run().lines).toEqual(['1 of 1 caught']);
     });
   });
 
@@ -413,7 +500,7 @@ if (!fs.readFileSync('src/price.js', 'utf8').includes('1.1')) { require('fs').wr
           expect: '^tax is wrong',
         }),
       ]);
-      expect(run().lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(run().lines).toEqual(['1 of 1 caught']);
     });
 
     it('refuses a case aimed at a file outside the repo, and leaves that file alone', () => {
@@ -569,7 +656,7 @@ process.exit(1);
 `,
       );
       writeFeature([taxCase({ testName: 'is tax (10%) added?' })]);
-      expect(run().lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(run().lines).toEqual(['1 of 1 caught']);
     });
 
     it('refuses a case whose file is a link, even one pointing back into the repo', () => {
@@ -623,7 +710,7 @@ if (!fs.readFileSync('src/price.js', 'utf8').includes('1.1')) { require('fs').wr
           expect: '^tax is wrong',
         }),
       ]);
-      expect(run().lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(run().lines).toEqual(['1 of 1 caught']);
       expect(
         execFileSync('git', ['status', '--porcelain'], {
           cwd: dir,
@@ -652,7 +739,7 @@ if (!require('fs').readFileSync('src/price.js', 'utf8').includes('1.1')) { requi
           expect: '^tax is wrong',
         }),
       ]);
-      expect(run().lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(run().lines).toEqual(['1 of 1 caught']);
     });
   });
 
@@ -866,10 +953,6 @@ test.each([[1]])('%s', (n) => {
       const result = run();
       expect(result.lines).toEqual([
         'equivalent: tax is dropped (adding zero changes nothing)',
-        'caught: tax times 2',
-        'caught: tax times 3',
-        'caught: tax times 4',
-        'caught: tax times 5',
         '4 of 4 caught',
       ]);
       expect(result.status).toBe(0);
@@ -906,7 +989,6 @@ test.each([[1]])('%s', (n) => {
       const result = run();
       expect(result.lines).toEqual([
         'equivalent: tax is dropped (adding zero changes nothing)',
-        'caught: free flips',
         '1 of 1 caught',
         'TOO MANY EQUIVALENT: 1 of 2 cases (at most 1 in 5)',
       ]);
@@ -933,11 +1015,7 @@ test.each([[1]])('%s', (n) => {
     );
     writeFileSync(join(dir, 'price.spec.js'), `${PRICE_TEST}// touched\n`);
     writeFileSync(join(dir, 'src', 'other.js'), '1;\n');
-    expect(run('--changed', 'main').lines).toEqual([
-      'caught: tax is dropped',
-      'caught: free flips',
-      '2 of 2 caught',
-    ]);
+    expect(run('--changed', 'main').lines).toEqual(['2 of 2 caught']);
     execFileSync('git', ['checkout', '-q', '--', 'price.spec.js'], {
       cwd: dir,
     });
@@ -1016,18 +1094,13 @@ test.each([[1]])('%s', (n) => {
       commit();
 
       writeFileSync(join(dir, 'src', 'free.js'), `${zeroFree}\n`);
-      expect(run('--changed', 'main').lines).toEqual([
-        'caught: free flips',
-        '1 of 1 caught',
-      ]);
+      expect(run('--changed', 'main').lines).toEqual(['1 of 1 caught']);
       execFileSync('git', ['checkout', '-q', '--', 'src/free.js'], {
         cwd: dir,
       });
 
       writeFeature([freeCase, taxCase(), freshCase]);
       expect(run('--changed', 'main').lines).toEqual([
-        'caught: free flips',
-        'caught: tax is dropped',
         'ANCHOR MISSING: fresh flips (src/fresh.js)',
         '2 of 3 caught',
       ]);
@@ -1041,7 +1114,7 @@ test.each([[1]])('%s', (n) => {
         zeroTest('fresh', 'fresh zero is free'),
       );
       const result = run('--changed', 'main');
-      expect(result.lines).toEqual(['caught: fresh flips', '1 of 1 caught']);
+      expect(result.lines).toEqual(['1 of 1 caught']);
       expect(result.status).toBe(0);
     });
   });
@@ -1123,7 +1196,7 @@ describe('the sabotage runner in a repo that records attest receipts', () => {
   it('catches a case whose test runs under the attest reporter, which needs the copy to be a git repository', () => {
     writeFeature([T1('P-1')]);
     const result = run();
-    expect(result.lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+    expect(result.lines).toEqual(['1 of 1 caught']);
     expect(result.status).toBe(0);
   });
 
@@ -1264,7 +1337,7 @@ if (!fs.readFileSync('src/price.js', 'utf8').includes('1.1')) { fs.writeSync(1, 
     });
     expect(run([])).toEqual({
       status: 0,
-      lines: ['caught: tax is dropped', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
     });
     expect(readdirSync(join(dir, 'scratch'))).toEqual([]);
     execFileSync('git', ['init', '-q', '-b', 'trunk'], { cwd: dir });
@@ -1276,7 +1349,7 @@ if (!fs.readFileSync('src/price.js', 'utf8').includes('1.1')) { fs.writeSync(1, 
     writeFileSync(join(dir, 'src', 'price.js'), `${PRICE}\n`);
     expect(run(['--changed'])).toEqual({
       status: 0,
-      lines: ['caught: tax is dropped', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
     });
     expect(run(['--changed', 'nosuchref']).lines).toEqual([
       'CHANGED FAILED: git could not compare with nosuchref',
@@ -1289,7 +1362,7 @@ if (!fs.readFileSync('src/price.js', 'utf8').includes('1.1')) { fs.writeSync(1, 
     try {
       expect(run([], { ...process.env, TMPDIR: tmp })).toEqual({
         status: 0,
-        lines: ['caught: tax is dropped', '1 of 1 caught'],
+        lines: ['1 of 1 caught'],
       });
       expect(readdirSync(join(tmp, 'attest-sabotage'))).toEqual([]);
     } finally {

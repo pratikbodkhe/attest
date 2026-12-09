@@ -186,8 +186,6 @@ describe('a real sabotage run on Swift cases', () => {
       return rest === name || rest.startsWith(`${name} (`);
     });
   const EVERY_LINE = [
-    'caught: adds is broken',
-    'caught: doubling is broken',
     'SURVIVED: label is broken',
     'INVALID: overloads are broken (the filter ran 2 tests)',
     'INVALID: display name is used (the filter ran 0 tests)',
@@ -234,7 +232,7 @@ describe('a real sabotage run on Swift cases', () => {
 
   test('a case caught on the current code with testName Totals > adds() proves the ref spelled with the display name', () => {
     expect(toolchain([6, 0])).toBe('ok');
-    expect(lineOf('adds is broken')).toEqual(['caught: adds is broken']);
+    expect(lineOf('adds is broken')).toEqual([]);
     expect(attestSaid(at.gateAfter.lines).sort()).toEqual(
       [
         unverified('totals', 'R:nothing', REFS.nothing),
@@ -266,11 +264,10 @@ describe('a real sabotage run on Swift cases', () => {
 
   test('testName with suite type names runs that one test, and a test outside any suite is named by its function alone', () => {
     expect(toolchain([6, 0])).toBe('ok');
-    expect(
-      said().filter((l) =>
-        ['caught: adds is broken', 'caught: doubling is broken'].includes(l),
-      ),
-    ).toEqual(['caught: adds is broken', 'caught: doubling is broken']);
+    expect([lineOf('adds is broken'), lineOf('doubling is broken')]).toEqual([
+      [],
+      [],
+    ]);
   });
 
   test('a display name as testName, or a function name without its suite, ran 0 tests and never counts', () => {
@@ -318,7 +315,7 @@ describe('a real sabotage run on Swift cases', () => {
       later: [
         'BASELINE FAILED: later is broken (swift test: skipped before any change)',
       ],
-      adds: ['caught: adds is broken'],
+      adds: [],
     });
   });
 
@@ -398,7 +395,7 @@ describe('Swift sabotage with a fake swift', () => {
       })),
     }).toEqual({
       status: 0,
-      lines: ['caught: adds is broken', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
       calls: [1, 2, 3].map(() => ({
         typed: ['test', '--filter', '^CoreTests\\.Totals/adds\\(\\)/'],
         inPackage: true,
@@ -461,11 +458,7 @@ describe('Swift sabotage with a fake swift', () => {
       },
     });
     const out = sabotage();
-    expect(out.lines).toEqual([
-      'caught: adds is broken',
-      'caught: doubling is broken',
-      '2 of 2 caught',
-    ]);
+    expect(out.lines).toEqual(['2 of 2 caught']);
     const marks = fake.testCalls().map((c) => c.marks);
     expect(marks[0]).toEqual([]);
     expect(
@@ -671,11 +664,7 @@ describe('Swift sabotage with a fake swift', () => {
         swiftTestRuns: fake.testCalls().length,
       }).toEqual({
         status: 1,
-        lines: [
-          'TIMEOUT: first try (after 3000 ms)',
-          'caught: second try',
-          '1 of 2 caught',
-        ],
+        lines: ['TIMEOUT: first try (after 3000 ms)', '1 of 2 caught'],
         swiftTestRuns: 4,
       });
     } finally {
@@ -718,7 +707,7 @@ describe('Swift sabotage with a fake swift', () => {
       lines: out.lines,
       keys: fake.keptReceipts().map((files) => Object.keys(files ?? {})),
     }).toEqual({
-      lines: ['caught: adds is broken', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
       keys: [[IOS_TOTALS], [IOS_TOTALS], [IOS_TOTALS]],
     });
   });
@@ -781,7 +770,7 @@ describe('Swift sabotage with a fake swift', () => {
       }),
     ).toEqual({
       status: 0,
-      lines: ['caught: adds is broken', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
       seen: [NOTHING_SEEN],
     });
   });
@@ -878,10 +867,7 @@ describe('Swift sabotage with a fake swift', () => {
         clean,
       },
     });
-    expect(sabotage().lines).toEqual([
-      'caught: adds is broken',
-      '1 of 1 caught',
-    ]);
+    expect(sabotage().lines).toEqual(['1 of 1 caught']);
     fake.set(clean);
     expect(attestRun(dir, ['swift', 'test'], { env: fake.env }).status).toBe(0);
     const refs = {
@@ -1041,56 +1027,53 @@ fs.copyFileSync = function (from, to, ...rest) {
 syncBuiltinESMExports();
 `;
 
-  test(
-    'a test helper edited in the repository while attest makes the copy leaves the case not counted: sabotage says caught, the ref stays UNVERIFIED',
-    () => {
-      writeMap(dir, [swiftCase('adds is broken')]);
-      const ref = `${TOTALS} > Totals > adds()`;
-      const helper = join(dir, 'Tests/CoreTests/Support/Fixtures.swift');
-      const edited = 'enum Fixtures {\n  static let ok = false\n}\n';
-      const preload = join(fake.home, 'edit-on-copy.cjs');
-      const mark = join(fake.home, 'edited-during-copy');
-      writeFileSync(preload, EDIT_ON_COPY);
-      fake.set({
-        honorFilter: true,
-        bySource: {
-          file: SOURCE,
-          contains: 'a - b',
-          broken: BROKEN,
-          clean: CLEAN,
-        },
-      });
-      const out = attest(dir, ['sabotage', '--work', work], {
-        env: {
-          ...fake.env,
-          NODE_OPTIONS: `--require ${preload}`,
-          COPY_INTO: join(work, 'run-'),
-          EDIT_MARK: mark,
-          EDIT_FILE: helper,
-          EDIT_CONTENT: edited,
-        },
-      });
-      const editedDuringCopy =
-        existsSync(mark) && readFileSync(helper, 'utf8') === edited;
-      fake.set(CLEAN);
-      const run = attestRun(dir, ['swift', 'test'], { env: fake.env });
-      writeGateSpec(dir, { adds: ref });
-      const gate = attest(dir, ['gate', '--merge']);
-      expect({
-        sabotage: out.lines,
-        editedDuringCopy,
-        run: run.status,
-        status: gate.status,
-        said: attestSaid(gate.lines),
-      }).toEqual({
-        sabotage: ['caught: adds is broken', '1 of 1 caught'],
-        editedDuringCopy: true,
-        run: 0,
-        status: 1,
-        said: [unverified('totals', 'R:adds', ref)],
-      });
-    },
-  );
+  test('a test helper edited in the repository while attest makes the copy leaves the case not counted: sabotage says caught, the ref stays UNVERIFIED', () => {
+    writeMap(dir, [swiftCase('adds is broken')]);
+    const ref = `${TOTALS} > Totals > adds()`;
+    const helper = join(dir, 'Tests/CoreTests/Support/Fixtures.swift');
+    const edited = 'enum Fixtures {\n  static let ok = false\n}\n';
+    const preload = join(fake.home, 'edit-on-copy.cjs');
+    const mark = join(fake.home, 'edited-during-copy');
+    writeFileSync(preload, EDIT_ON_COPY);
+    fake.set({
+      honorFilter: true,
+      bySource: {
+        file: SOURCE,
+        contains: 'a - b',
+        broken: BROKEN,
+        clean: CLEAN,
+      },
+    });
+    const out = attest(dir, ['sabotage', '--work', work], {
+      env: {
+        ...fake.env,
+        NODE_OPTIONS: `--require ${preload}`,
+        COPY_INTO: join(work, 'run-'),
+        EDIT_MARK: mark,
+        EDIT_FILE: helper,
+        EDIT_CONTENT: edited,
+      },
+    });
+    const editedDuringCopy =
+      existsSync(mark) && readFileSync(helper, 'utf8') === edited;
+    fake.set(CLEAN);
+    const run = attestRun(dir, ['swift', 'test'], { env: fake.env });
+    writeGateSpec(dir, { adds: ref });
+    const gate = attest(dir, ['gate', '--merge']);
+    expect({
+      sabotage: out.lines,
+      editedDuringCopy,
+      run: run.status,
+      status: gate.status,
+      said: attestSaid(gate.lines),
+    }).toEqual({
+      sabotage: ['1 of 1 caught'],
+      editedDuringCopy: true,
+      run: 0,
+      status: 1,
+      said: [unverified('totals', 'R:adds', ref)],
+    });
+  });
 });
 
 describe('finding the test targets of a real package', () => {
@@ -1453,15 +1436,7 @@ describe('a caught Swift case counts only while every file its proof depends on 
       gate: at.caught,
     }).toEqual({
       run: 0,
-      sabotage: [
-        'caught: the helper case',
-        'caught: the support case',
-        'caught: the file case',
-        'caught: the linked case',
-        'caught: the ignored case',
-        'caught: the ownerless case',
-        '6 of 6 caught',
-      ],
+      sabotage: ['6 of 6 caught'],
       gate: { status: 0, said: [] },
     });
   });
@@ -1741,26 +1716,23 @@ describe('a test target nested inside the folder of a production target', () => 
     rmSync(work, { recursive: true, force: true });
   });
 
-  test(
-    'editing a helper in Sources/CoreTests, a test target nested in the production folder Sources, so it returns true brings exactly the UNVERIFIED line back, and gate --merge exits 1',
-    () => {
-      expect({
-        run: at.firstRun.status,
-        sabotage: at.sabotage.lines,
-        caught: at.caught,
-        helper: at.helper,
-      }).toEqual({
+  test('editing a helper in Sources/CoreTests, a test target nested in the production folder Sources, so it returns true brings exactly the UNVERIFIED line back, and gate --merge exits 1', () => {
+    expect({
+      run: at.firstRun.status,
+      sabotage: at.sabotage.lines,
+      caught: at.caught,
+      helper: at.helper,
+    }).toEqual({
+      run: 0,
+      sabotage: ['1 of 1 caught'],
+      caught: { status: 0, said: [] },
+      helper: {
         run: 0,
-        sabotage: ['caught: the nested case', '1 of 1 caught'],
-        caught: { status: 0, said: [] },
-        helper: {
-          run: 0,
-          status: 1,
-          said: [unverified('totals', 'R:nested', ref)],
-        },
-      });
-    },
-  );
+        status: 1,
+        said: [unverified('totals', 'R:nested', ref)],
+      },
+    });
+  });
 
   test('an edit of a production file in Sources that the case does not break leaves the case caught beside a nested test target', () => {
     expect(toolchain([6, 0])).toBe('ok');
@@ -1771,7 +1743,7 @@ describe('a test target nested inside the folder of a production target', () => 
       production: at.production,
     }).toEqual({
       run: 0,
-      sabotage: ['caught: the nested case', '1 of 1 caught'],
+      sabotage: ['1 of 1 caught'],
       caught: { status: 0, said: [] },
       production: { run: 0, status: 0, said: [] },
     });
@@ -1831,7 +1803,7 @@ describe('sabotage --changed reruns a Swift case whose current inputs differ fro
   let work;
   let outside;
   let fake;
-  const CAUGHT = ['caught: adds is broken', '1 of 1 caught'];
+  const CAUGHT = ['1 of 1 caught'];
   const NOTHING = ['nothing changed that a case covers'];
   const config = (extra) => ({
     honorFilter: true,
@@ -1883,39 +1855,33 @@ describe('sabotage --changed reruns a Swift case whose current inputs differ fro
     fake.cleanup();
   });
 
-  test(
-    'an edit to a helper git ignores in the test target, and then an edit inside a folder linked into the test target from outside the repository, each rerun the case',
-    () => {
-      expect({
-        first: full(),
-        ignored: changedAfter(() =>
-          replaceIn(
-            'ok = true',
-            'ok = false',
-          )(join(dir, 'Tests/CoreTests/Ignored/Ignored.swift')),
-        ),
-        linked: changedAfter(() =>
-          replaceIn('ok = true', 'ok = false')(join(outside, 'Linked.swift')),
-        ),
-      }).toEqual({ first: CAUGHT, ignored: CAUGHT, linked: CAUGHT });
-    },
-  );
+  test('an edit to a helper git ignores in the test target, and then an edit inside a folder linked into the test target from outside the repository, each rerun the case', () => {
+    expect({
+      first: full(),
+      ignored: changedAfter(() =>
+        replaceIn(
+          'ok = true',
+          'ok = false',
+        )(join(dir, 'Tests/CoreTests/Ignored/Ignored.swift')),
+      ),
+      linked: changedAfter(() =>
+        replaceIn('ok = true', 'ok = false')(join(outside, 'Linked.swift')),
+      ),
+    }).toEqual({ first: CAUGHT, ignored: CAUGHT, linked: CAUGHT });
+  });
 
-  test(
-    'in a package whose production target has path ".", an edit to a helper in the test target reruns the case',
-    () => {
-      fake.set(config({ describe: ROOT_PRODUCTION_DESCRIBE }));
-      expect({
-        first: full(),
-        helper: changedAfter(() =>
-          replaceIn(
-            'ok = true',
-            'ok = false',
-          )(join(dir, 'Tests/CoreTests/Support/Fixtures.swift')),
-        ),
-      }).toEqual({ first: CAUGHT, helper: CAUGHT });
-    },
-  );
+  test('in a package whose production target has path ".", an edit to a helper in the test target reruns the case', () => {
+    fake.set(config({ describe: ROOT_PRODUCTION_DESCRIBE }));
+    expect({
+      first: full(),
+      helper: changedAfter(() =>
+        replaceIn(
+          'ok = true',
+          'ok = false',
+        )(join(dir, 'Tests/CoreTests/Support/Fixtures.swift')),
+      ),
+    }).toEqual({ first: CAUGHT, helper: CAUGHT });
+  });
 
   test('when nothing in its set changed, only a production file the case does not break, the case is not rerun, with the usual layout and with a production target at path "."', () => {
     const extra = join(dir, 'Sources/Core/Extra.swift');
@@ -2006,7 +1972,6 @@ describe('a file of a Swift proof that cannot be read', () => {
       status: 1,
       lines: [
         `INVALID: the app case (a file of the proof cannot be read: ${path})`,
-        'caught: the lib case',
         '1 of 2 caught',
       ],
     },
@@ -2014,22 +1979,14 @@ describe('a file of a Swift proof that cannot be read', () => {
     gate: { status: 1, said: [unverified('totals', 'R:app', APP_REF)] },
   });
 
-  test(
-    'a folder with no read permission inside the test target makes the case INVALID with the folder named from the top of the repository, the next case still runs, and the gate does not count it',
-    () => {
-      chmodSync(locked(), 0o000);
-      expect(sabotageThenGate()).toEqual(
-        expected('app/Tests/CoreTests/Locked'),
-      );
-    },
-  );
+  test('a folder with no read permission inside the test target makes the case INVALID with the folder named from the top of the repository, the next case still runs, and the gate does not count it', () => {
+    chmodSync(locked(), 0o000);
+    expect(sabotageThenGate()).toEqual(expected('app/Tests/CoreTests/Locked'));
+  });
 
-  test(
-    'a link loop inside the package (a -> b, b -> a) makes the case INVALID with the first link of the loop in name order, the next case still runs, and the gate does not count it',
-    () => {
-      symlinkSync('b', join(dir, 'app/a'));
-      symlinkSync('a', join(dir, 'app/b'));
-      expect(sabotageThenGate()).toEqual(expected('app/a'));
-    },
-  );
+  test('a link loop inside the package (a -> b, b -> a) makes the case INVALID with the first link of the loop in name order, the next case still runs, and the gate does not count it', () => {
+    symlinkSync('b', join(dir, 'app/a'));
+    symlinkSync('a', join(dir, 'app/b'));
+    expect(sabotageThenGate()).toEqual(expected('app/a'));
+  });
 });

@@ -342,12 +342,6 @@ describe('a real sabotage run on pytest cases', () => {
     }),
   ];
   const EVERY_LINE = [
-    'caught: adds is broken',
-    'caught: raises is broken',
-    'caught: free is broken',
-    'caught: doubling one set',
-    'caught: doubling all sets',
-    'caught: doubling same size',
     'SURVIVED: doubling survives',
     'INVALID: class left out (pytest ran no test named test_adds)',
     'INVALID: class only (pytest also ran tests/test_totals.py::TestTotals::TestInner::test_deep)',
@@ -361,10 +355,6 @@ describe('a real sabotage run on pytest cases', () => {
     'INVALID: skipif holds with the break (pytest skipped the test with the break)',
     'INVALID: product code asserts (the test failed on something other than a failed assert, pytest.raises or pytest.warns)',
     'INVALID: one set raises (the test failed on something other than a failed assert, pytest.raises or pytest.warns)',
-    'caught: config above',
-    'caught: copy is clean',
-    'caught: halves first set',
-    'caught: halves all sets',
     'TIMEOUT: too slow (after 4000 ms)',
   ];
 
@@ -420,7 +410,7 @@ describe('a real sabotage run on pytest cases', () => {
     at.gateEdited = gate();
   }, 900000);
 
-  test('one line per case: caught, SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count', () => {
+  test('one line per case: SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count', () => {
     expect(pytestReady()).toBe('ok');
     expect(at.sabotage.lines).toEqual([
       ...EVERY_LINE,
@@ -441,10 +431,10 @@ describe('a real sabotage run on pytest cases', () => {
         'class only',
       ].map((name) => lineOf(at.sabotage.lines, name)),
     ).toEqual([
-      ['caught: adds is broken'],
-      ['caught: free is broken'],
-      ['caught: doubling one set'],
-      ['caught: doubling all sets'],
+      [],
+      [],
+      [],
+      [],
       ['INVALID: class left out (pytest ran no test named test_adds)'],
       [
         'INVALID: class only (pytest also ran tests/test_totals.py::TestTotals::TestInner::test_deep)',
@@ -476,9 +466,7 @@ describe('a real sabotage run on pytest cases', () => {
 
   test('the case runs in the folder of the nearest pytest config above the test file, passing over a pyproject.toml and a tox.ini without a pytest section', () => {
     expect(pytestReady()).toBe('ok');
-    expect(lineOf(at.sabotage.lines, 'config above')).toEqual([
-      'caught: config above',
-    ]);
+    expect(lineOf(at.sabotage.lines, 'config above')).toEqual([]);
   });
 
   test('with PYTEST_ADDOPTS in the environment the cases are caught exactly as without it, and a same-size break in the same second is caught', () => {
@@ -487,7 +475,7 @@ describe('a real sabotage run on pytest cases', () => {
       ['adds is broken', 'doubling same size'].map((name) =>
         lineOf(at.sabotage.lines, name),
       ),
-    ).toEqual([['caught: adds is broken'], ['caught: doubling same size']]);
+    ).toEqual([[], []]);
   });
 
   test('a break that makes a module level pytest.importorskip skip the file prints the skipped line, never SURVIVED or caught, and does not count', () => {
@@ -534,7 +522,7 @@ describe('a real sabotage run on pytest cases', () => {
       lines: at.oneCase.lines,
     }).toEqual({
       status: 0,
-      lines: ['caught: adds is broken', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
     });
   });
 
@@ -603,7 +591,7 @@ describe('a real sabotage run on pytest cases', () => {
       gateHalvesOnly: attestSaid(at.gateHalvesOnly.lines).sort(),
       gateAfter: attestSaid(at.gateAfter.lines),
     }).toEqual({
-      halvesOnly: ['caught: halves first set', '1 of 1 caught'],
+      halvesOnly: ['1 of 1 caught'],
       gateHalvesOnly: [
         unverified('totals', 'R:raises', RAISES_REF),
         unverified('totals', 'R:halves', HALVES_REF),
@@ -627,7 +615,7 @@ describe('a real sabotage run on pytest cases', () => {
       caught: lineOf(at.sabotage.lines, 'adds is broken'),
     }).toEqual({
       receiptsWritten: true,
-      caught: ['caught: adds is broken'],
+      caught: [],
     });
     expect(at.status.filter((l) => !l.startsWith('!! '))).toEqual([
       `?? ${'.receipts'}/`,
@@ -685,12 +673,12 @@ describe('R:sabotage-python: which python runs a pytest case', () => {
       used: [...new Set(readFileSync(log, 'utf8').trim().split('\n'))],
     });
     expect(runs).toEqual([
-      { lines: ['caught: adds is broken', '1 of 1 caught'], used: [active] },
+      { lines: ['1 of 1 caught'], used: [active] },
       {
-        lines: ['caught: adds is broken', '1 of 1 caught'],
+        lines: ['1 of 1 caught'],
         used: [join(dir, '.venv')],
       },
-      { lines: ['caught: adds is broken', '1 of 1 caught'], used: [onPath] },
+      { lines: ['1 of 1 caught'], used: [onPath] },
     ]);
   });
 
@@ -779,7 +767,7 @@ describe('R:sabotage-imported: a break the run imports from the repository inste
         '0 of 1 caught',
       ],
       importedGate: [unverified('totals', 'R:raises', RAISES_REF)],
-      own: ['caught: raises is broken', '1 of 1 caught'],
+      own: ['1 of 1 caught'],
       ownGate: [],
     });
   });
@@ -824,11 +812,7 @@ describe('R:sabotage-test-code: a break in test code is refused', () => {
       checkStatus: 1,
       checkRefused: files.map(() => true),
       runStatus: 1,
-      run: [
-        ...refused,
-        'caught: adds is broken',
-        `1 of ${files.length + 1} caught`,
-      ],
+      run: [...refused, `1 of ${files.length + 1} caught`],
     });
   });
 
@@ -928,10 +912,7 @@ describe('R:proof-inputs and X:stale-proof: a caught case counts only while the 
 
   test('editing a test helper, conftest.py, a data file under tests, pytest.ini, pyproject.toml or requirements.txt brings UNVERIFIED back, while an edit of a file the case does not break leaves it caught', () => {
     expect(pytestReady()).toBe('ok');
-    expect(sabotage(dir, work).lines).toEqual([
-      'caught: raises is broken',
-      '1 of 1 caught',
-    ]);
+    expect(sabotage(dir, work).lines).toEqual(['1 of 1 caught']);
     expect(attestSaid(attest(dir, ['gate']).lines)).toEqual([]);
     const inputs = [
       'tests/helpers.py',
@@ -975,8 +956,8 @@ describe('R:proof-inputs and X:stale-proof: a caught case counts only while the 
         writeFileSync(join(dir, 'src/other.py'), 'VALUE = 2\n'),
       ),
     }).toEqual({
-      helper: ['caught: raises is broken', '1 of 1 caught'],
-      deleted: ['caught: raises is broken', '1 of 1 caught'],
+      helper: ['1 of 1 caught'],
+      deleted: ['1 of 1 caught'],
       other: ['nothing changed that a case covers'],
     });
   });
@@ -1064,10 +1045,7 @@ describe('R:proof-inputs and X:stale-proof: a caught case counts only while the 
     git(nested, 'add', '-A');
     git(nested, 'commit', '-q', '-m', 'map');
     attestRun(join(nested, 'py'), ['pytest']);
-    expect(sabotage(nested, nestedWork).lines).toEqual([
-      'caught: raises is broken',
-      '1 of 1 caught',
-    ]);
+    expect(sabotage(nested, nestedWork).lines).toEqual(['1 of 1 caught']);
     const seen = ['requirements.txt', 'uv.lock'].map((file) => {
       const before = readFileSync(join(nested, file), 'utf8');
       put(nested, { [file]: `${before}\n` });
@@ -1150,7 +1128,7 @@ describe('R:proof-inputs and X:stale-proof: a caught case counts only while the 
       gate: { status: gate.status, said: attestSaid(gate.lines) },
       full,
     }).toEqual({
-      first: ['caught: raises is broken', '1 of 1 caught'],
+      first: ['1 of 1 caught'],
       caughtGate: [],
       seen: {
         ...Object.fromEntries(

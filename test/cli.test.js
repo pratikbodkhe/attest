@@ -280,7 +280,7 @@ describe('help, version and errors that say what went wrong', () => {
       const out = runCli(['sabotage', '--work', join(link, 'work')], {
         cwd: dir,
       });
-      expect(out.lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(out.lines).toEqual(['1 of 1 caught']);
     } finally {
       unlinkSync(link);
     }
