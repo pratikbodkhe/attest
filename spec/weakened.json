@@ -59,6 +59,14 @@
     {
       "line": "WEAKENED sabotage trust: case the stop hook never blocks changed (find, replace)",
       "why": "ATT-012: the stop hook now lets the agent stop through answer(), which also shows notes once, instead of a bare exit; the case still turns the same check off so the hook never blocks, and the same test still catches it"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a suite dropped from requireEvals changed (find, replace)",
+      "why": "ATT-017: requireEvals now ends with work, so the case anchors on the new last lines; it still drops test-judge from requireEvals and the same test still catches it"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case the judge suite names another grader changed (testName)",
+      "why": "ATT-017: the catching test was renamed to say it also checks the work line; it is the same test with one more check"
     }
   ]
 }

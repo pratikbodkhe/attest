@@ -12,7 +12,7 @@
       "devops": "CI would go green on a suite that cannot fail",
       "tests": {
         "positive": [
-          "test/agent-evals.repo.test.js > evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines, starts no agent and exits 0"
+          "test/agent-evals.repo.test.js > evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines and then the work line, starts no agent and exits 0"
         ],
         "edge": [
           "test/agent-evals.validate.test.js > a suite.json with two problems names only the first in the list order"
@@ -115,7 +115,7 @@
       "find": "\"grader\": \"labelled-verdicts\"",
       "replace": "\"grader\": \"sabotage-proof\"",
       "test": "test/agent-evals.repo.test.js",
-      "testName": "evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines, starts no agent and exits 0",
+      "testName": "evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines and then the work line, starts no agent and exits 0",
       "why": "the judge prompt would be graded as if it wrote tests"
     },
     {
@@ -392,8 +392,8 @@
       "name": "a suite dropped from requireEvals",
       "requirement": "A-5",
       "file": "attest.json",
-      "find": "    \"test-architect\",\n    \"test-judge\"\n  ],\n  \"evals\"",
-      "replace": "    \"test-architect\"\n  ],\n  \"evals\"",
+      "find": "    \"test-judge\",\n    \"work\"\n  ],\n  \"evals\"",
+      "replace": "    \"work\"\n  ],\n  \"evals\"",
       "test": "test/agent-evals.repo.test.js",
       "testName": "CI runs the evals job on ubuntu-latest outside any matrix, writing the key file before each of eval --changed and eval --sabotage --changed and uploading eval-results, and every gate --merge job needs it and downloads the results first",
       "why": "the test judge prompt would merge with no eval result"
