@@ -281,7 +281,12 @@ export function readJudgements(root, feature) {
           VERDICTS.includes(v?.verdict) &&
           filled(v.reason) &&
           /^[0-9a-f]{40}$/.test(v.hash ?? ''),
-      )
+      ) &&
+      (parsed.sameAgent === undefined ||
+        (Array.isArray(parsed.sameAgent) &&
+          parsed.sameAgent.every(
+            (id) => typeof id === 'string' && /^\S+$/.test(id),
+          )))
     )
       return parsed;
   } catch {}
@@ -361,6 +366,24 @@ export function recordVerdict(ctx, spec, id, verdict, reason) {
   writeFileSync(file, `${JSON.stringify(all, null, 2)}\n`);
   return [{ line: `recorded ${verdict} for ${spec.feature} ${id}` }];
 }
+
+/** attest same-agent <step id>: a person chose to let the agent that wrote the code do a fresh-agent step. */
+export function recordSameAgent(root, step) {
+  const all = readJudgements(root, step.feature);
+  all.sameAgent = [...new Set([...(all.sameAgent ?? []), step.id])].sort();
+  const file = join(root, judgementPath(step.feature));
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(all, null, 2)}\n`);
+  return [
+    { line: `recorded that the same agent does ${step.feature} ${step.id}` },
+  ];
+}
+
+export const sameAgentLines = (root, feature) =>
+  (readJudgements(root, feature).sameAgent ?? []).map(
+    (id) =>
+      `SAME AGENT ${feature} ${id}: done by the agent that wrote the code, a person chose to continue`,
+  );
 
 /** The tasks as the judge reads them. */
 export function taskLines(tasks) {
