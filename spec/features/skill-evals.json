@@ -76,7 +76,7 @@
       ]
     },
     "R:step-id": {
-      "sees": "a case repo whose first step for its feature is the agent step finish grilling the spec, then set status to building prints BROKEN CASE s c: attest next --json gives no fresh-agent step for prices and starts no agent; in the work suite each case's step id is the 8-character id attest next --json gives for the step write a test for R:total that checks what the person sees, and no case.json under evals/work holds that id, so a reworded step changes the id with no case.json edit",
+      "sees": "a case repo whose first step for its feature is an agent step (a grilling spec with no saved intent), or whose feature has no step, prints BROKEN CASE s c: attest next --json gives no fresh-agent step for <feature> and starts no agent; in the work suite each case's step id is the 8-character id attest next --json gives for the step write a test for R:total that checks what the person sees, and no case.json under evals/work holds that id, so a reworded step changes the id with no case.json edit",
       "tests": [
         "test/skill-evals.test.js > R:step-id: the step id is taken from attest next --json when the case runs > a case repo whose first step for its feature is an agent step, or whose feature has no step, prints BROKEN CASE with the feature and starts no agent",
         "test/skill-evals.test.js > R:step-id: the step id is taken from attest next --json when the case runs > the same case.json follows a reworded step: a hand-off with the old id fails with the new id and one with the new id passes",

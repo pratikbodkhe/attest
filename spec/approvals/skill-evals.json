@@ -1,10 +1,10 @@
 {
   "feature": "skill-evals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-09T21:47:43.613Z",
+  "at": "2026-12-09T21:59:06.865Z",
   "digest": {
     "v": 1,
-    "sha256": "478626578b2539bb38cbf1905dfad3b4c404bd51017f3a221811320ae1e304ee",
+    "sha256": "a952707bd0eaec26180f2254adb022c089f454c514698c3bc1aa19e943119a20",
     "tier": "T2",
     "items": {
       "quote Q1": "562e5b91acc6",
@@ -20,7 +20,7 @@
       "sees R:hand-off-grade": "ab502f4f7f73",
       "sees R:same-agent-grade": "69042d0b8439",
       "sees R:skill-steps-case": "5aa2c9bc6524",
-      "sees R:step-id": "2e5df4ed2929",
+      "sees R:step-id": "8ab190f8a3a0",
       "sees R:step-text-data": "e92aefed1d2e",
       "sees R:work-suite": "558730b26051",
       "sees X:elsewhere": "494fb7c18b65",
