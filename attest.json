@@ -21,7 +21,8 @@
     "lean-approval",
     "agent-evals",
     "pinned-run",
-    "portable"
+    "portable",
+    "skill-evals"
   ],
   "signedReceipts": true,
   "drafts": [
