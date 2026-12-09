@@ -144,9 +144,11 @@ const start = {
 if (plan.keyFile) start.keyFileExists = existsSync(plan.keyFile);
 if (plan.probe) {
   const link = lstatSync(join(cwd, 'node_modules'), { throwIfNoEntry: false });
+  const gitTop = gitOut('rev-parse', '--show-toplevel');
   start.git = {
     inside: gitOut('rev-parse', '--is-inside-work-tree'),
-    top: gitOut('rev-parse', '--show-toplevel'),
+    // Resolved now: attest removes the run folder once the run ends.
+    top: gitTop && realpathSync(gitTop),
     commits: gitOut('rev-list', '--count', 'HEAD'),
     head: (gitOut('ls-tree', '-r', '--name-only', 'HEAD') ?? '')
       .split('\n')
