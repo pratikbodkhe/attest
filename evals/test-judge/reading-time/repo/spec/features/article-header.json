@@ -1,0 +1,35 @@
+{
+  "feature": "article-header",
+  "tier": "T2",
+  "status": "building",
+  "rules": [
+    {
+      "id": "minutes",
+      "ears": "THE article header SHALL show the reading time as <n> min read, n being the word count divided by 200 and rounded up"
+    },
+    {
+      "id": "short",
+      "ears": "IF the article has fewer than 200 words THE header SHALL show 1 min read"
+    },
+    {
+      "id": "author",
+      "ears": "THE article header SHALL show By followed by the author's name"
+    }
+  ],
+  "cases": {
+    "R:minutes": {
+      "sees": "an article of 450 words shows '3 min read' in its header",
+      "tests": [
+        "test/header.spec.js > a long article rounds its reading time up"
+      ]
+    },
+    "R:short": {
+      "sees": "an article of 120 words shows '1 min read' in its header",
+      "tests": ["test/header.spec.js > a short article reads as one minute"]
+    },
+    "R:author": {
+      "sees": "an article written by Maya Lin shows 'By Maya Lin' in its header",
+      "tests": ["test/header.spec.js > the header names the author"]
+    }
+  }
+}

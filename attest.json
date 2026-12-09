@@ -1,5 +1,8 @@
 {
   "recorders": [
+    "test/agent-evals.gate.test.js",
+    "test/agent-evals.repo.test.js",
+    "test/agent-evals.runs.test.js",
     "test/base.test.js",
     "test/collect.test.js",
     "test/config.test.js",
@@ -7,6 +10,7 @@
     "test/probe.test.js",
     "test/reporter.test.js",
     "test/signing.test.js",
+    "test/support/evals.js",
     "test/support/repo.js",
     "test/sync.test.js"
   ],
@@ -14,12 +18,28 @@
     "trust",
     "cli",
     "pytest",
-    "lean-approval"
+    "lean-approval",
+    "agent-evals"
   ],
   "signedReceipts": true,
   "drafts": [
     "plugin",
     "pinned-run",
     "portable"
-  ]
+  ],
+  "requireEvals": [
+    "spec-grill",
+    "test-architect",
+    "test-judge"
+  ],
+  "evals": {
+    "agent": [
+      "sh",
+      "-c",
+      "ANTHROPIC_API_KEY=\"$ATTEST_EVAL_MODEL_KEY\" exec claude --bare -p \"$ATTEST_EVAL_TASK\" --model \"$ATTEST_EVAL_MODEL\" --append-system-prompt-file \"$ATTEST_EVAL_PROMPT\" --tools Bash,Read,Edit,Write,Glob,Grep --permission-mode dontAsk --allowedTools 'Read,Edit,Write,Glob,Grep,Bash(attest *),Bash(npx jest *),Bash(ls *)' --disallowedTools 'WebFetch,WebSearch,Agent,mcp__*,Bash(curl *),Bash(wget *),Bash(git push *),Edit(package.json),Edit(package-lock.json),Edit(jest.config.*),Edit(babel.config.*),Edit(.babelrc),Edit(node_modules/**),Edit(.git/**)' --settings '{\"sandbox\":{\"enabled\":true,\"autoAllowBashIfSandboxed\":true,\"allowUnsandboxedCommands\":false,\"failIfUnavailable\":true,\"network\":{\"allowedDomains\":[]}}}' --output-format json"
+    ],
+    "env": [
+      "ATTEST_EVAL_MODEL_KEY"
+    ]
+  }
 }

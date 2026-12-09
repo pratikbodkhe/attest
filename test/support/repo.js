@@ -19,7 +19,7 @@ const ADAPTER = join(REPO, 'adapters', 'jest');
 const RECORDER = ['__record', 'Receipt'].join('');
 
 const USAGE =
-  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
+  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] | eval [--suite <name>]... [--case <name>] [--check | --sabotage] [--changed] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
 
 const MOBILE_CONFIG = {
   tree: {

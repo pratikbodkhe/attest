@@ -1,0 +1,66 @@
+name: weekly prompt evals
+# Every suite again in full, on main, once a week: the pull request runs pay only for suites whose inputs
+# changed, so a change on the model side shows up here. The signed results go back into the cache the
+# pull request runs restore from.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evals:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    name: prompt evals, full run
+    env:
+      PAID: ${{ secrets.ATTEST_EVAL_MODEL_KEY != '' && secrets.ATTEST_RECEIPT_KEY != '' }}
+    steps:
+      - name: Where the receipt key file goes
+        run: echo "ATTEST_RECEIPT_KEY_FILE=$RUNNER_TEMP/attest.key" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install -g @anthropic-ai/claude-code@2.1.332
+      # The agent's shell commands run in Claude Code's sandbox (bubblewrap on Linux); Ubuntu's AppArmor rule
+      # against unprivileged user namespaces would stop bubblewrap, so it is lifted on this throwaway runner.
+      - name: Sandbox for the agent's shell commands
+        if: env.PAID == 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Receipt key for the evals
+        if: env.PAID == 'true'
+        run: printf '%s' "$KEY" > "$ATTEST_RECEIPT_KEY_FILE"
+        env:
+          KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
+      - name: Every eval case passes
+        if: env.PAID == 'true'
+        run: node cli.mjs eval
+        env:
+          ATTEST_EVAL_MODEL_KEY: ${{ secrets.ATTEST_EVAL_MODEL_KEY }}
+      - name: Receipt key for prompt sabotage
+        if: always() && env.PAID == 'true'
+        run: printf '%s' "$KEY" > "$ATTEST_RECEIPT_KEY_FILE"
+        env:
+          KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
+      - name: Every prompt removal is caught
+        if: always() && env.PAID == 'true'
+        run: node cli.mjs eval --sabotage
+        env:
+          ATTEST_EVAL_MODEL_KEY: ${{ secrets.ATTEST_EVAL_MODEL_KEY }}
+      - name: Keep the signed results for pull requests
+        if: always() && hashFiles('.receipts/evals.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .receipts/evals.json
+          key: attest-evals-${{ hashFiles('evals/**', 'claude/**', 'core/eval.mjs', 'core/eval-run.mjs', 'attest.json') }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: .receipts/evals.json
+          if-no-files-found: warn

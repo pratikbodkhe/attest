@@ -1,0 +1,7 @@
+{
+  "name": "inbox-badge",
+  "private": true,
+  "scripts": {
+    "test": "jest"
+  }
+}

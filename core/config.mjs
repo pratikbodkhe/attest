@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'path';
 import { tmpdir } from 'os';
 import { fileURLToPath } from 'url';
 import receipts from './receipts.cjs';
-import { inside, invalid, readJson } from './util.mjs';
+import { inside, invalid, isFile, readJson } from './util.mjs';
 
 const KINDS = ['maestro', 'pgtap'];
 const KEYS = [
@@ -22,6 +22,8 @@ const KEYS = [
   'protect',
   'requireJudge',
   'pin',
+  'requireEvals',
+  'evals',
 ];
 const SABOTAGE_KEYS = ['workDir', 'ignore', 'mapsDir', 'base'];
 const NEEDS_KEYS = [
@@ -116,6 +118,35 @@ function parse(root) {
     typeof raw.signedReceipts !== 'boolean'
   )
     bad('signedReceipts is not true or false');
+  const requireEvals = raw.requireEvals ?? [];
+  if (
+    !Array.isArray(requireEvals) ||
+    requireEvals.some((d) => typeof d !== 'string')
+  )
+    bad('requireEvals must be a list of suite names');
+  for (const name of requireEvals)
+    if (
+      !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) ||
+      !isFile(join(root, 'evals', name, 'suite.json'))
+    )
+      bad(`requireEvals names ${name}, which has no evals/${name}/suite.json`);
+  const { evals = {} } = raw;
+  if (!evals || typeof evals !== 'object' || Array.isArray(evals))
+    bad('evals must be an object with agent and env');
+  if (
+    evals.env !== undefined &&
+    (!Array.isArray(evals.env) ||
+      evals.env.some(
+        (v) => typeof v !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(v),
+      ))
+  )
+    bad('evals.env must be a list of variable names');
+  if (
+    (evals.env ?? []).some((v) =>
+      ['ATTEST_RECEIPT_KEY', 'ATTEST_RECEIPT_KEY_FILE'].includes(v),
+    )
+  )
+    bad('evals.env may not name the receipt key');
   const { protect = {} } = raw;
   const names = (value) =>
     Array.isArray(value) && value.every((v) => typeof v === 'string');
@@ -162,6 +193,8 @@ function parse(root) {
     drafts: new Set(drafts),
     requireSabotage: new Set(requireSabotage),
     requireJudge: new Set(requireJudge),
+    requireEvals: new Set(requireEvals),
+    evals,
     signedReceipts: raw.signedReceipts === true,
     pin: raw.pin,
     sabotage: {

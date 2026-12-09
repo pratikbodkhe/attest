@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
 import { fileURLToPath } from 'url';
@@ -16,6 +17,7 @@ import { nextLines, nextSteps } from './core/next.mjs';
 import { writeReport } from './core/report.mjs';
 import { loadAxes, loadConfig } from './core/config.mjs';
 import { gate } from './core/gate.mjs';
+import { evalCommand } from './core/eval-run.mjs';
 import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
@@ -24,7 +26,7 @@ import { invalidProblem, note, problem } from './core/util.mjs';
 import { DEFAULT_SOURCE, readVersion, sync, tampered } from './core/vendor.mjs';
 
 const USAGE =
-  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
+  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] | eval [--suite <name>]... [--case <name>] [--check | --sabotage] [--changed] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
 
 // Every option a command takes, and whether it is followed by a value. An option a command
 // does not take is refused, so a typo such as --mrege can never quietly run a weaker gate.
@@ -49,6 +51,13 @@ const OPTIONS = {
     '--feature': VALUE,
     '--case': VALUE,
     '--work': VALUE,
+  },
+  eval: {
+    '--suite': VALUE,
+    '--case': VALUE,
+    '--check': false,
+    '--sabotage': false,
+    '--changed': false,
   },
   doctor: {},
   trace: {},
@@ -96,6 +105,8 @@ function parseArgs(all) {
   const command = at === -1 ? undefined : argv[at];
   const known = { '--root': VALUE, ...(OPTIONS[command] ?? {}) };
   const options = {};
+  // An option given more than once (eval --suite a --suite b) keeps every value here.
+  const lists = {};
   const positional = [];
   let wrong;
   for (let i = 0; i < argv.length; i++) {
@@ -127,9 +138,16 @@ function parseArgs(all) {
     }
     options[arg] =
       known[arg] && hasValue && known[arg] !== false ? argv[++i] : true;
+    (lists[arg] ??= []).push(options[arg]);
   }
   if (!wrong && positional.length > (TARGETS[command] ?? 0))
     wrong = `UNEXPECTED ARGUMENT ${positional[TARGETS[command] ?? 0]}`;
+  if (command === 'eval' && !wrong) {
+    if (options['--check'] && (options['--sabotage'] || options['--changed']))
+      wrong = 'UNKNOWN OPTION --check with --sabotage or --changed';
+    else if (options['--case'] && (lists['--suite'] ?? []).length !== 1)
+      wrong = 'MISSING VALUE --case needs one --suite';
+  }
   if (dash !== -1 && command !== 'run')
     wrong ??= `UNKNOWN OPTION --${command ? ` for ${command}` : ''}`;
   return {
@@ -137,6 +155,7 @@ function parseArgs(all) {
     target: positional[0],
     positional,
     options,
+    lists,
     wrong,
     rest: all.slice(dash + 1),
   };
@@ -153,6 +172,23 @@ try {
   root = realpathSync(resolve(option('--root') ?? process.cwd()));
 } catch {
   parsed.wrong ??= `NO FOLDER ${option('--root')}`;
+}
+// From a subfolder the gate and eval read the nearest attest.json up to the top of the repository, else the top.
+if (root && !option('--root') && ['gate', 'eval'].includes(command)) {
+  const top = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  const stop =
+    top.status === 0 && top.stdout.trim()
+      ? realpathSync(top.stdout.trim())
+      : root;
+  while (
+    root !== stop &&
+    !existsSync(join(root, 'attest.json')) &&
+    dirname(root) !== root
+  )
+    root = dirname(root);
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -321,6 +357,16 @@ try {
       case: option('--case'),
       work: option('--work'),
       changed: flag('--changed') ? (option('--changed') ?? true) : undefined,
+    });
+    entries = result.lines.map(note);
+    failed = result.code !== 0;
+  } else if (command === 'eval') {
+    const result = await evalCommand(root, {
+      suites: parsed.lists['--suite'] ?? [],
+      case: option('--case'),
+      check: flag('--check'),
+      sabotage: flag('--sabotage'),
+      changed: flag('--changed'),
     });
     entries = result.lines.map(note);
     failed = result.code !== 0;

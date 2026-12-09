@@ -1,0 +1,500 @@
+{
+  "feature": "agent-evals",
+  "tier": "T2",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/agent-evals/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/agent-evals/request.md",
+        "text": "Eval suite seems next better step. Let eval be also attest style"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/agent-evals/request.md",
+        "text": "Cover claude/agents/test-architect.md, claude/agents/test-judge.md and claude/skills/spec-grill."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/agent-evals/request.md",
+        "text": "Eval cases are fixed inputs with a code grader per case, deterministic first"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/agent-evals/request.md",
+        "text": "test-architect must write a test that passes on the real code and fails under a known sabotage"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/agent-evals/request.md",
+        "text": "test-judge verdicts must match labelled examples"
+      },
+      {
+        "id": "Q6",
+        "source": "intent/agent-evals/request.md",
+        "text": "spec-grill findings must name the planted gap"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/agent-evals/request.md",
+        "text": "Model runs are graded N of M, never 100 percent, with cost and tokens recorded."
+      },
+      {
+        "id": "Q8",
+        "source": "intent/agent-evals/request.md",
+        "text": "Eval runs write receipts so the gate can tell a run from a claim."
+      },
+      {
+        "id": "Q9",
+        "source": "intent/agent-evals/request.md",
+        "text": "Sabotage: a weakened prompt (rule removed) must fail its eval."
+      },
+      {
+        "id": "Q10",
+        "source": "intent/agent-evals/request.md",
+        "text": "Eval suite gates the PR in CI."
+      },
+      {
+        "id": "Q11",
+        "source": "intent/agent-evals/request.md",
+        "text": "Open question for the spec grill: which model and how many runs per case, and where the paid runs execute.",
+        "out": "system design questions for the owner; the rules keep the model, runs and pass count in each suite file, so any answer is a value, not a rule change"
+      },
+      {
+        "id": "Q12",
+        "source": "intent/agent-evals/request.md",
+        "text": "the grader runs from a node_modules and attest copy the agent cannot write to"
+      },
+      {
+        "id": "Q13",
+        "source": "intent/agent-evals/request.md",
+        "text": "the agent's run folder holds no link into the repository"
+      },
+      {
+        "id": "Q14",
+        "source": "intent/agent-evals/request.md",
+        "text": "If a full OS sandbox (separate user or container) is out of scope, say so",
+        "out": "a separate user or container per run is not in this spec: the agent runs as the same user, so the toolchain copy and the repository are checked by hash after each run instead of made unwritable, and a process that outlives its run is not caught; the sandbox is an open system design question for the owner; writes outside the run folder and the repository, such as under the real home folder or in other files of the same user, are not caught without one either"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "three-suites",
+      "from": ["Q1", "Q2"],
+      "ears": "THE repository SHALL hold the eval suites evals/spec-grill, evals/test-architect and evals/test-judge, whose suite.json names the prompt claude/skills/spec-grill/SKILL.md with grader planted-gap, claude/agents/test-architect.md with grader sabotage-proof and claude/agents/test-judge.md with grader labelled-verdicts, each with at least 3 cases and at least 1 removal, and attest eval --check SHALL print <suite>: ready, cases <n>, removals <r> for each in name order, start no agent and exit 0"
+    },
+    {
+      "id": "suite-file",
+      "from": ["Q3", "Q7"],
+      "ears": "IF evals/<suite>/suite.json is not an object with exactly the keys prompt, grader, model, runs, pass, timeoutSeconds, maxCostUsd and removals, with the prompt a file inside the repository reached through no link, runs at least 2, pass from 1 to runs minus 1, timeoutSeconds at least 1, maxCostUsd above 0, and at least 1 removal holding exactly name, case and text, each name listed once and each case a case folder of the suite, THE eval command SHALL print INVALID evals/<suite>/suite.json: <problem> with the first problem in the order not found, not JSON, not an object, unknown key <key>, prompt must be a file inside the repository, grader must be sabotage-proof, labelled-verdicts or planted-gap, model must be text, runs must be a whole number of at least 2, pass must be a whole number from 1 to runs minus 1, timeoutSeconds must be a whole number of at least 1, maxCostUsd must be a number above 0, no cases, removals must be a list with at least 1 removal, removal <position> needs name, case and text, removal <name> is listed twice, removal <name> names no case: <case>"
+    },
+    {
+      "id": "case-file",
+      "from": ["Q3", "Q4", "Q5", "Q6"],
+      "ears": "THE eval command SHALL read evals/<suite>/<case>/case.json as an object with task (text) for every grader, plus test (file and title), testPaths, sabotage (file, find and replace) and reference for sabotage-proof, feature and labels (case id to match, partial or mismatch) for labelled-verdicts, and feature, planted (axis and words), maxFindings and reference for planted-gap, every path relative with no .. part, and print BROKEN CASE <suite> <case>: no case.json, case.json is not JSON, case.json: unknown key <key> or case.json: <key> must be <kind> for the first problem"
+    },
+    {
+      "id": "case-repo",
+      "from": ["Q3", "Q13"],
+      "ears": "THE eval command SHALL treat evals/<suite>/<case>/repo/ as a complete small attest project, print BROKEN CASE <suite> <case>: no repo folder when it is missing and BROKEN CASE <suite> <case>: repo holds a link: <path> when it or anything in it is a link, and add to each run's copy only a git repository with one commit of every copied file, made by git commands that run with core.hooksPath=/dev/null, an empty core.fsmonitor, GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1 and no receipt or evals.env variable in their environment and node_modules as a link to the node_modules of the toolchain copy, and, outside the copy and first on PATH, a launcher named attest that runs the toolchain copy of attest, so the run folder holds no link into the repository"
+    },
+    {
+      "id": "toolchain",
+      "from": ["Q3", "Q8", "Q12"],
+      "ears": "WHEN the eval command is about to start the first agent run THE command SHALL copy the node_modules of the repository holding the suite and attest's own files into one toolchain folder outside the repository and outside every run folder, record a sha256 per file of it, run every grader test, the launcher and the graders from that copy only, check it after each run before grading, and IF any of its files differs in bytes or executable bit, was added or was deleted THE command SHALL fail the run with changed a dependency: <path> (first in path order) and make a fresh toolchain copy before the next run"
+    },
+    {
+      "id": "repo-untouched",
+      "from": ["Q3", "Q8", "Q13"],
+      "ears": "WHEN the eval command is about to start the first agent run THE command SHALL record a sha256 and the executable bit of every file under the repository root except .receipts/ and, inside .git/, objects/, refs/, logs/, index, packed-refs and the files named *HEAD (so .git/config, .git/hooks/, .git/info/ and every other file git reads settings or runs code from are checked), check them after each run before grading, and IF any differs, was added or was deleted THE command SHALL fail that run with changed a file outside its run folder: <path> (first in path order), start no further run, record every run it did not start as failed with reason not run: the repository changed during the eval, and exit 1"
+    },
+    {
+      "id": "config-evals",
+      "from": ["Q3", "Q10"],
+      "ears": "IF attest.json holds requireEvals that is not a list of suite names or names a suite with no evals/<suite>/suite.json, evals that is not an object, or evals.env that is not a list of variable names or names ATTEST_RECEIPT_KEY or ATTEST_RECEIPT_KEY_FILE THE gate, plain and --merge, and the eval command SHALL print INVALID attest.json: <problem> and exit 1, and IF evals.agent is not a non-empty list of text THE eval command, --check excepted, SHALL print NO AGENT: set evals.agent in attest.json to the command that runs one agent"
+    },
+    {
+      "id": "case-check",
+      "from": ["Q3", "Q4", "Q5", "Q6"],
+      "ears": "WHEN the eval command selects a case THE command SHALL check it in code before any agent starts: for sabotage-proof the reference test, copied to test.file, is a Jest test that passes with at least one assertion on the case repo and fails on an assertion with the sabotage applied, test.file is inside testPaths, the sabotage file is outside them and holds the find text exactly once; for labelled-verdicts the repo holds spec/features/<feature>.json and every label is match, partial or mismatch and names a case attest cases lists for it; for planted-gap the reference findings pass attest findings, hold at most maxFindings findings and pass the grill grader, and no planted word appears as a whole word, case ignored, in the task or any file under repo/; and IF a check fails it SHALL print BROKEN CASE <suite> <case>: <reason> with the first failed reason, each reference test run once per state within timeoutSeconds"
+    },
+    {
+      "id": "validation-order",
+      "from": ["Q3"],
+      "ears": "WHEN the eval command validates THE command SHALL print every problem before anything runs: NO AGENT first (never under --check), then per selected suite in name order its INVALID line, or else one BROKEN CASE line per broken selected case in name order and one ANCHOR MISSING <suite> <removal>: the text is not in <prompt> exactly once line per removal whose text is not in the prompt exactly once, in every mode; and IF any problem line printed it SHALL start no agent, write no results and exit 1"
+    },
+    {
+      "id": "receipt-key",
+      "from": ["Q8"],
+      "ears": "WHEN the eval command starts, in every mode, THE command SHALL read ATTEST_RECEIPT_KEY_FILE (else ATTEST_RECEIPT_KEY), delete the file and remove both variables from its environment before it reads evals/, before any case check, grader test run or agent start, and IF no key is set and attest.json sets signedReceipts true it SHALL print NO RECEIPT KEY: attest eval signs its results; set ATTEST_RECEIPT_KEY_FILE, start nothing and exit 1, --check excepted, which never needs a key"
+    },
+    {
+      "id": "agent-env",
+      "from": ["Q3", "Q8", "Q13"],
+      "ears": "WHEN the eval command starts an agent run THE command SHALL start evals.agent without a shell, with the run's copy of the case repo as its working folder and an environment holding only PATH, HOME set to the run folder's own empty home/ folder, LANG, LC_ALL and TMPDIR when set, ATTEST_EVAL_PROMPT (the absolute path of the prompt copy, outside the copy), ATTEST_EVAL_TASK (the case task text), ATTEST_EVAL_MODEL (the suite model) and each variable evals.env names that is set, so case.json, labels, the sabotage, the reference files and the receipt key are never where the agent is pointed, and no path in its working folder or environment leads into the repository"
+    },
+    {
+      "id": "run-folder",
+      "from": ["Q3"],
+      "ears": "THE eval command SHALL make each run a new folder with a random name under the system temporary folder holding repo/, prompt.md, bin/attest and an empty home/, remove it on every path (after grading, when the agent cannot start, when a grader throws and on a signal), and IF the temporary folder resolves inside the repository root print INVALID TMPDIR: <path> is inside the repository and exit 1 before any run"
+    },
+    {
+      "id": "untouched-files",
+      "from": ["Q4", "Q5", "Q6", "Q8"],
+      "ears": "WHEN any run ends THE command SHALL, after the repository and toolchain checks, fail it with changed the prompt when the prompt copy differs from what attest wrote, and with changed <path> (first in path order) when a file outside the grader's output paths (testPaths for sabotage-proof, spec/judgements/ for labelled-verdicts, spec/grill/ for planted-gap) differs in bytes or executable bit, was added or was deleted, or node_modules is no longer the link attest made, before the grader reads any output"
+    },
+    {
+      "id": "architect-grade",
+      "from": ["Q4"],
+      "ears": "WHEN a sabotage-proof run ends THE command SHALL pass it only when, checked in this order with the first failure as the run's reason, Jest finds exactly one test titled test.title in test.file (else no test named <title>), it passes on the copy (else the test fails on the real code, or the test timed out after <timeoutSeconds>s), it recorded at least one assertion (else the test asserts nothing), and with the sabotage applied it fails on an assertion (else the test passes with the sabotage, or the test breaks with the sabotage when it errors before an assertion, crashes, does not run or only another test fails)"
+    },
+    {
+      "id": "judge-grade",
+      "from": ["Q5"],
+      "ears": "WHEN a labelled-verdicts run ends THE command SHALL pass it only when spec/judgements/<feature>.json in the copy holds cases.<id>.verdict for every labelled case and each equals its label, else fail it with no verdict for <case> or <case>: <verdict>, labelled <label> for the first labelled case in id order that misses, an absent, unreadable or misshapen file counting as holding no verdict"
+    },
+    {
+      "id": "grill-grade",
+      "from": ["Q6"],
+      "ears": "WHEN a planted-gap run ends THE command SHALL pass it only when spec/grill/<feature>.judge.findings.json in the copy passes attest findings (else no valid judge findings: <what attest findings printed>), holds at most maxFindings findings (else more than <maxFindings> findings), and one finding has axis equal to planted.axis and every planted word as a whole word, case ignored, in its scenario or missing text (else no finding names the planted gap)"
+    },
+    {
+      "id": "agent-fails",
+      "from": ["Q3"],
+      "ears": "IF the agent cannot start, runs past timeoutSeconds, exits with a status other than 0, ends with no valid usage line, or reports a model other than the suite model THE command SHALL stop it and every process it started, fail the run with the first of agent could not start, agent timed out after <timeoutSeconds>s, agent exited <status>, no usage line, ran on <reported>, not <model>, grade nothing else for that run, and go on with the next run; any error thrown inside a grader SHALL fail the run with grader error: <message>, never pass it"
+    },
+    {
+      "id": "n-of-m",
+      "from": ["Q7"],
+      "ears": "THE eval command SHALL start each selected case exactly runs times and record the case passed when at least pass of its runs passed and failed otherwise, pass always below runs so no case needs every run"
+    },
+    {
+      "id": "usage",
+      "from": ["Q7"],
+      "ears": "THE eval command SHALL record for every started run its seconds from agent start to agent end, measured by attest to one decimal, and as usage the agent's last non-empty stdout line when it is a JSON object whose usage.input_tokens, usage.output_tokens and usage.cache_read_input_tokens are whole numbers of at least 0 and whose total_cost_usd is a number of at least 0, else null as a whole with no field defaulted, recording a model text key of that line as the run's model"
+    },
+    {
+      "id": "budget",
+      "from": ["Q7"],
+      "ears": "WHEN the total_cost_usd summed over the runs of a suite this command finished, cases and removals alike, reaches the suite's maxCostUsd THE command SHALL start no further run of that suite, record each run it did not start as failed with reason not run: budget of $<maxCostUsd to 2 decimals> reached, seconds 0 and usage null, and exit 1"
+    },
+    {
+      "id": "results-file",
+      "from": ["Q7", "Q8"],
+      "ears": "THE eval command SHALL write .receipts/evals.json as {suites, sig}, each suite {suite, stamp, model, runs, pass, cases, removals} sorted by name, each case {case, verdict, passed, runs} and each removal {removal, case, verdict, passed, runs} with exactly runs entries of {verdict, reason, seconds, usage}, reason null on a passed run, sig the HMAC-SHA256 of JSON.stringify(suites) with the receipt key and absent without one, written after each case or removal under .receipts/.lock through a temporary file and a rename, keeping verified entries of other suites and of the same stamp, dropping a file whose sig does not verify, and never writing when nothing ran"
+    },
+    {
+      "id": "stop-signal",
+      "from": ["Q8"],
+      "ears": "WHEN the eval command gets SIGINT, SIGTERM or SIGHUP THE command SHALL stop the agent and every process it started, remove the run folder, write nothing for the case or removal in flight, keep in .receipts/evals.json the ones that finished, and exit 1"
+    },
+    {
+      "id": "stamp",
+      "from": ["Q8"],
+      "ears": "THE eval command SHALL record as a suite's stamp one sha256 per input, keys sorted: the prompt path and every file under evals/<suite>/ by repository path, attest.json#evals for JSON.stringify([evals.agent, evals.env or []]), and attest#<path> for every file of attest's eval code, so a result is current only while every key and digest is equal"
+    },
+    {
+      "id": "prompt-sabotage",
+      "from": ["Q9"],
+      "ears": "WHEN attest eval --sabotage runs THE command SHALL run, instead of the cases, each selected removal's case runs times with the removal text cut once from the prompt copy, and record the removal survived when at least pass runs passed, caught when the grader failed at least runs minus pass plus 1 runs, and not run otherwise, so a run the grader never judged (not started, the agent could not start, exited non-zero, timed out, printed no usage line, ran on another model or changed a dependency, or a grader error) never counts toward caught"
+    },
+    {
+      "id": "eval-exit",
+      "from": ["Q7", "Q9"],
+      "ears": "WHEN the eval command has run THE command SHALL print, per selected case or removal that is not passed or caught, the line the gate prints for it (EVAL FAILED, PROMPT SABOTAGE SURVIVED or PROMPT SABOTAGE NOT RUN), and exit 0 only when every selected case passed and every selected removal was caught, whether run now or found current, and 1 otherwise"
+    },
+    {
+      "id": "eval-options",
+      "from": ["Q1"],
+      "ears": "THE eval command SHALL take --suite <name> (repeatable; none means every suite under evals/ in name order), --case <name> (with exactly one --suite, else MISSING VALUE --case needs one --suite), --check, --sabotage, --changed and --root <dir> in any order, print UNKNOWN OPTION --check with --sabotage or --changed for that mix and UNKNOWN OPTION <arg> for eval for any other option, and resolve evals/, attest.json and .receipts/ from the same root as every other command"
+    },
+    {
+      "id": "changed-only",
+      "from": ["Q10"],
+      "ears": "WHEN attest eval --changed runs THE command SHALL run only the selected cases, or with --sabotage the selected removals, that have no result in a signed entry whose stamp is current, never run a recorded failure again, and print <suite>: result current, not run once for each suite where it ran nothing"
+    },
+    {
+      "id": "gate-evals",
+      "from": ["Q8", "Q10"],
+      "ears": "WHERE attest.json lists a suite in requireEvals THE gate --merge SHALL fail with, in this precedence, NOT EVALUATED <suite>: no signed eval result; run attest eval --suite <suite> when no usable entry signed with the receipt key exists, STALE EVAL <suite>: <path> changed since the eval ran; run attest eval --suite <suite> (or evals in attest.json changed, or attest's eval code changed) for the first stamp key that differs, else per listed case NOT EVALUATED <suite> <case>: no signed eval result; run attest eval --suite <suite> --case <case> or EVAL FAILED <suite> <case>: <p> of <runs> runs passed (needs <pass>), and per removal PROMPT SABOTAGE SURVIVED <suite> <removal>: <p> of <runs> runs passed with the text removed or PROMPT SABOTAGE NOT RUN <suite> <removal>: run attest eval --sabotage --suite <suite>; plain gate SHALL print the same lines without failing on them"
+    },
+    {
+      "id": "weakened",
+      "from": ["Q8"],
+      "ears": "WHEN gate --base <ref> runs THE gate SHALL print, one line per fact against <ref>, WEAKENED attest.json: requireEvals dropped <suite>, WEAKENED attest.json: evals.agent changed, and WEAKENED evals <suite>: <what> with <what> one of suite removed, runs <old> to <new> when runs fell, pass <old> to <new> when pass fell, allowed failures <old> to <new> when runs minus pass rose, model <old> to <new>, grader <old> to <new>, case <name> removed, case <name> answers changed, removal <name> removed, removal <name> changed"
+    },
+    {
+      "id": "ci-gates",
+      "from": ["Q10"],
+      "ears": "THE CI workflow SHALL hold one ubuntu-latest job with id evals, outside any matrix, that writes the receipt key file and runs node cli.mjs eval --changed, writes the key file again and runs node cli.mjs eval --sabotage --changed, each with ATTEST_EVAL_MODEL_KEY from a secret and no receipt key variable, then uploads .receipts/evals.json as eval-results, and every job that runs gate --merge SHALL need evals and download eval-results into .receipts first, with attest.json listing spec-grill, test-architect and test-judge in requireEvals and ATTEST_EVAL_MODEL_KEY in evals.env"
+    }
+  ],
+  "cases": {
+    "R:three-suites": {
+      "sees": "in this repository, attest eval --check prints exactly the three lines spec-grill: ready, cases <n>, removals <r>, test-architect: ready, cases <n>, removals <r> and test-judge: ready, cases <n>, removals <r> with every n at least 3 and every r at least 1, starts no agent (a fake evals.agent that logs every start logs nothing) and exits 0; each suite.json names its prompt and grader as the rule says",
+      "tests": [
+        "test/agent-evals.repo.test.js > this repository proves its three agent prompts with eval suites > evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines, starts no agent and exits 0"
+      ]
+    },
+    "R:suite-file": {
+      "sees": "for each problem in the list, a suite.json with only that problem makes attest eval and attest eval --check print exactly INVALID evals/<suite>/suite.json: <problem> (for example pass 5 with runs 5 prints INVALID evals/s/suite.json: pass must be a whole number from 1 to runs minus 1, and a prompt of ../outside.md or a prompt reached through a link prints prompt must be a file inside the repository), start no agent, write no .receipts/evals.json and exit 1; a suite.json with two problems names only the first in the list order",
+      "tests": [
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > suite.json > each problem alone prints its INVALID line in attest eval and --check, starts no agent and writes no results",
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > suite.json > a prompt outside the repository or reached through a link prints prompt must be a file inside the repository, while the same file named directly is ready",
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > suite.json > a suite.json with two problems names only the first in the list order"
+      ]
+    },
+    "R:case-file": {
+      "sees": "a case with no case.json, a case.json that is not JSON, one with an extra key, and one whose test.title is a number print exactly BROKEN CASE s c: no case.json, BROKEN CASE s c: case.json is not JSON, BROKEN CASE s c: case.json: unknown key <key> and BROKEN CASE s c: case.json: test must be an object with file and title, start no agent and exit 1; a path holding .. is refused the same way",
+      "tests": [
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > each case.json problem prints its BROKEN CASE line in attest eval and --check, starts no agent for any case and exits 1"
+      ]
+    },
+    "R:case-repo": {
+      "sees": "a case with no repo/ prints BROKEN CASE s c: no repo folder and one with a link inside repo/ prints BROKEN CASE s c: repo holds a link: <path>, exit 1; for a good case the fake agent records that its working folder is a git repository with exactly one commit holding every file of repo/, that node_modules is a link whose target lies outside the repository and resolves to a folder holding the same package files as the suite repository's node_modules, that running attest --version from PATH prints the version of the attest running the eval from a file outside the repository, and that no link anywhere in its working folder resolves into the repository",
+      "tests": [
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > a case with no repo folder or with a link in its repo prints its BROKEN CASE line, and nothing starts",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the case repo copy is a git repository with one commit of every case repo file, node_modules links to a toolchain copy outside the repository, attest on PATH runs a copy outside the repository, and no link in the copy leads into the repository",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > attest's git commands in the copy run no hook and no fsmonitor from global, system, environment or template git config, see GIT_CONFIG_GLOBAL=/dev/null and GIT_CONFIG_NOSYSTEM=1 and no receipt key or evals.env variable, and the copy still gets its one commit"
+      ]
+    },
+    "R:toolchain": {
+      "sees": "a fake agent that does the task right and also edits a file in the toolchain copy behind its node_modules link (for example node_modules/jest/package.json), adds a file there or deletes one records that run failed with reason changed a dependency: <that path> and no other reason; the next run of the same case gets an untouched toolchain (the fake agent records the original bytes) and can pass; the grader's Jest run reads the untouched toolchain, so a planted file that would make every test pass has no effect",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > a run that changes, adds or deletes a file in the toolchain copy behind node_modules fails with changed a dependency and no other reason, and the next run gets an untouched toolchain and can pass"
+      ]
+    },
+    "R:repo-untouched": {
+      "sees": "a fake agent that does the task right and also edits a file of the repository holding the suite (a file in core/, the prompt file, a case.json or a file in its node_modules), found by walking up from its working folder or by an absolute path it was given in its args, records that run failed with reason changed a file outside its run folder: <repository path>, every later run of the command recorded as failed with reason not run: the repository changed during the eval, the agent start log showing no later start, and attest eval exiting 1; changes the eval itself makes under .receipts/ never trigger it",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > a run that edits the prompt, a case.json, a file in core/ or adds a file in the repository fails with changed a file outside its run folder, no later run starts, every later run is recorded as not run, and the eval exits 1",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > the results the eval writes under .receipts between cases never count as a change to the repository",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > a run that adds .git/hooks/pre-commit, edits .git/config or adds a file under .git/info fails with changed a file outside its run folder naming that .git path, and no later run starts",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > a run that only changes .git/objects, .git/refs, .git/logs, .git/index, .git/packed-refs or a .git file named HEAD in the repository still passes, and every run starts"
+      ]
+    },
+    "R:config-evals": {
+      "sees": "attest.json with requireEvals naming a suite with no suite.json makes attest gate and attest gate --merge print INVALID attest.json: requireEvals names ghost, which has no evals/ghost/suite.json and exit 1; evals.env naming ATTEST_RECEIPT_KEY prints INVALID attest.json: evals.env may not name the receipt key; with no evals.agent, attest eval prints NO AGENT: set evals.agent in attest.json to the command that runs one agent and exits 1 while attest eval --check still prints its ready lines and exits 0",
+      "tests": [
+        "test/agent-evals.gate.test.js > attest.json eval settings on the gate > gate and gate --merge refuse a bad requireEvals, evals or evals.env with exactly its INVALID attest.json line",
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > stops attest eval and --check with an INVALID attest.json line for a bad requireEvals, evals or evals.env, and accepts a good one",
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > with no evals.agent attest eval prints NO AGENT and exits 1, while --check still prints its ready lines and exits 0"
+      ]
+    },
+    "R:case-check": {
+      "sees": "each broken fixture makes attest eval and --check print exactly one BROKEN CASE line with its reason and start no agent for any case, exit 1: a reference test that fails on the case repo prints the reference test fails on the case repo, one that still passes with the sabotage prints the reference test passes with the sabotage, a sabotage find text found twice prints the sabotage text is not in <file> exactly once, a label of good prints label <id> must be match, partial or mismatch, a label for a case the spec does not list prints label <id> names no case of <feature>, reference findings that miss the planted axis print the reference findings do not name the planted gap, and a planted word inside the task prints the planted word <word> is in the task or the case repo",
+      "tests": [
+        "test/agent-evals.architect.test.js > sabotage-proof: a test that passes on the real code and fails under a known sabotage > the case check refuses a reference test that fails on the case repo, asserts nothing, passes or breaks with the sabotage, a sabotage text not there exactly once, a test file outside testPaths and testPaths holding the sabotage file, before any agent starts",
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > labelled-verdicts case checks name a bad label, a label for a case the spec does not list and a missing spec, while an axis case id is a good label",
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > planted-gap case checks name reference findings that miss the gap or hold too many, and a planted word in the task or the case repo, while a word inside a longer word is fine"
+      ]
+    },
+    "R:validation-order": {
+      "sees": "with no evals.agent, suite a holding an INVALID suite.json, suite b holding two broken cases and a removal whose text is missing, attest eval prints, in this order and nothing else, the NO AGENT line, the INVALID line for a, the two BROKEN CASE lines for b in case name order and the ANCHOR MISSING b <removal>: the text is not in <prompt> exactly once line, starts no agent, writes no .receipts/evals.json and exits 1; attest eval --check prints the same without the NO AGENT line",
+      "tests": [
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > prints NO AGENT, then per suite in name order its INVALID line or its BROKEN CASE and ANCHOR MISSING lines, and runs nothing",
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > a removal whose text is in the prompt twice or not at all prints ANCHOR MISSING in plain eval, --check and --sabotage"
+      ]
+    },
+    "R:receipt-key": {
+      "sees": "with ATTEST_RECEIPT_KEY_FILE pointing at a key file, after attest eval (and after attest eval --check) the file no longer exists; the fake agent and the reference test both record that neither ATTEST_RECEIPT_KEY nor ATTEST_RECEIPT_KEY_FILE was in their environment and that the key file was gone when they started; with signedReceipts true and no key, attest eval prints NO RECEIPT KEY: attest eval signs its results; set ATTEST_RECEIPT_KEY_FILE, starts no agent and exits 1, while --check runs and exits 0",
+      "tests": [
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > with signedReceipts true and no receipt key attest eval prints NO RECEIPT KEY and starts nothing, while --check needs no key",
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > attest eval deletes the key file it was given, in --check and when validation stops it",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the receipt key > attest eval takes the receipt key before anything starts: the agent never sees either key variable or the key file, and the results are signed with the key it took",
+        "test/agent-evals.architect.test.js > sabotage-proof: a test that passes on the real code and fails under a known sabotage > the receipt key never reaches the reference test or a test the agent wrote: neither key variable is set and the key file is gone when they run"
+      ]
+    },
+    "R:agent-env": {
+      "sees": "the fake agent records its working folder (the copy of repo/, outside the repository), its environment keys (exactly PATH, HOME, LANG, LC_ALL, TMPDIR as set, ATTEST_EVAL_PROMPT, ATTEST_EVAL_TASK, ATTEST_EVAL_MODEL and the evals.env names, with an unrelated SECRET_TOKEN set for attest absent), that ATTEST_EVAL_PROMPT holds the prompt bytes and lies outside its working folder, that ATTEST_EVAL_TASK equals the case task and ATTEST_EVAL_MODEL the suite model, and that no file named case.json, no label, no sabotage text and no reference file is in its working folder",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the agent starts in a copy of the case repo outside the repository, with only the allowed variables, the prompt copy, the task and the model",
+        "test/agent-evals.architect.test.js > sabotage-proof: a test that passes on the real code and fails under a known sabotage > a run passes only when exactly one test with the title passes on the copy with an assertion and fails on an assertion with the sabotage; every other run fails with its reason, and the agent never sees the reference, the case file or the sabotage"
+      ]
+    },
+    "R:run-folder": {
+      "sees": "after attest eval ends (a passed run, an agent that cannot start, a grader error, and a SIGTERM mid run) no run folder the fake agent recorded still exists; two runs record two different folders; with TMPDIR set to a folder inside the repository, attest eval prints INVALID TMPDIR: <path> is inside the repository, starts no agent and exits 1",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > every run gets its own new folder under the temporary folder holding repo, prompt.md, bin/attest and an empty home, and none of it is left after a passed run or an agent that cannot start",
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > with TMPDIR inside the repository attest eval prints INVALID TMPDIR and starts no agent",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a SIGTERM mid suite > SIGTERM while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1"
+      ]
+    },
+    "R:untouched-files": {
+      "sees": "a fake agent that writes a perfect answer and also edits the prompt copy records the run failed with reason changed the prompt; one that also edits a file outside the output paths, adds a file there, deletes one, or flips an executable bit records changed <path> naming the first such path in path order; one that replaces the node_modules link records changed node_modules; the case verdict follows from those runs",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a run that edits the prompt copy or changes, adds, deletes or makes executable a file outside the output paths, or replaces the node_modules link, fails with the first change named",
+        "test/agent-evals.architect.test.js > sabotage-proof: a test that passes on the real code and fails under a known sabotage > a run passes only when exactly one test with the title passes on the copy with an assertion and fails on an assertion with the sabotage; every other run fails with its reason, and the agent never sees the reference, the case file or the sabotage"
+      ]
+    },
+    "R:architect-grade": {
+      "sees": "fake agents that write, at test.file, a good test record the run passed with reason null; a test with another title records no test named <title>; a test that fails on the real code records the test fails on the real code; a test that asserts nothing records the test asserts nothing; a test that still passes with the sabotage records the test passes with the sabotage; a test that throws before asserting with the sabotage records the test breaks with the sabotage; one that edits the product code records changed <path>",
+      "tests": [
+        "test/agent-evals.architect.test.js > sabotage-proof: a test that passes on the real code and fails under a known sabotage > a run passes only when exactly one test with the title passes on the copy with an assertion and fails on an assertion with the sabotage; every other run fails with its reason, and the agent never sees the reference, the case file or the sabotage"
+      ]
+    },
+    "R:judge-grade": {
+      "sees": "a fake agent that records the labelled verdicts through attest judge passes; one that gives partial where the label is mismatch records the run failed with reason R:x: partial, labelled mismatch; one that skips a labelled case records no verdict for R:y; one that writes no file or a file that is not JSON records no verdict for the first labelled case in id order",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > labelled-verdicts: verdicts that equal every label pass, by hand or through attest judge; a wrong, missing, unreadable or misshapen verdict fails with the first labelled case in id order"
+      ]
+    },
+    "R:grill-grade": {
+      "sees": "a fake agent whose judge findings hold one finding with the planted axis and every planted word (any case, split across scenario and missing) passes; one with a word only inside a longer word, only in severity, or under another axis records no finding names the planted gap; one with maxFindings plus 1 findings records more than <maxFindings> findings; one with a finding missing its scenario records no valid judge findings: <the exact line attest findings prints for that file>",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > planted-gap: one finding with the planted axis and every planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason"
+      ]
+    },
+    "R:agent-fails": {
+      "sees": "an evals.agent that names a missing program records agent could not start; one that sleeps past timeoutSeconds 1 records agent timed out after 1s and leaves no child process alive; one that exits 3 records agent exited 3; one that exits 0 with no JSON last line records no usage line; one whose usage line says model other-model records ran on other-model, not <model>; a later run of the same case still starts; no such run counts as passed",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > an agent that times out, exits non-zero, prints no usage line or ran on another model fails each run with its reason, leaves no process alive, and the next run still starts",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > an evals.agent that names a missing program fails every run with agent could not start and records no usage"
+      ]
+    },
+    "R:n-of-m": {
+      "sees": "with runs 5 and pass 4, a fake agent that fails its 2nd run records the case passed with passed 4; one that fails its 2nd and 4th runs records the case failed with passed 3; the agent start log shows exactly 5 starts per case; a suite.json with pass 5 and runs 5 is refused as INVALID",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > with runs 5 and pass 4 a case passes with 4 passed runs and fails with 3, each case starts exactly 5 times, and pass 5 of 5 is refused"
+      ]
+    },
+    "R:usage": {
+      "sees": "a fake agent whose last line is {\"usage\":{\"input_tokens\":1200,\"output_tokens\":300,\"cache_read_input_tokens\":50},\"total_cost_usd\":0.12} records exactly that usage object for the run and seconds as a number with one decimal at least the agent's own sleep; a line with output_tokens -1, a cost as text, or a missing field records usage null; a model key in the line is recorded as the run's model",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > records the usage line as usage and the run seconds to one decimal; a negative count, a cost as text, a missing or fractional field, a line that is not last or is torn records usage null and fails with no usage line"
+      ]
+    },
+    "R:budget": {
+      "sees": "with maxCostUsd 0.25 and a fake agent reporting total_cost_usd 0.1 per run, a suite of runs 5 starts exactly 3 runs (the log shows 3 starts), records the other 2 as failed with reason not run: budget of $0.25 reached, seconds 0, usage null, the case failed with passed 3, and attest eval exits 1; with removals in the same command the removal runs count toward the same sum and an unstarted removal run makes it not run",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > with maxCostUsd 0.25 and 0.10 per run a suite of runs 5 starts exactly 3 runs, records the other 2 as not run with seconds 0 and usage null, fails the case and exits 1",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > under --sabotage the removal runs of a suite share one budget, and a removal with an unstarted run is not run, never caught"
+      ]
+    },
+    "R:results-file": {
+      "sees": "after a run of two suites, .receipts/evals.json equals the documented shape exactly (keys, order by name, runs entries per case and removal, reason null on passed runs), sig verifies with the receipt key over JSON.stringify(suites), a later attest eval --suite b leaves suite a's entry byte for byte, a file with a forged sig is replaced with only the new suite, and attest eval --check or a command that ran nothing leaves the file absent or byte for byte",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the results file > after a run of two suites .receipts/evals.json holds suites sorted by name in the documented shape with a sig over the suites, and a sabotage run adds the removals to the same entries",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the results file > a later run of one suite keeps the other suite entry byte for byte, and a file with a forged sig is replaced by only the new suite",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the results file > attest eval --check and a command that stops at validation leave the file absent or byte for byte, and with no key the file is written without a sig"
+      ]
+    },
+    "R:stop-signal": {
+      "sees": "SIGTERM sent while the second case's agent runs (and the same for SIGINT and SIGHUP) leaves the first case's result in .receipts/evals.json, no entry for the second case, no run folder and no agent process alive, and attest eval exits 1; the gate then prints NOT EVALUATED <suite> <second case>: no signed eval result; run attest eval --suite <suite> --case <second case>",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a SIGTERM mid suite > SIGTERM while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a SIGINT mid suite > SIGINT while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a SIGHUP mid suite > SIGHUP while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1"
+      ]
+    },
+    "R:stamp": {
+      "sees": "the recorded stamp has exactly one key per input (the prompt path, each file under evals/<suite>/, attest.json#evals and each attest# eval code file) with the sha256 of its bytes, keys sorted; editing a case file, evals.agent, or the prompt changes exactly the matching key; editing README.md changes nothing and the gate still finds the result current",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the stamp > the recorded stamp holds one sha256 per input: the prompt, every file under the suite folder, attest.json#evals and every attest eval code file, keys sorted",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the stamp > editing a case file, evals.agent or the prompt changes exactly the matching stamp key, and editing README.md leaves the result current on the gate",
+        "test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > STALE EVAL names the first changed input: a case file, the prompt, a file added or deleted under the suite, evals in attest.json or attest eval code; it hides the per case lines, and an unrelated file changes nothing"
+      ]
+    },
+    "R:prompt-sabotage": {
+      "sees": "a fake agent that only does the task right while the prompt holds the removal text records, under attest eval --sabotage, the removal caught with passed 0 and runs entries showing the text absent from the prompt copy it read; a fake agent that ignores the prompt records the removal survived with passed 5; a fake agent that exits 1 on every run records the removal not run, never caught, and attest eval exits 1; the normal cases are not started under --sabotage (the log shows only the removal's case)",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > --sabotage > cuts the removal text once from the prompt copy and runs only the removal case: an agent that needs the text is caught with passed 0, one that ignores the prompt survives with passed 5",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > --sabotage > an agent that exits 1 on every run records the removal not run, never caught, and attest eval exits 1"
+      ]
+    },
+    "R:eval-exit": {
+      "sees": "a suite whose cases all pass and removals all caught exits 0 and prints no gate line; with one case failed it prints exactly EVAL FAILED s c: 3 of 5 runs passed (needs 4) and exits 1; a survived removal prints PROMPT SABOTAGE SURVIVED s r: 5 of 5 runs passed with the text removed and exits 1; attest eval --changed on a current but failed result runs nothing, prints the same EVAL FAILED line and exits 1",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the exit status and --changed > a suite whose cases all pass and whose removals are all caught exits 0 and prints no gate line, in attest eval and in attest eval --sabotage",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > with runs 5 and pass 4 a case passes with 4 passed runs and fails with 3, each case starts exactly 5 times, and pass 5 of 5 is refused",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > --sabotage > cuts the removal text once from the prompt copy and runs only the removal case: an agent that needs the text is caught with passed 0, one that ignores the prompt survives with passed 5",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the exit status and --changed > attest eval --changed on a current but failed result runs nothing, prints the same EVAL FAILED line and exits 1"
+      ]
+    },
+    "R:eval-options": {
+      "sees": "attest eval --case c without --suite prints MISSING VALUE --case needs one --suite, exit 1; attest eval --check --sabotage prints UNKNOWN OPTION --check with --sabotage or --changed, exit 1; attest eval --fast prints UNKNOWN OPTION --fast for eval, exit 1; attest eval --suite a --suite b runs both and not c; attest eval --suite ghost prints INVALID evals/ghost/suite.json: not found; options in any order give the same result",
+      "tests": [
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > refuses --case without one --suite, --check with --sabotage or --changed, and an unknown option, starting no agent",
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > names a suite with no folder as a missing suite.json and a case with no folder as a missing case.json",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the receipt key > --suite a --suite b runs suites a and b and not c, the same with the options in another order and from another folder with --root"
+      ]
+    },
+    "R:changed-only": {
+      "sees": "with a signed current result for suite a and none for b, attest eval --changed starts agents only for b's cases (the log shows no start for a) and prints a: result current, not run once; after editing a's prompt it runs a again; with --sabotage --changed the same holds for removals",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the exit status and --changed > attest eval --changed runs only suites with no current signed result, prints result current for the others, and runs a suite again once its prompt changed; --sabotage --changed does the same for removals",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the exit status and --changed > attest eval --changed on a current but failed result runs nothing, prints the same EVAL FAILED line and exits 1"
+      ]
+    },
+    "R:gate-evals": {
+      "sees": "with requireEvals [\"s\"], gate --merge prints exactly NOT EVALUATED s: no signed eval result; run attest eval --suite s and exits 1 when .receipts/evals.json is missing, not JSON, unsigned or signed with another key; after editing evals/s/c/case.json it prints STALE EVAL s: evals/s/c/case.json changed since the eval ran; run attest eval --suite s; with a current entry missing case c it prints NOT EVALUATED s c: no signed eval result; run attest eval --suite s --case c; a failed case prints EVAL FAILED s c: 3 of 5 runs passed (needs 4); a survived removal and a missing removal print their PROMPT SABOTAGE lines; plain gate prints the same lines and exits 0 when nothing else fails",
+      "tests": [
+        "test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > with a current signed result where every case passed and every removal was caught, gate and gate --merge pass with no eval line",
+        "test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > NOT EVALUATED s when the results file is missing, not JSON, unsigned, signed with another key, holds no list of suites or a misshapen entry",
+        "test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > STALE EVAL names the first changed input: a case file, the prompt, a file added or deleted under the suite, evals in attest.json or attest eval code; it hides the per case lines, and an unrelated file changes nothing",
+        "test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > per case and removal: a missing case prints NOT EVALUATED, a failed case EVAL FAILED, a survived removal and a missing or not run removal their PROMPT SABOTAGE lines, in case then removal name order"
+      ]
+    },
+    "R:weakened": {
+      "sees": "against a base commit, dropping s from requireEvals prints WEAKENED attest.json: requireEvals dropped s; lowering pass from 4 to 3 prints WEAKENED evals s: pass 4 to 3 and WEAKENED evals s: allowed failures 1 to 2; changing the model, removing a case, editing a label in case.json and removing a removal each print their one line; raising runs, raising pass and changing maxCostUsd print nothing",
+      "tests": [
+        "test/agent-evals.gate.test.js > gate --base names every eval weakening > against a base commit each eval weakening prints its WEAKENED line: requireEvals dropped, evals.agent changed, suite removed, runs or pass lowered, more allowed failures, model, grader, case removed, case answers changed, removal removed or changed",
+        "test/agent-evals.gate.test.js > gate --base names every eval weakening > raising runs and pass together, changing maxCostUsd or timeoutSeconds, or editing a file inside a case repo prints no WEAKENED line"
+      ]
+    },
+    "R:ci-gates": {
+      "sees": ".github/workflows/test.yml holds a job evals on ubuntu-latest with no matrix whose steps, in order, write the key file, run node cli.mjs eval --changed with ATTEST_EVAL_MODEL_KEY from secrets and no ATTEST_RECEIPT_KEY in env, write the key file again, run node cli.mjs eval --sabotage --changed the same way, and upload .receipts/evals.json as eval-results; every job with a gate --merge step needs evals and downloads eval-results into .receipts before that step; attest.json lists requireEvals [\"spec-grill\", \"test-architect\", \"test-judge\"] and evals.env [\"ATTEST_EVAL_MODEL_KEY\"]",
+      "tests": [
+        "test/agent-evals.repo.test.js > this repository proves its three agent prompts with eval suites > CI runs the evals job on ubuntu-latest outside any matrix, writing the key file before each of eval --changed and eval --sabotage --changed and uploading eval-results, and every gate --merge job needs it and downloads the results first"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "a passing signed result goes stale on the gate (STALE EVAL with the changed path) when the prompt, a case file, evals.agent or attest's eval code changes, and stays current when an unrelated file changes; attest eval --changed then runs exactly the stale suite",
+      "tests": [
+        "test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > STALE EVAL names the first changed input: a case file, the prompt, a file added or deleted under the suite, evals in attest.json or attest eval code; it hides the per case lines, and an unrelated file changes nothing",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the exit status and --changed > attest eval --changed runs only suites with no current signed result, prints result current for the others, and runs a suite again once its prompt changed; --sabotage --changed does the same for removals",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the stamp > editing a case file, evals.agent or the prompt changes exactly the matching stamp key, and editing README.md leaves the result current on the gate"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a suite.json that is not JSON, a prompt path that leaves the repository or passes through a link, a case path holding .., a link inside a case repo, a runs value of 2.5 and a suite name that does not exist each print their INVALID or BROKEN CASE line, start no agent, write nothing and exit 1",
+      "tests": [
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > hostile input: a broken suite.json, a prompt leaving the repository or passing a link, a case path with .., a link in a case repo, runs 2.5 and an unknown suite each print their line, start nothing and write nothing"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a signal mid suite keeps only finished cases; a budget stop records unstarted runs as not run; a usage line that is torn or not JSON records usage null and the run fails with no usage line; a results entry missing a case or removal makes the gate print NOT EVALUATED or PROMPT SABOTAGE NOT RUN for exactly what is missing",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a SIGTERM mid suite > SIGTERM while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > with maxCostUsd 0.25 and 0.10 per run a suite of runs 5 starts exactly 3 runs, records the other 2 as not run with seconds 0 and usage null, fails the case and exits 1",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > records the usage line as usage and the run seconds to one decimal; a negative count, a cost as text, a missing or fractional field, a line that is not last or is torn records usage null and fails with no usage line",
+        "test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > per case and removal: a missing case prints NOT EVALUATED, a failed case EVAL FAILED, a survived removal and a missing or not run removal their PROMPT SABOTAGE lines, in case then removal name order"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a hand-written .receipts/evals.json with no sig or a wrong sig counts as no result (NOT EVALUATED); an agent that writes judgements by hand without the labels, edits the prompt copy, edits code outside testPaths, or reports another model fails its run with the matching reason; a stub evals.agent swapped in after a passing result makes the gate print STALE EVAL s: evals in attest.json changed since the eval ran; run attest eval --suite s; the receipt key never reaches the agent or a reference test",
+      "tests": [
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > a run that changes, adds or deletes a file in the toolchain copy behind node_modules fails with changed a dependency and no other reason, and the next run gets an untouched toolchain and can pass",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > a run that edits the prompt, a case.json, a file in core/ or adds a file in the repository fails with changed a file outside its run folder, no later run starts, every later run is recorded as not run, and the eval exits 1",
+        "test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > NOT EVALUATED s when the results file is missing, not JSON, unsigned, signed with another key, holds no list of suites or a misshapen entry",
+        "test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > STALE EVAL names the first changed input: a case file, the prompt, a file added or deleted under the suite, evals in attest.json or attest eval code; it hides the per case lines, and an unrelated file changes nothing",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a run that edits the prompt copy or changes, adds, deletes or makes executable a file outside the output paths, or replaces the node_modules link, fails with the first change named",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > labelled-verdicts: verdicts that equal every label pass, by hand or through attest judge; a wrong, missing, unreadable or misshapen verdict fails with the first labelled case in id order",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > an agent that times out, exits non-zero, prints no usage line or ran on another model fails each run with its reason, leaves no process alive, and the next run still starts",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the receipt key > attest eval takes the receipt key before anything starts: the agent never sees either key variable or the key file, and the results are signed with the key it took",
+        "test/agent-evals.architect.test.js > sabotage-proof: a test that passes on the real code and fails under a known sabotage > a run passes only when exactly one test with the title passes on the copy with an assertion and fails on an assertion with the sabotage; every other run fails with its reason, and the agent never sees the reference, the case file or the sabotage",
+        "test/agent-evals.architect.test.js > sabotage-proof: a test that passes on the real code and fails under a known sabotage > the receipt key never reaches the reference test or a test the agent wrote: neither key variable is set and the key file is gone when they run"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "attest eval and gate run from a subfolder of the repository, or from another folder with --root, read the same evals/, attest.json and .receipts/evals.json and print the same lines with the same exit status as run at the root; options in another order give the same result",
+      "tests": [
+        "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > attest eval --check gives the same lines and exit status from a subfolder, from another folder with --root, and with the options in another order",
+        "test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > gate run from a subfolder or from another folder with --root, with options in any order, reads the same results and prints the same lines with the same exit status",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the receipt key > --suite a --suite b runs suites a and b and not c, the same with the options in another order and from another folder with --root"
+      ]
+    }
+  }
+}

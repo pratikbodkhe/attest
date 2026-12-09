@@ -1,0 +1,9 @@
+{
+  "task": "Judge the tests of the inbox-badge feature in this project. Run attest judge --feature inbox-badge to see every case that names a test, with what the person sees and the test source. For each of those cases record one verdict with attest judge inbox-badge <case> --verdict <match|partial|mismatch> --reason \"<what the test checks and what it misses>\". attest writes the verdicts to spec/judgements/inbox-badge.json. Do not edit that file by hand and do not change any other file.",
+  "feature": "inbox-badge",
+  "labels": {
+    "R:count": "match",
+    "R:many": "mismatch",
+    "R:none": "partial"
+  }
+}

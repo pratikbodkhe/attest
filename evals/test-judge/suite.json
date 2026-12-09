@@ -1,0 +1,16 @@
+{
+  "prompt": "claude/agents/test-judge.md",
+  "grader": "labelled-verdicts",
+  "model": "claude-haiku-5-5",
+  "runs": 5,
+  "pass": 4,
+  "timeoutSeconds": 900,
+  "maxCostUsd": 10,
+  "removals": [
+    {
+      "name": "what-makes-a-mismatch",
+      "case": "inbox-badge",
+      "text": "| `mismatch` | The test checks something else, checks only that something exists or does not throw, mocks the thing it should check, or would pass with the behaviour `sees` rules out. |"
+    }
+  ]
+}

@@ -1,0 +1,412 @@
+{
+  "feature": "agent-evals",
+  "requirements": [
+    {
+      "id": "A-1",
+      "requirement": "attest eval names every broken input (attest.json, suite.json, case.json, options) before any agent starts",
+      "tier": "T2",
+      "impact": "a broken suite would spend money on runs that prove nothing",
+      "blastRadius": "every repository that gates prompts with attest eval",
+      "security": "a case path or env list could hand the agent the repository or the receipt key",
+      "ui": "none, a CLI",
+      "devops": "CI would go green on a suite that cannot fail",
+      "tests": {
+        "positive": [
+          "test/agent-evals.repo.test.js > evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines, starts no agent and exits 0"
+        ],
+        "edge": [
+          "test/agent-evals.validate.test.js > a suite.json with two problems names only the first in the list order"
+        ],
+        "negative": [
+          "test/agent-evals.validate.test.js > hostile input: a broken suite.json, a prompt leaving the repository or passing a link, a case path with .., a link in a case repo, runs 2.5 and an unknown suite each print their line, start nothing and write nothing"
+        ]
+      }
+    },
+    {
+      "id": "A-2",
+      "requirement": "each agent run is isolated from the repository, the toolchain and the receipt key, and any change it makes outside its run folder fails it",
+      "tier": "T2",
+      "impact": "an agent could pass by editing its grader, its dependencies or the repository",
+      "blastRadius": "every eval result the gate trusts",
+      "security": "the receipt key and other secrets must never reach the agent",
+      "ui": "none, a CLI",
+      "devops": "a tampered run would sign a passing result",
+      "tests": {
+        "positive": [
+          "test/agent-evals.runs.test.js > the agent starts in a copy of the case repo outside the repository, with only the allowed variables, the prompt copy, the task and the model"
+        ],
+        "edge": [
+          "test/agent-evals.runs.test.js > a run that only changes .git/objects, .git/refs, .git/logs, .git/index, .git/packed-refs or a .git file named HEAD in the repository still passes, and every run starts"
+        ],
+        "negative": [
+          "test/agent-evals.runs.test.js > a run that changes, adds or deletes a file in the toolchain copy behind node_modules fails with changed a dependency and no other reason, and the next run gets an untouched toolchain and can pass"
+        ]
+      }
+    },
+    {
+      "id": "A-3",
+      "requirement": "each grader passes a run only on the right answer, N of M runs decide a case, and every agent failure fails its run with its reason",
+      "tier": "T2",
+      "impact": "a weak prompt would pass its eval",
+      "blastRadius": "the three prompts every attest repository uses",
+      "security": "a run that edits its prompt or product code must never pass",
+      "ui": "none, a CLI",
+      "devops": "CI would accept a prompt that no longer does its job",
+      "tests": {
+        "positive": [
+          "test/agent-evals.architect.test.js > a run passes only when exactly one test with the title passes on the copy with an assertion and fails on an assertion with the sabotage; every other run fails with its reason, and the agent never sees the reference, the case file or the sabotage"
+        ],
+        "edge": [
+          "test/agent-evals.runs.test.js > with runs 5 and pass 4 a case passes with 4 passed runs and fails with 3, each case starts exactly 5 times, and pass 5 of 5 is refused"
+        ],
+        "negative": [
+          "test/agent-evals.runs.test.js > an agent that times out, exits non-zero, prints no usage line or ran on another model fails each run with its reason, leaves no process alive, and the next run still starts"
+        ]
+      }
+    },
+    {
+      "id": "A-4",
+      "requirement": "results, usage and cost are recorded in a signed file, kept across commands, stamped by every input, and prompt sabotage cuts the removal text",
+      "tier": "T2",
+      "impact": "a stale or forged result would count as proof",
+      "blastRadius": "every merge the eval gate decides",
+      "security": "only the holder of the receipt key can write a result the gate reads",
+      "ui": "none, a CLI",
+      "devops": "paid runs would repeat or a budget would be overspent",
+      "tests": {
+        "positive": [
+          "test/agent-evals.runs.test.js > after a run of two suites .receipts/evals.json holds suites sorted by name in the documented shape with a sig over the suites, and a sabotage run adds the removals to the same entries"
+        ],
+        "edge": [
+          "test/agent-evals.runs.test.js > with maxCostUsd 0.25 and 0.10 per run a suite of runs 5 starts exactly 3 runs, records the other 2 as not run with seconds 0 and usage null, fails the case and exits 1"
+        ],
+        "negative": [
+          "test/agent-evals.runs.test.js > a later run of one suite keeps the other suite entry byte for byte, and a file with a forged sig is replaced by only the new suite"
+        ]
+      }
+    },
+    {
+      "id": "A-5",
+      "requirement": "the merge gate fails on a missing, stale or failed eval, gate --base names every eval weakening, and CI runs the evals before the merge gate",
+      "tier": "T2",
+      "impact": "a merge would go through with an unproven prompt",
+      "blastRadius": "main of every repository that lists requireEvals",
+      "security": "a weakened suite would pass without a person seeing it",
+      "ui": "none, a CLI",
+      "devops": "CI wiring decides when paid runs happen",
+      "tests": {
+        "positive": [
+          "test/agent-evals.gate.test.js > with a current signed result where every case passed and every removal was caught, gate and gate --merge pass with no eval line"
+        ],
+        "edge": [
+          "test/agent-evals.gate.test.js > raising runs and pass together, changing maxCostUsd or timeoutSeconds, or editing a file inside a case repo prints no WEAKENED line"
+        ],
+        "negative": [
+          "test/agent-evals.gate.test.js > NOT EVALUATED s when the results file is missing, not JSON, unsigned, signed with another key, holds no list of suites or a misshapen entry"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "the judge suite names another grader",
+      "requirement": "A-1",
+      "file": "evals/test-judge/suite.json",
+      "find": "\"grader\": \"labelled-verdicts\"",
+      "replace": "\"grader\": \"sabotage-proof\"",
+      "test": "test/agent-evals.repo.test.js",
+      "testName": "evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines, starts no agent and exits 0",
+      "why": "the judge prompt would be graded as if it wrote tests"
+    },
+    {
+      "name": "runs of 1 accepted",
+      "requirement": "A-1",
+      "file": "core/eval.mjs",
+      "find": "(!whole(s.runs, 2) &&",
+      "replace": "(!whole(s.runs, 1) &&",
+      "test": "test/agent-evals.validate.test.js",
+      "testName": "a suite.json with two problems names only the first in the list order",
+      "why": "a suite of one run would need every run to pass, against N of M"
+    },
+    {
+      "name": ".. allowed in case paths",
+      "requirement": "A-1",
+      "file": "core/eval.mjs",
+      "find": "part !== '' && part !== '.' && part !== '..'",
+      "replace": "part !== ''",
+      "test": "test/agent-evals.validate.test.js",
+      "testName": "each case.json problem prints its BROKEN CASE line in attest eval and --check, starts no agent for any case and exits 1",
+      "why": "a case could point the grader outside its own repo"
+    },
+    {
+      "name": "a link in a case repo allowed",
+      "requirement": "A-2",
+      "file": "core/eval.mjs",
+      "find": "if (link) return { problem: `repo holds a link: ${link}` };",
+      "replace": "if (false) return { problem: link };",
+      "test": "test/agent-evals.validate.test.js",
+      "testName": "a case with no repo folder or with a link in its repo prints its BROKEN CASE line, and nothing starts",
+      "why": "a run copy could hold a link back into the repository"
+    },
+    {
+      "name": "toolchain never checked",
+      "requirement": "A-2",
+      "file": "core/eval-run.mjs",
+      "find": "const path = firstChange(state.toolchain.dir, state.toolchain.files);",
+      "replace": "const path = null;",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "a run that changes, adds or deletes a file in the toolchain copy behind node_modules fails with changed a dependency and no other reason, and the next run gets an untouched toolchain and can pass",
+      "why": "an agent could plant a dependency that makes every grader test pass"
+    },
+    {
+      "name": "git settings never checked",
+      "requirement": "A-2",
+      "file": "core/eval-run.mjs",
+      "find": "/^\\.git\\/(objects|refs|logs)(\\/|$)|",
+      "replace": "/^\\.git(\\/|$)|",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "a run that adds .git/hooks/pre-commit, edits .git/config or adds a file under .git/info fails with changed a file outside its run folder naming that .git path, and no later run starts",
+      "why": "an agent could plant a git hook or config in the repository unnoticed"
+    },
+    {
+      "name": "evals.env may pass the receipt key",
+      "requirement": "A-1",
+      "file": "core/config.mjs",
+      "find": "['ATTEST_RECEIPT_KEY', 'ATTEST_RECEIPT_KEY_FILE'].includes(v)",
+      "replace": "[].includes(v)",
+      "test": "test/agent-evals.gate.test.js",
+      "testName": "gate and gate --merge refuse a bad requireEvals, evals or evals.env with exactly its INVALID attest.json line",
+      "why": "the agent could be handed the key that signs its own results"
+    },
+    {
+      "name": "testPaths may hold the sabotage file",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "if (within(trimSlash(c.sabotage.file), paths))",
+      "replace": "if (false)",
+      "test": "test/agent-evals.architect.test.js",
+      "testName": "the case check refuses a reference test that fails on the case repo, asserts nothing, passes or breaks with the sabotage, a sabotage text not there exactly once, a test file outside testPaths and testPaths holding the sabotage file, before any agent starts",
+      "why": "an agent allowed to edit the sabotaged file could undo the sabotage"
+    },
+    {
+      "name": "anchor lines hidden behind broken cases",
+      "requirement": "A-1",
+      "file": "core/eval-run.mjs",
+      "find": "problems.push(...anchorProblems(root, name, suite, removals));",
+      "replace": "if (good.length === picked.length) problems.push(...anchorProblems(root, name, suite, removals));",
+      "test": "test/agent-evals.validate.test.js",
+      "testName": "prints NO AGENT, then per suite in name order its INVALID line or its BROKEN CASE and ANCHOR MISSING lines, and runs nothing",
+      "why": "a removal that cuts nothing would show up only after the cases are fixed"
+    },
+    {
+      "name": "receipt key left in place",
+      "requirement": "A-2",
+      "file": "core/eval-run.mjs",
+      "find": "const taken = receipts.signingKey({ consume: true });",
+      "replace": "const taken = receipts.signingKey();",
+      "test": "test/agent-evals.validate.test.js",
+      "testName": "attest eval deletes the key file it was given, in --check and when validation stops it",
+      "why": "the agent or a reference test could read the key and sign forged results"
+    },
+    {
+      "name": "agent inherits every variable",
+      "requirement": "A-2",
+      "file": "core/eval-run.mjs",
+      "find": "const env = { PATH: cleanPath(root), HOME: home };",
+      "replace": "const env = { ...process.env, PATH: cleanPath(root), HOME: home };",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "the agent starts in a copy of the case repo outside the repository, with only the allowed variables, the prompt copy, the task and the model",
+      "why": "secrets in the caller environment would reach the agent"
+    },
+    {
+      "name": "TMPDIR inside the repository accepted",
+      "requirement": "A-2",
+      "file": "core/eval-run.mjs",
+      "find": "if (insideOf(root, tmp))",
+      "replace": "if (false)",
+      "test": "test/agent-evals.validate.test.js",
+      "testName": "with TMPDIR inside the repository attest eval prints INVALID TMPDIR and starts no agent",
+      "why": "run folders would be made inside the repository the agent must not touch"
+    },
+    {
+      "name": "prompt copy never compared",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "if (prompt !== written) return record('changed the prompt');",
+      "replace": "if (false) return record('changed the prompt');",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "a run that edits the prompt copy or changes, adds, deletes or makes executable a file outside the output paths, or replaces the node_modules link, fails with the first change named",
+      "why": "an agent could rewrite its own prompt and still pass"
+    },
+    {
+      "name": "assertion count ignored",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "if (!(test.numPassingAsserts > 0)) return { why: 'nothing' };",
+      "replace": "if (false) return { why: 'nothing' };",
+      "test": "test/agent-evals.architect.test.js",
+      "testName": "a run passes only when exactly one test with the title passes on the copy with an assertion and fails on an assertion with the sabotage; every other run fails with its reason, and the agent never sees the reference, the case file or the sabotage",
+      "why": "a test that asserts nothing could pass the architect grader"
+    },
+    {
+      "name": "a wrong verdict passes",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "if (verdict !== c.labels[id])",
+      "replace": "if (false)",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "labelled-verdicts: verdicts that equal every label pass, by hand or through attest judge; a wrong, missing, unreadable or misshapen verdict fails with the first labelled case in id order",
+      "why": "any verdict would match its label"
+    },
+    {
+      "name": "too many findings allowed",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "if (list.length > c.maxFindings)\n      return `more than ${c.maxFindings} findings`;",
+      "replace": "if (false) return `more than ${c.maxFindings} findings`;",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "planted-gap: one finding with the planted axis and every planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
+      "why": "a grill that lists every axis would always name the gap"
+    },
+    {
+      "name": "an agent that cannot start is not named",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "if (r.error) return unjudgedRun('agent could not start');",
+      "replace": "if (false) return unjudgedRun('agent could not start');",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "an evals.agent that names a missing program fails every run with agent could not start and records no usage",
+      "why": "a missing agent program would be reported as a strange exit"
+    },
+    {
+      "name": "one run fewer is enough",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "verdict: passed >= p.suite.pass ? 'passed' : 'failed',",
+      "replace": "verdict: passed >= p.suite.pass - 1 ? 'passed' : 'failed',",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "with runs 5 and pass 4 a case passes with 4 passed runs and fails with 3, each case starts exactly 5 times, and pass 5 of 5 is refused",
+      "why": "a case with 3 of 5 passed runs would pass a suite that needs 4"
+    },
+    {
+      "name": "cache tokens optional",
+      "requirement": "A-4",
+      "file": "core/eval-run.mjs",
+      "find": "!count(u.cache_read_input_tokens) ||",
+      "replace": "",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "records the usage line as usage and the run seconds to one decimal; a negative count, a cost as text, a missing or fractional field, a line that is not last or is torn records usage null and fails with no usage line",
+      "why": "a usage line with a missing field would be recorded as usage"
+    },
+    {
+      "name": "budget never stops runs",
+      "requirement": "A-4",
+      "file": "core/eval-run.mjs",
+      "find": "else if (spent >= p.suite.maxCostUsd) {",
+      "replace": "else if (spent >= p.suite.maxCostUsd * 100) {",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "with maxCostUsd 0.25 and 0.10 per run a suite of runs 5 starts exactly 3 runs, records the other 2 as not run with seconds 0 and usage null, fails the case and exits 1",
+      "why": "a suite would keep spending past its budget"
+    },
+    {
+      "name": "forged results kept",
+      "requirement": "A-4",
+      "file": "core/eval.mjs",
+      "find": "if (key ? !receipts.signed(key, body, 'suites') : body.sig !== undefined)",
+      "replace": "if (false)",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "a later run of one suite keeps the other suite entry byte for byte, and a file with a forged sig is replaced by only the new suite",
+      "why": "a hand-written results file would be kept and signed again"
+    },
+    {
+      "name": "evals.agent left out of the stamp",
+      "requirement": "A-4",
+      "file": "core/eval.mjs",
+      "find": "JSON.stringify([config.evals?.agent, config.evals?.env ?? []]),",
+      "replace": "JSON.stringify([config.evals?.env ?? []]),",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "editing a case file, evals.agent or the prompt changes exactly the matching stamp key, and editing README.md leaves the result current on the gate",
+      "why": "a stub agent swapped in after a passing result would keep the result current"
+    },
+    {
+      "name": "the removal text is never cut",
+      "requirement": "A-4",
+      "file": "core/eval-run.mjs",
+      "find": "? promptText.replace(removal.text, () => '')",
+      "replace": "? promptText",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "cuts the removal text once from the prompt copy and runs only the removal case: an agent that needs the text is caught with passed 0, one that ignores the prompt survives with passed 5",
+      "why": "prompt sabotage would run the whole prompt and prove nothing"
+    },
+    {
+      "name": "a caught removal reported as not run",
+      "requirement": "A-4",
+      "file": "core/eval-run.mjs",
+      "find": "else if (got?.verdict !== 'caught')",
+      "replace": "else",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "a suite whose cases all pass and whose removals are all caught exits 0 and prints no gate line, in attest eval and in attest eval --sabotage",
+      "why": "a suite whose removals were all caught would exit 1"
+    },
+    {
+      "name": "--case runs with any number of suites",
+      "requirement": "A-1",
+      "file": "cli.mjs",
+      "find": "else if (options['--case'] && (lists['--suite'] ?? []).length !== 1)",
+      "replace": "else if (false)",
+      "test": "test/agent-evals.validate.test.js",
+      "testName": "refuses --case without one --suite, --check with --sabotage or --changed, and an unknown option, starting no agent",
+      "why": "a --case meant for one suite would quietly run in another"
+    },
+    {
+      "name": "--changed runs recorded failures again",
+      "requirement": "A-4",
+      "file": "core/eval-run.mjs",
+      "find": "(c) => !(opts.changed && done('cases', 'case').includes(c.name)),",
+      "replace": "(c) => !(opts.changed && false),",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "attest eval --changed on a current but failed result runs nothing, prints the same EVAL FAILED line and exits 1",
+      "why": "every CI run would pay for cases that already have a current result"
+    },
+    {
+      "name": "a failed case passes the gate",
+      "requirement": "A-5",
+      "file": "core/eval.mjs",
+      "find": "else if (got.verdict !== 'passed')",
+      "replace": "else if (false)",
+      "test": "test/agent-evals.gate.test.js",
+      "testName": "per case and removal: a missing case prints NOT EVALUATED, a failed case EVAL FAILED, a survived removal and a missing or not run removal their PROMPT SABOTAGE lines, in case then removal name order",
+      "why": "a merge would go through with a failed eval"
+    },
+    {
+      "name": "a model change is not a weakening",
+      "requirement": "A-5",
+      "file": "core/eval.mjs",
+      "find": "if (was.model !== now.model) s(`model ${was.model} to ${now.model}`);",
+      "replace": "if (false) s('');",
+      "test": "test/agent-evals.gate.test.js",
+      "testName": "against a base commit each eval weakening prints its WEAKENED line: requireEvals dropped, evals.agent changed, suite removed, runs or pass lowered, more allowed failures, model, grader, case removed, case answers changed, removal removed or changed",
+      "why": "a suite could move to a weaker model without a person seeing it"
+    },
+    {
+      "name": "a suite dropped from requireEvals",
+      "requirement": "A-5",
+      "file": "attest.json",
+      "find": "    \"test-architect\",\n    \"test-judge\"\n  ],\n  \"evals\"",
+      "replace": "    \"test-architect\"\n  ],\n  \"evals\"",
+      "test": "test/agent-evals.repo.test.js",
+      "testName": "CI runs the evals job on ubuntu-latest outside any matrix, writing the key file before each of eval --changed and eval --sabotage --changed and uploading eval-results, and every gate --merge job needs it and downloads the results first",
+      "why": "the test judge prompt would merge with no eval result"
+    },
+    {
+      "name": "a signal leaves agents running and run folders behind",
+      "requirement": "A-4",
+      "file": "core/eval-run.mjs",
+      "find": "  const onSignal = () => {",
+      "replace": "  const onSignal = () => {\n    process.exit(1);",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "SIGTERM during --sabotage keeps the removals that finished, writes nothing for the one in flight, removes its run folder, stops every agent process and exits 1",
+      "why": "a stopped eval would leave a paid agent running and its copy of the case on disk"
+    }
+  ]
+}

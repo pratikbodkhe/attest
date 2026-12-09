@@ -15,6 +15,22 @@
     {
       "line": "WEAKENED attest.json: drafts adds portable",
       "why": "the portable spec is new and still grilling; a draft lets the spec merge for review before any test or code exists, and the gate still fails it if its status moves to building without tests"
+    },
+    {
+      "line": "WEAKENED attest.json: recorders adds test/agent-evals.gate.test.js",
+      "why": "the agent-evals tests build throwaway repos and signed eval results to prove the gate reads them; they never write this repository's receipts, and the forged-receipt check still covers every other test file"
+    },
+    {
+      "line": "WEAKENED attest.json: recorders adds test/agent-evals.repo.test.js",
+      "why": "the agent-evals tests build throwaway repos and signed eval results to prove the gate reads them; they never write this repository's receipts, and the forged-receipt check still covers every other test file"
+    },
+    {
+      "line": "WEAKENED attest.json: recorders adds test/agent-evals.runs.test.js",
+      "why": "the agent-evals tests build throwaway repos and signed eval results to prove the gate reads them; they never write this repository's receipts, and the forged-receipt check still covers every other test file"
+    },
+    {
+      "line": "WEAKENED attest.json: recorders adds test/support/evals.js",
+      "why": "the agent-evals tests build throwaway repos and signed eval results to prove the gate reads them; they never write this repository's receipts, and the forged-receipt check still covers every other test file"
     }
   ]
 }

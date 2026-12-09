@@ -1,0 +1,27 @@
+{
+  "feature": "trial-banner",
+  "tier": "T2",
+  "status": "building",
+  "rules": [
+    {
+      "id": "countdown",
+      "ears": "WHILE the 14 day free trial runs THE home screen banner SHALL say how many days of it are left"
+    },
+    {
+      "id": "last-day",
+      "ears": "WHEN the trial reaches its last day THE banner SHALL say Your trial ends today, and once it is over THE banner SHALL say Your trial has ended"
+    }
+  ],
+  "cases": {
+    "R:countdown": {
+      "sees": "for a trial started on 1 March, on 5 March the banner reads '10 days left in your trial' and on 14 March it reads '1 day left in your trial'",
+      "tests": ["test/trial.spec.js > the banner counts down the days left"]
+    },
+    "R:last-day": {
+      "sees": "for a trial started on 1 March, on 15 March the banner reads 'Your trial ends today', and on every day after that it reads 'Your trial has ended'",
+      "tests": [
+        "test/trial-end.spec.js > the banner on the last trial day and after it"
+      ]
+    }
+  }
+}
