@@ -216,7 +216,9 @@
         "test/pinned-run.test.js > a project whose jest and expect live only in its own node_modules writes receipts with the adapter outside the project",
         "test/pinned-run.test.js > a Jest config with two projects and two rootDirs writes every receipt to the .receipts folder at the git top-level",
         "test/pinned-run.test.js > a setup file loaded without the reporter throws attest: the attest reporter is not loaded",
-        "test/pinned-run.test.js > a Jest run that loaded neither the setup nor the reporter leaves the case NOT RUN at the gate"
+        "test/pinned-run.test.js > a Jest run that loaded neither the setup nor the reporter leaves the case NOT RUN at the gate",
+        "test/pinned-run.test.js > a property test with fast-check living only in the project is counted as an invariant, with the adapter outside the project",
+        "test/pinned-run.test.js > a test cannot read the receipt key: the run signs its receipts and the test sees no key"
       ]
     },
     "R:outputs-committed": {

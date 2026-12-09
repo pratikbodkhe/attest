@@ -122,8 +122,8 @@
       "name": "the pin command is not recognised",
       "requirement": "PR-1",
       "file": "claude/hooks/attest-guard.mjs",
-      "find": "if (words[i] === 'pin') return words[i + 1] ?? '';",
-      "replace": "if (false) return words[i + 1] ?? '';",
+      "find": "if (command === 'pin') deny(personPins(tag));",
+      "replace": "if (false) deny(personPins(tag));",
       "test": "test/pinned-run.test.js",
       "testName": "the agent's attest pin commands are denied with the command a person runs",
       "why": "an agent could change the attest version by running attest pin"
@@ -277,6 +277,246 @@
       "test": "test/pinned-run.test.js",
       "testName": "attest pin v0.6.0 records the new tag and commit, keeps every other key and says what must run again",
       "why": "pinning would erase the project's other settings"
+    },
+    {
+      "name": "eval is not looked into",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (word === 'eval') return attestCommands(words.slice(at + 1).join(' '));",
+      "replace": "if (word === 'eval') return [];",
+      "test": "test/pinned-run.test.js",
+      "testName": "the agent's attest pin is denied inside bash -lc, env bash -c and eval",
+      "why": "an agent could move the pin with eval \"attest pin v0.6.0\""
+    },
+    {
+      "name": "only exactly -c names a shell script",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "const flag = words.findIndex((w, i) => i > at && /^-[A-Za-z]*c$/.test(w));",
+      "replace": "const flag = words.findIndex((w, i) => i > at && w === '-c');",
+      "test": "test/pinned-run.test.js",
+      "testName": "the agent's attest pin is denied inside bash -lc, env bash -c and eval",
+      "why": "an agent could move the pin with bash -lc \"attest pin v0.6.0\""
+    },
+    {
+      "name": "attest sync is allowed",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (command === 'sync' && process.argv.includes('--plugin'))",
+      "replace": "if (false)",
+      "test": "test/pinned-run.test.js",
+      "testName": "an agent's attest sync is denied in a pinned project, no tools folder appears and the pin stays protected",
+      "why": "an agent could create tools/attest with attest sync and switch the plugin's hooks off"
+    },
+    {
+      "name": "an edit of the pin is allowed",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (JSON.stringify(pinOf(before)) !== JSON.stringify(now))",
+      "replace": "if (false)",
+      "test": "test/pinned-run.test.js",
+      "testName": "the agent's edit of the pin in attest.json is denied with the command a person runs",
+      "why": "an agent could move the pin by editing attest.json"
+    },
+    {
+      "name": "an unpinned project drops unstamped receipts",
+      "requirement": "PR-1",
+      "file": "core/gate.mjs",
+      "find": "return (stamp ?? (ctx.config.pin ? undefined : ctx.stamp)) === ctx.stamp;",
+      "replace": "return stamp === ctx.stamp;",
+      "test": "test/pinned-run.test.js",
+      "testName": "in a project without a pin, a receipt with no recorded attest version still counts",
+      "why": "a project that never pinned would lose every receipt written before stamps existed"
+    },
+    {
+      "name": "the stamp lands before the receipts",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": "        renameSync(temp, join(dir, 'receipts.json'));\n        // Stamped only after the receipts landed, so a failed write never marks old receipts current.\n        writeFileSync(temp, JSON.stringify(writers));\n        renameSync(temp, join(dir, WRITERS));",
+      "replace": "        writeFileSync(join(dir, WRITERS), JSON.stringify(writers));\n        renameSync(temp, join(dir, 'receipts.json'));",
+      "test": "test/swift-stream.test.js",
+      "testName": "a rename that fails prints the could not write line with the reason, and .receipts then holds only receipts.json as it was",
+      "why": "a failed receipts write would mark the old receipts as written by this attest"
+    },
+    {
+      "name": "the ahead and behind advice swap",
+      "requirement": "PR-1",
+      "file": "cli.mjs",
+      "find": "compareReleases(mine, pinned) > 0",
+      "replace": "compareReleases(mine, pinned) < 0",
+      "test": "test/pinned-run.test.js",
+      "testName": "with the plugin at v0.4.0 the line ends: To align, run: claude plugin update attest@attest",
+      "why": "a person is told to update the plugin when the plugin is ahead"
+    },
+    {
+      "name": "a differing version is not named",
+      "requirement": "PR-1",
+      "file": "cli.mjs",
+      "find": "if (isRelease(pinned) && isRelease(mine) && mine !== pinned)",
+      "replace": "if (false)",
+      "test": "test/pinned-run.test.js",
+      "testName": "with the plugin at v0.6.0 and a pin of v0.5.0, attest gate and attest next name both versions on the error stream",
+      "why": "a person never learns that the machine and CI run different attests"
+    },
+    {
+      "name": "the stop hook drops the difference",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": ".filter((line) => line.startsWith('attest plugin is '));",
+      "replace": ".filter(() => false);",
+      "test": "test/pinned-run.test.js",
+      "testName": "the stop hook shows the difference once in a session and does not block because of it",
+      "why": "the stop hook never shows the difference"
+    },
+    {
+      "name": "the stop hook shows the difference at every stop",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "const fresh = lines.filter((line) => !seen.includes(line));",
+      "replace": "const fresh = lines;",
+      "test": "test/pinned-run.test.js",
+      "testName": "the stop hook shows the difference once in a session and does not block because of it",
+      "why": "the person sees the same line at every stop"
+    },
+    {
+      "name": "the stop hook has no temporary folder fallback",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "for (const dir of [join(cache, 'attest'), join(tmpdir(), 'attest')])",
+      "replace": "for (const dir of [join(cache, 'attest')])",
+      "test": "test/pinned-run.test.js",
+      "testName": "with no home folder that can be written the system temporary folder is used",
+      "why": "a machine with no writable home loses the stop hook memory and repeats the line"
+    },
+    {
+      "name": "the stop memory ignores the session",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "`${top}\\n${input.session_id ?? ''}`",
+      "replace": "`${top}`",
+      "test": "test/pinned-run.test.js",
+      "testName": "the stop hook's memory is under the user's cache folder, keyed by the git top-level and the session",
+      "why": "two sessions in one repository would share what the stop hook already showed"
+    },
+    {
+      "name": "the stop memory ignores the home cache folder",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "join(homedir(), '.cache')",
+      "replace": "join(homedir(), '.attest-cache')",
+      "test": "test/pinned-run.test.js",
+      "testName": "without XDG_CACHE_HOME the memory goes under ~/.cache/attest",
+      "why": "attest would keep its state outside the cache folder"
+    },
+    {
+      "name": "ATTEST_HOME is ignored",
+      "requirement": "PR-1",
+      "file": "packages/attest-jest/home.js",
+      "find": "const home = process.env.ATTEST_HOME;",
+      "replace": "const home = undefined;",
+      "test": "test/pinned-run.test.js",
+      "testName": "ATTEST_HOME comes before the plugin's install folder, which comes before an attest on PATH",
+      "why": "CI would load the machine's attest instead of the pinned commit"
+    },
+    {
+      "name": "an attest on PATH is not found",
+      "requirement": "PR-1",
+      "file": "packages/attest-jest/home.js",
+      "find": "if (isAttest(at)) return at;",
+      "replace": "if (false) return at;",
+      "test": "test/pinned-run.test.js",
+      "testName": "attest-jest loads attest from ATTEST_HOME, from the plugin's install folder, or from an attest on PATH",
+      "why": "a machine with attest only on PATH writes no receipts"
+    },
+    {
+      "name": "the plugin install is not found",
+      "requirement": "PR-1",
+      "file": "packages/attest-jest/home.js",
+      "find": "if (found) return found.installPath;",
+      "replace": "if (false) return found.installPath;",
+      "test": "test/pinned-run.test.js",
+      "testName": "attest-jest loads attest from ATTEST_HOME, from the plugin's install folder, or from an attest on PATH",
+      "why": "a machine with the plugin writes no receipts"
+    },
+    {
+      "name": "a wrong ATTEST_HOME does not name the folder",
+      "requirement": "PR-1",
+      "file": "packages/attest-jest/home.js",
+      "find": "`attest-jest: ATTEST_HOME is set to ${home} but attest is not there`",
+      "replace": "`attest-jest: ATTEST_HOME is wrong`",
+      "test": "test/pinned-run.test.js",
+      "testName": "with ATTEST_HOME set to a folder without attest the run fails and names that folder",
+      "why": "a person cannot tell which folder is wrong"
+    },
+    {
+      "name": "a machine without attest says nothing",
+      "requirement": "PR-1",
+      "file": "packages/attest-jest/reporter.js",
+      "find": "so this run writes no receipts. CI still checks.",
+      "replace": "so this run is fine.",
+      "test": "test/pinned-run.test.js",
+      "testName": "on a machine without attest the tests run with the same results and one line saying this run writes no receipts",
+      "why": "a person does not learn that this run writes no receipts"
+    },
+    {
+      "name": "the setup runs without the reporter",
+      "requirement": "PR-1",
+      "file": "packages/attest-jest/setup.js",
+      "find": "if (!process.env.ATTEST_ROOT && !process.env.RECEIPTS_ROOT)",
+      "replace": "if (false)",
+      "test": "test/pinned-run.test.js",
+      "testName": "a setup file loaded without the reporter throws attest: the attest reporter is not loaded",
+      "why": "a Jest run without the reporter would pass without receipts"
+    },
+    {
+      "name": "attest-jest gains a dependency",
+      "requirement": "PR-1",
+      "file": "packages/attest-jest/package.json",
+      "find": "\"type\": \"commonjs\",",
+      "replace": "\"type\": \"commonjs\", \"dependencies\": { \"left-pad\": \"1.3.0\" },",
+      "test": "test/pinned-run.test.js",
+      "testName": "attest-jest has no dependencies and no install scripts, so installing it downloads nothing else",
+      "why": "installing attest-jest would download other code"
+    },
+    {
+      "name": "the adapter resolves fast-check outside the project",
+      "requirement": "PR-1",
+      "file": "adapters/jest/setup.js",
+      "find": "createRequire(join(projectRoot, 'attest')).resolve('fast-check')",
+      "replace": "createRequire(__filename).resolve('fast-check')",
+      "test": "test/pinned-run.test.js",
+      "testName": "a property test with fast-check living only in the project is counted as an invariant, with the adapter outside the project",
+      "why": "property tests would not be counted when attest is outside the project"
+    },
+    {
+      "name": "receipt paths are not relative to the git top-level",
+      "requirement": "PR-1",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "fresh[relative(this.root, suite.testFilePath).split(sep).join('/')] =",
+      "replace": "fresh[relative(this.root, suite.testFilePath).replace('apps/', '').split(sep).join('/')] =",
+      "test": "test/pinned-run.test.js",
+      "testName": "a Jest config with two projects and two rootDirs writes every receipt to the .receipts folder at the git top-level",
+      "why": "receipts of a project with several rootDirs would be keyed by paths the gate cannot find"
+    },
+    {
+      "name": "the key is not taken before the run",
+      "requirement": "PR-1",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "this.key = signingKey({ consume: true });",
+      "replace": "this.key = signingKey({ consume: false });",
+      "test": "test/pinned-run.test.js",
+      "testName": "a test cannot read the receipt key: the run signs its receipts and the test sees no key",
+      "why": "a test could read the signing key"
+    },
+    {
+      "name": "the CI folder is inside the project",
+      "requirement": "PR-1",
+      "file": "docs/getting-started.md",
+      "find": "home=$(mktemp -d \"$RUNNER_TEMP/attest.XXXXXX\")",
+      "replace": "home=$(mktemp -d \"$PWD/attest.XXXXXX\")",
+      "test": "test/pinned-run.test.js",
+      "testName": "the CI step names no attest version and fetches the pinned commit with git into the runner's temporary folder",
+      "why": "attest code would land inside the project in CI"
     }
   ]
 }

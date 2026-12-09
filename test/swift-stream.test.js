@@ -917,7 +917,7 @@ describe('writing the receipts file', () => {
       lines: [
         `${COULD_NOT_WRITE}EPERM: operation not permitted, rename '${dir}/<new file>' -> '${receiptsFile(dir)}'`,
       ],
-      inFolder: ['attest-versions.json', 'receipts.json'],
+      inFolder: ['receipts.json'],
       kept: true,
     });
   });

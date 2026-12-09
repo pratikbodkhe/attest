@@ -1145,6 +1145,38 @@ describe('R:jest-resolves: the adapter outside the project uses the project', ()
     ).toEqual([['adds tax', 1]]);
   });
 
+  test('a property test with fast-check living only in the project is counted as an invariant, with the adapter outside the project', () => {
+    const dir = track(
+      project('attest-own-fast-check-', {
+        'sum.test.js':
+          "const fc = require('fast-check');\ntest('sum commutes', () => {\n  fc.assert(fc.property(fc.integer(), fc.integer(), (a, b) => a + b === b + a));\n});\n",
+      }),
+    );
+    jestProject(dir);
+    expect(jestWith(dir, copies['0.5.0']).status).toBe(0);
+    expect(
+      receiptsIn(dir).files['sum.test.js'].tests.map((t) => [
+        t.title,
+        t.layers,
+      ]),
+    ).toEqual([['sum commutes', ['invariant']]]);
+  });
+
+  test('a test cannot read the receipt key: the run signs its receipts and the test sees no key', () => {
+    const seen = join(track(temp('attest-key-seen-')), 'seen.json');
+    const dir = track(
+      project('attest-key-', {
+        'peek.test.js': `test('peeks', () => {\n  require('fs').writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ key: process.env.ATTEST_RECEIPT_KEY ?? null }));\n  expect(1).toBe(1);\n});\n`,
+      }),
+    );
+    jestProject(dir);
+    expect(
+      jestWith(dir, copies['0.5.0'], { ATTEST_RECEIPT_KEY: 'a-secret' }).status,
+    ).toBe(0);
+    expect(JSON.parse(read('/', seen))).toEqual({ key: null });
+    expect(typeof receiptsIn(dir).sig).toBe('string');
+  });
+
   test('a Jest config with two projects and two rootDirs writes every receipt to the .receipts folder at the git top-level', () => {
     const dir = track(
       project('attest-two-projects-', {
