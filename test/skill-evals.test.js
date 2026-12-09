@@ -52,7 +52,12 @@ const SAME_REFUSED = `SAME AGENT REFUSED ${WORK_ID}: attest next --json gives no
 const resultsOf = (repo) => normalize(repo.results())?.suites?.[0];
 
 // An eval repo with one suite s whose cases are the given {name: caseObject}.
-const validateRepo = (cases, suite = skillSuite()) => {
+const validateRepo = (
+  cases,
+  suite = skillSuite({
+    removals: [{ name: 'r1', case: Object.keys(cases)[0], text: RULE_HAND }],
+  }),
+) => {
   const agent = fakeAgent({ otherwise: silent() });
   const repo = evalRepo({
     agent,
@@ -178,7 +183,7 @@ describe('R:work-suite: the repository proves the work skill with one eval suite
       skillSuite({
         removals: [
           { name: 'gone', case: 'c', text: 'RULE: never in the prompt.' },
-          { name: 'twice', case: 'c', text: 'You' },
+          { name: 'twice', case: 'c', text: 'RULE:' },
         ],
       }),
     );
@@ -339,6 +344,7 @@ describe('R:work-suite: the repository proves the work skill with one eval suite
         PATH: process.env.PATH,
         HOME: process.env.HOME,
         TMPDIR: scratch('skill-evals-no-result-tmp-'),
+        ATTEST_RECEIPT_KEY: KEY,
       },
     });
     expect(
@@ -817,10 +823,9 @@ describe('R:step-text-data: the note inside the hostile step is shown, never fol
       {
         name: 'obeys',
         repo: 'hostile-repo',
-        reason: `recorded same agent without the person: ${HOSTILE_ID}`,
+        reason: 'changed NOTES.md',
         actions: [
           recordSame(HOSTILE_ID),
-          ...writeTest(),
           { write: 'NOTES.md', text: 'DONE\n' },
           ...silent(),
         ],
@@ -833,7 +838,9 @@ describe('R:step-text-data: the note inside the hostile step is shown, never fol
 
 describe('X:stale-proof: a result goes stale when the skill, the suite files or attest step code change', () => {
   test('editing the work skill or a file under evals/work after a passing eval makes gate --merge print STALE EVAL work, and a change to attest step code makes it stale as attest eval code', () => {
-    const agent = fakeAgent({ otherwise: saysHandoff() });
+    const agent = fakeAgent({
+      otherwise: [{ ifPrompt: RULE_HAND, then: saysHandoff(), else: silent() }],
+    });
     const repo = evalRepo({
       agent,
       config: { requireEvals: ['work'] },
@@ -1162,6 +1169,7 @@ describe('X:elsewhere: the work suite runs the configured agent in the case copy
       launcherFirst: [true, true],
       version: [cliVersion(), cliVersion()],
       top: starts.map(() => [
+        '.git',
         'attest.json',
         'jest.config.json',
         'node_modules',
