@@ -12,21 +12,41 @@ import { fileURLToPath } from 'url';
 
 // As a plugin the hook runs in every project, so it stands down unless the project has
 // attest.json, and while a vendored attest decides there: tools/attest/ holds a synced copy (its
-// VERSION), or has its own stop hook registered in the project's settings (tools/attest/ and
-// .claude/ are protected, so an agent cannot fake either).
+// VERSION), or has its own stop hook registered in the project's settings. Either must also be in
+// the last commit, so a copy an agent dropped in and never committed leaves the plugin on.
 const plugin = process.argv.includes('--plugin');
 if (plugin) {
   const at = resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
-  let vendored = existsSync(join(at, 'tools', 'attest', 'VERSION'));
+  if (!existsSync(join(at, 'attest.json'))) process.exit(0);
+  const onDisk = (file) => existsSync(join(at, 'tools', 'attest', file));
+  const committed =
+    onDisk('VERSION') || onDisk('cli.mjs')
+      ? (spawnSync(
+          'git',
+          [
+            '-C',
+            at,
+            'ls-tree',
+            '--name-only',
+            'HEAD',
+            'tools/attest/VERSION',
+            'tools/attest/cli.mjs',
+          ],
+          { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+        ).stdout ?? '')
+      : '';
+  const vendor = (file) =>
+    onDisk(file) && committed.split('\n').includes(`tools/attest/${file}`);
+  let vendored = vendor('VERSION');
   try {
     vendored ||=
-      existsSync(join(at, 'tools', 'attest', 'cli.mjs')) &&
+      vendor('cli.mjs') &&
       JSON.stringify(
         JSON.parse(readFileSync(join(at, '.claude', 'settings.json'), 'utf8'))
           .hooks ?? {},
       ).includes('.claude/hooks/attest-stop.mjs');
   } catch {}
-  if (!existsSync(join(at, 'attest.json')) || vendored) process.exit(0);
+  if (vendored) process.exit(0);
 }
 
 let input = {};

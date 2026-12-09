@@ -9,25 +9,46 @@
 // rm, mv, cp, tee, sed -i, curl -o and the like change, scripts given to node -e or python -c)
 // and denies only when one of those is protected. Reading a protected file, or running attest
 // itself, is never denied. It is a guard rail, not a sandbox: the gate and CI stay the judge.
+import { spawnSync } from 'child_process';
 import { existsSync, readFileSync, realpathSync } from 'fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
 
 // As a plugin the hook runs in every project, so it stands down unless the project has
 // attest.json, and while a vendored attest decides there: tools/attest/ holds a synced copy (its
-// VERSION), or has its own guard registered in the project's settings (tools/attest/ and .claude/
-// are protected, so an agent cannot fake either).
+// VERSION), or has its own guard registered in the project's settings. Either must also be in
+// the last commit, so a copy an agent dropped in and never committed leaves the plugin on.
 if (process.argv.includes('--plugin')) {
   const at = resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
-  let vendored = existsSync(join(at, 'tools', 'attest', 'VERSION'));
+  if (!existsSync(join(at, 'attest.json'))) process.exit(0);
+  const onDisk = (file) => existsSync(join(at, 'tools', 'attest', file));
+  const committed =
+    onDisk('VERSION') || onDisk('cli.mjs')
+      ? (spawnSync(
+          'git',
+          [
+            '-C',
+            at,
+            'ls-tree',
+            '--name-only',
+            'HEAD',
+            'tools/attest/VERSION',
+            'tools/attest/cli.mjs',
+          ],
+          { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+        ).stdout ?? '')
+      : '';
+  const vendor = (file) =>
+    onDisk(file) && committed.split('\n').includes(`tools/attest/${file}`);
+  let vendored = vendor('VERSION');
   try {
     vendored ||=
-      existsSync(join(at, 'tools', 'attest', 'cli.mjs')) &&
+      vendor('cli.mjs') &&
       JSON.stringify(
         JSON.parse(readFileSync(join(at, '.claude', 'settings.json'), 'utf8'))
           .hooks ?? {},
       ).includes('.claude/hooks/attest-guard.mjs');
   } catch {}
-  if (!existsSync(join(at, 'attest.json')) || vendored) process.exit(0);
+  if (vendored) process.exit(0);
 }
 
 const DEFAULT_PATHS = [
