@@ -27,6 +27,10 @@
     {
       "line": "WEAKENED pinned-run R:vendored-still-works: what the person sees changed",
       "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
+    },
+    {
+      "line": "WEAKENED sabotage trust: case the stop hook never blocks changed (find, replace)",
+      "why": "ATT-012: the stop hook now lets the agent stop through answer(), which also shows notes once, instead of a bare exit; the case still turns the same check off so the hook never blocks, and the same test still catches it"
     }
   ]
 }
