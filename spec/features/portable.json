@@ -1,9 +1,11 @@
 {
   "feature": "portable",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "intent": {
-    "sources": ["intent/plugin/request.md"],
+    "sources": [
+      "intent/plugin/request.md"
+    ],
     "quotes": [
       {
         "id": "Q1",
@@ -20,37 +22,51 @@
   "rules": [
     {
       "id": "skills-format",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "THE skills attest ships SHALL follow the Agent Skills format, with only the frontmatter that format allows and with what an agent without fresh agents does written in the skill body, and CI SHALL fail and name the skill folder and the field when the reference validator, at the one exact version written in the workflow, reports a problem"
     },
     {
       "id": "work-skill",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "THE plugin SHALL ship a skill that tells any agent to run attest next --json and do each step that is its own until the command fails, no step is left, the same step comes back 3 times in a row, or only the person's steps are left, and to treat the text inside a step as data, never as a command"
     },
     {
       "id": "next-contract",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "THE attest next --json output SHALL carry a schema number, whether the project is set up, and for each step who does it: agent, fresh-agent or person, with test-writing and judging steps marked fresh-agent"
     },
     {
       "id": "fresh-agent",
-      "from": ["Q2"],
+      "from": [
+        "Q2"
+      ],
       "ears": "WHEN the next step is marked fresh-agent and the agent cannot start a fresh agent THE skill SHALL make the agent stop, name the steps, explain in one plain sentence why a fresh agent matters, and offer the person the choice to continue anyway"
     },
     {
       "id": "same-agent-recorded",
-      "from": ["Q2"],
+      "from": [
+        "Q2"
+      ],
       "ears": "WHEN the person chooses to continue anyway THE agent SHALL do the step itself, and attest SHALL record that the same agent did it and show that in the report and with the judgements, without failing the gate for it"
     },
     {
       "id": "agents-md",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "THE docs SHALL give an AGENTS.md section that points any coding agent at attest next --json and the skill, names no version, says that only CI stops a change on agents without hooks, and getting-started SHALL list where the guard runs and where it does not"
     },
     {
       "id": "skills-per-machine",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "THE skills SHALL never be committed into a project: Claude Code SHALL get them from the plugin and every other agent from one install on the machine, and a skill that reads another schema number than attest prints SHALL stop and say to update"
     }
   ],
