@@ -45,7 +45,8 @@ const cannotRead = (root, error) => {
           ? constants.R_OK | constants.X_OK
           : constants.R_OK,
       );
-    } catch {
+    } catch (failure) {
+      if (failure.code === 'ENOENT') return;
       return invalid(parts.slice(0, i).join('/'), 'cannot be read');
     }
   }
