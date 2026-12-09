@@ -1,6 +1,5 @@
 // spec/features/portable.json: attest for any coding agent through the Agent Skills format and
-// attest next --json. Written before the feature exists, so each test that needs it is
-// test.failing. What an agent does with a skill is judgement; these tests prove what code and
+// attest next --json. What an agent does with a skill is judgement; these tests prove what code and
 // files decide: the contract of next --json, the same-agent record, and the exact words the
 // skills and docs give.
 const { spawnSync } = require('child_process');
@@ -27,6 +26,25 @@ const track = (dir) => (made.push(dir), dir);
 afterAll(() => {
   for (const dir of made) rmSync(dir, { recursive: true, force: true });
 });
+
+const workflowText = () =>
+  readdirSync(join(REPO, '.github', 'workflows'))
+    .filter((n) => /\.ya?ml$/.test(n))
+    .map((n) => readFileSync(join(REPO, '.github', 'workflows', n), 'utf8'))
+    .join('\n');
+// The official validator is installable only from its source repository, so CI pins one commit.
+const SKILLS_REF_GIT = 'git+https://github.com/agentskills/agentskills';
+const skillsRefFrom = (commit) =>
+  `uvx --from "skills-ref @ ${SKILLS_REF_GIT}@${commit}#subdirectory=skills-ref`;
+const skillsRefPins = () => [
+  ...new Set(
+    [
+      ...workflowText().matchAll(
+        /git\+https:\/\/github\.com\/agentskills\/agentskills@([^#\s"']+)#subdirectory=skills-ref/g,
+      ),
+    ].map((m) => m[1]),
+  ),
+];
 
 const ALLOWED_KEYS = [
   'name',
@@ -161,26 +179,18 @@ describe('R:skills-format: the skills follow the Agent Skills format', () => {
     }
   });
 
-  test.failing(
-    'CI runs skills-ref validate at one exact version on the skill folders, and claude plugin validate --strict',
-    () => {
-      const text = readdirSync(join(REPO, '.github', 'workflows'))
-        .filter((n) => /\.ya?ml$/.test(n))
-        .map((n) => readFileSync(join(REPO, '.github', 'workflows', n), 'utf8'))
-        .join('\n');
-      const versions = [...text.matchAll(/skills-ref(?:==|@)([^\s"']+)/g)].map(
-        (m) => m[1],
-      );
-      expect(versions.length).toBeGreaterThan(0);
-      expect(new Set(versions).size).toBe(1);
-      expect(versions[0]).toMatch(/^\d+\.\d+\.\d+$/);
-      expect(text).toMatch(/skills-ref validate/);
-      expect(text).toMatch(
-        /claude plugin validate (--strict \S+|\S+ --strict)/,
-      );
-      expect(text).not.toMatch(/continue-on-error:\s*true/);
-    },
-  );
+  test('CI runs skills-ref validate at one exact version on the skill folders, and claude plugin validate --strict', () => {
+    const text = workflowText();
+    const pins = skillsRefPins();
+    expect(pins).toHaveLength(1);
+    expect(pins[0]).toMatch(/^[0-9a-f]{40}$/);
+    expect(text).toMatch(/for dir in skills\/\*\/ claude\/skills\/\*\/; do/);
+    expect(text).toContain(
+      `${skillsRefFrom(pins[0])}" skills-ref validate "$dir"`,
+    );
+    expect(text).toMatch(/claude plugin validate (--strict \S+|\S+ --strict)/);
+    expect(text).not.toMatch(/continue-on-error:\s*true/);
+  });
 
   test('the spec-grill skill body holds: If you cannot start fresh agents, hand this step to the person.', () => {
     const grill = skillDirs().find((d) => basename(d) === 'spec-grill');
@@ -237,7 +247,7 @@ describe('R:next-contract: attest next --json says who does each step', () => {
     ).toEqual({ approve: 'person', save: 'agent', write: 'fresh-agent' });
   });
 
-  test.failing('a step to judge the cases is for a fresh agent', () => {
+  test('a step to judge the cases is for a fresh agent', () => {
     const dir = track(
       project('attest-judge-step-', {
         'attest.json': { requireJudge: ['T1'] },
@@ -561,75 +571,79 @@ describe('X:hostile-input: text inside a step or a skill is data, never a comman
     }).toEqual({ only: true, data: true, shell: [] });
   });
 
-  test.failing(
-    'the pinned skills-ref rejects a skill whose name differs from its folder and one with a key outside the format, naming the folder and the field',
-    () => {
-      const text = readdirSync(join(REPO, '.github', 'workflows'))
-        .filter((n) => /\.ya?ml$/.test(n))
-        .map((n) => readFileSync(join(REPO, '.github', 'workflows', n), 'utf8'))
-        .join('\n');
-      const versions = [
-        ...new Set(
-          [...text.matchAll(/skills-ref(?:==|@)([^\s"']+)/g)].map((m) => m[1]),
+  test('the pinned skills-ref rejects a skill whose name differs from its folder and one with a key outside the format, naming the folder and the field', () => {
+    const [commit] = skillsRefPins();
+    expect(skillsRefPins()).toHaveLength(1);
+    const probe = spawnSync('uvx', ['--version'], { encoding: 'utf8' });
+    expect(
+      probe.error ? `uvx cannot be started (${probe.error.code})` : 'ok',
+    ).toBe('ok');
+    const root = track(temp('attest-skill-fixtures-'));
+    const skill = (folder, keys) =>
+      join(
+        put(
+          root,
+          `skills/${folder}/SKILL.md`,
+          `---\n${keys.join('\n')}\n---\n\nRun attest next --json and do the steps it gives.\n`,
         ),
-      ];
-      expect(versions).toHaveLength(1);
-      const root = track(temp('attest-skill-fixtures-'));
-      const skill = (folder, keys) =>
-        join(
-          put(
-            root,
-            `skills/${folder}/SKILL.md`,
-            `---\n${keys.join('\n')}\n---\n\nRun attest next --json and do the steps it gives.\n`,
-          ),
-          '..',
-        );
-      const validate = (dir) => {
-        const out = spawnSync(
-          'uvx',
-          [
-            '--from',
-            `skills-ref==${versions[0]}`,
-            'skills-ref',
-            'validate',
-            dir,
-          ],
-          { encoding: 'utf8', timeout: 180000 },
-        );
-        if (out.error) throw out.error;
-        return { status: out.status, text: `${out.stdout}${out.stderr}` };
+        '..',
+      );
+    const validate = (dir) => {
+      const out = spawnSync(
+        'uvx',
+        [
+          '--from',
+          `skills-ref @ ${SKILLS_REF_GIT}@${commit}#subdirectory=skills-ref`,
+          'skills-ref',
+          'validate',
+          dir,
+        ],
+        { encoding: 'utf8', timeout: 180000 },
+      );
+      if (out.error) throw out.error;
+      return {
+        status: out.status,
+        lines: `${out.stdout}${out.stderr}`
+          .split('\n')
+          .filter((l) => l.startsWith('  - ') || l.startsWith('Validation')),
       };
-      const DESCRIPTION = 'description: Works the steps attest next gives.';
-      const good = validate(
-        skill('step-runner', ['name: step-runner', DESCRIPTION]),
-      );
-      const renamed = validate(
-        skill('step-walker', ['name: step-runner', DESCRIPTION]),
-      );
-      const extra = validate(
-        skill('step-helper', ['name: step-helper', DESCRIPTION, 'model: opus']),
-      );
-      expect([
-        ['valid', good.status],
-        [
-          'renamed',
-          renamed.status !== 0,
-          says(renamed.text, 'step-walker'),
-          says(renamed.text, 'name'),
-        ],
-        [
-          'extra key',
-          extra.status !== 0,
-          says(extra.text, 'step-helper'),
-          says(extra.text, 'model'),
-        ],
-      ]).toEqual([
-        ['valid', 0],
-        ['renamed', true, true, true],
-        ['extra key', true, true, true],
-      ]);
-    },
-  );
+    };
+    const DESCRIPTION = 'description: Works the steps attest next gives.';
+    const good = validate(
+      skill('step-runner', ['name: step-runner', DESCRIPTION]),
+    );
+    const renamed = validate(
+      skill('step-walker', ['name: step-runner', DESCRIPTION]),
+    );
+    const extra = validate(
+      skill('step-helper', ['name: step-helper', DESCRIPTION, 'model: opus']),
+    );
+    expect(good).toEqual({ status: 0, lines: [] });
+    expect(renamed).toEqual({
+      status: 1,
+      lines: [
+        `Validation failed for ${join(root, 'skills', 'step-walker')}:`,
+        "  - Directory name 'step-walker' must match skill name 'step-runner'",
+      ],
+    });
+    expect(extra).toEqual({
+      status: 1,
+      lines: [
+        `Validation failed for ${join(root, 'skills', 'step-helper')}:`,
+        "  - Unexpected fields in frontmatter: model. Only ['allowed-tools', 'compatibility', 'description', 'license', 'metadata', 'name'] are allowed.",
+      ],
+    });
+    const mine = [join(REPO, 'skills'), join(REPO, 'claude', 'skills')].flatMap(
+      (base) =>
+        readdirSync(base)
+          .map((n) => join(base, n))
+          .filter((d) => existsSync(join(d, 'SKILL.md'))),
+    );
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.map((d) => [basename(d), validate(d)])).toEqual(
+      mine.map((d) => [basename(d), { status: 0, lines: [] }]),
+    );
+  }, 600000);
 });
 
 describe('X:partial-run: the agent stops with exact words when a run cannot finish', () => {
