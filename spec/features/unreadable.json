@@ -1,9 +1,11 @@
 {
   "feature": "unreadable",
   "tier": "T3",
-  "status": "grilling",
+  "status": "done",
   "intent": {
-    "sources": ["intent/unreadable/request.md"],
+    "sources": [
+      "intent/unreadable/request.md"
+    ],
     "quotes": [
       {
         "id": "Q1",
@@ -15,17 +17,23 @@
   "rules": [
     {
       "id": "named",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "IF a folder or file that attest reads exists but cannot be opened THE command that reads it (gate, next, judge, report, trace, approve, collect, attest run and the Jest reporter) SHALL print one line, INVALID <path>: cannot be read, for the first such path it meets, where <path> is from the project root with / between parts and none at the end and is the outermost folder or file that cannot be opened (src when src cannot be opened, never src/sum.js inside it), SHALL count no case as covered, proven or waived, SHALL leave .receipts/receipts.json as it was and SHALL exit 1; and it SHALL NOT print the system's error text, the project's full path, a stack trace or a FAILED <command>: line for it; sabotage, a folder that can be read but not written, and .receipts/receipts.json when it stops being readable while attest run is under way keep the lines their own specs give"
     },
     {
       "id": "not-missing",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "IF a folder or file that attest reads exists but cannot be opened THE command SHALL NOT treat it as missing or broken: it SHALL print no NO RECEIPTS, NOT APPROVED, not found, not JSON or malformed line and no step to run the tests again for it, SHALL list no case as missing a verdict because of it, and SHALL NOT name a spec it was given when the path that cannot be opened is another one; a spec file that cannot be opened SHALL be handled as one that is not JSON is, with cannot be read as its reason; a test file git does not track that attest judge shows, and an image a report shows, are outside this rule"
     },
     {
       "id": "ignored",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "WHILE the only folder or file that cannot be opened is one attest does not read (a folder git does not track outside spec, .receipts and the guard roots; node_modules; anything inside .git) THE cli SHALL print, for every command, the same lines and exit with the same status as when it can be opened"
     }
   ],

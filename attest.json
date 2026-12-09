@@ -14,7 +14,8 @@
     "trust",
     "cli",
     "pytest",
-    "lean-approval"
+    "lean-approval",
+    "unreadable"
   ],
   "signedReceipts": true,
   "drafts": [
