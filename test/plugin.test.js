@@ -1213,6 +1213,7 @@ describe('R:guard-bypass: only a person turns attest off', () => {
         ],
       },
     });
+    commitAll(dir, 'vendored guard only');
     const guarded = edit('attest.json', { cwd: dir });
     const stopped = stop({ cwd: dir });
     expect([guarded.silent, stopped.decision, stopped.reason]).toEqual([

@@ -517,6 +517,46 @@
       "test": "test/pinned-run.test.js",
       "testName": "the CI step names no attest version and fetches the pinned commit with git into the runner's temporary folder",
       "why": "attest code would land inside the project in CI"
+    },
+    {
+      "name": "the guard stands down for an uncommitted tools/attest",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "onDisk(file) && committed.split('\\n').includes(`tools/attest/${file}`);",
+      "replace": "onDisk(file);",
+      "test": "test/pinned-run.test.js",
+      "testName": "a tools/attest that is not committed leaves the plugin's guard and stop hook on",
+      "why": "an agent could drop in tools/attest and never commit it, and the plugin's hooks would stand down"
+    },
+    {
+      "name": "the guard trusts a forged cli.mjs that is not committed",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "vendor('cli.mjs') &&",
+      "replace": "onDisk('cli.mjs') &&",
+      "test": "test/pinned-run.test.js",
+      "testName": "a forged tools/attest/cli.mjs with a guard entry in .claude/settings.json, not committed, leaves the plugin's hooks on",
+      "why": "an agent could fake a vendored attest with a cli.mjs and a settings entry and switch the plugin's hooks off"
+    },
+    {
+      "name": "the stop hook stands down for an uncommitted tools/attest",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "onDisk(file) && committed.split('\\n').includes(`tools/attest/${file}`);",
+      "replace": "onDisk(file);",
+      "test": "test/pinned-run.test.js",
+      "testName": "a tools/attest that is not committed leaves the plugin's guard and stop hook on",
+      "why": "an agent could drop in tools/attest and never commit it, and the plugin's hooks would stand down"
+    },
+    {
+      "name": "the stop hook trusts a forged cli.mjs that is not committed",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "vendor('cli.mjs') &&",
+      "replace": "onDisk('cli.mjs') &&",
+      "test": "test/pinned-run.test.js",
+      "testName": "a forged tools/attest/cli.mjs with a guard entry in .claude/settings.json, not committed, leaves the plugin's hooks on",
+      "why": "an agent could fake a vendored attest with a cli.mjs and a settings entry and switch the plugin's hooks off"
     }
   ]
 }

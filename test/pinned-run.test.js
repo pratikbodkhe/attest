@@ -1706,6 +1706,7 @@ describe('X:partial-run: a cut pin or move leaves a whole project', () => {
     expect(synced.status).toBe(0);
     rmSync(join(dir, '.claude', 'hooks', 'attest-guard.mjs'));
     rmSync(join(dir, '.claude', 'hooks', 'attest-stop.mjs'));
+    commitAll(dir, 'vendored copy');
     const plugin = copies['0.5.0'];
     expect(edit('.github/workflows/ci.yml', { cwd: dir, plugin }).silent).toBe(
       true,
