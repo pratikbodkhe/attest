@@ -1,7 +1,7 @@
 {
   "feature": "pinned-run",
   "tier": "T3",
-  "status": "grilling",
+  "status": "building",
   "intent": {
     "sources": ["intent/plugin/request.md"],
     "quotes": [

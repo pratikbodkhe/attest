@@ -19,7 +19,6 @@
   "signedReceipts": true,
   "drafts": [
     "plugin",
-    "pinned-run",
     "portable"
   ]
 }
