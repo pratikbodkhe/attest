@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { evalWeakenings } from './eval.mjs';
 import { generateIds } from './spec.mjs';
 import { filled, invalid, note, problem } from './util.mjs';
 
@@ -376,6 +377,8 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
       ),
     );
   }
+
+  lines.push(...evalWeakenings(root, sha, configBefore, configAfter));
 
   const accepted = acceptedFrom(readNow(ACCEPTED_PATH));
   const acceptedBefore = new Set(

@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { approvalProblems } from './approval.mjs';
 import { weakenings } from './base.mjs';
+import { evalGateLines } from './eval.mjs';
 import { intentProblems } from './intent.mjs';
 import { judgeProblems } from './judge.mjs';
 import { loadAxes } from './config.mjs';
@@ -397,6 +398,7 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
             `UNKNOWN NAME ${key} ${name}: no tier T1 to T4 and no spec has this feature, so it requires nothing`,
           ),
         );
+  entries.push(...evalGateLines(root, ctx.config, merge));
   for (const rel of forgeries(ctx))
     entries.push(problem('FORGED RECEIPT', `FORGED RECEIPT ${rel}`));
   if (base) entries.push(...weakenings(root, base, { acceptNew }));
