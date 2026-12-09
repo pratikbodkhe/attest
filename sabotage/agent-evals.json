@@ -152,8 +152,8 @@
       "name": "toolchain never checked",
       "requirement": "A-2",
       "file": "core/eval-run.mjs",
-      "find": "const dependency = firstChange(tc, state.toolchain.files);",
-      "replace": "const dependency = null;",
+      "find": "const path = firstChange(state.toolchain.dir, state.toolchain.files);",
+      "replace": "const path = null;",
       "test": "test/agent-evals.runs.test.js",
       "testName": "a run that changes, adds or deletes a file in the toolchain copy behind node_modules fails with changed a dependency and no other reason, and the next run gets an untouched toolchain and can pass",
       "why": "an agent could plant a dependency that makes every grader test pass"
@@ -342,8 +342,8 @@
       "name": "a caught removal reported as not run",
       "requirement": "A-4",
       "file": "core/eval-run.mjs",
-      "find": "else if (got?.verdict !== 'caught') lines.push(notRunLine(p.name, r.name));",
-      "replace": "else lines.push(notRunLine(p.name, r.name));",
+      "find": "else if (got?.verdict !== 'caught')",
+      "replace": "else",
       "test": "test/agent-evals.runs.test.js",
       "testName": "a suite whose cases all pass and whose removals are all caught exits 0 and prints no gate line, in attest eval and in attest eval --sabotage",
       "why": "a suite whose removals were all caught would exit 1"

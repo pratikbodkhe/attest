@@ -258,6 +258,16 @@ function outsideFolders(root) {
   return found;
 }
 
+// A changed toolchain is thrown away, so the next run gets a new copy.
+function toolchainChange(state) {
+  const path = firstChange(state.toolchain.dir, state.toolchain.files);
+  if (path) {
+    removeFolder(state.toolchain.dir);
+    state.toolchain = undefined;
+  }
+  return path;
+}
+
 function outsideChange(root, state) {
   const inRepo = firstChange(root, state.repoFiles, repoSkip);
   if (inRepo) return inRepo;
@@ -864,12 +874,8 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
       state.repoChanged = true;
       return record(`changed a file outside its run folder: ${outside}`);
     }
-    const dependency = firstChange(tc, state.toolchain.files);
-    if (dependency) {
-      removeFolder(tc);
-      state.toolchain = undefined;
-      return record(`changed a dependency: ${dependency}`);
-    }
+    const dependency = toolchainChange(state);
+    if (dependency) return record(`changed a dependency: ${dependency}`);
     if (r.error) return record('agent could not start');
     if (r.timedOut)
       return record(`agent timed out after ${p.suite.timeoutSeconds}s`);
@@ -919,12 +925,9 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
       state.repoChanged = true;
       return record(`changed a file outside its run folder: ${late}`);
     }
-    const lateDependency = firstChange(tc, state.toolchain.files);
-    if (lateDependency) {
-      removeFolder(tc);
-      state.toolchain = undefined;
+    const lateDependency = toolchainChange(state);
+    if (lateDependency)
       return record(`changed a dependency: ${lateDependency}`);
-    }
     return record(why);
   } finally {
     removeFolder(run);
