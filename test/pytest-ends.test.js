@@ -1247,7 +1247,7 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
       status: 0,
       oldStillWhole: true,
       newWritten: ['test_more'],
-      inFolder: ['receipts.json'],
+      inFolder: ['attest-versions.json', 'receipts.json'],
     });
   });
 

@@ -140,7 +140,8 @@
       "sees": "the agent's edit of the pin in attest.json is denied, and its Bash commands \"attest pin v0.6.0\", \"npx -y github:pratikbodkhe/attest pin v0.6.0\" and a node call that runs attest's pin are denied, each with \"Only a person changes the attest version. A person runs: npx -y github:pratikbodkhe/attest pin v0.6.0\"",
       "tests": [
         "test/pinned-run.test.js > the agent's edit of the pin in attest.json is denied with the command a person runs",
-        "test/pinned-run.test.js > the agent's attest pin commands are denied with the command a person runs"
+        "test/pinned-run.test.js > the agent's attest pin commands are denied with the command a person runs",
+        "test/pinned-run.test.js > the agent's attest pin is denied when options come before pin: attest --root . pin v0.6.0, node cli.mjs --root x pin v0.6.0 and attest --root=. pin v0.6.0"
       ]
     },
     "R:pin-weakening": {
@@ -188,7 +189,11 @@
       "sees": "after attest pin, every receipt and every sabotage result shows NOT RUN until the tests and sabotage run again, and approvals, test-judge verdicts and lines in spec/weakened.json still count; each receipt records the attest version that wrote it, and after the plugin updates from v0.5.0 to v0.6.0 the receipts written by v0.5.0 show NOT RUN on that machine; in CI only receipts signed in that run count",
       "tests": [
         "test/pinned-run.test.js > after attest pin every receipt shows NOT RUN until the tests run again, and the approval still counts",
-        "test/pinned-run.test.js > receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0"
+        "test/pinned-run.test.js > receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0",
+        "test/pinned-run.test.js > pytest and Swift receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0",
+        "test/pinned-run.test.js > a sabotage result written by v0.5.0 shows NOT RUN on a machine whose plugin updated to v0.6.0",
+        "test/pinned-run.test.js > a receipt with no recorded attest version shows NOT RUN",
+        "test/pinned-run.test.js > after attest pin every receipt shows NOT RUN in a project whose tree.extensions leaves attest.json out"
       ]
     },
     "R:jest-no-path": {
@@ -228,7 +233,9 @@
         "test/pinned-run.test.js > doctor says how a person moves to a pin",
         "test/pinned-run.test.js > attest pin run by a person does the whole move from tools/attest and says what it changed",
         "test/pinned-run.test.js > the move keeps a test-architect.md that a person changed",
-        "test/pinned-run.test.js > in a pinned project doctor checks that the tag points at the commit, and says could not check the pin: offline when it cannot"
+        "test/pinned-run.test.js > in a pinned project doctor checks that the tag points at the commit, and says could not check the pin: offline when it cannot",
+        "test/pinned-run.test.js > an agent cannot make tools/attest/VERSION to switch the plugin's hooks off when protect.paths leaves tools/attest out",
+        "test/pinned-run.test.js > doctor in a tools/attest project without attest.json prints no MOVE TO PIN line"
       ]
     },
     "X:stale-proof": {

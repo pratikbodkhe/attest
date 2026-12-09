@@ -917,7 +917,7 @@ describe('writing the receipts file', () => {
       lines: [
         `${COULD_NOT_WRITE}EPERM: operation not permitted, rename '${dir}/<new file>' -> '${receiptsFile(dir)}'`,
       ],
-      inFolder: ['receipts.json'],
+      inFolder: ['attest-versions.json', 'receipts.json'],
       kept: true,
     });
   });
@@ -935,7 +935,7 @@ describe('writing the receipts file', () => {
       }).toEqual({
         oldStillWhole: true,
         newWritten: 11,
-        inFolder: ['receipts.json'],
+        inFolder: ['attest-versions.json', 'receipts.json'],
       });
     } finally {
       rmSync(holder, { recursive: true, force: true });
