@@ -28,6 +28,32 @@ const DEFAULT_TREE = {
 const invalid = (path, reason) =>
   Object.assign(new Error(reason), { invalidPath: path });
 
+// The attest this code belongs to: the tag of a vendored copy, else the package version. Proof
+// written by another version does not count, since what a check means can change between them.
+const ATTEST = (() => {
+  const at = join(__dirname, '..');
+  try {
+    return JSON.parse(readFileSync(join(at, 'VERSION'), 'utf8')).tag.replace(
+      /^v/,
+      '',
+    );
+  } catch {}
+  try {
+    return JSON.parse(readFileSync(join(at, 'package.json'), 'utf8')).version;
+  } catch {
+    return 'unknown';
+  }
+})();
+// Which attest wrote each Jest receipt, kept beside receipts.json so that file keeps its shape.
+const WRITERS = 'attest-versions.json';
+const writersOf = (root) => {
+  try {
+    return JSON.parse(readFileSync(join(root, '.receipts', WRITERS), 'utf8'));
+  } catch {
+    return {};
+  }
+};
+
 const sha1 = (bytes) => createHash('sha1').update(bytes).digest('hex');
 
 const readTree = (root) => {
@@ -232,6 +258,7 @@ const mergeReceipts = (
     replace = false,
     skipped = [],
     lockWait,
+    stamp = false,
   } = {},
 ) =>
   withLock(
@@ -297,11 +324,19 @@ const mergeReceipts = (
         rmSync(temp, { force: true });
         throw error;
       }
+      if (stamp) {
+        const writers = writersOf(root);
+        for (const name of Object.keys(fresh)) writers[name] = ATTEST;
+        writeFileSync(temp, JSON.stringify(writers));
+        renameSync(temp, join(dir, WRITERS));
+      }
     },
     lockWait,
   );
 
 module.exports = {
+  ATTEST,
+  writersOf,
   signatureOf,
   signed,
   signingKey,

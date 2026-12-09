@@ -71,7 +71,7 @@ class ReceiptsReporter {
           };
         });
     }
-    mergeReceipts(this.root, fresh, this.key);
+    mergeReceipts(this.root, fresh, this.key, { stamp: true });
   }
 
   getLastError() {

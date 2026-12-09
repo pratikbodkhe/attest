@@ -86,7 +86,9 @@ function loadSabotage(ctx) {
   }
   if (!Array.isArray(results?.cases)) return [];
   if (ctx.key && !receipts.signed(ctx.key, results, 'cases')) return [];
-  return results.cases;
+  return results.cases.filter(
+    (r) => (r?.attest ?? receipts.ATTEST) === receipts.ATTEST,
+  );
 }
 
 function gateSpec(ctx, spec, ids, merge) {
@@ -292,7 +294,13 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
       ],
       specs,
     };
-  if (ctx.receipts) ctx.tree = receipts.treeOf(root, ctx.config.tree);
+  if (ctx.receipts) {
+    ctx.tree = receipts.treeOf(root, ctx.config.tree);
+    const writers = receipts.writersOf(root);
+    for (const name of Object.keys(ctx.receipts.files))
+      if ((writers[name] ?? receipts.ATTEST) !== receipts.ATTEST)
+        delete ctx.receipts.files[name];
+  }
   ctx.sabotage = loadSabotage(ctx);
   // A verdict counts while the case, its code and its test are as they were when it ran.
   const mapped = new Map(
