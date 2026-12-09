@@ -12,6 +12,10 @@
       "ears": "IF the class has no free spot when the person taps Book THE app SHALL take no credit and show Class full, join the waitlist?"
     },
     {
+      "id": "last-spot",
+      "ears": "IF two different people tap Book for the last free spot THE app SHALL give it to whoever the server hears from first and show the other person Class full, join the waitlist?"
+    },
+    {
       "id": "give-back",
       "ears": "WHEN the person gives up a booking more than 12 hours before the class starts THE app SHALL free the spot and return the credit"
     }

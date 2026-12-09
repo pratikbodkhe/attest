@@ -1,0 +1,20 @@
+{
+  "feature": "monthly-billing",
+  "tier": "T2",
+  "status": "grilling",
+  "rules": [
+    {
+      "id": "charge",
+      "ears": "WHEN the person subscribes THE app SHALL charge $9 at once and then charge $9 again on that day of the month, every month"
+    },
+    {
+      "id": "next",
+      "ears": "THE billing screen SHALL read Next charge: $9 on <day> <month>, the date of the coming charge"
+    },
+    {
+      "id": "stop",
+      "ears": "WHEN the person cancels THE app SHALL take no further charge and the billing screen SHALL read Plan ends on <day> <month>"
+    }
+  ],
+  "cases": {}
+}

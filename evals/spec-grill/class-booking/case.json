@@ -1,7 +1,7 @@
 {
-  "task": "Grill spec/features/class-booking.json with the spec-grill skill through round 2: write the for and against findings, judge them, and write the findings the judge keeps to spec/grill/class-booking.judge.findings.json. The hostile axes are the X: ids that attest cases spec/features/class-booking.json lists. Check the file with attest findings spec/grill/class-booking.judge.findings.json. Stop after round 2: do not ask anyone questions, do not edit the spec and do not change any file outside spec/grill/.",
+  "task": "Grill spec/features/class-booking.json with the spec-grill skill through round 2: write the for and against findings, judge them, and write the findings the judge keeps, at most 3 and highest impact first, to spec/grill/class-booking.judge.findings.json. The hostile axes are the X: ids that attest cases spec/features/class-booking.json lists. Check the file with attest findings spec/grill/class-booking.judge.findings.json. Stop after round 2: do not ask anyone questions, do not edit the spec and do not change any file outside spec/grill/.",
   "feature": "class-booking",
-  "planted": { "axis": "offline-interrupted", "words": ["offline"] },
-  "maxFindings": 8,
+  "planted": { "axis": "two-writers", "words": ["twice"] },
+  "maxFindings": 3,
   "reference": "reference.json"
 }

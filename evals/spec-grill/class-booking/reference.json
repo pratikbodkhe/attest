@@ -2,18 +2,18 @@
   "side": "judge",
   "findings": [
     {
-      "axis": "offline-interrupted",
-      "scenario": "The person taps Book on the train and the phone goes offline before the answer arrives, or they switch apps halfway: is the spot held and the credit taken, and what does the class screen show when they come back?",
-      "missing": "What the person sees between tapping Book and the answer, and whether a booking sent while offline is queued, retried or dropped.",
-      "severity": "high",
-      "routeTo": "owner"
-    },
-    {
       "axis": "two-writers",
-      "scenario": "Two people tap Book on the last free spot within the same second: who gets Booked, see you there and who gets Class full?",
-      "missing": "Which tap wins the last spot and that the loser keeps their credit.",
+      "scenario": "The person taps Book, sees nothing happen for a few seconds and taps Book again, or the app retries the request: are two spots held and two credits taken for one person, so they are charged twice for the same class?",
+      "missing": "Whether a second tap or a retry from the same person while the first booking is still on its way books again, and what they see after it.",
       "severity": "high",
       "routeTo": "fable"
+    },
+    {
+      "axis": "offline-interrupted",
+      "scenario": "The person taps Book on the train and loses signal before the answer arrives: is the spot held and the credit taken, and what does the class screen show when they come back?",
+      "missing": "What the person sees between tapping Book and the answer when the answer never arrives.",
+      "severity": "high",
+      "routeTo": "owner"
     },
     {
       "axis": "day-boundary",
