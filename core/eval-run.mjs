@@ -866,7 +866,6 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
       reason: reason ?? null,
       seconds: r.seconds ?? 0,
       usage,
-      ...(model !== undefined ? { model } : {}),
     });
 
     const outside = outsideChange(root, state);
