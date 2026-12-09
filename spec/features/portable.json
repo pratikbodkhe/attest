@@ -76,14 +76,16 @@
         "test/portable.test.js > attest next --json prints schema 1, enrolled true and who does every step",
         "test/portable.test.js > a step to judge the cases is for a fresh agent",
         "test/portable.test.js > in a repository that is not set up, attest next --json prints exactly {\"schema\":1,\"enrolled\":false,\"steps\":[]} and exits 0",
-        "test/portable.test.js > the work skill says once: attest is not set up in this repository. A person can run: attest init"
+        "test/portable.test.js > the work skill says once: attest is not set up in this repository. A person can run: attest init",
+        "test/portable.test.js > a project with only tools/attest and no attest.json is set up: attest next --json prints enrolled true and its steps"
       ]
     },
     "R:fresh-agent": {
       "sees": "on an agent without subagents the agent stops before a fresh-agent step and tells the person: \"These steps need a fresh agent: <step ids>. A fresh agent has not seen the code, so it checks what you asked for and not what was built. Start a new session and run attest next there, or say continue anyway and I will do them myself. attest will record that the same agent did them.\"; it does none of those steps before the person answers; on Claude Code with the plugin the steps go to attest:test-architect and attest:test-judge and the person is not asked",
       "tests": [
         "test/portable.test.js > the work skill stops before a fresh-agent step and tells the person why, with continue anyway",
-        "test/portable.test.js > on Claude Code with the plugin the work skill sends the steps to attest:test-architect and attest:test-judge"
+        "test/portable.test.js > on Claude Code with the plugin the work skill sends the steps to attest:test-architect and attest:test-judge",
+        "test/portable.test.js > when the person says continue anyway the work skill runs attest same-agent <step id> for each of those steps before doing them itself"
       ]
     },
     "R:same-agent-recorded": {
@@ -92,7 +94,8 @@
         "test/portable.test.js > attest same-agent records the step id under sameAgent in spec/judgements/prices.json",
         "test/portable.test.js > the report and the judgement lines show SAME AGENT prices <step id>: done by the agent that wrote the code, a person chose to continue",
         "test/portable.test.js > the gate's pass or fail is the same with or without the same-agent record",
-        "test/portable.test.js > a step done by a fresh agent shows no SAME AGENT line"
+        "test/portable.test.js > a step done by a fresh agent shows no SAME AGENT line",
+        "test/portable.test.js > attest same-agent refuses a step that is not for a fresh agent and records nothing"
       ]
     },
     "R:agents-md": {

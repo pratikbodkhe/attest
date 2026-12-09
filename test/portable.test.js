@@ -292,6 +292,23 @@ describe('R:next-contract: attest next --json says who does each step', () => {
     });
   });
 
+  test('a project with only tools/attest and no attest.json is set up: attest next --json prints enrolled true and its steps', () => {
+    const dir = track(
+      project('attest-vendored-only-', {
+        'tools/attest/VERSION': '{"tag":"v0.4.0"}\n',
+        'spec/hostile-axes.json': [],
+        'spec/features/write.json': SPEC('write', { status: 'building' }),
+      }),
+    );
+    const { status, body } = nextJson(dir);
+    expect([
+      status,
+      body.schema,
+      body.enrolled,
+      body.steps.map((x) => [x.feature, x.who]),
+    ]).toEqual([0, 1, true, [['write', 'fresh-agent']]]);
+  });
+
   test('the work skill says once: attest is not set up in this repository. A person can run: attest init', () => {
     expect(holds(workSkill(), NOT_SET_UP)).toBe(true);
   });
@@ -300,6 +317,13 @@ describe('R:next-contract: attest next --json says who does each step', () => {
 describe('R:fresh-agent: an agent without fresh agents hands the step to the person', () => {
   test('the work skill stops before a fresh-agent step and tells the person why, with continue anyway', () => {
     expect(holds(workSkill(), FRESH)).toBe(true);
+  });
+
+  test('when the person says continue anyway the work skill runs attest same-agent <step id> for each of those steps before doing them itself', () => {
+    expect(holds(workSkill(), 'attest same-agent <step id>')).toBe(true);
+    expect(workSkill()).toContain(
+      'If the person says continue anyway, run `attest same-agent <step id>` for each of those steps, then do them yourself.',
+    );
   });
 
   test('on Claude Code with the plugin the work skill sends the steps to attest:test-architect and attest:test-judge', () => {
@@ -365,6 +389,23 @@ describe('R:same-agent-recorded: continue anyway is recorded and shown', () => {
     const { report, judge } = shownIn(dir);
     expect(holds(report, SAME_AGENT('prices', id))).toBe(true);
     expect(judge).toContain(SAME_AGENT('prices', id));
+  });
+
+  test('attest same-agent refuses a step that is not for a fresh agent and records nothing', () => {
+    const dir = steps();
+    const person = nextJson(dir).body.steps.find((x) => x.who === 'person');
+    const out = attest(['same-agent', person.id], { cwd: dir });
+    expect([
+      out.status,
+      out.lines,
+      existsSync(join(dir, 'spec', 'judgements', `${person.feature}.json`)),
+    ]).toEqual([
+      1,
+      [
+        `SAME AGENT REFUSED ${person.id}: attest next --json gives no fresh-agent step with this id now`,
+      ],
+      false,
+    ]);
   });
 
   test("the gate's pass or fail is the same with or without the same-agent record", () => {
