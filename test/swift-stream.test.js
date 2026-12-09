@@ -75,13 +75,21 @@ const run = (args, env = {}) =>
 const scratch = (prefix) => realpathSync(mkdtempSync(join(tmpdir(), prefix)));
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 // A FIFO opens for writing only once attest opens it for reading, however long a busy machine takes. If attest
-// ends first, a reader of our own releases the pending open. An attest still running two minutes later is
+// ends first, a reader of our own releases the pending open. An attest still running a minute later is
 // killed and reads as hung, so the run can never wait for ever.
 const feedPipe = async (file, child, done) => {
+  let hung;
+  let timer;
+  const limit = new Promise((r) => (timer = setTimeout(r, 60000))).then(() => {
+    hung = 'hung';
+    process.kill(-child.pid, 'SIGKILL');
+    return done;
+  });
   const opening = require('fs').promises.open(file, 'w');
   const first = await Promise.race([
     opening.then((handle) => ({ handle })),
     done.then(() => ({})),
+    limit.then(() => ({})),
   ]);
   let fed = false;
   if (first.handle) {
@@ -93,16 +101,7 @@ const feedPipe = async (file, child, done) => {
     await (await opening).close();
     closeSync(reader);
   }
-  let hung;
-  let timer;
-  const out = await Promise.race([
-    done,
-    new Promise((r) => (timer = setTimeout(r, 120000))).then(() => {
-      hung = 'hung';
-      process.kill(-child.pid, 'SIGKILL');
-      return done;
-    }),
-  ]);
+  const out = await Promise.race([done, limit]);
   clearTimeout(timer);
   return { fed, out: { ...out, status: hung ?? out.status } };
 };
@@ -975,7 +974,7 @@ describe('writing the receipts file', () => {
 
   test('two runs that end while another attest command holds the lock, one full and one with --filter Totals in the same package, both land in receipts.json once the lock is released', async () => {
     // The full run's stream has no adds() and the filtered run fails adds(), so each run leaves a result
-    // only it can give. A receipts file of 40 MB makes reading it take far longer than the 50 ms between
+    // only it can give. A receipts file of 10 MB makes reading it take far longer than the 50 ms between
     // two tries for the lock, so two writers that did not take turns would both read the old file.
     const other = fakeSwift();
     try {
@@ -1190,7 +1189,7 @@ for (const name of ['statSync', 'lstatSync']) {
       seedReceipts(
         dir,
         Object.fromEntries(
-          Array.from({ length: 400000 }, (_, i) => [`gone/${i}.test.js`, big]),
+          Array.from({ length: 100000 }, (_, i) => [`gone/${i}.test.js`, big]),
         ),
       );
       holdLock();
@@ -1216,6 +1215,7 @@ for (const name of ['statSync', 'lstatSync']) {
       expect({
         bothWaiting,
         statuses: [ra.status, rb.status],
+        lines: [ra.lines, rb.lines],
         keys: Object.keys(files ?? {}).sort(),
         adds: testsIn(files, TOTALS)
           .filter((t) => t.name === 'adds()')
@@ -1226,6 +1226,7 @@ for (const name of ['statSync', 'lstatSync']) {
       }).toEqual({
         bothWaiting: true,
         statuses: [0, 1],
+        lines: [[], []],
         keys: [
           OUTCOMES,
           'Tests/CoreTests/RawNameTests.swift',
