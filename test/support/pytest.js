@@ -109,10 +109,11 @@ const pytestReady = (python = PYTHON) => {
 // A python with exactly these packages, built once per set and kept under ATTEST_PY_ENVS. Returns
 // { python } or { problem } naming what could not be set up.
 const pythonWith = ({ python: version = null, packages }) => {
-  // Kept in this checkout's node_modules/.cache, never a shared temp folder another user could plant.
+  // Kept in this checkout, never a shared temp folder another user could plant, and outside node_modules: the
+  // eval tests link it into their repos and fail a run that sees it change.
   const root =
     process.env.ATTEST_PY_ENVS ||
-    join(__dirname, '..', '..', 'node_modules', '.cache', 'attest-py-envs');
+    join(__dirname, '..', '..', '.cache', 'attest-py-envs');
   const dir = join(
     root,
     sha1(JSON.stringify({ version, packages })).slice(0, 12),
