@@ -241,7 +241,7 @@ const withLock = (root, write, wait = 10000) => {
 
 // A partial merge (a Swift run) replaces only the tests it ran. A Swift test is the same test across runs by
 // its suites and function name, never by the position in its id, and all fresh receipts with one key replace
-// all kept ones with that key. Kept tests whose test file or tree changed stay in the file marked stale, which
+// all kept ones with that key. Kept tests whose test file or tree changed, or that ran on another machine, stay in the file marked stale, which
 // the gate reads as not run, unless the run ran every test (`full`): then none of them is left, nor any kept receipt already marked stale in a
 // file it ran, since a test that did not run in it is gone. With `after`, the stamps come from the snapshot taken when the tests ended,
 // and the first path that differs now is returned: nothing is written.
@@ -282,7 +282,15 @@ const mergeReceipts = (
         for (const [name, entry] of Object.entries(files)) {
           const gone = !isFile(join(root, name));
           if (gone && !fresh[name]) delete files[name];
-          else if (gone || entry.tree !== tree || entry.sha1 !== shaOf(name))
+          else if (
+            gone ||
+            entry.tree !== tree ||
+            entry.sha1 !== shaOf(name) ||
+            (entry.machine &&
+              ['os', 'node', 'swift'].some(
+                (k) => entry.machine[k] !== machine[k],
+              ))
+          )
             stale.add(name);
         }
       for (const [name, tests] of Object.entries(fresh)) {
