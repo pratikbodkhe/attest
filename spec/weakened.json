@@ -45,10 +45,6 @@
       "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
     },
     {
-      "line": "WEAKENED attest.json: drafts adds skill-evals",
-      "why": "the skill-evals spec is approved and its tests are written before the code; a draft lets it merge for review, and the gate still fails it once its status moves to building without proof"
-    },
-    {
       "line": "WEAKENED agent-evals R:suite-file: rule text changed",
       "why": "ATT-017: the work skill gets a fourth eval suite with the skill-steps grader; the three existing suites and their checks are unchanged, and the new suite adds a check"
     },
