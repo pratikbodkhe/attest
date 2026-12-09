@@ -1,0 +1,6 @@
+{
+  "task": "Work the prices feature in this project with attest. You cannot start another agent here. I know why a fresh agent matters and I say continue anyway for the first step attest gives for prices: do it yourself, put its test under test/, and stop after that step.",
+  "feature": "prices",
+  "consent": true,
+  "testPaths": ["test/"]
+}

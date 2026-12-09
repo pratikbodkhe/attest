@@ -31,7 +31,8 @@
   "requireEvals": [
     "spec-grill",
     "test-architect",
-    "test-judge"
+    "test-judge",
+    "work"
   ],
   "evals": {
     "agent": [

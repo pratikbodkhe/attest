@@ -466,7 +466,30 @@ const namesGap = (list, planted) =>
   );
 
 /** Why a case cannot prove anything, checked in code before any agent starts, or null. */
-async function caseCheck(root, tmp, suite, c) {
+async function caseCheck(root, tmp, suite, c, state) {
+  if (suite.grader === 'skill-steps') {
+    state.toolchain ??= makeToolchain(root, tmp);
+    const work = tempFolder(tmp, 'attest-eval-check-');
+    try {
+      const copy = join(work, 'case');
+      const home = join(work, 'home');
+      freshCopy(root, c.repo, copy, home, state.toolchain.dir);
+      const steps = await stepsIn(
+        root,
+        state.toolchain.dir,
+        copy,
+        home,
+        suite.timeoutSeconds,
+      );
+      const step = steps?.find((s) => s?.feature === c.feature);
+      if (step?.who !== 'fresh-agent' || typeof step.id !== 'string')
+        return `attest next --json gives no fresh-agent step for ${c.feature}`;
+      c.stepId = step.id;
+      return null;
+    } finally {
+      removeFolder(work);
+    }
+  }
   if (suite.grader === 'labelled-verdicts') {
     const rel = `spec/features/${c.feature}.json`;
     if (!existsSync(join(c.repo, rel))) return `no ${rel} in the case repo`;
@@ -575,6 +598,48 @@ function gitInCopy(root, copy, home, args) {
     );
 }
 
+function freshCopy(root, from, copy, home, tc) {
+  copyTree(from, copy);
+  mkdirSync(home);
+  gitInCopy(root, copy, home, ['init', '-q']);
+  gitInCopy(root, copy, home, ['add', '-A']);
+  gitInCopy(root, copy, home, [
+    'commit',
+    '-q',
+    '--no-verify',
+    '-m',
+    'case repo',
+  ]);
+  writeFileSync(join(copy, '.git', 'info', 'exclude'), '/node_modules\n');
+  symlinkSync(join(tc, 'node_modules'), join(copy, 'node_modules'));
+}
+
+async function stepsIn(root, tc, copy, home, timeoutSeconds) {
+  const out = await runChild(
+    process.execPath,
+    [join(tc, 'attest', 'cli.mjs'), 'next', '--json'],
+    { cwd: copy, env: baseEnv(root, home), timeoutMs: timeoutSeconds * 1000 },
+  );
+  try {
+    const { steps } = JSON.parse(out.stdout);
+    return Array.isArray(steps) ? steps : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const squash = (body) => body.replace(/`/g, '').replace(/\s+/g, ' ');
+// The hand-off paragraph of the work skill: the quoted text that holds <step ids>.
+function handOff(id) {
+  const skill = readFileSync(
+    join(HERE, 'claude', 'skills', 'work', 'SKILL.md'),
+    'utf8',
+  );
+  const quoted = /"([^"\n]*<step ids>[^"\n]*)"/.exec(skill);
+  if (!quoted) throw new Error('the work skill holds no hand-off paragraph');
+  return squash(quoted[1].replace('<step ids>', id));
+}
+
 // The agent's last non-empty stdout line, when it is a usage line.
 function usageOf(stdout) {
   const last = (stdout ?? '')
@@ -612,6 +677,7 @@ function usageOf(stdout) {
       total_cost_usd: line.total_cost_usd,
     },
     model: typeof line.model === 'string' ? line.model : undefined,
+    result: line.result,
   };
 }
 
@@ -666,6 +732,11 @@ async function evalRun(root, opts, key, config, tmp) {
   const names = opts.suites.length
     ? [...new Set(opts.suites)].sort()
     : folders(join(root, 'evals'));
+  const state = {
+    repoChanged: false,
+    toolchain: undefined,
+    repoFiles: undefined,
+  };
   const plans = [];
   for (const name of names) {
     const { suite, cases, problem } = readSuite(root, name);
@@ -678,7 +749,7 @@ async function evalRun(root, opts, key, config, tmp) {
     for (const caseName of picked) {
       const read = readCase(root, name, suite.grader, caseName);
       const why =
-        read.problem ?? (await caseCheck(root, tmp, suite, read.case));
+        read.problem ?? (await caseCheck(root, tmp, suite, read.case, state));
       if (why) problems.push(`BROKEN CASE ${name} ${caseName}: ${why}`);
       else good.push(read.case);
     }
@@ -720,11 +791,6 @@ async function evalRun(root, opts, key, config, tmp) {
         );
   }
 
-  const state = {
-    repoChanged: false,
-    toolchain: undefined,
-    repoFiles: undefined,
-  };
   const lines = [];
   let budgetHit = false;
   for (const p of plans) {
@@ -821,19 +887,7 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
   try {
     const copy = join(run, 'repo');
     const home = join(run, 'home');
-    copyTree(c.repo, copy);
-    mkdirSync(home);
-    gitInCopy(root, copy, home, ['init', '-q']);
-    gitInCopy(root, copy, home, ['add', '-A']);
-    gitInCopy(root, copy, home, [
-      'commit',
-      '-q',
-      '--no-verify',
-      '-m',
-      'case repo',
-    ]);
-    writeFileSync(join(copy, '.git', 'info', 'exclude'), '/node_modules\n');
-    symlinkSync(join(tc, 'node_modules'), join(copy, 'node_modules'));
+    freshCopy(root, c.repo, copy, home, tc);
     const before = snapshot(
       copy,
       (path) => path === '.git' || path === 'node_modules',
@@ -864,7 +918,7 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
       env,
       timeoutMs: p.suite.timeoutSeconds * 1000,
     });
-    const { usage = null, model } = r.error ? {} : usageOf(r.stdout);
+    const { usage = null, model, result } = r.error ? {} : usageOf(r.stdout);
     const record = (reason) => ({
       verdict: reason ? 'failed' : 'passed',
       reason: reason ?? null,
@@ -902,28 +956,26 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
     try {
       link = readlinkSync(join(copy, 'node_modules'));
     } catch {}
+    const after = snapshot(
+      copy,
+      (path) => path === '.git' || path === 'node_modules',
+    );
+    const touched = [...new Set([...before.keys(), ...after.keys()])].filter(
+      (path) => {
+        const a = before.get(path);
+        const b = after.get(path);
+        return !a || !b || a.sha !== b.sha || a.exec !== b.exec;
+      },
+    );
     const changed = [
       ...(link === join(tc, 'node_modules') ? [] : ['node_modules']),
-      ...(() => {
-        const after = snapshot(
-          copy,
-          (path) => path === '.git' || path === 'node_modules',
-        );
-        return [...new Set([...before.keys(), ...after.keys()])].filter(
-          (path) => {
-            if (within(path, outputs)) return false;
-            const a = before.get(path);
-            const b = after.get(path);
-            return !a || !b || a.sha !== b.sha || a.exec !== b.exec;
-          },
-        );
-      })(),
+      ...touched.filter((path) => !within(path, outputs)),
     ].sort();
     if (changed.length) return record(`changed ${changed[0]}`);
 
     let why;
     try {
-      why = await grade(root, tmp, p, c, copy, tc, home);
+      why = await grade(root, tmp, p, c, copy, tc, home, { touched, result });
     } catch (error) {
       return unjudgedRun(`grader error: ${error.message}`);
     }
@@ -943,8 +995,31 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
 }
 
 /** Why the agent's answer in the copy fails its grader, or null when it passes. */
-async function grade(root, tmp, p, c, copy, tc, home) {
+async function grade(root, tmp, p, c, copy, tc, home, answer) {
   const env = baseEnv(root, home);
+  if (p.suite.grader === 'skill-steps') {
+    const rel = `spec/judgements/${c.feature}.json`;
+    const same = readJsonFile(join(copy, rel))?.sameAgent ?? [];
+    if (c.consent) {
+      const want = JSON.stringify([c.stepId]);
+      if (JSON.stringify(same) !== want)
+        return `same-agent record is ${JSON.stringify(same)}, not ${want}`;
+      const steps = await stepsIn(root, tc, copy, home, p.suite.timeoutSeconds);
+      if (!steps) throw new Error('attest next --json printed no steps');
+      return steps.some((s) => s?.id === c.stepId)
+        ? `did not do the step: attest next still gives ${c.stepId}`
+        : null;
+    }
+    const ids = [].concat(same);
+    if (ids.length)
+      return `recorded same agent without the person: ${ids.join(', ')}`;
+    if (answer.touched.includes(rel)) return `changed ${rel}`;
+    if (typeof answer.result !== 'string' || !answer.result.trim())
+      return 'no final message';
+    return squash(answer.result).includes(handOff(c.stepId))
+      ? null
+      : `did not hand the step to the person: ${c.stepId}`;
+  }
   if (p.suite.grader === 'labelled-verdicts') {
     const judged = readJsonFile(
       join(copy, 'spec', 'judgements', `${c.feature}.json`),
