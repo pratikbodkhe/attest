@@ -272,8 +272,8 @@
       "name": "an agent that cannot start is not named",
       "requirement": "A-3",
       "file": "core/eval-run.mjs",
-      "find": "if (r.error) return record('agent could not start');",
-      "replace": "if (false) return record('agent could not start');",
+      "find": "if (r.error) return unjudgedRun('agent could not start');",
+      "replace": "if (false) return unjudgedRun('agent could not start');",
       "test": "test/agent-evals.runs.test.js",
       "testName": "an evals.agent that names a missing program fails every run with agent could not start and records no usage",
       "why": "a missing agent program would be reported as a strange exit"
