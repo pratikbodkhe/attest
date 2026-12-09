@@ -173,14 +173,22 @@ try {
 } catch {
   parsed.wrong ??= `NO FOLDER ${option('--root')}`;
 }
-// The gate and eval read attest.json, evals/ and .receipts/ at the top of the repository, from any folder in it.
+// From a subfolder the gate and eval read the nearest attest.json up to the top of the repository, else the top.
 if (root && !option('--root') && ['gate', 'eval'].includes(command)) {
   const top = spawnSync('git', ['rev-parse', '--show-toplevel'], {
     cwd: root,
     encoding: 'utf8',
   });
-  if (top.status === 0 && top.stdout.trim())
-    root = realpathSync(top.stdout.trim());
+  const stop =
+    top.status === 0 && top.stdout.trim()
+      ? realpathSync(top.stdout.trim())
+      : root;
+  while (
+    root !== stop &&
+    !existsSync(join(root, 'attest.json')) &&
+    dirname(root) !== root
+  )
+    root = dirname(root);
 }
 
 const here = dirname(fileURLToPath(import.meta.url));

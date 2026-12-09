@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from 'fs';
 import { tmpdir } from 'os';
-import { delimiter, join } from 'path';
+import { delimiter, join, resolve } from 'path';
 import { loadAxes, loadConfig } from './config.mjs';
 import {
   HERE,
@@ -65,9 +65,17 @@ const killGroup = (child, signal = 'SIGKILL') => {
     process.kill(-child.pid, signal);
   } catch {}
 };
+// A folder an agent made read-only is opened up first, so it is still removed.
 const removeFolder = (dir) => {
   live.folders.delete(dir);
-  rmSync(dir, { recursive: true, force: true });
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    spawnSync('chmod', ['-R', 'u+rwx', dir]);
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {}
+  }
 };
 const tempFolder = (tmp, prefix) => {
   const dir = mkdtempSync(join(tmp, prefix));
@@ -126,6 +134,11 @@ function runChild(command, args, { cwd, env, timeoutMs }) {
     child.on('exit', () => {
       ended = Date.now();
       killGroup(child);
+      // A process outside the group may still hold the pipes; close them so the run ends.
+      setTimeout(() => {
+        child.stdout.destroy();
+        child.stderr.destroy();
+      }, GRACE_MS).unref();
     });
     child.on('close', (code, signal) =>
       finish({
@@ -163,18 +176,25 @@ const contentOf = (path, stat) =>
 /**
  * Every file under dir with its sha256, executable bit and stat, skipping what skip names. A file whose
  * inode, size, change time and mode are unchanged later is not read again: a write always moves its ctime.
+ * Without hash only the stat is kept, and any stat change counts as a change.
  */
-function snapshot(dir, skip = () => false, rel = '', into = new Map()) {
+function snapshot(
+  dir,
+  skip = () => false,
+  hash = true,
+  rel = '',
+  into = new Map(),
+) {
   for (const name of readdirSync(join(dir, rel)).sort()) {
     const path = rel ? `${rel}/${name}` : name;
     if (skip(path)) continue;
     const full = join(dir, path);
     const stat = lstatSync(full, { bigint: true });
-    if (stat.isDirectory()) snapshot(dir, skip, path, into);
+    if (stat.isDirectory()) snapshot(dir, skip, hash, path, into);
     else
       into.set(path, {
         sig: `${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.mode}`,
-        sha: contentOf(full, stat),
+        sha: hash ? contentOf(full, stat) : undefined,
         exec: exec(stat.mode),
       });
   }
@@ -204,6 +224,7 @@ function firstChange(dir, before, skip = () => false) {
     )
       continue;
     if (
+      was.sha === undefined ||
       contentOf(join(dir, path), stat) !== was.sha ||
       exec(stat.mode) !== was.exec
     )
@@ -216,6 +237,35 @@ function firstChange(dir, before, skip = () => false) {
 const GIT_OWN =
   /^\.git\/(objects|refs|logs)(\/|$)|^\.git\/(index|packed-refs)$|^\.git\/(.*\/)?[^/]*HEAD$/;
 const repoSkip = (path) => path === '.receipts' || GIT_OWN.test(path);
+const topNot = (names) => (path) => !names.includes(path.split('/')[0]);
+
+// What the repository reaches outside its own folder: the real node_modules, attest itself and a worktree's git folder.
+function outsideFolders(root) {
+  const found = [];
+  const add = (dir, skip = () => false) => {
+    const real = realOr(dir);
+    if (existsSync(real) && !insideOf(root, real))
+      found.push({ dir: real, skip, files: snapshot(real, skip, false) });
+  };
+  add(join(root, 'node_modules'));
+  add(HERE, topNot(ATTEST_FILES));
+  const git = spawnSync('git', ['rev-parse', '--git-common-dir'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  if (git.status === 0 && git.stdout.trim())
+    add(resolve(root, git.stdout.trim()), topNot(['config', 'hooks', 'info']));
+  return found;
+}
+
+function outsideChange(root, state) {
+  const inRepo = firstChange(root, state.repoFiles, repoSkip);
+  if (inRepo) return inRepo;
+  for (const o of state.outside) {
+    const path = firstChange(o.dir, o.files, o.skip);
+    if (path) return join(o.dir, path);
+  }
+}
 
 // The toolchain: node_modules of the repository and attest's own files, outside the repository.
 function makeToolchain(root, tmp) {
@@ -306,13 +356,33 @@ async function sabotageProof(c, copy, jestBin, work, timeoutSeconds, env) {
     tests.filter(
       (t) => t.title === c.test.title || t.fullName === c.test.title,
     );
-  const real = await jestRun(jestBin, copy, c.test.file, work, ms, env);
+  // Each jest run gets its own copy of the answer and its own home, so the first run leaves nothing for the second.
+  const fresh = (name) => {
+    const dir = join(work, name);
+    copyTree(copy, join(dir, 'repo'));
+    mkdirSync(join(dir, 'home'));
+    return {
+      dir,
+      repo: join(dir, 'repo'),
+      env: { ...env, HOME: join(dir, 'home') },
+    };
+  };
+  const first = fresh('real');
+  const second = fresh('sabotage');
+  const real = await jestRun(
+    jestBin,
+    first.repo,
+    c.test.file,
+    first.dir,
+    ms,
+    first.env,
+  );
   if (real.timedOut) return timedOut;
   const [test, ...more] = named(real.tests);
   if (!test || more.length) return { why: 'unnamed' };
   if (test.status !== 'passed') return { why: 'fails' };
   if (!(test.numPassingAsserts > 0)) return { why: 'nothing' };
-  const file = join(copy, c.sabotage.file);
+  const file = join(second.repo, c.sabotage.file);
   const source = readFileSync(file, 'utf8');
   const at = source.indexOf(c.sabotage.find);
   writeFileSync(
@@ -321,7 +391,14 @@ async function sabotageProof(c, copy, jestBin, work, timeoutSeconds, env) {
       c.sabotage.replace +
       source.slice(at + c.sabotage.find.length),
   );
-  const broken = await jestRun(jestBin, copy, c.test.file, work, ms, env);
+  const broken = await jestRun(
+    jestBin,
+    second.repo,
+    c.test.file,
+    second.dir,
+    ms,
+    second.env,
+  );
   if (broken.timedOut) return timedOut;
   const [after, ...again] = named(broken.tests);
   if (!after || again.length) return { why: 'breaks' };
@@ -669,11 +746,12 @@ async function evalRun(root, opts, key, config, tmp) {
         fresh.removals.push({
           removal: removal.name,
           case: removal.case,
-          verdict: runs.some((r) => r.reason?.startsWith('not run'))
-            ? 'not run'
-            : passed >= p.suite.pass
+          verdict:
+            passed >= p.suite.pass
               ? 'survived'
-              : 'caught',
+              : runs.some((r) => r.reason?.startsWith('not run'))
+                ? 'not run'
+                : 'caught',
           passed,
           runs,
         });
@@ -715,14 +793,14 @@ async function evalRun(root, opts, key, config, tmp) {
   const failed = lines.some((l) => !l.endsWith(': result current, not run'));
   return {
     lines,
-    code:
-      failed || budgetHit || state.repoChanged ? 1 : 0,
+    code: failed || budgetHit || state.repoChanged ? 1 : 0,
   };
 }
 
 /** One agent run in a new folder, checked and graded; the folder is gone when it returns. */
 async function oneRun(root, tmp, config, p, c, removal, state) {
   if (!state.repoFiles) state.repoFiles = snapshot(root, repoSkip);
+  state.outside ??= outsideFolders(root);
   state.toolchain ??= makeToolchain(root, tmp);
   const tc = state.toolchain.dir;
   const run = tempFolder(tmp, 'attest-eval-');
@@ -781,7 +859,7 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
       ...(model !== undefined ? { model } : {}),
     });
 
-    const outside = firstChange(root, state.repoFiles, repoSkip);
+    const outside = outsideChange(root, state);
     if (outside) {
       state.repoChanged = true;
       return record(`changed a file outside its run folder: ${outside}`);
@@ -829,11 +907,25 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
     ].sort();
     if (changed.length) return record(`changed ${changed[0]}`);
 
+    let why;
     try {
-      return record(await grade(root, tmp, p, c, copy, tc, home));
+      why = await grade(root, tmp, p, c, copy, tc, home);
     } catch (error) {
-      return record(`grader error: ${error.message}`);
+      why = `grader error: ${error.message}`;
     }
+    // The agent's test runs inside the grader, so the repository and the toolchain are checked again after it.
+    const late = outsideChange(root, state);
+    if (late) {
+      state.repoChanged = true;
+      return record(`changed a file outside its run folder: ${late}`);
+    }
+    const lateDependency = firstChange(tc, state.toolchain.files);
+    if (lateDependency) {
+      removeFolder(tc);
+      state.toolchain = undefined;
+      return record(`changed a dependency: ${lateDependency}`);
+    }
+    return record(why);
   } finally {
     removeFolder(run);
   }
