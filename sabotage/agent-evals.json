@@ -389,14 +389,14 @@
       "why": "a suite could move to a weaker model without a person seeing it"
     },
     {
-      "name": "CI pays for every eval on every run",
+      "name": "a suite dropped from requireEvals",
       "requirement": "A-5",
-      "file": ".github/workflows/test.yml",
-      "find": "        run: node cli.mjs eval --sabotage --changed",
-      "replace": "        run: node cli.mjs eval --sabotage",
+      "file": "attest.json",
+      "find": "    \"test-architect\",\n    \"test-judge\"\n  ],\n  \"evals\"",
+      "replace": "    \"test-architect\"\n  ],\n  \"evals\"",
       "test": "test/agent-evals.repo.test.js",
       "testName": "CI runs the evals job on ubuntu-latest outside any matrix, writing the key file before each of eval --changed and eval --sabotage --changed and uploading eval-results, and every gate --merge job needs it and downloads the results first",
-      "why": "CI would rerun every prompt sabotage on every push"
+      "why": "the test judge prompt would merge with no eval result"
     }
   ]
 }
