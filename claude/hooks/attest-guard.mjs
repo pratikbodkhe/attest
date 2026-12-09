@@ -337,28 +337,22 @@ const pinOf = (text) => {
     return undefined;
   }
 };
-/** The tag a command line runs attest pin with, or undefined. */
-const pinTag = (line) => {
-  for (const words of parse(line)) {
-    for (const [at, word] of words.entries()) {
+/** The attest commands a command line runs, each as [command, ...arguments], shell wrappers included. */
+const attestCommands = (line) =>
+  parse(line).flatMap((words) =>
+    words.flatMap((word, at) => {
+      if (word === 'eval') return attestCommands(words.slice(at + 1).join(' '));
+      const flag = words.findIndex((w, i) => i > at && /^-[A-Za-z]*c$/.test(w));
+      if (SHELLS.has(word.split('/').pop()) && flag !== -1)
+        return attestCommands(words[flag + 1] ?? '');
       if (!/(^|\/)(attest|cli\.mjs)$|^github:pratikbodkhe\/attest\b/.test(word))
-        continue;
+        return [];
       // Options may come before the command, as attest reads them: --root takes the next word.
       let i = at + 1;
       while (words[i]?.startsWith('-')) i += words[i] === '--root' ? 2 : 1;
-      if (words[i] === 'pin') return words[i + 1] ?? '';
-    }
-    const flag = words.indexOf('-c');
-    const inner =
-      SHELLS.has(words[0]?.split('/').pop()) &&
-      flag !== -1 &&
-      words[flag + 1] !== undefined
-        ? pinTag(words[flag + 1])
-        : undefined;
-    if (inner !== undefined) return inner;
-  }
-  return undefined;
-};
+      return words[i] === undefined ? [] : [words.slice(i)];
+    }),
+  );
 
 const tool = input.tool_name;
 const args = input.tool_input ?? {};
@@ -395,8 +389,12 @@ if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
     if (found) deny(why(found.rel));
   }
 } else if (tool === 'Bash' && typeof args.command === 'string') {
-  const tag = pinTag(args.command);
-  if (tag !== undefined) deny(personPins(tag));
+  for (const [command, tag] of attestCommands(args.command)) {
+    if (command === 'pin') deny(personPins(tag));
+    // sync would write tools/attest/, whose VERSION switches the plugin's hooks off.
+    if (command === 'sync' && process.argv.includes('--plugin'))
+      deny(why('tools/attest/'));
+  }
   const { targets, scripts } = writeTargets(args.command);
   for (const target of targets) {
     const found = protectedBy(target);
