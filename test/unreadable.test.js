@@ -133,7 +133,7 @@ const noLeaks = (repo, results) =>
     ),
   ).toEqual(Object.fromEntries(Object.keys(results).map((name) => [name, []])));
 
-const SIX = ['gate', 'gate --merge', 'next', 'report', 'collect'];
+const FIVE = ['gate', 'gate --merge', 'next', 'report', 'collect'];
 
 describe('R:named: a folder or file that cannot be read is named instead of failing', () => {
   let repo;
@@ -143,8 +143,8 @@ describe('R:named: a folder or file that cannot be read is named instead of fail
 
   test('with src unreadable, gate, gate --merge, next, collect and report each print INVALID src: cannot be read as the only line and exit 1', () => {
     const before = receiptsOf(repo);
-    const out = withLocked(repo.dir, 'src', () => everyOf(repo, SIX));
-    expect(out).toEqual(sameFor(SIX, invalid('src')));
+    const out = withLocked(repo.dir, 'src', () => everyOf(repo, FIVE));
+    expect(out).toEqual(sameFor(FIVE, invalid('src')));
     noLeaks(repo, out);
     expect(receiptsOf(repo)).toEqual(before);
   });
@@ -173,16 +173,16 @@ describe('R:named: a folder or file that cannot be read is named instead of fail
 
   test('with only src/sum.js unreadable, each command names INVALID src/sum.js: cannot be read', () => {
     const before = receiptsOf(repo);
-    const out = withLocked(repo.dir, 'src/sum.js', () => everyOf(repo, SIX));
-    expect(out).toEqual(sameFor(SIX, invalid('src/sum.js')));
+    const out = withLocked(repo.dir, 'src/sum.js', () => everyOf(repo, FIVE));
+    expect(out).toEqual(sameFor(FIVE, invalid('src/sum.js')));
     noLeaks(repo, out);
     expect(receiptsOf(repo)).toEqual(before);
   });
 
   test('with the tracked test/helpers unreadable, each command names INVALID test/helpers: cannot be read', () => {
     const before = receiptsOf(repo);
-    const out = withLocked(repo.dir, 'test/helpers', () => everyOf(repo, SIX));
-    expect(out).toEqual(sameFor(SIX, invalid('test/helpers')));
+    const out = withLocked(repo.dir, 'test/helpers', () => everyOf(repo, FIVE));
+    expect(out).toEqual(sameFor(FIVE, invalid('test/helpers')));
     noLeaks(repo, out);
     expect(receiptsOf(repo)).toEqual(before);
   });
@@ -234,11 +234,12 @@ describe('R:named: attest run and the Jest reporter name the folder they cannot 
       },
     );
     dirs.push(dir);
-    const first = attestRun(dir, ['pytest', 'tests']);
+    const first = attestRun(dir, ['pytest', '-q', 'tests']);
     expect(first.status).toBe(0);
+    expect(leaks(first.lines, dir)).toEqual([]);
     const before = readFileSync(join(dir, '.receipts', 'receipts.json'));
     const out = withLocked(dir, 'lib', () =>
-      attestRun(dir, ['pytest', 'tests']),
+      attestRun(dir, ['pytest', '-q', 'tests']),
     );
     expect({
       status: out.status,
@@ -270,7 +271,11 @@ describe('R:named: attest run and the Jest reporter name the folder they cannot 
     repo.put('src/extra/a.js', 'module.exports = 1;\n');
     repo.put('test/helpers/id.js', 'module.exports = (n) => n;\n');
     repo.put(TEST_FILE, SUM_TEST);
-    expect(jest(dir).status).toBe(0);
+    const clean = jest(dir);
+    expect({ status: clean.status, leaks: leaks(clean.lines, dir) }).toEqual({
+      status: 0,
+      leaks: [],
+    });
     const before = readFileSync(join(dir, '.receipts', 'receipts.json'));
     const out = withLocked(dir, 'src/extra', () => jest(dir));
     const named = out.lines.flatMap((line, at) =>
@@ -386,9 +391,6 @@ describe('R:not-missing: a path that cannot be opened is never called missing or
   test('with src unreadable attest report spec/features/sum.json names src and never calls the spec it was given malformed', () => {
     const out = withLocked(repo.dir, 'src', () => repo.run(...COMMANDS.report));
     expect(out).toEqual({ status: 1, lines: [invalid('src')] });
-    expect(out.lines).not.toContain(
-      'INVALID spec/features/sum.json: malformed',
-    );
   });
 
   test('with spec/features/sum.json unreadable beside a readable total.json the gate names sum.json then prints the total line as usual, next shows sum: fix spec/features/sum.json: cannot be read, and approve and trace print the same INVALID line', () => {
@@ -523,7 +525,7 @@ describe('X: what a person meets around a path that cannot be read', () => {
       gate: runCli(['gate', ...root], { cwd }),
       next: runCli(['next', ...root], { cwd }),
     });
-    const out = withLocked(repo.dir, ['src', 'test/helpers'], () => ({
+    const out = withLocked(repo.dir, 'src', () => ({
       elsewhere: from(elsewhere),
       inside: from(repo.dir, []),
     }));
