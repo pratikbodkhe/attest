@@ -31,6 +31,18 @@
     {
       "line": "WEAKENED attest.json: recorders adds test/support/evals.js",
       "why": "the agent-evals tests build throwaway repos and signed eval results to prove the gate reads them; they never write this repository's receipts, and the forged-receipt check still covers every other test file"
+    },
+    {
+      "line": "WEAKENED pinned-run R:vendored-still-works: rule text changed",
+      "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
+    },
+    {
+      "line": "WEAKENED pinned-run R:stale-on-pin: what the person sees changed",
+      "why": "ATT-010: in a project without a pin, proof written before version stamps existed still counts; pinned projects and CI stay strict and read unstamped proof as NOT RUN"
+    },
+    {
+      "line": "WEAKENED pinned-run R:vendored-still-works: what the person sees changed",
+      "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
     }
   ]
 }

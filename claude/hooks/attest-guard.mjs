@@ -9,24 +9,46 @@
 // rm, mv, cp, tee, sed -i, curl -o and the like change, scripts given to node -e or python -c)
 // and denies only when one of those is protected. Reading a protected file, or running attest
 // itself, is never denied. It is a guard rail, not a sandbox: the gate and CI stay the judge.
+import { spawnSync } from 'child_process';
 import { existsSync, readFileSync, realpathSync } from 'fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
 
 // As a plugin the hook runs in every project, so it stands down unless the project has
-// attest.json, and while a vendored attest in tools/attest/ has its own guard registered in the
-// project's settings (.claude/ is protected, so an agent cannot fake that).
+// attest.json, and while a vendored attest decides there: tools/attest/ holds a synced copy (its
+// VERSION), or has its own guard registered in the project's settings. Either must also be in
+// the last commit, so a copy an agent dropped in and never committed leaves the plugin on.
 if (process.argv.includes('--plugin')) {
   const at = resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
-  let vendored = false;
+  if (!existsSync(join(at, 'attest.json'))) process.exit(0);
+  const onDisk = (file) => existsSync(join(at, 'tools', 'attest', file));
+  const committed =
+    onDisk('VERSION') || onDisk('cli.mjs')
+      ? (spawnSync(
+          'git',
+          [
+            '-C',
+            at,
+            'ls-tree',
+            '--name-only',
+            'HEAD',
+            'tools/attest/VERSION',
+            'tools/attest/cli.mjs',
+          ],
+          { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+        ).stdout ?? '')
+      : '';
+  const vendor = (file) =>
+    onDisk(file) && committed.split('\n').includes(`tools/attest/${file}`);
+  let vendored = vendor('VERSION');
   try {
-    vendored =
-      existsSync(join(at, 'tools', 'attest', 'cli.mjs')) &&
+    vendored ||=
+      vendor('cli.mjs') &&
       JSON.stringify(
         JSON.parse(readFileSync(join(at, '.claude', 'settings.json'), 'utf8'))
           .hooks ?? {},
       ).includes('.claude/hooks/attest-guard.mjs');
   } catch {}
-  if (!existsSync(join(at, 'attest.json')) || vendored) process.exit(0);
+  if (vendored) process.exit(0);
 }
 
 const DEFAULT_PATHS = [
@@ -271,6 +293,9 @@ const allowed = new Set(
   input.agent_type ? (allow[input.agent_type] ?? []) : (allow.main ?? []),
 );
 const guarded = paths.filter((p) => !allowed.has(p));
+// A VERSION in tools/attest/ switches the plugin's hooks off, so the plugin guards that folder
+// whatever attest.json says.
+if (process.argv.includes('--plugin')) guarded.push('tools/attest/');
 const who = input.agent_type ? `the ${input.agent_type} agent` : 'this session';
 const why = (path) =>
   `attest guard: ${path} is protected, so ${who} may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.`;
@@ -322,15 +347,75 @@ const deny = (reason) => {
   process.exit(0);
 };
 
+// The pin decides which attest CI runs, so it moves only by a person's attest pin, even where
+// protect.allow lets an agent change the rest of attest.json.
+const personPins = (tag) =>
+  `Only a person changes the attest version. A person runs: npx -y github:pratikbodkhe/attest pin ${tag || '<tag>'}`;
+const pinOf = (text) => {
+  try {
+    return JSON.parse(text)?.pin;
+  } catch {
+    return undefined;
+  }
+};
+/** The attest commands a command line runs, each as [command, ...arguments], shell wrappers included. */
+const attestCommands = (line) =>
+  parse(line).flatMap((words) =>
+    words.flatMap((word, at) => {
+      if (word === 'eval') return attestCommands(words.slice(at + 1).join(' '));
+      const flag = words.findIndex((w, i) => i > at && /^-[A-Za-z]*c$/.test(w));
+      if (SHELLS.has(word.split('/').pop()) && flag !== -1)
+        return attestCommands(words[flag + 1] ?? '');
+      if (!/(^|\/)(attest|cli\.mjs)$|^github:pratikbodkhe\/attest\b/.test(word))
+        return [];
+      // Options may come before the command, as attest reads them: --root takes the next word.
+      let i = at + 1;
+      while (words[i]?.startsWith('-')) i += words[i] === '--root' ? 2 : 1;
+      return words[i] === undefined ? [] : [words.slice(i)];
+    }),
+  );
+
 const tool = input.tool_name;
 const args = input.tool_input ?? {};
 if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
   const target = args.file_path ?? args.notebook_path;
   if (typeof target === 'string') {
+    const full = isAbsolute(target) ? resolve(target) : resolve(cwd, target);
+    if (
+      [
+        [root, full],
+        [realRoot, real(full)],
+      ].some(
+        ([base, path]) => relative(base, path).toLowerCase() === 'attest.json',
+      )
+    ) {
+      let before = '';
+      try {
+        before = readFileSync(join(root, 'attest.json'), 'utf8');
+      } catch {}
+      let after = tool === 'Write' ? String(args.content ?? '') : before;
+      for (const e of tool === 'MultiEdit' ? (args.edits ?? []) : [args])
+        if (
+          typeof e?.old_string === 'string' &&
+          typeof e.new_string === 'string'
+        )
+          after = e.replace_all
+            ? after.split(e.old_string).join(e.new_string)
+            : after.replace(e.old_string, () => e.new_string);
+      const now = pinOf(after);
+      if (JSON.stringify(pinOf(before)) !== JSON.stringify(now))
+        deny(personPins(now?.tag));
+    }
     const found = protectedBy(target);
     if (found) deny(why(found.rel));
   }
 } else if (tool === 'Bash' && typeof args.command === 'string') {
+  for (const [command, tag] of attestCommands(args.command)) {
+    if (command === 'pin') deny(personPins(tag));
+    // sync would write tools/attest/, whose VERSION switches the plugin's hooks off.
+    if (command === 'sync' && process.argv.includes('--plugin'))
+      deny(why('tools/attest/'));
+  }
   const { targets, scripts } = writeTargets(args.command);
   for (const target of targets) {
     const found = protectedBy(target);
