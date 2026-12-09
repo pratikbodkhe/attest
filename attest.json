@@ -10,16 +10,7 @@
     "test/support/repo.js",
     "test/sync.test.js"
   ],
-  "requireSabotage": [
-    "trust",
-    "cli",
-    "pytest",
-    "lean-approval",
-    "pinned-run"
-  ],
+  "requireSabotage": ["trust", "cli", "pytest", "lean-approval", "pinned-run"],
   "signedReceipts": true,
-  "drafts": [
-    "plugin",
-    "portable"
-  ]
+  "drafts": ["plugin", "portable", "guard-closed"]
 }
