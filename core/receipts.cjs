@@ -50,10 +50,12 @@ const ignored = (ignore, path) =>
 
 const treeFiles = (root, { extensions, ignore } = readTree(root)) => {
   const ext = extensions && new RegExp(`\\.(${extensions.join('|')})$`);
+  // Its own process group: a Ctrl-C at the terminal during the receipts write must not kill git mid-write.
   const listed = spawnSync('git', ['ls-files', '-c', '-z'], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 1 << 28,
+    detached: true,
   });
   if (listed.error?.code === 'ENOENT')
     throw invalid(root, 'git is not installed or not on the PATH');
@@ -172,12 +174,12 @@ const takeOver = (dir, lock, held) => {
 // Every writer of receipts.json holds .receipts/.lock: created exclusively, waited for up to 10 seconds,
 // taken over when older than 60 seconds, removed after the write. The lock holds an owner token, and only
 // its owner removes it.
-const withLock = (root, write) => {
+const withLock = (root, write, wait = 10000) => {
   const dir = join(root, '.receipts');
   const lock = join(dir, '.lock');
   const token = `${process.pid}:${randomBytes(8).toString('hex')}`;
   mkdirSync(dir, { recursive: true });
-  const giveUp = Date.now() + 10000;
+  const giveUp = Date.now() + wait;
   for (;;) {
     try {
       writeFileSync(lock, token, { flag: 'wx' });
@@ -223,62 +225,81 @@ const mergeReceipts = (
   root,
   fresh,
   key,
-  { partial = false, after, full = false } = {},
+  {
+    partial = false,
+    after,
+    full = false,
+    replace = false,
+    skipped = [],
+    lockWait,
+  } = {},
 ) =>
-  withLock(root, (dir) => {
-    const now = shas(root);
-    if (after) {
-      const changed = [...new Set([...after.keys(), ...now.keys()])]
-        .sort()
-        .find((path) => after.get(path) !== now.get(path));
-      if (changed) return changed;
-    }
-    const tree = hashOf(after ?? now);
-    const old = loadReceipts(root);
-    // A signer never blesses entries it did not sign itself: an unsigned or forged file starts over.
-    const files = !key || signed(key, old, 'files') ? (old?.files ?? {}) : {};
-    const shaOf = (name) =>
-      after?.get(name) ?? sha1(readFileSync(join(root, name)));
-    const stale = new Set();
-    if (partial)
-      for (const [name, entry] of Object.entries(files))
-        if (
-          entry.tree !== tree ||
-          !isFile(join(root, name)) ||
-          entry.sha1 !== shaOf(name)
-        ) {
-          stale.add(name);
-          if (!fresh[name]) delete files[name];
+  withLock(
+    root,
+    (dir) => {
+      const now = shas(root);
+      if (after) {
+        const changed = [...new Set([...after.keys(), ...now.keys()])]
+          .sort()
+          .find((path) => after.get(path) !== now.get(path));
+        if (changed) return changed;
+      }
+      const tree = hashOf(after ?? now);
+      const old = loadReceipts(root);
+      // A signer never blesses entries it did not sign itself: an unsigned or forged file starts over.
+      const files = !key || signed(key, old, 'files') ? (old?.files ?? {}) : {};
+      const shaOf = (name) =>
+        after?.get(name) ?? sha1(readFileSync(join(root, name)));
+      const stale = new Set();
+      if (partial)
+        for (const [name, entry] of Object.entries(files)) {
+          const gone = !isFile(join(root, name));
+          if (gone && !fresh[name]) delete files[name];
+          else if (gone || entry.tree !== tree || entry.sha1 !== shaOf(name))
+            stale.add(name);
         }
-    for (const [name, tests] of Object.entries(fresh)) {
-      const ran = new Set(tests.map(swiftKey));
-      files[name] = {
-        sha1: shaOf(name),
-        tree,
-        tests: partial
-          ? [
-              ...(full && stale.has(name) ? [] : (files[name]?.tests ?? []))
-                .filter((t) => !ran.has(swiftKey(t)) && !(full && t.stale))
-                .map((t) => (stale.has(name) ? { ...t, stale: true } : t)),
-              ...tests,
-            ]
-          : tests,
-      };
-    }
-    const temp = join(dir, `receipts.json.${process.pid}.tmp`);
-    try {
-      writeFileSync(
-        temp,
-        JSON.stringify(
-          key ? { files, sig: signatureOf(key, files) } : { files },
-        ),
-      );
-      renameSync(temp, join(dir, 'receipts.json'));
-    } catch (error) {
-      rmSync(temp, { force: true });
-      throw error;
-    }
-  });
+      for (const [name, tests] of Object.entries(fresh)) {
+        const ran = new Set(tests.map(swiftKey));
+        files[name] = {
+          sha1: shaOf(name),
+          tree: tree,
+          tests: partial
+            ? [
+                ...(replace || (full && stale.has(name))
+                  ? []
+                  : (files[name]?.tests ?? [])
+                )
+                  .filter((t) => !ran.has(swiftKey(t)) && !(full && t.stale))
+                  .map((t) => (stale.has(name) ? { ...t, stale: true } : t)),
+                ...tests,
+              ]
+            : tests,
+        };
+      }
+      // A file pytest skipped as a whole has no tests, and its stamp says so in place of the earlier receipts.
+      for (const name of skipped)
+        files[name] = {
+          sha1: shaOf(name),
+          tree: tree,
+          tests: [],
+          skipped: true,
+        };
+      const temp = join(dir, `receipts.json.${process.pid}.tmp`);
+      try {
+        writeFileSync(
+          temp,
+          JSON.stringify(
+            key ? { files, sig: signatureOf(key, files) } : { files },
+          ),
+        );
+        renameSync(temp, join(dir, 'receipts.json'));
+      } catch (error) {
+        rmSync(temp, { force: true });
+        throw error;
+      }
+    },
+    lockWait,
+  );
 
 module.exports = {
   signatureOf,

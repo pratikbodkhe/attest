@@ -272,10 +272,12 @@ describe('a person approves the spec before it is built', () => {
     );
     expect({
       by: approval().by,
-      rules: approval().content.rules.map((r) => r.id),
+      rules: Object.keys(approval().digest?.items ?? {})
+        .filter((name) => name.startsWith('rule '))
+        .sort(),
     }).toEqual({
       by: 'Sam',
-      rules: ['tax', 'money'],
+      rules: ['rule money', 'rule tax'],
     });
   });
 

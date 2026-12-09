@@ -1,13 +1,17 @@
+import { createHash } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { intentProblems } from './intent.mjs';
 import { filled, invalid, note, problem } from './util.mjs';
 
 // A person approves what the spec says before tests and code are written against it. The approval
-// keeps a copy of what they approved: the intent, the rules, facts, dependencies and writes, and
-// what the person sees in each case. Tests, waivers and status are not part of it; they are how
-// the spec gets proven, not what it promises. Any later change to what was approved is listed
-// line by line, so the person re-approves knowing exactly what moved.
+// keeps a fingerprint of what they approved, never a second copy of the text: one per quote, rule,
+// fact, dependency, write and sees, plus the intent sources, the tier and one whole fingerprint.
+// Tests, waivers and status are not part of it; they are how the spec gets proven, not what it
+// promises. Any later change to what was approved is listed line by line, so the person re-approves
+// knowing exactly what moved. Item fingerprints are cut to 12 characters to name what moved; the whole
+// fingerprint is full length and decides. An approval saved by an earlier attest holds a full copy,
+// which is fingerprinted when read.
 
 export const approvalPath = (feature) => `spec/approvals/${feature}.json`;
 
@@ -27,53 +31,99 @@ export const approvedContent = (spec) => ({
   ),
 });
 
+const sha256 = (value) =>
+  createHash('sha256')
+    .update(JSON.stringify(value ?? null))
+    .digest('hex');
+
+/** The fingerprint of approved content: item hashes named as their change lines name them and cut to 12 characters, and one whole hash over the full ones. */
+function digestOf(content) {
+  const items = {};
+  const add = (kind, list) => {
+    for (const e of list ?? []) items[`${kind} ${e.id}`] = sha256(e);
+  };
+  add('quote', content.intent?.quotes);
+  items.sources = sha256(content.intent?.sources);
+  add('rule', content.rules);
+  add('fact', content.facts);
+  add('dependency', content.dependencies);
+  add('write', content.writes);
+  for (const [id, sees] of Object.entries(content.sees))
+    items[`sees ${id}`] = sha256(sees);
+  const whole = sha256([content.tier, Object.entries(items).sort()]);
+  for (const name of Object.keys(items)) items[name] = items[name].slice(0, 12);
+  return { v: 1, sha256: whole, tier: content.tier, items };
+}
+
+const isObject = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const wellFormed = ({ digest, by, at }) =>
+  filled(by) &&
+  filled(at) &&
+  isObject(digest) &&
+  digest.v === 1 &&
+  /^[0-9a-f]{64}$/.test(digest.sha256) &&
+  filled(digest.tier) &&
+  isObject(digest.items) &&
+  Object.keys(digest.items).length > 0 &&
+  Object.values(digest.items).every(
+    (h) => typeof h === 'string' && /^[0-9a-f]{12}$/.test(h),
+  );
+
 export function readApproval(root, feature) {
   const file = join(root, approvalPath(feature));
   if (!existsSync(file)) return undefined;
   try {
     const approval = JSON.parse(readFileSync(file, 'utf8'));
-    if (approval?.content && filled(approval.by)) return approval;
+    // A full copy saved by an earlier attest is fingerprinted as it is read. A cut-off copy throws, and a
+    // file that holds both shapes keeps no fingerprint, so both read as malformed.
+    if (isObject(approval) && 'content' in approval)
+      approval.digest =
+        !('digest' in approval) && isObject(approval.content)
+          ? digestOf(approval.content)
+          : undefined;
+    if (isObject(approval) && wellFormed(approval)) return approval;
   } catch {}
   throw invalid(approvalPath(feature), 'malformed');
 }
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-/** What changed between the approved content and the spec now, one short phrase each. */
-export function changesSince(before, after) {
+/** What changed between the approved fingerprint and the spec's fingerprint now, one short phrase each. */
+function changesSince(before, after) {
   const out = [];
   if (before.tier !== after.tier)
     out.push(`tier ${before.tier} -> ${after.tier}`);
-  const byId = (list) => new Map((list ?? []).map((e) => [e.id, e]));
-  const compare = (kind, a, b) => {
-    const was = byId(a);
-    const now = byId(b);
-    for (const [id, e] of now)
-      if (!was.has(id)) out.push(`${kind} ${id} added`);
-      else if (!same(was.get(id), e)) out.push(`${kind} ${id} changed`);
-    for (const id of was.keys())
-      if (!now.has(id)) out.push(`${kind} ${id} removed`);
+  const named = (items, kind) =>
+    Object.keys(items)
+      .filter((name) => name.startsWith(`${kind} `))
+      .map((name) => name.slice(kind.length + 1));
+  const compare = (kind) => {
+    const key = (id) => `${kind} ${id}`;
+    const was = named(before.items, kind);
+    const now = named(after.items, kind);
+    for (const id of now)
+      if (!was.includes(id)) out.push(`${kind} ${id} added`);
+      else if (before.items[key(id)] !== after.items[key(id)])
+        out.push(`${kind} ${id} changed`);
+    for (const id of was)
+      if (!now.includes(id)) out.push(`${kind} ${id} removed`);
   };
-  compare('quote', before.intent?.quotes, after.intent?.quotes);
-  if (!same(before.intent?.sources, after.intent?.sources))
+  compare('quote');
+  if (before.items.sources !== after.items.sources)
     out.push('intent sources changed');
-  compare('rule', before.rules, after.rules);
-  compare('fact', before.facts, after.facts);
-  compare('dependency', before.dependencies, after.dependencies);
-  compare('write', before.writes, after.writes);
-  const ids = new Set([
-    ...Object.keys(before.sees),
-    ...Object.keys(after.sees),
-  ]);
-  for (const id of [...ids].sort())
-    if (before.sees[id] !== after.sees[id])
-      out.push(
-        before.sees[id] === undefined
-          ? `what the person sees in ${id} added`
-          : after.sees[id] === undefined
-            ? `what the person sees in ${id} removed`
-            : `what the person sees in ${id} changed`,
-      );
+  compare('rule');
+  compare('fact');
+  compare('dependency');
+  compare('write');
+  const was = named(before.items, 'sees');
+  const now = named(after.items, 'sees');
+  for (const id of [...new Set([...was, ...now])].sort())
+    if (!now.includes(id)) out.push(`what the person sees in ${id} removed`);
+    else if (!was.includes(id)) out.push(`what the person sees in ${id} added`);
+    else if (before.items[`sees ${id}`] !== after.items[`sees ${id}`])
+      out.push(`what the person sees in ${id} changed`);
+  if (!out.length && before.sha256 !== after.sha256)
+    out.push('the approved spec changed');
   return out;
 }
 
@@ -89,12 +139,13 @@ export function approvalProblems(root, spec) {
         feature,
       ),
     ];
-  return changesSince(approval.content, approvedContent(spec)).map((change) =>
-    problem(
-      'CHANGED SINCE APPROVAL',
-      `CHANGED SINCE APPROVAL ${feature}: ${change}; ${approval.by} approved it on ${approval.at.slice(0, 10)}`,
-      feature,
-    ),
+  return changesSince(approval.digest, digestOf(approvedContent(spec))).map(
+    (change) =>
+      problem(
+        'CHANGED SINCE APPROVAL',
+        `CHANGED SINCE APPROVAL ${feature}: ${change}; ${approval.by} approved it on ${approval.at.slice(0, 10)}`,
+        feature,
+      ),
   );
 }
 
@@ -171,7 +222,7 @@ export function approve(root, rel, spec, ids, by) {
   const at = new Date().toISOString();
   writeFileSync(
     file,
-    `${JSON.stringify({ feature: spec.feature, by, at, content: approvedContent(spec) }, null, 2)}\n`,
+    `${JSON.stringify({ feature: spec.feature, by, at, digest: digestOf(approvedContent(spec)) }, null, 2)}\n`,
   );
   return [
     note(

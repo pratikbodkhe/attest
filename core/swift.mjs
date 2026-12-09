@@ -9,10 +9,20 @@ import {
   realpathSync,
   rmSync,
   statSync,
-  writeSync,
 } from 'fs';
 import { tmpdir } from 'os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
+import { dirname, join, relative, resolve, sep } from 'path';
+import {
+  finish,
+  firstChange,
+  keyOf,
+  readTree,
+  refuse,
+  sliceStamps,
+  staleRun,
+  stopOnSignal,
+  unreadable,
+} from './adapter.mjs';
 import receipts from './receipts.cjs';
 
 const STREAM_OPTIONS = [
@@ -23,7 +33,6 @@ const STREAM_OPTIONS = [
 ];
 const OLD_TOOLCHAIN_ERROR =
   /unknown option[^\n]*--event-stream-(?:output-path|version)/i;
-const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 const TEST_EVENTS = [
   'testStarted',
   'testEnded',
@@ -44,8 +53,6 @@ const EVENTS = new Set([
 export const NOTHING_RAN = 'attest run: no Swift Testing test ran';
 const STOPPED_EARLY =
   'attest run: swift test stopped before any test ran. Its output above says why.';
-const refuse = (line) => ({ lines: [line], code: 1 });
-const unreadable = (reason) => refuse(`UNREADABLE RUN: ${reason}`);
 
 // Reads a version 0 event stream. The first reason in rule order wins: not JSON, version, unknown kind,
 // missing field, ended without starting, never ended, no end of run.
@@ -152,31 +159,6 @@ function readStream(text) {
   return { hasStart, error: first.find(Boolean), tests, state };
 }
 
-// The folder a test file lives in must be this repository's own, not a submodule's and not outside.
-function keyOf(top, raw, cache) {
-  if (!cache.has(raw)) {
-    let key = null;
-    try {
-      const real = realpathSync(resolve(raw));
-      const rel = relative(top, real);
-      const owner = spawnSync('git', ['rev-parse', '--show-toplevel'], {
-        cwd: dirname(real),
-        encoding: 'utf8',
-      });
-      if (
-        rel &&
-        !/^\.\.(?:[\\/]|$)/.test(rel) &&
-        !isAbsolute(rel) &&
-        owner.status === 0 &&
-        realpathSync(owner.stdout.trim()) === top
-      )
-        key = rel.split(sep).join('/');
-    } catch {}
-    cache.set(raw, key);
-  }
-  return cache.get(raw);
-}
-
 // One receipt per test function that started or was skipped; suites get none.
 function receiptsOf(top, { tests, state }) {
   const cache = new Map();
@@ -212,24 +194,10 @@ function receiptsOf(top, { tests, state }) {
   return { fresh };
 }
 
-// Every file in the tree as the content and change time it has now.
-const snapshot = (top) =>
-  new Map(
-    receipts.treeFiles(top).map((path) => {
-      const full = join(top, path);
-      return [
-        path,
-        `${receipts.sha1(readFileSync(full))} ${statSync(full, { bigint: true }).ctimeNs}`,
-      ];
-    }),
-  );
-
 const ranEverything = (args) =>
   !args.some((a) => /^(?:--filter|--skip|-s|--specifier)(?:=|$)/.test(a));
 
-export async function run(args) {
-  if (args[0] !== 'swift' || args[1] !== 'test')
-    return refuse('attest run supports swift test only');
+export async function runSwift(args) {
   if (args[2] === 'list' || args.includes('--list-tests'))
     return refuse('attest run runs tests. Use swift test list without attest.');
   const typed = args.find((a) =>
@@ -246,8 +214,8 @@ export async function run(args) {
   });
   if (git.status !== 0)
     return refuse('attest run needs a git repository. Run git init first.');
-  const top = realpathSync(git.stdout.trim());
-  const temp = realpathSync(tmpdir());
+  const top = realpathSync.native(git.stdout.trim());
+  const temp = realpathSync.native(tmpdir());
   if (temp === top || temp.startsWith(top + sep))
     return refuse(
       `attest run: the temporary folder ${tmpdir()} is inside this repository. Set TMPDIR to a folder outside it.`,
@@ -258,29 +226,12 @@ export async function run(args) {
   const file = join(folder, 'events.jsonl');
   let child;
   let written = false;
-  // Installed before the tree is first read and kept until attest run ends. The tree is read and the receipts
-  // are written without yielding, so a signal then runs this only afterwards, when `written` says which line is true.
-  const stop = () => {
-    try {
-      process.kill(-child.pid, 'SIGKILL');
-    } catch {}
-    rmSync(folder, { recursive: true, force: true });
-    writeSync(
-      1,
-      written
-        ? 'attest run: stopped after the receipts were written.\n'
-        : 'attest run: stopped. No receipts written.\n',
-    );
-    process.exit(130);
-  };
-  for (const signal of SIGNALS) process.on(signal, stop);
-  const read = async () => {
-    try {
-      return snapshot(top);
-    } finally {
-      await new Promise((resolveTimer) => setTimeout(resolveTimer, 5));
-    }
-  };
+  const off = stopOnSignal({
+    child: () => child,
+    folders: [folder],
+    written: () => written,
+  });
+  const read = () => readTree(top);
   const attempt = async () => {
     const before = await read();
     let errors = '';
@@ -311,13 +262,7 @@ export async function run(args) {
     const stream = readStream(text ?? '');
     if (!stream.hasStart) return { lines: [STOPPED_EARLY], code: code || 1 };
     const after = await read();
-    const staleRun = (changed) =>
-      refuse(
-        `STALE RUN: ${changed} changed while the tests ran. Run attest run again.`,
-      );
-    const changed = [...new Set([...before.keys(), ...after.keys()])]
-      .sort()
-      .find((path) => before.get(path) !== after.get(path));
+    const changed = firstChange(before, after);
     if (changed) return staleRun(changed);
     if (stream.error) return unreadable(stream.error);
     const { error, fresh } = receiptsOf(top, stream);
@@ -327,7 +272,7 @@ export async function run(args) {
     try {
       const moved = receipts.mergeReceipts(top, fresh, key, {
         partial: true,
-        after: new Map([...after].map(([path, v]) => [path, v.slice(0, 40)])),
+        after: sliceStamps(after),
         full: ranEverything(args),
       });
       if (moved) return staleRun(moved);
@@ -340,14 +285,9 @@ export async function run(args) {
     return { lines: [], code };
   };
   try {
-    const result = await attempt();
-    // A signal that arrived while the line was being chosen is handled before it is shown.
-    if (result.lines.length)
-      process.stdout.write(`${result.lines.join('\n')}\n`);
-    await new Promise((resolveTimer) => setTimeout(resolveTimer, 5));
-    return { lines: [], code: result.code };
+    return await finish(await attempt());
   } finally {
-    for (const signal of SIGNALS) process.off(signal, stop);
+    off();
     rmSync(folder, { recursive: true, force: true });
   }
 }

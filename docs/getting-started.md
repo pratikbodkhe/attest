@@ -15,7 +15,7 @@ The project can use any language. attest has no runtime dependencies.
 Run this command from the repository root:
 
 ```bash
-npx github:pratikbodkhe/attest#v0.4.0 sync v0.4.0
+npx github:pratikbodkhe/attest#v0.5.0 sync v0.5.0
 ```
 
 `npx` gets the tag from GitHub and runs its `sync` command. Nothing comes from the npm registry. Use the newest tag from the [releases](https://github.com/pratikbodkhe/attest/releases).
