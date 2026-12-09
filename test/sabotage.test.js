@@ -383,6 +383,20 @@ test('a zero price is free', () => {
       ]);
     });
 
+    it('prints no empty line for a caught case: the whole output of three caught cases is "3 of 3 caught" and one newline', () => {
+      writeFeature([times(2), times(3), times(4)]);
+      const out = spawnSync(
+        'node',
+        [CLI, 'sabotage', '--root', dir, '--work', work],
+        { encoding: 'utf8', timeout: 110000 },
+      );
+      expect({
+        stdout: out.stdout,
+        stderr: out.stderr,
+        status: out.status,
+      }).toEqual({ stdout: '3 of 3 caught\n', stderr: '', status: 0 });
+    });
+
     it('prints only the SURVIVED line then "2 of 3 caught" and exits 1 when the second of three survives', () => {
       writeFeature([times(2), survivor, times(4)]);
       const result = run();
