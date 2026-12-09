@@ -174,6 +174,23 @@ describe('a spec names the machines a test can run on', () => {
     });
   });
 
+  it('refuses needs on a pytest test', () => {
+    const PYTEST = 'test/test_lock.py > test_locks_the_file';
+    repo.receipts({ [LOCK]: repo.entry(at(LINUX)) });
+    repo.writeSpec(lockSpec([REF], { feature: 'other' }), 'other.json');
+    try {
+      expect(judge([{ test: PYTEST, needs: ['darwin'] }])).toEqual({
+        status: 1,
+        lines: [
+          `${INVALID} needs does not work on a pytest test yet, and ${PYTEST} is one`,
+          'other: 1 cases covered, 0 waived',
+        ],
+      });
+    } finally {
+      rmSync(join(repo.dir, 'spec/features/other.json'));
+    }
+  });
+
   it('still judges the other specs when one names a bad condition', () => {
     repo.receipts({ [LOCK]: repo.entry(at(LINUX)) });
     repo.writeSpec(lockSpec([REF], { feature: 'other' }), 'other.json');
@@ -259,6 +276,28 @@ describe('a test run records the machine it ran on', () => {
       lines: [
         `UNSIGNED RECEIPTS ${RECEIPTS}/receipts.json: not signed with the receipt key, so a test run did not write it`,
       ],
+    });
+  });
+
+  it('marks tests kept from a run on another machine as not run', () => {
+    write(
+      dir,
+      LOCK,
+      "test('locks the file', () => {\n  expect(1).toBe(1);\n});\n\ntest('unlocks the file', () => {\n  expect(2).toBe(2);\n});\n",
+    );
+    spawnSync('git', ['add', '-A'], { cwd: dir });
+    expect(runJest(dir, cleanEnv()).status).toBe(0);
+    const first = receiptsNow();
+    first.files[LOCK].machine = {
+      os: process.platform === 'darwin' ? 'linux' : 'darwin',
+      node: '18.0.0',
+    };
+    writeFileSync(join(dir, RECEIPTS, 'receipts.json'), JSON.stringify(first));
+    expect(runJest(dir, cleanEnv(), ['-t', 'unlocks the file']).status).toBe(0);
+    expect(machines()[LOCK]).toEqual(THIS);
+    expect(runCli(['gate', '--root', dir], { env: cleanEnv() })).toEqual({
+      status: 1,
+      lines: [`NOT RUN chflags R:locked ${REF}: run npm test`],
     });
   });
 

@@ -133,7 +133,7 @@ Some tests can run only on some machines, for example one that needs macOS. A ca
 "R:locked": { "sees": "the file is locked", "tests": [{ "test": "test/lock.test.js > locks the file", "needs": ["darwin", "swift >= 6.4"] }] }
 ```
 
-- `test` is a Jest test name. A test that leaves no receipt, such as a file proof, cannot have `needs`.
+- `test` is a Jest or Swift test name. A pytest test cannot have `needs` yet. A test that leaves no receipt, such as a file proof, cannot have `needs`.
 - `needs` lists one to three conditions: `darwin`, `linux`, `node >= 22` or `swift >= 6.4`. A version has one to three numbers. A test may give at most one condition each for the system, node and swift. Any other text is `INVALID`.
 - Skip such a test on the other machines. Do not register it only on some machines (inside `if (darwin)`): the gate then prints `MISSING TEST` or `NOT RUN`.
 - A folder in `.receipts/jobs` without `receipts.json` prints `INVALID .receipts/jobs/<name>/receipts.json: malformed`.

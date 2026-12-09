@@ -659,6 +659,36 @@
       "test": "test/swift-run.test.js",
       "testName": "after a full run and an edit of the code, a filtered run of adds() alone leaves doubles() NOT RUN with the attest run hint, never MISSING TEST or UNVERIFIED",
       "why": "a Swift pass left from older code would prove the test"
+    },
+    {
+      "name": "a skipped job test counts as a pass",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "      if (test.status !== 'passed')\n        return run(",
+      "replace": "      if (test.status !== 'passed' && test.status !== 'skipped')\n        return run(",
+      "test": "test/needs.test.js",
+      "testName": "does not clear with a darwin job where the test was skipped or checked nothing",
+      "why": "a test skipped on the only machine that could run it would merge as proven"
+    },
+    {
+      "name": "a job that cannot settle a condition counts",
+      "requirement": "N-5",
+      "file": "core/proof.mjs",
+      "find": "verdict(machine, c) !== 'met'",
+      "replace": "verdict(machine, c) === 'unmet'",
+      "test": "test/needs.test.js",
+      "testName": "never clears PROVEN NOWHERE with a darwin job that recorded no swift for a test that needs swift",
+      "why": "a job that never learned its swift version would prove a test that needs swift"
+    },
+    {
+      "name": "needs on a pytest test is allowed",
+      "requirement": "N-1",
+      "file": "core/spec.mjs",
+      "find": "needs does not work on a pytest test yet",
+      "replace": "needs does not work on a pytest test yet (refusal disabled)",
+      "test": "test/needs.test.js",
+      "testName": "refuses needs on a pytest test",
+      "why": "a pytest test with needs would be judged by a path that cannot read its machine, and read as proven"
     }
   ]
 }

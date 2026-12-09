@@ -132,7 +132,7 @@ const needsRepo = ({ config } = {}) => {
 };
 
 // Runs jest on a temp repo with attest's setup and reporter, the way a project wires them.
-const runJest = (root, env) =>
+const runJest = (root, env, args = []) =>
   spawnSync(
     process.execPath,
     [
@@ -145,6 +145,7 @@ const runJest = (root, env) =>
         reporters: [join(ADAPTER, 'reporter.cjs')],
         modulePaths: [join(REPO, 'node_modules')],
       }),
+      ...args,
     ],
     { cwd: root, encoding: 'utf8', timeout: 120000, env },
   );

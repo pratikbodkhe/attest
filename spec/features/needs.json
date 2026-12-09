@@ -41,12 +41,12 @@
     {
       "id": "needs-shape",
       "from": ["Q3", "Q6"],
-      "ears": "THE spec loader SHALL accept a test as text or as an object with exactly the keys test and needs, where test names a test that leaves a receipt and needs lists one to three conditions, each darwin, linux, node >= V or swift >= V with V one to three numbers joined by dots and at most one condition on each of os, node and swift, and SHALL report anything else as INVALID naming the case and the condition"
+      "ears": "THE spec loader SHALL accept a test as text or as an object with exactly the keys test and needs, where test names a test that leaves a receipt and needs lists one to three conditions, each darwin, linux, node >= V or swift >= V with V one to three numbers joined by dots and at most one condition on each of os, node and swift, and SHALL report anything else as INVALID naming the case and the condition, and SHALL report needs on a pytest test (a test whose file ends in .py) as INVALID naming the case and the test"
     },
     {
       "id": "machine-recorded",
       "from": ["Q4", "Q5"],
-      "ears": "WHEN a test run writes receipts THE run SHALL record the operating system and the node version inside each signed file entry, and the swift version or its absence when any spec names a swift condition, so the gate judges a condition by the machine that ran the test and never by the machine that runs the gate"
+      "ears": "WHEN a test run writes receipts THE run SHALL record the operating system and the node version inside each signed file entry, and the swift version or its absence when any spec names a swift condition, so the gate judges a condition by the machine that ran the test and never by the machine that runs the gate, and IF a run keeps tests that an earlier run recorded in the same file entry on a different machine THE run SHALL mark those tests as from an older run, so they read as not run"
     },
     {
       "id": "skip-excused",
@@ -76,7 +76,7 @@
   ],
   "cases": {
     "R:needs-shape": {
-      "sees": "a spec whose case names {\"test\": \"<ref>\", \"needs\": [\"darwin\", \"swift >= 6.4\"]} is judged like any other; \"needs\": [\"macos\"] prints INVALID spec/features/<name>.json: case <id> needs \"macos\" is not a condition: use darwin, linux, node >= 22 or swift >= 6.4; an empty list, an extra key, a needs that is not a list or a test that is not text prints INVALID spec/features/<name>.json: case <id> tests must be text or {test, needs}; two conditions on the same thing prints INVALID spec/features/<name>.json: case <id> needs more than one condition on <os|node|swift>; needs on a test with no \" > \" prints INVALID spec/features/<name>.json: case <id> needs works only on a test that leaves a receipt, and <ref> is a file; a waiver test written as an object prints INVALID spec/features/<name>.json: case <id> waiver test must be text; the other specs are still judged",
+      "sees": "a spec whose case names {\"test\": \"<ref>\", \"needs\": [\"darwin\", \"swift >= 6.4\"]} is judged like any other; \"needs\": [\"macos\"] prints INVALID spec/features/<name>.json: case <id> needs \"macos\" is not a condition: use darwin, linux, node >= 22 or swift >= 6.4; an empty list, an extra key, a needs that is not a list or a test that is not text prints INVALID spec/features/<name>.json: case <id> tests must be text or {test, needs}; two conditions on the same thing prints INVALID spec/features/<name>.json: case <id> needs more than one condition on <os|node|swift>; needs on a test with no \" > \" prints INVALID spec/features/<name>.json: case <id> needs works only on a test that leaves a receipt, and <ref> is a file; a waiver test written as an object prints INVALID spec/features/<name>.json: case <id> waiver test must be text; the other specs are still judged; needs on a test in a .py file prints INVALID spec/features/<name>.json: case <id> needs does not work on a pytest test yet, and <ref> is one",
       "tests": [
         "test/needs.test.js > a spec names the machines a test can run on > judges a test that needs darwin and swift >= 6.4 like any other test once it passed on such a machine",
         "test/needs.test.js > a spec names the machines a test can run on > accepts linux, node >= V and swift >= V with one to three numbers, at most one per kind",
@@ -85,11 +85,12 @@
         "test/needs.test.js > a spec names the machines a test can run on > names two conditions on the same thing",
         "test/needs.test.js > a spec names the machines a test can run on > refuses needs on a file proof that leaves no receipt",
         "test/needs.test.js > a spec names the machines a test can run on > keeps a waiver test as text",
-        "test/needs.test.js > a spec names the machines a test can run on > still judges the other specs when one names a bad condition"
+        "test/needs.test.js > a spec names the machines a test can run on > still judges the other specs when one names a bad condition",
+        "test/needs.test.js > a spec names the machines a test can run on > refuses needs on a pytest test"
       ]
     },
     "R:machine-recorded": {
-      "sees": "after a test run every file entry in .receipts/receipts.json holds machine: {os, node} with this machine's process.platform and node version; when a spec names a swift condition it also holds swift: the version swift --version prints, or null when swift is not installed, and no swift key when swift did not answer; the signature over files still verifies; editing the recorded machine breaks the signature, so the gate prints UNSIGNED RECEIPTS",
+      "sees": "after a test run every file entry in .receipts/receipts.json holds machine: {os, node} with this machine's process.platform and node version; when a spec names a swift condition it also holds swift: the version swift --version prints, or null when swift is not installed, and no swift key when swift did not answer; the signature over files still verifies; editing the recorded machine breaks the signature, so the gate prints UNSIGNED RECEIPTS; a filtered run on another machine leaves the tests it did not rerun as NOT RUN, never as passed on the new machine",
       "tests": [
         "test/needs.test.js > a test run records the machine it ran on > writes this machine operating system and node version into every file entry, and no swift when no spec names a swift condition",
         "test/needs.test.js > a test run records the machine it ran on > signs the machine with the rest of the file entry, so editing it fails the gate as unsigned receipts",
@@ -98,7 +99,8 @@
         "test/needs.test.js > a test run records the machine it ran on > records no swift when swift fails or prints no version in its usual words",
         "test/needs.test.js > a test run records the machine it ran on > records the machine when attest collect writes receipts for another runner",
         "test/needs.test.js > a test run records the machine it ran on > still records the machine when a folder named like a spec sits in spec/features",
-        "test/needs.test.js > a test run records the machine it ran on > collect still records the machine when a folder named like a spec sits in spec/features"
+        "test/needs.test.js > a test run records the machine it ran on > collect still records the machine when a folder named like a spec sits in spec/features",
+        "test/needs.test.js > a test run records the machine it ran on > marks tests kept from a run on another machine as not run"
       ]
     },
     "R:skip-excused": {
@@ -131,7 +133,7 @@
       ]
     },
     "R:proven-where-held": {
-      "sees": "gate --merge on a linux node 22 run with a test that needs darwin and no other receipt prints \"PROVEN NOWHERE <feature> <id> <ref>: needs darwin, and no run on such a machine passed it (this run: linux node 22, needs not met)\" and exits 1; each job read is added the same way after a semicolon, by its folder name, with needs not met, skipped, failed, no assertion, not run, older code or no machine recorded; the same test passing on linux still prints PROVEN NOWHERE; a darwin receipt where it passed clears the line and its layers count; node >= 999 always prints PROVEN NOWHERE; a rule under requireSabotage whose only tests have needs this run does not meet prints NOT SABOTAGED",
+      "sees": "gate --merge on a linux node 22 run with a test that needs darwin and no other receipt prints \"PROVEN NOWHERE <feature> <id> <ref>: needs darwin, and no run on such a machine passed it (this run: linux node 22, needs not met)\" and exits 1; each job read is added the same way after a semicolon, by its folder name, with needs not met, skipped, failed, no assertion, not run, older code or no machine recorded; the same test passing on linux still prints PROVEN NOWHERE; a darwin receipt where it passed clears the line and its layers count; node >= 999 always prints PROVEN NOWHERE; a rule under requireSabotage whose only tests have needs this run does not meet prints NOT SABOTAGED; one job on a matching machine that passed it is enough, even when another matching job skipped or failed it",
       "tests": [
         "test/needs.test.js > gate --merge asks for a pass on a machine that meets the needs > prints PROVEN NOWHERE when the only run was on linux and skipped the test",
         "test/needs.test.js > gate --merge asks for a pass on a machine that meets the needs > still prints PROVEN NOWHERE when the test passed on linux",
