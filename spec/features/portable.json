@@ -1,7 +1,7 @@
 {
   "feature": "portable",
   "tier": "T2",
-  "status": "grilling",
+  "status": "building",
   "intent": {
     "sources": ["intent/plugin/request.md"],
     "quotes": [
