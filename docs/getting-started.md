@@ -57,6 +57,15 @@ reporters: ['default', '<rootDir>/tools/attest/adapters/jest/reporter.cjs'],
 testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tools/'],
 ```
 
+In a repository that pins attest (it uses the plugin and has no `tools/attest/`), install the small loader instead: `npm i -D attest-jest`. It has no dependencies and holds no checks. It loads the adapter of the attest on the machine (`ATTEST_HOME`, then the plugin's install folder, then an `attest` on the `PATH`), or of the pinned commit in CI:
+
+```js
+setupFilesAfterEnv: ['attest-jest/setup'],
+reporters: ['default', 'attest-jest/reporter'],
+```
+
+On a machine without attest the tests run the same, and one line says that the run writes no receipts.
+
 For other test runners, read [Adapters](adapters.md).
 
 ## 3. Save the request
@@ -177,6 +186,67 @@ node tools/attest/cli.mjs gate --merge --base origin/main
 ```
 
 The workflow of this repository, [`.github/workflows/test.yml`](https://github.com/pratikbodkhe/attest/blob/main/.github/workflows/test.yml), is a full example.
+
+### A pinned repository
+
+A repository that uses the plugin keeps no attest code. `attest.json` pins a release, and CI runs exactly the commit of that release. Paste this step into the workflow, after the checkout (with `fetch-depth: 0`, so the base branch is there) and before the tests. It names no attest version:
+
+<!-- attest:ci-step -->
+
+```bash
+pin=$(BASE_JSON="$(git show "origin/${GITHUB_BASE_REF:-HEAD}:attest.json" 2>/dev/null || true)" node -e '
+  const fs = require("fs");
+  const pinOf = (text) => {
+    try {
+      const p = JSON.parse(text).pin;
+      if (/^v\d+\.\d+\.\d+$/.test(p.tag) && /^[0-9a-f]{40}$/.test(p.commit)) return p;
+    } catch {}
+  };
+  const older = (a, b) => {
+    const [x, y] = [a, b].map((p) => p.tag.slice(1).split(".").map(Number));
+    const at = x.findIndex((n, i) => n !== y[i]);
+    return at !== -1 && x[at] < y[at];
+  };
+  const head = pinOf(fs.existsSync("attest.json") ? fs.readFileSync("attest.json", "utf8") : "");
+  const base = process.env.GITHUB_BASE_REF ? pinOf(process.env.BASE_JSON) : undefined;
+  const pin = head && base && older(head, base) ? base : head ?? base;
+  if (pin) console.log(pin.tag, pin.commit);
+')
+if [ -z "$pin" ]; then
+  echo "attest.json has no pin. A person runs: npx -y github:pratikbodkhe/attest pin <tag>" >&2
+  exit 1
+fi
+tag=${pin% *}
+commit=${pin#* }
+could_not() {
+  echo "could not get the pinned attest $tag ($commit)" >&2
+  exit 1
+}
+mismatch() {
+  echo "PIN MISMATCH: $1" >&2
+  exit 1
+}
+refs=$(git ls-remote https://github.com/pratikbodkhe/attest "refs/tags/$tag" "refs/tags/$tag^{}") || could_not
+points=$(printf '%s\n' "$refs" | awk -v t="refs/tags/$tag" '$2 == t "^{}" { peeled = $1 } $2 == t { direct = $1 } END { print peeled ? peeled : direct }')
+[ -n "$points" ] || mismatch "$tag is not an attest release"
+[ "$points" = "$commit" ] || mismatch "tag $tag points at $points, attest.json pins $commit"
+home=$(mktemp -d "$RUNNER_TEMP/attest.XXXXXX")
+cd "$home"
+git init -q
+git fetch --depth 1 https://github.com/pratikbodkhe/attest "$commit" || could_not
+fetched=$(git rev-parse FETCH_HEAD)
+[ "$fetched" = "$commit" ] || mismatch "fetched $fetched, attest.json pins $commit"
+git -c advice.detachedHead=false checkout -q FETCH_HEAD
+echo "ATTEST_HOME=$home" >> "$GITHUB_ENV"
+echo "attest $tag ($commit) is in $home"
+```
+
+The step:
+
+- reads the pin from `attest.json`. In a pull request it takes the newer of the base branch's pin and the pull request's pin, so a move to an older release cannot weaken the run. `gate --base` prints `WEAKENED attest.json pin: <old> -> <new>` for that move, and a person accepts it with the `attest-weakening-approved` label.
+- checks that the tag is an attest release that points at the pinned commit, and fetches that commit with git into a new folder in the runner's temporary folder. It never installs anything in the fetched code, and it checks the commit it got before any of that code runs.
+- fails with `PIN MISMATCH: ...` when the tag, the commit or the fetched code do not agree, and with `could not get the pinned attest <tag> (<commit>)` when it cannot fetch. It never passes without the pinned attest.
+- sets `ATTEST_HOME` for the later steps. `attest-jest` loads the adapter from there, and the later steps run `node "$ATTEST_HOME/cli.mjs" sabotage`, `node "$ATTEST_HOME/cli.mjs" gate --merge` and `node "$ATTEST_HOME/cli.mjs" gate --merge --base origin/main`.
 
 ## Next steps
 
