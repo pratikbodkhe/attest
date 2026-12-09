@@ -1,7 +1,7 @@
 {
   "feature": "agent-evals",
   "tier": "T2",
-  "status": "done",
+  "status": "building",
   "intent": {
     "sources": ["intent/agent-evals/request.md"],
     "quotes": [
@@ -198,7 +198,7 @@
     {
       "id": "prompt-sabotage",
       "from": ["Q9"],
-      "ears": "WHEN attest eval --sabotage runs THE command SHALL run, instead of the cases, each selected removal's case runs times with the removal text cut once from the prompt copy, and record the removal survived when at least pass runs passed, not run when a run was not started, and caught otherwise"
+      "ears": "WHEN attest eval --sabotage runs THE command SHALL run, instead of the cases, each selected removal's case runs times with the removal text cut once from the prompt copy, and record the removal survived when at least pass runs passed, caught when the grader failed at least runs minus pass plus 1 runs, and not run otherwise, so a run the grader never judged (not started, the agent could not start, exited non-zero, timed out, printed no usage line, ran on another model or changed a dependency, or a grader error) never counts toward caught"
     },
     {
       "id": "eval-exit",
@@ -398,7 +398,7 @@
       ]
     },
     "R:prompt-sabotage": {
-      "sees": "a fake agent that only does the task right while the prompt holds the removal text records, under attest eval --sabotage, the removal caught with passed 0 and runs entries showing the text absent from the prompt copy it read; a fake agent that ignores the prompt records the removal survived with passed 5; the normal cases are not started under --sabotage (the log shows only the removal's case)",
+      "sees": "a fake agent that only does the task right while the prompt holds the removal text records, under attest eval --sabotage, the removal caught with passed 0 and runs entries showing the text absent from the prompt copy it read; a fake agent that ignores the prompt records the removal survived with passed 5; a fake agent that exits 1 on every run records the removal not run, never caught, and attest eval exits 1; the normal cases are not started under --sabotage (the log shows only the removal's case)",
       "tests": [
         "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > --sabotage > cuts the removal text once from the prompt copy and runs only the removal case: an agent that needs the text is caught with passed 0, one that ignores the prompt survives with passed 5"
       ]
