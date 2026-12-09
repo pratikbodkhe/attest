@@ -1,9 +1,11 @@
 {
   "feature": "pinned-run",
   "tier": "T3",
-  "status": "building",
+  "status": "done",
   "intent": {
-    "sources": ["intent/plugin/request.md"],
+    "sources": [
+      "intent/plugin/request.md"
+    ],
     "quotes": [
       {
         "id": "Q1",
@@ -45,67 +47,100 @@
   "rules": [
     {
       "id": "pin-recorded",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "THE attest.json SHALL record the pin as a release tag of the form v1.2.3 and the 40-character lowercase commit it points at, the commit SHALL decide what CI runs, and any other shape SHALL be INVALID attest.json with the field named"
     },
     {
       "id": "pin-command",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "WHEN a person runs attest pin with a release tag THE cli SHALL look up the tag's commit, record both in attest.json through a temporary file and a rename, keep every other key, and print the old and the new version and what must run again"
     },
     {
       "id": "pin-refuses",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "IF attest pin gets a tag that is not an attest release, cannot reach the attest repository, or finds no attest.json THE cli SHALL leave every file unchanged, print the reason and exit 1, and SHALL pass the tag to other programs as an argument, never through a shell"
     },
     {
       "id": "pin-protected",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "IF an agent tries to change the pin, by an edit of attest.json or by a command that runs attest pin, THE guard SHALL deny it and give the command a person runs, so only a person changes the attest version"
     },
     {
       "id": "pin-weakening",
-      "from": ["Q7"],
+      "from": [
+        "Q7"
+      ],
       "ears": "WHEN a pull request changes the pin THE CI run SHALL judge it with the newer of the base branch's pin and the pull request's pin, SHALL print WEAKENED for a change to an older release, which needs the attest-weakening-approved label, and SHALL treat a change to a newer release as an ordinary change"
     },
     {
       "id": "ci-exact",
-      "from": ["Q1", "Q7"],
+      "from": [
+        "Q1",
+        "Q7"
+      ],
       "ears": "WHEN CI runs attest THE CI step SHALL read the pin from attest.json, fetch that commit with git, and fail with PIN MISMATCH, before any fetched code runs, when the code it got is from another commit or the pinned tag is not an attest release that points at the pinned commit"
     },
     {
       "id": "ci-offline",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "IF CI cannot get the pinned attest, for any reason, THE run SHALL fail and say it could not get the pinned version, and SHALL check a cached copy again on every run"
     },
     {
       "id": "local-mismatch",
-      "from": ["Q1", "Q5"],
+      "from": [
+        "Q1",
+        "Q5"
+      ],
       "ears": "WHILE the attest version on the person's machine differs from the pin THE machine SHALL run its own version, the plugin's, and the stop hook and each attest command SHALL name both versions, say which one the machine runs and which one CI runs, give the command that aligns them, and carry on"
     },
     {
       "id": "stale-on-pin",
-      "from": ["Q1", "Q5"],
+      "from": [
+        "Q1",
+        "Q5"
+      ],
       "ears": "WHEN the pin changes, or a receipt or sabotage result was written by another attest version than the one that runs the gate, THE gate SHALL treat it as NOT RUN, and SHALL keep approvals, judge verdicts and accepted weakenings"
     },
     {
       "id": "jest-no-path",
-      "from": ["Q2", "Q3", "Q6"],
+      "from": [
+        "Q2",
+        "Q3",
+        "Q6"
+      ],
       "ears": "THE Jest adapter SHALL load through a small dev dependency that the project's Jest config names, with no path to attest and no attest code committed, and the dependency SHALL hold no checks of its own and load the adapter of the attest on the machine, or of the pinned commit in CI, so every Jest run writes receipts"
     },
     {
       "id": "jest-resolves",
-      "from": ["Q3", "Q6"],
+      "from": [
+        "Q3",
+        "Q6"
+      ],
       "ears": "WHILE the adapter runs from outside the project THE adapter SHALL load jest, expect and fast-check from the project, write every receipt to the one .receipts folder at the git top-level, and take the receipt key before any test code runs"
     },
     {
       "id": "outputs-committed",
-      "from": ["Q3", "Q4"],
+      "from": [
+        "Q3",
+        "Q4"
+      ],
       "ears": "THE tool SHALL keep every file it writes for the person (intent, specs, approvals, judgements, sabotage maps and receipts) inside the project, and SHALL write its own code and its working state outside it, in the user's cache folder"
     },
     {
       "id": "vendored-still-works",
-      "from": ["Q2"],
+      "from": [
+        "Q2"
+      ],
       "ears": "WHILE a project still has tools/attest THE vendored copy SHALL decide the gate and doctor, WHILE tools/attest is also in the project's last commit THE vendored hooks SHALL decide and the plugin's hooks SHALL stand down, a tools/attest that is not committed SHALL leave the plugin's hooks on, doctor SHALL say how to move to a pin, and attest pin run by a person SHALL do the whole move"
     }
   ],
