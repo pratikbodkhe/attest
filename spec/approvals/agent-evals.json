@@ -1,10 +1,10 @@
 {
   "feature": "agent-evals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-09T03:40:08.663Z",
+  "at": "2026-12-09T10:14:26.229Z",
   "digest": {
     "v": 1,
-    "sha256": "3b3de8761706d248b8155257832b853742d5dafa3f56435526f880102f894f15",
+    "sha256": "500bedebd8ab27e9ac1fae2586f417731a6b72502336599d1201bd8cc3f88e50",
     "tier": "T2",
     "items": {
       "quote Q1": "6b0102783b08",
@@ -45,7 +45,7 @@
       "rule results-file": "12a9fd32eb0c",
       "rule stop-signal": "c66ed01ea6a9",
       "rule stamp": "6d2e232cd7ae",
-      "rule prompt-sabotage": "b7cde072243d",
+      "rule prompt-sabotage": "c8f9d83d5a6e",
       "rule eval-exit": "75ff34f9fc57",
       "rule eval-options": "7fcd76a8224f",
       "rule changed-only": "774a54d97886",
@@ -68,7 +68,7 @@
       "sees R:grill-grade": "d524fcae5d40",
       "sees R:judge-grade": "320c5662bf27",
       "sees R:n-of-m": "b26fca65fc7e",
-      "sees R:prompt-sabotage": "dcf88fd9f2ae",
+      "sees R:prompt-sabotage": "107b6212c7b4",
       "sees R:receipt-key": "a59cab29dd7c",
       "sees R:repo-untouched": "664fa862d40a",
       "sees R:results-file": "bbddc5bc2ec9",
