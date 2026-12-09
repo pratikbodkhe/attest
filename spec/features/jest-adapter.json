@@ -80,6 +80,10 @@
       "ears": "IF the events of a jest run are removed before it finishes THE reporter SHALL fail the run, say its events were removed, and leave the receipts as they were"
     },
     {
+      "id": "event-not-saved",
+      "ears": "IF a test's event cannot be saved for a reason other than its run's events being removed THE adapter SHALL fail that test with the system's reason and never record it as passed with 0 checks"
+    },
+    {
       "id": "receipts-whole",
       "ears": "WHEN a jest run writes the receipts file THE reporter SHALL replace it whole, so another run never reads it half-written"
     }
@@ -88,10 +92,7 @@
     {
       "id": "receipts",
       "store": "phone",
-      "failures": [
-        "suite-crashed",
-        "torn-line"
-      ]
+      "failures": ["suite-crashed", "torn-line"]
     }
   ],
   "cases": {
@@ -177,7 +178,7 @@
       ]
     },
     "X:partial-run": {
-      "sees": "a new run starts with no events from the run before",
+      "sees": "a new run's receipts hold no counts from any earlier run; a run that never started says \"INVALID .receipts/events: the run never started\" and leaves receipts as they were",
       "tests": [
         "test/reporter.test.js > the jest adapter reporter > starts every run with no events left from the run before",
         "test/reporter.test.js > the jest adapter reporter > refuses to finish a run that never started: says so, fails the run and leaves the receipts as they were"
@@ -273,7 +274,12 @@
     "R:run-folder-gone": {
       "sees": "\"INVALID .receipts/events/<run folder>: removed before the run finished\", a failed run, receipts.json unchanged",
       "tests": [
-        "test/runs.test.js > a jest run whose events are removed before it finishes > fails the run, says its events were removed, and leaves the receipts as they were",
+        "test/runs.test.js > a jest run whose events are removed before it finishes > fails the run, says its events were removed, and leaves the receipts as they were"
+      ]
+    },
+    "R:event-not-saved": {
+      "sees": "a test whose event cannot be saved fails with the system's reason, never passes with 0 checks",
+      "tests": [
         "test/runs.test.js > a jest run whose events folder turns into a file mid-run > fails the run with the reason the check could not be saved, instead of showing the test passed with 0 checks"
       ]
     },

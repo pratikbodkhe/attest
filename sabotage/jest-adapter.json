@@ -269,6 +269,28 @@
       "testName": "leaves no temp file and hands the error on when the receipts file cannot be replaced, and the old receipts stay",
       "why": "temp files pile up beside the receipts",
       "timeoutMs": 240000
+    },
+    {
+      "name": "the sweep removes other adapters' folders",
+      "requirement": "J-2",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "if (!name.startsWith('jest-')) continue;",
+      "replace": "",
+      "test": "test/reporter.test.js",
+      "testName": "removes, when a run starts, the events of other runs nothing has written to for 24 hours, and keeps every other run and every flat file",
+      "why": "a jest run deletes another adapter's events folder",
+      "timeoutMs": 240000
+    },
+    {
+      "name": "the sweep ignores fresh files in an old folder",
+      "requirement": "J-2",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "return statSync(join(dir, entry)).mtimeMs;",
+      "replace": "return 0;",
+      "test": "test/reporter.test.js",
+      "testName": "removes, when a run starts, the events of other runs nothing has written to for 24 hours, and keeps every other run and every flat file",
+      "why": "a live run whose folder time is old loses its events",
+      "timeoutMs": 240000
     }
   ]
 }
