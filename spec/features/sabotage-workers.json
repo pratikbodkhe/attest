@@ -1,7 +1,7 @@
 {
   "feature": "sabotage-workers",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/sabotage-workers/request.md"],
     "quotes": [
