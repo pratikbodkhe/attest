@@ -127,16 +127,6 @@
       "why": "the report would hide that the agent that wrote the code did the step"
     },
     {
-      "name": "test-writing steps go to the same agent",
-      "requirement": "PO-1",
-      "file": "core/next.mjs",
-      "find": "['UNCOVERED', 'NO ASSERTION'].includes(first.code)",
-      "replace": "false",
-      "test": "test/portable.test.js",
-      "testName": "attest next --json prints schema 1, enrolled true and who does every step",
-      "why": "the agent that wrote the code would also write the tests"
-    },
-    {
       "name": "judging steps go to the same agent",
       "requirement": "PO-1",
       "file": "core/next.mjs",
@@ -265,6 +255,56 @@
       "test": "test/portable.test.js",
       "testName": "CI runs skills-ref validate at one exact version on the skill folders, and claude plugin validate --strict",
       "why": "a plugin with warnings would pass CI"
+    },
+    {
+      "name": "an uncovered case goes to the same agent",
+      "requirement": "PO-1",
+      "file": "core/next.mjs",
+      "find": "['UNCOVERED', 'NO ASSERTION'].includes(first.code)",
+      "replace": "['NO ASSERTION'].includes(first.code)",
+      "test": "test/portable.test.js",
+      "testName": "attest next --json prints schema 1, enrolled true and who does every step",
+      "why": "the agent that wrote the code would also write the missing tests"
+    },
+    {
+      "name": "a test with no assertion goes to the same agent",
+      "requirement": "PO-1",
+      "file": "core/next.mjs",
+      "find": "['UNCOVERED', 'NO ASSERTION'].includes(first.code)",
+      "replace": "['UNCOVERED'].includes(first.code)",
+      "test": "test/portable.test.js",
+      "testName": "a test that passes without asserting anything is made to assert by a fresh agent",
+      "why": "the agent that wrote the code would also strengthen its own empty test"
+    },
+    {
+      "name": "approved specs are written as tests by the same agent",
+      "requirement": "PO-1",
+      "file": "core/next.mjs",
+      "find": "            'fresh-agent',\n            'the person approved it:",
+      "replace": "            'agent',\n            'the person approved it:",
+      "test": "test/portable.test.js",
+      "testName": "a spec whose person approved it is written as tests by a fresh agent",
+      "why": "the agent that wrote the code would write the tests for it"
+    },
+    {
+      "name": "weak tests are strengthened by the same agent",
+      "requirement": "PO-1",
+      "file": "core/next.mjs",
+      "find": "            'fresh-agent',\n            `the judge says the test for",
+      "replace": "            'agent',\n            `the judge says the test for",
+      "test": "test/portable.test.js",
+      "testName": "a step to strengthen a test the judge found weak is for a fresh agent, for a partial and a mismatch verdict",
+      "why": "the agent that wrote the code would strengthen the test the judge found weak"
+    },
+    {
+      "name": "CI lets a failing skill validation pass",
+      "requirement": "PO-1",
+      "file": ".github/workflows/test.yml",
+      "find": "skills-ref validate \"$dir\"",
+      "replace": "skills-ref validate \"$dir\" || true",
+      "test": "test/portable.test.js",
+      "testName": "CI runs skills-ref validate at one exact version on the skill folders, and claude plugin validate --strict",
+      "why": "a skill that breaks the format would pass CI"
     }
   ]
 }

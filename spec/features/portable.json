@@ -60,7 +60,8 @@
       "tests": [
         "test/portable.test.js > every skill attest ships has only Agent Skills frontmatter, a description, and a name that is its folder",
         "test/portable.test.js > CI runs skills-ref validate at one exact version on the skill folders, and claude plugin validate --strict",
-        "test/portable.test.js > the spec-grill skill body holds: If you cannot start fresh agents, hand this step to the person."
+        "test/portable.test.js > the spec-grill skill body holds: If you cannot start fresh agents, hand this step to the person.",
+        "test/portable.test.js > the pinned skills-ref rejects a skill whose name differs from its folder and one with a key outside the format, naming the folder and the field"
       ]
     },
     "R:work-skill": {
@@ -77,7 +78,10 @@
         "test/portable.test.js > a step to judge the cases is for a fresh agent",
         "test/portable.test.js > in a repository that is not set up, attest next --json prints exactly {\"schema\":1,\"enrolled\":false,\"steps\":[]} and exits 0",
         "test/portable.test.js > the work skill says once: attest is not set up in this repository. A person can run: attest init",
-        "test/portable.test.js > a project with only tools/attest and no attest.json is set up: attest next --json prints enrolled true and its steps"
+        "test/portable.test.js > a project with only tools/attest and no attest.json is set up: attest next --json prints enrolled true and its steps",
+        "test/portable.test.js > a step to strengthen a test the judge found weak is for a fresh agent, for a partial and a mismatch verdict",
+        "test/portable.test.js > a spec whose person approved it is written as tests by a fresh agent",
+        "test/portable.test.js > a test that passes without asserting anything is made to assert by a fresh agent"
       ]
     },
     "R:fresh-agent": {

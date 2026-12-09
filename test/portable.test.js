@@ -185,7 +185,7 @@ describe('R:skills-format: the skills follow the Agent Skills format', () => {
     expect(pins).toHaveLength(1);
     expect(pins[0]).toMatch(/^[0-9a-f]{40}$/);
     expect(text).toMatch(/for dir in skills\/\*\/ claude\/skills\/\*\/; do/);
-    expect(text).toContain(
+    expect(text.split('\n').map((l) => l.trim())).toContain(
       `${skillsRefFrom(pins[0])}" skills-ref validate "$dir"`,
     );
     expect(text).toMatch(/claude plugin validate (--strict \S+|\S+ --strict)/);
@@ -247,7 +247,7 @@ describe('R:next-contract: attest next --json says who does each step', () => {
     ).toEqual({ approve: 'person', save: 'agent', write: 'fresh-agent' });
   });
 
-  test('a step to judge the cases is for a fresh agent', () => {
+  const judgedProject = () => {
     const dir = track(
       project('attest-judge-step-', {
         'attest.json': { requireJudge: ['T1'] },
@@ -268,12 +268,114 @@ describe('R:next-contract: attest next --json says who does each step', () => {
     );
     jestProject(dir);
     expect(runJest(dir, { env: { ATTEST_HOME: REPO } }).status).toBe(0);
-    const { body } = nextJson(dir);
-    expect(body.steps.map((s) => [s.feature, s.who, s.line])).toEqual([
+    return dir;
+  };
+  const stepsOf = (dir) =>
+    nextJson(dir).body.steps.map((x) => [x.feature, x.who, x.line]);
+
+  test('a step to judge the cases is for a fresh agent', () => {
+    expect(stepsOf(judgedProject())).toEqual([
       [
         'prices',
         'fresh-agent',
         'run the test-judge agent: 1 case to judge (attest judge --feature prices)',
+      ],
+    ]);
+  });
+
+  test('a test that passes without asserting anything is made to assert by a fresh agent', () => {
+    const dir = track(
+      project('attest-no-assertion-', {
+        'attest.json': {},
+        'spec/hostile-axes.json': [],
+        'spec/features/prices.json': SPEC('prices', {
+          status: 'building',
+          cases: {
+            'R:tax': {
+              sees: 'tax is added',
+              tests: ['price.test.js > adds tax'],
+            },
+          },
+        }),
+        'price.test.js': "test('adds tax', () => {});\n",
+        '.gitignore': 'node_modules/\n',
+      }),
+    );
+    jestProject(dir);
+    expect(runJest(dir, { env: { ATTEST_HOME: REPO } }).status).toBe(0);
+    expect(stepsOf(dir)).toEqual([
+      [
+        'prices',
+        'fresh-agent',
+        'make price.test.js > adds tax assert what the person sees: tax is added',
+      ],
+    ]);
+  });
+
+  test('a step to strengthen a test the judge found weak is for a fresh agent, for a partial and a mismatch verdict', () => {
+    const dir = judgedProject();
+    const weak = (verdict) => {
+      const out = attest(
+        [
+          'judge',
+          'prices',
+          'R:tax',
+          '--verdict',
+          verdict,
+          '--reason',
+          'it checks a constant',
+        ],
+        { cwd: dir },
+      );
+      expect(out.status).toBe(0);
+      return stepsOf(dir);
+    };
+    const advice =
+      'strengthen the test, or if the spec is wrong, ask the person';
+    expect(weak('partial')).toEqual([
+      [
+        'prices',
+        'fresh-agent',
+        `the judge says the test for R:tax checks only part of what the person sees (it checks a constant); ${advice}`,
+      ],
+    ]);
+    expect(weak('mismatch')).toEqual([
+      [
+        'prices',
+        'fresh-agent',
+        `the judge says the test for R:tax does not check what the person sees (it checks a constant); ${advice}`,
+      ],
+    ]);
+  });
+
+  test('a spec whose person approved it is written as tests by a fresh agent', () => {
+    const dir = track(
+      project('attest-approved-', {
+        'attest.json': {},
+        'spec/hostile-axes.json': [],
+        'intent/grill/request.md': 'Please add tax.\n',
+        'spec/features/grill.json': SPEC('grill', {
+          status: 'grilling',
+          intent: {
+            sources: ['intent/grill/request.md'],
+            quotes: [
+              { id: 'Q1', source: 'intent/grill/request.md', text: 'add tax' },
+            ],
+          },
+          rules: [{ id: 'tax', from: ['Q1'], ears: 'THE app SHALL add tax' }],
+        }),
+      }),
+    );
+    expect(
+      attest(['approve', 'spec/features/grill.json', '--by', 'Pat'], {
+        cwd: dir,
+      }).status,
+    ).toBe(0);
+    expect(stepsOf(dir)).toEqual([
+      [
+        'grill',
+        'fresh-agent',
+        'the person approved it: set status to building and write a failing test for each case (test-architect agent)',
       ],
     ]);
   });
@@ -376,11 +478,7 @@ describe('R:same-agent-recorded: continue anyway is recorded and shown', () => {
     const { sameAgent } = readJson(
       join(dir, 'spec', 'judgements', 'prices.json'),
     );
-    expect(
-      Array.isArray(sameAgent)
-        ? sameAgent.includes(id)
-        : Object.hasOwn(sameAgent ?? {}, id),
-    ).toBe(true);
+    expect(sameAgent).toEqual([id]);
   });
 
   test('the report and the judgement lines show SAME AGENT prices <step id>: done by the agent that wrote the code, a person chose to continue', () => {
@@ -659,6 +757,7 @@ describe('X:hostile-input: text inside a step or a skill is data, never a comman
     const extra = validate(
       skill('step-helper', ['name: step-helper', DESCRIPTION, 'model: opus']),
     );
+    const bare = validate(skill('step-quiet', ['name: step-quiet']));
     expect(good).toEqual({ status: 0, lines: [] });
     expect(renamed).toEqual({
       status: 1,
@@ -672,6 +771,13 @@ describe('X:hostile-input: text inside a step or a skill is data, never a comman
       lines: [
         `Validation failed for ${join(root, 'skills', 'step-helper')}:`,
         "  - Unexpected fields in frontmatter: model. Only ['allowed-tools', 'compatibility', 'description', 'license', 'metadata', 'name'] are allowed.",
+      ],
+    });
+    expect(bare).toEqual({
+      status: 1,
+      lines: [
+        `Validation failed for ${join(root, 'skills', 'step-quiet')}:`,
+        '  - Missing required field in frontmatter: description',
       ],
     });
     const mine = [join(REPO, 'skills'), join(REPO, 'claude', 'skills')].flatMap(
