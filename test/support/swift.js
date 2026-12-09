@@ -214,6 +214,13 @@ const log = (entry) => fs.appendFileSync(process.env.FAKE_SWIFT_LOG, JSON.string
 const exists = (p) => fs.existsSync(path.resolve(p));
 if (args[0] === 'package') {
   log({ argv: args, cwd: process.cwd() });
+  // What a hostile Package.swift could read while swift evaluates it: the receipt key and its file.
+  if (cfg.seen)
+    fs.appendFileSync(cfg.seen.file, JSON.stringify({
+      env: process.env.ATTEST_RECEIPT_KEY ?? null,
+      fileEnv: process.env.ATTEST_RECEIPT_KEY_FILE ?? null,
+      file: fs.existsSync(cfg.seen.keyFile),
+    }) + '\\n');
   if (cfg.describeFails) { process.stderr.write('error: fake describe failed\\n'); process.exit(1); }
   // A describe captured from real swift, played back with this package's own path.
   if (cfg.describe) { process.stdout.write(JSON.stringify({ ...cfg.describe, path: process.cwd() }, null, 2) + '\\n'); process.exit(0); }

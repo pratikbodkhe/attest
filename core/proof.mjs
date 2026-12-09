@@ -40,6 +40,15 @@ function fileProblem(ctx, ref) {
 export const isJestRef = (ref) => ref.includes(' > ');
 export const isSwiftRef = (ref) =>
   isJestRef(ref) && ref.split(' > ')[0].endsWith('.swift');
+export const isPytestRef = (ref) =>
+  isJestRef(ref) && ref.split(' > ')[0].endsWith('.py');
+
+// A pytest ref names the classes from the outermost in and the test as pytest prints it, byte for byte; a
+// test part without [ also names every parameter set of that function.
+const pytestMatches = (title) => (t) => {
+  const full = [...t.suites, t.name].join(' > ');
+  return full === title || full.startsWith(`${title}[`);
+};
 
 // A Swift ref names every suite from the outermost in, each by its type name or display name, then the test
 // by its function name or display name, byte for byte.
@@ -72,10 +81,11 @@ const assertsNothing = (ref, test) =>
 
 export function lookup(ctx, ref) {
   const { root } = ctx;
-  const [file] = ref.split(' > ');
+  const [file, ...name] = ref.split(' > ');
   const path = inside(root, file);
   if (!path) return { problem: 'outside' };
   const receipt = ctx.receipts?.files?.[relative(root, path)];
+  if (isPytestRef(ref) && !isFile(path)) return { problem: 'missing' };
   ctx.tree ??= receipts.treeOf(root, ctx.config.tree);
   if (
     !receipt ||
@@ -84,11 +94,35 @@ export function lookup(ctx, ref) {
     receipt.tree !== ctx.tree
   )
     return { problem: 'not-run' };
+  const { machine } = receipt;
+  if (isPytestRef(ref)) {
+    if (receipt.skipped)
+      return {
+        problem: 'skipped',
+        test: { status: 'skipped' },
+        note: ' (pytest skipped the whole file)',
+        machine,
+      };
+    const matched = receipt.tests.filter(pytestMatches(name.join(' > ')));
+    if (!matched.length) return { problem: 'missing' };
+    if (matched.some((t) => t.stale)) return { problem: 'not-run' };
+    const tests = matched.map((t) => ({ ...t, status: t.outcome, layers: [] }));
+    const bad =
+      tests.find((t) => t.status === 'failed') ??
+      tests.find((t) => t.status !== 'passed');
+    return bad
+      ? {
+          problem: 'skipped',
+          test: bad,
+          note: bad.xfail ? ' (marked xfail)' : '',
+          machine,
+        }
+      : { test: tests[0], tests, machine };
+  }
   const found = testsFor(ref, receipt.tests);
   if (!found.length) return { problem: 'missing' };
   if (found.length > 1) return { problem: 'ambiguous', count: found.length };
   const [test] = found;
-  const { machine } = receipt;
   if (test.stale) return { problem: 'not-run' };
   if (test.status !== 'passed') return { problem: 'skipped', test, machine };
   if (assertsNothing(ref, test))
@@ -316,7 +350,7 @@ export const isFailing = (ctx, ref, conditions) =>
 
 export function refProblem(ctx, spec, id, ref) {
   const where = `${spec.feature} ${id} ${ref}`;
-  const { problem, count, test, machine } = isJestRef(ref)
+  const { problem, count, test, machine, note } = isJestRef(ref)
     ? lookup(ctx, ref)
     : { problem: fileProblem(ctx, ref) };
   const conditions = spec.cases[id].needs?.[ref];
@@ -350,13 +384,13 @@ export function refProblem(ctx, spec, id, ref) {
     missing: ['MISSING TEST', `MISSING TEST ${where}`],
     'not-run': [
       'NOT RUN',
-      `NOT RUN ${where}: ${isSwiftRef(ref) ? 'run attest run -- swift test' : 'run npm test'}`,
+      `NOT RUN ${where}: ${isSwiftRef(ref) ? 'run attest run -- swift test' : isPytestRef(ref) ? 'run attest run -- pytest' : 'run npm test'}`,
     ],
     ambiguous: [
       'AMBIGUOUS TEST',
       `AMBIGUOUS TEST ${where}: ${count} tests have this title`,
     ],
-    skipped: [skip, `${skip} ${where}`],
+    skipped: [skip, `${skip} ${where}${note ?? ''}`],
     'no-assertion': ['NO ASSERTION', `NO ASSERTION ${where}`],
   }[problem];
 }

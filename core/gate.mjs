@@ -10,6 +10,7 @@ import {
   forgeries,
   isFailing,
   isJestRef,
+  isPytestRef,
   isSwiftRef,
   layerNeeds,
   layersOf,
@@ -32,24 +33,48 @@ const sabotageWanted = (ctx, spec) =>
   ctx.config.requireSabotage.has(spec.tier) ||
   ctx.config.requireSabotage.has(spec.feature);
 
+// The names a sabotage case may use for a test: with its classes from the outermost in, a parameter set by its
+// id in brackets or every set of its function without.
+const pytestNames = (t) => [
+  [...t.suites, t.name].join(' > '),
+  [...t.suites, t.name.replace(/\[[\s\S]*$/, '')].join(' > '),
+];
+
+const caughtNamed = (ctx, file, accepted) =>
+  ctx.sabotage.some(
+    (r) =>
+      r.verdict === 'caught' &&
+      !r.cmd &&
+      r.test === file &&
+      accepted.includes(r.testName) &&
+      ctx.sabotageInputs.get(r) === r.inputs,
+  );
+
 // A command case may name a test, but only a jest case shows that test failing on broken code.
 const caughtFor = (ctx, refs) =>
   refs.some((ref) => {
     const [file, ...names] = ref.split(' > ');
-    // A Swift ref is matched however it spells the test: by its file, suite type names and function name.
-    const { test } = isSwiftRef(ref) ? lookup(ctx, ref) : {};
-    const accepted = test
-      ? [[...test.suites, test.name].join(' > ')]
-      : [names.at(-1), names.join(' ')];
-    return ctx.sabotage.some(
-      (r) =>
-        r.verdict === 'caught' &&
-        !r.cmd &&
-        r.test === file &&
-        accepted.includes(r.testName) &&
-        ctx.sabotageInputs.get(r) === r.inputs,
-    );
+    // A Swift or pytest ref is matched however it spells the test: by its file, classes and name.
+    const { test, tests } =
+      isSwiftRef(ref) || isPytestRef(ref) ? lookup(ctx, ref) : {};
+    const accepted = isPytestRef(ref)
+      ? (tests ?? []).flatMap(pytestNames)
+      : test
+        ? [[...test.suites, test.name].join(' > ')]
+        : [names.at(-1), names.join(' ')];
+    return caughtNamed(ctx, file, accepted);
   });
+
+// A passing Swift test is proven by a caught case; a passing pytest test by a check it counted or a caught
+// case that names it or its function. A ref naming a function is proven only when every parameter set is.
+const unproven = (ctx, ref) => {
+  if (isSwiftRef(ref)) return !caughtFor(ctx, [ref]);
+  if (!isPytestRef(ref)) return false;
+  const [file] = ref.split(' > ');
+  return lookup(ctx, ref).tests.some(
+    (t) => !(t.assertions > 0) && !caughtNamed(ctx, file, pytestNames(t)),
+  );
+};
 
 function loadSabotage(ctx) {
   let results;
@@ -113,7 +138,7 @@ function gateSpec(ctx, spec, ids, merge) {
           skipped.add(ref);
         } else if (found)
           lines.push(problem(found[0], found[1], feature, id, ref));
-        else if (isSwiftRef(ref) && !caughtFor(ctx, [ref])) {
+        else if (unproven(ctx, ref)) {
           // Swift Testing reports no passing checks, so only a caught sabotage case proves a passing test.
           const line = `UNVERIFIED ${feature} ${id} ${ref}: passed, but nothing shows it fails when the code is broken. Add a sabotage case.`;
           lines.push(
@@ -308,7 +333,9 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
       if (
         spec.status !== 'grilling' &&
         !ctx.receipts &&
-        refs.some((ref) => isJestRef(ref) && !isSwiftRef(ref))
+        refs.some(
+          (ref) => isJestRef(ref) && !isSwiftRef(ref) && !isPytestRef(ref),
+        )
       ) {
         if (!noReceipts)
           entries.push(

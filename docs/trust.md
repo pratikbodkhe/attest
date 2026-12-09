@@ -18,7 +18,7 @@ Use all of these controls when an agent works without a person present:
 
 Receipts are files. A process in the CI job can write a receipt manually. With a receipt key, only receipts signed with that key count.
 
-- The Jest reporter and `sabotage` read the key from `ATTEST_RECEIPT_KEY_FILE` (or `ATTEST_RECEIPT_KEY`) before a test or a case runs. Then they delete the file and both variables. Test code that starts later cannot read the key.
+- The Jest reporter and `sabotage` (also `sabotage --check` and `--changed`) read the key from `ATTEST_RECEIPT_KEY_FILE` (or `ATTEST_RECEIPT_KEY`) before a test, a case or a Swift `Package.swift` runs. Then they delete the file and both variables. Project code that starts later cannot read the key.
 - Use the key file, not the variable. On Linux, a process can read the start environment of its parent.
 - They sign `.receipts/receipts.json` and `.receipts/sabotage.json` with HMAC-SHA256. They drop each entry in an existing file that they cannot verify. They never sign such an entry.
 - `collect` signs with `ATTEST_RECEIPT_KEY`. Run it in a step after the tests. Do not give the key to the test step.
@@ -43,7 +43,7 @@ A test that needs another machine can pass only in the job that runs on that mac
 ### In CI
 
 1. Keep the key in a secret.
-2. Write the key to a file immediately before `npm test`. Do this again immediately before `sabotage`.
+2. Write the key to a file immediately before `npm test`. Do this again immediately before `sabotage`. Every command that takes the key deletes the file, `sabotage --check` and `--changed` included, so write it again before each one.
 3. Give the key to `gate --merge` as `ATTEST_RECEIPT_KEY`.
 
 The workflow of this repository, [`.github/workflows/test.yml`](https://github.com/pratikbodkhe/attest/blob/main/.github/workflows/test.yml), shows the steps.
@@ -122,6 +122,8 @@ An independent review of v0.2.0 found each bypass below. A test now covers each 
 | A Swift test uses a helper from another local package (`.package(path:)`). | **Open.** That package is outside the package folder, so editing the helper is outside the inputs of the proof and leaves the case caught. | |
 | A Swift source file is not added to git. | **Open.** The stamps cover the files git tracks, for Swift as for Jest, so an untracked Swift source is not in them. Run `git add` for each new file. | |
 | SwiftPM does not rebuild a source whose content changed while its modification time was set back (measured on Swift 6.4). | **Open.** `attest run` in the repo can test an older build. A sabotage run is not affected, because its copy builds from nothing. | |
+| A pytest test catches its own failed assert with `try` and `except AssertionError`. | **Open.** The asserts that passed before it still count, and the test stays passed. A count above 0 shows that an assert ran and passed, not that it can fail: add a sabotage case for a test that matters. | |
+| Test code writes records into the pytest report. | **Open.** The report lives in a private temporary folder, and the plugin keeps its path out of the environment of the tests, but a test process can find a folder it can read. A written record never proves a test beyond what the checks of the code do, and the same holds as for Swift. | |
 | Someone changes the CI workflow. | The guard hook protects `.github/`. Branch protection. | the hook is registered, and branch protection is on |
 
 Code cannot tell an edit by a person from an edit by a model. Thus the controls make a weakening visible and give the decision to a person. They do not make a weakening impossible.
