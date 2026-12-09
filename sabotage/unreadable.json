@@ -303,6 +303,16 @@
       "test": "test/unreadable.test.js",
       "testName": "X:elsewhere: the same lines with the same paths when the command runs from another folder with --root",
       "why": "the lines would differ when run from another folder"
+    },
+    {
+      "name": "a missing file is named as unreadable",
+      "requirement": "U-1",
+      "file": "core/receipts.cjs",
+      "find": "      if (failure.code === 'ENOENT') return;\n",
+      "replace": "",
+      "test": "test/plugin.test.js",
+      "testName": "init cut by a top-level folder it cannot write has already written .claude/settings.json, leaves no attest.json, and a second run finishes without adding twice",
+      "why": "a write to a file that does not exist yet would print INVALID for its folder instead of keeping its own line"
     }
   ]
 }
