@@ -270,7 +270,7 @@ Any coding agent can work with attest through `attest next --json` and the attes
 2. Make the skill folders in `"$(npm root -g)/attest/claude/skills/"` available in the skills folder your agent reads on the machine. Link or copy them there, never into the project.
 3. Paste the AGENTS.md section below into the project.
 
-Claude Code gets the skills from the plugin. No skill is ever committed into a project. The `work` skill reads one schema number of `attest next --json`. When attest prints another one, the skill stops and asks you to update it. Run the install command again.
+Claude Code gets the skills from the plugin. `attest init` writes no skill into a project; only the older vendored setup (`attest sync`) copies the skills into `.claude/skills/`. The `work` skill reads one schema number of `attest next --json`. When attest prints another one, the skill stops and asks you to update it. Run the install command again.
 
 ### The AGENTS.md section
 
