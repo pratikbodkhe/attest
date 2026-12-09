@@ -13,6 +13,15 @@ const { tmpdir } = require('os');
 const { join } = require('path');
 const { gitRepo, runCli, write } = require('./support/repo');
 const {
+  attest,
+  attestRun,
+  attestSaid,
+  notRun,
+  swiftRepo,
+  toolchain,
+  writeGateSpec,
+} = require('./support/swift');
+const {
   DARWIN,
   KEY,
   LINUX,
@@ -280,25 +289,31 @@ describe('a test run records the machine it ran on', () => {
   });
 
   it('marks tests kept from a run on another machine as not run', () => {
-    write(
-      dir,
-      LOCK,
-      "test('locks the file', () => {\n  expect(1).toBe(1);\n});\n\ntest('unlocks the file', () => {\n  expect(2).toBe(2);\n});\n",
-    );
-    spawnSync('git', ['add', '-A'], { cwd: dir });
-    expect(runJest(dir, cleanEnv()).status).toBe(0);
-    const first = receiptsNow();
-    first.files[LOCK].machine = {
-      os: process.platform === 'darwin' ? 'linux' : 'darwin',
-      node: '18.0.0',
-    };
-    writeFileSync(join(dir, RECEIPTS, 'receipts.json'), JSON.stringify(first));
-    expect(runJest(dir, cleanEnv(), ['-t', 'unlocks the file']).status).toBe(0);
-    expect(machines()[LOCK]).toEqual(THIS);
-    expect(runCli(['gate', '--root', dir], { env: cleanEnv() })).toEqual({
-      status: 1,
-      lines: [`NOT RUN chflags R:locked ${REF}: run npm test`],
-    });
+    expect(toolchain([6, 2])).toBe('ok');
+    const pkg = swiftRepo();
+    try {
+      const totals = 'Tests/CoreTests/TotalsTests.swift';
+      const ref = `${totals} > doubles()`;
+      const swiftTest = (args) =>
+        attestRun(pkg, ['swift', 'test', ...args], { timeout: 900000 });
+      const receiptsFile = join(pkg, RECEIPTS, 'receipts.json');
+      writeGateSpec(pkg, { doubles: ref });
+      expect(swiftTest([]).status).toBe(0);
+      const first = JSON.parse(readFileSync(receiptsFile, 'utf8'));
+      first.files[totals].machine = {
+        os: process.platform === 'darwin' ? 'linux' : 'darwin',
+        node: '18.0.0',
+      };
+      writeFileSync(receiptsFile, JSON.stringify(first));
+      expect(
+        swiftTest(['--filter', 'CoreTests\\.Totals/adds\\(\\)/']).status,
+      ).toBe(0);
+      expect(attestSaid(attest(pkg, ['gate']).lines)).toEqual([
+        notRun('totals', 'R:doubles', ref),
+      ]);
+    } finally {
+      rmSync(pkg, { recursive: true, force: true });
+    }
   });
 
   it('records the swift version swift --version prints when a spec names a swift condition', () => {
