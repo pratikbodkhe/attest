@@ -1247,7 +1247,7 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
       status: 0,
       oldStillWhole: true,
       newWritten: ['test_more'],
-      inFolder: ['receipts.json'],
+      inFolder: ['attest-versions.json', 'receipts.json'],
     });
   });
 
@@ -1411,7 +1411,7 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
     said: [STOPPED_AFTER],
     written: 8,
     lock: false,
-    others: [],
+    others: ['attest-versions.json'],
   };
 
   test('Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results', async () => {

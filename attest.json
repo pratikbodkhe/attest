@@ -14,11 +14,11 @@
     "trust",
     "cli",
     "pytest",
-    "lean-approval"
+    "lean-approval",
+    "pinned-run"
   ],
   "signedReceipts": true,
   "drafts": [
-    "plugin",
-    "pinned-run"
+    "plugin"
   ]
 }

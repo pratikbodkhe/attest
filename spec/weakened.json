@@ -15,6 +15,18 @@
     {
       "line": "WEAKENED attest.json: drafts adds portable",
       "why": "the portable spec is new and still grilling; a draft lets the spec merge for review before any test or code exists, and the gate still fails it if its status moves to building without tests"
+    },
+    {
+      "line": "WEAKENED pinned-run R:vendored-still-works: rule text changed",
+      "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
+    },
+    {
+      "line": "WEAKENED pinned-run R:stale-on-pin: what the person sees changed",
+      "why": "ATT-010: in a project without a pin, proof written before version stamps existed still counts; pinned projects and CI stay strict and read unstamped proof as NOT RUN"
+    },
+    {
+      "line": "WEAKENED pinned-run R:vendored-still-works: what the person sees changed",
+      "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
     }
   ]
 }

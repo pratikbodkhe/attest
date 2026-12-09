@@ -34,8 +34,9 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `collect` | Merges the `.receipts/events/*.jsonl` files from an adapter into `.receipts/receipts.json`. |
 | `run -- swift test [options]`, `run -- pytest [options]` | Runs `swift test` or pytest and writes one receipt for each test. Read [run](#run). |
 | `sync <tag>` | Puts a tagged version of attest into the project. |
+| `pin <tag>` | Pins the attest release that this repository and its CI run. Read [pin](#pin). |
 | `sabotage [--check \| --changed [ref]] [--feature name] [--case name]` | Breaks code on purpose and checks that the named test fails. Read [Sabotage](sabotage.md). |
-| `doctor` | Compares `tools/attest/` with `tools/attest/VERSION`. Prints `TAMPERED tools/attest/<path>` and exits 1 for each difference. |
+| `doctor` | Compares `tools/attest/` with `tools/attest/VERSION`. Prints `TAMPERED tools/attest/<path>` and exits 1 for each difference, and says how a person moves to a pin. In a pinned repository, checks that the tag points at the pinned commit. |
 
 ## gate --json
 
@@ -112,6 +113,20 @@ A spec names a Swift test as `<test file> > <suite> > ... > <test>`. List each s
 5. It prints one line for each file that it adds, changes or removes.
 
 `sync` does not write or remove files through a link or a read-only file in `.claude/`. It writes the new copy with temporary names. It moves the copy into position only when all files are ready.
+
+## pin
+
+`pin <tag>` is for a person. In a terminal, run `npx -y github:pratikbodkhe/attest pin <tag>`. The guard denies the command, and any edit of the pin, to an agent.
+
+1. It looks up the commit of the release tag in `https://github.com/pratikbodkhe/attest`. git gets the tag as an argument, never through a shell.
+2. It writes `"pin": {"tag": "<tag>", "commit": "<40 characters>"}` in `attest.json` through a temporary file and a rename, and keeps every other key.
+3. It prints `pinned attest <tag> (was <old tag>). Every receipt and sabotage result is NOT RUN until the tests and sabotage run again.`
+
+For the release that is already pinned, it prints `attest <tag> is already pinned` and changes nothing. It changes nothing, prints the reason and exits 1 when the tag is not a release, the attest repository cannot be reached, or the folder has no `attest.json`.
+
+In a project that still has `tools/attest/`, `pin` does the whole move. It removes `tools/attest/`, the vendored hooks and their entries in `.claude/settings.json`, and `.claude/agents/test-architect.md` when nobody changed it. It renames `test-architect` in `protect.allow` to `attest:test-architect`, points the Jest configuration at `attest-jest/setup` and `attest-jest/reporter`, and adds `attest-jest` to `devDependencies`. It writes the pin last and prints each file that it changed.
+
+While the attest on the machine differs from the pin, each command names both versions on the error stream, with the command that aligns them. The exit code and the other lines do not change. A receipt or a sabotage result counts only for the attest version that wrote it.
 
 ## Tamper check
 

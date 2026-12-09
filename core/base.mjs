@@ -3,7 +3,14 @@ import { existsSync, readdirSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { generateIds } from './spec.mjs';
-import { filled, invalid, note, problem } from './util.mjs';
+import {
+  compareReleases,
+  filled,
+  invalid,
+  isRelease,
+  note,
+  problem,
+} from './util.mjs';
 
 // gate --base <ref>: everything a model could loosen to make the gate pass is compared with the
 // base branch, and each loosening is its own WEAKENED line. Code cannot tell a person from a
@@ -144,6 +151,15 @@ function configWeakenings(before, after) {
     list(before.requireJudge),
   ))
     say(`requireJudge drops ${entry}`);
+  if (isRelease(before.pin?.tag))
+    if (!isRelease(after.pin?.tag)) say('removed');
+    else if (compareReleases(after.pin.tag, before.pin.tag) < 0)
+      lines.push(
+        problem(
+          'WEAKENED',
+          `WEAKENED attest.json pin: ${before.pin.tag} -> ${after.pin.tag}`,
+        ),
+      );
   if (before.signedReceipts === true && after.signedReceipts !== true)
     say('signedReceipts is turned off');
   if (
