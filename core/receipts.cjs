@@ -124,9 +124,7 @@ const loadReceipts = (root) => {
 
 const readEvents = (dir, accept = () => true) => {
   const events = [];
-  for (const name of statSync(dir, { throwIfNoEntry: false })
-    ? readdirSync(dir).sort()
-    : [])
+  for (const name of existsSync(dir) ? readdirSync(dir).sort() : [])
     if (accept(name)) {
       if (!statSync(join(dir, name)).isFile())
         throw invalid(`.receipts/events/${name}`, 'not a file');
