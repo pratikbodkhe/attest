@@ -1,0 +1,282 @@
+{
+  "feature": "pinned-run",
+  "requirements": [
+    {
+      "id": "PR-1",
+      "requirement": "A repository pins one attest release, CI runs exactly that commit, only a person moves the pin, and proof from another attest is NOT RUN",
+      "tier": "T3",
+      "impact": "the gate passes on proof written by another attest, or CI runs code that is not the pinned release",
+      "blastRadius": "every repository that pins attest, local and CI",
+      "security": "an agent could move the pin or switch the plugin's hooks off, and CI could run an unpinned commit",
+      "ui": "none, a CLI and a CI step",
+      "devops": "CI goes green without the pinned attest; a plugin update leaves old receipts counting",
+      "tests": {
+        "positive": [
+          "test/pinned-run.test.js > attest pin v0.6.0 records the new tag and commit, keeps every other key and says what must run again",
+          "test/pinned-run.test.js > after attest pin every receipt shows NOT RUN until the tests run again, and the approval still counts",
+          "test/pinned-run.test.js > receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0",
+          "test/pinned-run.test.js > a fetched HEAD that differs from the pin fails with PIN MISMATCH: fetched <sha>, attest.json pins <commit>",
+          "test/pinned-run.test.js > a pull request from v0.5.0 to v0.4.0 prints WEAKENED attest.json pin: v0.5.0 -> v0.4.0 and fails until a person approves it"
+        ],
+        "edge": [
+          "test/pinned-run.test.js > a receipt with no recorded attest version shows NOT RUN",
+          "test/pinned-run.test.js > versions compare as three numbers: v0.9.0 to v0.10.0 is newer, and v0.10.0 to v0.9.0 is WEAKENED",
+          "test/pinned-run.test.js > pinning the release already pinned says attest v0.5.0 is already pinned and changes nothing",
+          "test/pinned-run.test.js > a sabotage result written by v0.5.0 shows NOT RUN on a machine whose plugin updated to v0.6.0",
+          "test/pinned-run.test.js > an agent cannot make tools/attest/VERSION to switch the plugin's hooks off when protect.paths leaves tools/attest out"
+        ],
+        "negative": [
+          "test/pinned-run.test.js > a tag that is not an attest release changes nothing: attest pin: v9.9.9 is not an attest release",
+          "test/pinned-run.test.js > without the network: attest pin: could not reach github.com/pratikbodkhe/attest to look up v0.6.0",
+          "test/pinned-run.test.js > without attest.json: attest pin: no attest.json here. Run attest init first.",
+          "test/pinned-run.test.js > CI with no network fails with could not get the pinned attest v0.5.0 (<commit>)",
+          "test/pinned-run.test.js > the agent's attest pin commands are denied with the command a person runs"
+        ],
+        "persistence": [
+          "test/pinned-run.test.js > attest pin cut midway leaves attest.json whole, the old one or the new one",
+          "test/pinned-run.test.js > after attest pin every receipt shows NOT RUN until the tests run again, and the approval still counts"
+        ],
+        "failure": [
+          "test/pinned-run.test.js > a download cut short or a rate limit fails the same way, never a pass",
+          "test/pinned-run.test.js > a tag that was moved fails with PIN MISMATCH: tag v0.5.0 points at <B>, attest.json pins <A>"
+        ],
+        "database": [
+          "test/pinned-run.test.js > a receipt with no recorded attest version shows NOT RUN",
+          "test/pinned-run.test.js > receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "the stamp forgets the pinned commit",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": "return pinned ? `${ATTEST} ${pinned}` : ATTEST;",
+      "replace": "return ATTEST;",
+      "test": "test/pinned-run.test.js",
+      "testName": "after attest pin every receipt shows NOT RUN in a project whose tree.extensions leaves attest.json out",
+      "why": "after attest pin the receipts of the old pin would still count when attest.json is outside the tree"
+    },
+    {
+      "name": "receipts are written with no stamp",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": "writers[name] = stampOf(root);",
+      "replace": "writers[name] = undefined;",
+      "test": "test/pinned-run.test.js",
+      "testName": "after attest pin every receipt shows NOT RUN until the tests run again, and the approval still counts",
+      "why": "a pinned project would show every fresh receipt as NOT RUN, or none would be tied to a version"
+    },
+    {
+      "name": "a missing stamp counts as current",
+      "requirement": "PR-1",
+      "file": "core/gate.mjs",
+      "find": "return (stamp ?? (ctx.config.pin ? undefined : ctx.stamp)) === ctx.stamp;",
+      "replace": "return (stamp ?? ctx.stamp) === ctx.stamp;",
+      "test": "test/pinned-run.test.js",
+      "testName": "a receipt with no recorded attest version shows NOT RUN",
+      "why": "a receipt nobody can trace to an attest version would pass in a pinned project"
+    },
+    {
+      "name": "sabotage results of another attest count",
+      "requirement": "PR-1",
+      "file": "core/gate.mjs",
+      "find": "return results.cases.filter((r) => fromThisAttest(ctx, r?.attest));",
+      "replace": "return results.cases;",
+      "test": "test/pinned-run.test.js",
+      "testName": "a sabotage result written by v0.5.0 shows NOT RUN on a machine whose plugin updated to v0.6.0",
+      "why": "sabotage run by another attest would keep proving the code after the plugin updated"
+    },
+    {
+      "name": "receipts of another attest count",
+      "requirement": "PR-1",
+      "file": "core/gate.mjs",
+      "find": "if (!fromThisAttest(ctx, writers[name])) delete ctx.receipts.files[name];",
+      "replace": "if (false) delete ctx.receipts.files[name];",
+      "test": "test/pinned-run.test.js",
+      "testName": "receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0",
+      "why": "receipts of the old attest would keep passing after the plugin updated"
+    },
+    {
+      "name": "the plugin stops guarding tools/attest",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (process.argv.includes('--plugin')) guarded.push('tools/attest/');",
+      "replace": "if (false) guarded.push('tools/attest/');",
+      "test": "test/pinned-run.test.js",
+      "testName": "an agent cannot make tools/attest/VERSION to switch the plugin's hooks off when protect.paths leaves tools/attest out",
+      "why": "an agent could create tools/attest/VERSION and switch the plugin's hooks off"
+    },
+    {
+      "name": "options before pin are skipped over wrongly",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "while (words[i]?.startsWith('-')) i += words[i] === '--root' ? 2 : 1;",
+      "replace": "i += 0;",
+      "test": "test/pinned-run.test.js",
+      "testName": "the agent's attest pin is denied when options come before pin: attest --root . pin v0.6.0, node cli.mjs --root x pin v0.6.0 and attest --root=. pin v0.6.0",
+      "why": "an agent could move the pin with attest --root . pin v0.6.0"
+    },
+    {
+      "name": "the pin command is not recognised",
+      "requirement": "PR-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (words[i] === 'pin') return words[i + 1] ?? '';",
+      "replace": "if (false) return words[i + 1] ?? '';",
+      "test": "test/pinned-run.test.js",
+      "testName": "the agent's attest pin commands are denied with the command a person runs",
+      "why": "an agent could change the attest version by running attest pin"
+    },
+    {
+      "name": "a moved tag no longer fails CI",
+      "requirement": "PR-1",
+      "file": "docs/getting-started.md",
+      "find": "[ \"$points\" = \"$commit\" ] || mismatch \"tag $tag points at $points, attest.json pins $commit\"",
+      "replace": "true",
+      "test": "test/pinned-run.test.js",
+      "testName": "a tag that was moved fails with PIN MISMATCH: tag v0.5.0 points at <B>, attest.json pins <A>",
+      "why": "CI would run code from a tag a person did not pin"
+    },
+    {
+      "name": "a fetched commit is not compared with the pin",
+      "requirement": "PR-1",
+      "file": "docs/getting-started.md",
+      "find": "[ \"$fetched\" = \"$commit\" ] || mismatch \"fetched $fetched, attest.json pins $commit\"",
+      "replace": "true",
+      "test": "test/pinned-run.test.js",
+      "testName": "a fetched HEAD that differs from the pin fails with PIN MISMATCH: fetched <sha>, attest.json pins <commit>",
+      "why": "CI would run code from a commit that is not the pinned one"
+    },
+    {
+      "name": "a failed lookup does not stop CI",
+      "requirement": "PR-1",
+      "file": "docs/getting-started.md",
+      "find": "\"refs/tags/$tag^{}\") || could_not",
+      "replace": "\"refs/tags/$tag^{}\") || true",
+      "test": "test/pinned-run.test.js",
+      "testName": "CI with no network fails with could not get the pinned attest v0.5.0 (<commit>)",
+      "why": "CI would go on without the pinned attest when it cannot reach github"
+    },
+    {
+      "name": "a cut fetch does not stop CI",
+      "requirement": "PR-1",
+      "file": "docs/getting-started.md",
+      "find": "\"$commit\" || could_not",
+      "replace": "\"$commit\" || true",
+      "test": "test/pinned-run.test.js",
+      "testName": "a download cut short or a rate limit fails the same way, never a pass",
+      "why": "CI would pass on a partial download"
+    },
+    {
+      "name": "an older base pin does not win",
+      "requirement": "PR-1",
+      "file": "docs/getting-started.md",
+      "find": "const pin = head && base && older(head, base) ? base : head ?? base;",
+      "replace": "const pin = head ?? base;",
+      "test": "test/pinned-run.test.js",
+      "testName": "CI judges a pull request with the newer of the base branch's pin and the pull request's pin",
+      "why": "a pull request could judge itself with a weaker attest"
+    },
+    {
+      "name": "a move to an older release is not weakened",
+      "requirement": "PR-1",
+      "file": "core/base.mjs",
+      "find": "else if (compareReleases(after.pin.tag, before.pin.tag) < 0)",
+      "replace": "else if (false)",
+      "test": "test/pinned-run.test.js",
+      "testName": "a pull request from v0.5.0 to v0.4.0 prints WEAKENED attest.json pin: v0.5.0 -> v0.4.0 and fails until a person approves it",
+      "why": "a pull request could go back to an older attest with no one approving it"
+    },
+    {
+      "name": "a removed pin is not weakened",
+      "requirement": "PR-1",
+      "file": "core/base.mjs",
+      "find": "if (!isRelease(after.pin?.tag)) say('removed');",
+      "replace": "if (false) say('removed');",
+      "test": "test/pinned-run.test.js",
+      "testName": "a pull request that removes the pin or attest.json prints WEAKENED attest.json: removed",
+      "why": "a pull request could remove the pin and run unpinned"
+    },
+    {
+      "name": "versions compare as text",
+      "requirement": "PR-1",
+      "file": "core/util.mjs",
+      "find": "return at === -1 ? 0 : x[at] - y[at];",
+      "replace": "return at === -1 ? 0 : String(x[at]).localeCompare(String(y[at]));",
+      "test": "test/pinned-run.test.js",
+      "testName": "versions compare as three numbers: v0.9.0 to v0.10.0 is newer, and v0.10.0 to v0.9.0 is WEAKENED",
+      "why": "v0.10.0 would count as older than v0.9.0"
+    },
+    {
+      "name": "any commit shape is accepted",
+      "requirement": "PR-1",
+      "file": "core/config.mjs",
+      "find": "!/^[0-9a-f]{40}$/.test(pin.commit)",
+      "replace": "!/^[0-9a-f]+$/.test(pin.commit)",
+      "test": "test/pinned-run.test.js",
+      "testName": "a 7-character or uppercase commit is INVALID attest.json: pin.commit must be 40 lowercase hex characters",
+      "why": "a short commit could be fetched in CI"
+    },
+    {
+      "name": "any tag shape is accepted",
+      "requirement": "PR-1",
+      "file": "core/config.mjs",
+      "find": "!/^v\\d+\\.\\d+\\.\\d+$/.test(pin.tag)",
+      "replace": "!/^v/.test(pin.tag)",
+      "test": "test/pinned-run.test.js",
+      "testName": "a tag such as v0.5.0;curl x|sh, --help or main is INVALID attest.json: pin.tag must look like v1.2.3",
+      "why": "a tag such as --help or main could reach git"
+    },
+    {
+      "name": "pin changes without a pin file check",
+      "requirement": "PR-1",
+      "file": "core/pin.mjs",
+      "find": "if (!existsSync(file))",
+      "replace": "if (false)",
+      "test": "test/pinned-run.test.js",
+      "testName": "without attest.json: attest pin: no attest.json here. Run attest init first.",
+      "why": "pin would fail with a stack trace instead of saying to run attest init"
+    },
+    {
+      "name": "an unknown tag is pinned",
+      "requirement": "PR-1",
+      "file": "core/pin.mjs",
+      "find": "if (!commit) return refuse(`attest pin: ${tag} is not an attest release`);",
+      "replace": "if (false) return refuse(`attest pin: ${tag} is not an attest release`);",
+      "test": "test/pinned-run.test.js",
+      "testName": "a tag that is not an attest release changes nothing: attest pin: v9.9.9 is not an attest release",
+      "why": "a tag nobody released would be written to attest.json"
+    },
+    {
+      "name": "an unreachable repository is not reported",
+      "requirement": "PR-1",
+      "file": "core/pin.mjs",
+      "find": "if (commit === null)",
+      "replace": "if (false)",
+      "test": "test/pinned-run.test.js",
+      "testName": "without the network: attest pin: could not reach github.com/pratikbodkhe/attest to look up v0.6.0",
+      "why": "a missing network would look like an unknown release"
+    },
+    {
+      "name": "the pinned release is rewritten",
+      "requirement": "PR-1",
+      "file": "core/pin.mjs",
+      "find": "!vendored && config.pin?.tag === tag && config.pin.commit === commit",
+      "replace": "false",
+      "test": "test/pinned-run.test.js",
+      "testName": "pinning the release already pinned says attest v0.5.0 is already pinned and changes nothing",
+      "why": "pinning the same release would make every receipt stale"
+    },
+    {
+      "name": "pin drops the other keys",
+      "requirement": "PR-1",
+      "file": "core/pin.mjs",
+      "find": "writeAtomic(file, json({ ...raw, pin: { tag, commit } }));",
+      "replace": "writeAtomic(file, json({ pin: { tag, commit } }));",
+      "test": "test/pinned-run.test.js",
+      "testName": "attest pin v0.6.0 records the new tag and commit, keeps every other key and says what must run again",
+      "why": "pinning would erase the project's other settings"
+    }
+  ]
+}
