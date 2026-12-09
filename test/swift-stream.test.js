@@ -94,14 +94,16 @@ const feedPipe = async (file, child, done) => {
     closeSync(reader);
   }
   let hung;
+  let timer;
   const out = await Promise.race([
     done,
-    pause(120000).then(() => {
+    new Promise((r) => (timer = setTimeout(r, 120000))).then(() => {
       hung = 'hung';
       process.kill(-child.pid, 'SIGKILL');
       return done;
     }),
   ]);
+  clearTimeout(timer);
   return { fed, out: { ...out, status: hung ?? out.status } };
 };
 const OUTCOMES = 'Tests/CoreTests/OutcomeTests.swift';
@@ -1001,7 +1003,7 @@ describe('writing the receipts file', () => {
       seedReceipts(
         dir,
         Object.fromEntries(
-          Array.from({ length: 400000 }, (_, i) => [`gone/${i}.test.js`, big]),
+          Array.from({ length: 100000 }, (_, i) => [`gone/${i}.test.js`, big]),
         ),
       );
       holdLock();
@@ -1019,6 +1021,7 @@ describe('writing the receipts file', () => {
       const files = receiptsOf(dir);
       expect({
         statuses: [ra.status, rb.status],
+        lines: [ra.lines, rb.lines],
         keys: Object.keys(files ?? {}).sort(),
         adds: testsIn(files, TOTALS)
           .filter((t) => t.name === 'adds()')
@@ -1027,6 +1030,7 @@ describe('writing the receipts file', () => {
           .length,
       }).toEqual({
         statuses: [0, 1],
+        lines: [[], []],
         keys: [
           OUTCOMES,
           'Tests/CoreTests/RawNameTests.swift',
@@ -1154,8 +1158,9 @@ for (const name of ['statSync', 'lstatSync']) {
 `;
 
   test('when two commands find the same lock older than 60 seconds, exactly one takes it over: both results land in receipts.json and no lock is left', async () => {
-    // As in the test above, each run leaves a result only it can give, and a receipts file of 40 MB keeps
-    // the first writer inside its write long after the second one finds the old lock.
+    // As in the test above, each run leaves a result only it can give, and a receipts file of 10 MB keeps
+    // the first writer inside its write long after the second one finds the old lock, yet well inside the
+    // 10 seconds the second waits for the lock, however loaded the machine.
     const other = fakeSwift();
     const barrier = scratch('attest-lock-barrier-');
     const preload = join(other.home, 'barrier.cjs');
