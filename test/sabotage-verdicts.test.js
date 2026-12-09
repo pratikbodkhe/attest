@@ -114,40 +114,22 @@ test('a zero price is free', () => {
 `;
 
 describe('R:second-verdict: the second broken run prints its own verdict', () => {
-  test('a jest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted', () => {
+  const jestSecond = (third, extra = {}) => {
     const marker = join(scratch('verdicts-marks-'), 'runs');
-    const result = jestRun(
-      counted(
-        marker,
-        'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000);',
-      ),
-      [taxCase({ timeoutMs: 10000 })],
-    );
-    expect({ status: result.status, lines: result.lines }).toEqual({
-      status: 1,
-      lines: ['TIMEOUT: tax is dropped (after 10000 ms)', '0 of 1 caught'],
-    });
-  });
-
-  test('a jest case whose second broken run fails another test prints INVALID with that test, never FLAKY, and is not counted', () => {
-    const marker = join(scratch('verdicts-marks-'), 'runs');
-    const result = jestRun(counted(marker, ''), [taxCase({ runAll: true })]);
-    expect({ status: result.status, lines: result.lines }).toEqual({
-      status: 1,
-      lines: [
-        'INVALID: tax is dropped (a different test failed: a zero price is free)',
-        '0 of 1 caught',
-      ],
-    });
-  });
-
-  test('a command case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted', () => {
+    const result = jestRun(counted(marker, third), [taxCase(extra)]);
+    return {
+      status: result.status,
+      lines: result.lines,
+      runs: readFileSync(marker, 'utf8'),
+    };
+  };
+  const commandSecond = (third) => {
     const marker = join(scratch('verdicts-marks-'), 'runs');
     const script = `const fs = require('fs');
 const n = (fs.existsSync(${JSON.stringify(marker)}) ? Number(fs.readFileSync(${JSON.stringify(marker)}, 'utf8')) : 0) + 1;
 fs.writeFileSync(${JSON.stringify(marker)}, String(n));
 if (n === 2) { console.error('tax is wrong'); process.exit(1); }
-if (n === 3) setTimeout(() => {}, 60000);`;
+if (n === 3) { ${third} }`;
     const result = jestRun('test("x", () => {});\n', [
       taxCase({
         test: undefined,
@@ -157,13 +139,13 @@ if (n === 3) setTimeout(() => {}, 60000);`;
         timeoutMs: 3000,
       }),
     ]);
-    expect({ status: result.status, lines: result.lines }).toEqual({
-      status: 1,
-      lines: ['TIMEOUT: tax is dropped (after 3000 ms)', '0 of 1 caught'],
-    });
-  });
-
-  test('a pytest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted', () => {
+    return {
+      status: result.status,
+      lines: result.lines,
+      runs: readFileSync(marker, 'utf8'),
+    };
+  };
+  const pytestSecond = (third) => {
     expect(pytestReady()).toBe('ok');
     const marks = scratch('verdicts-marks-');
     const dir = pytestRepo(
@@ -183,7 +165,7 @@ if (n === 3) setTimeout(() => {}, 60000);`;
           '    n = int(mark.read_text()) + 1 if mark.exists() else 1',
           '    mark.write_text(str(n))',
           '    if n == 3:',
-          '        time.sleep(60)',
+          `        ${third}`,
           '    assert second.VALUE == 1 or n == 2',
           '    assert n != 2',
           '',
@@ -222,9 +204,82 @@ if (n === 3) setTimeout(() => {}, 60000);`;
       env: { RUN_COUNT: join(marks, 'runs') },
       timeout: 200000,
     });
-    expect({ status: result.status, lines: result.lines }).toEqual({
+    return {
+      status: result.status,
+      lines: result.lines,
+      runs: readFileSync(join(marks, 'runs'), 'utf8'),
+    };
+  };
+  const SLEEP =
+    'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000);';
+
+  test('a jest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted', () => {
+    expect(jestSecond(SLEEP, { timeoutMs: 10000 })).toEqual({
+      status: 1,
+      lines: ['TIMEOUT: tax is dropped (after 10000 ms)', '0 of 1 caught'],
+      runs: '3',
+    });
+  });
+
+  test('a jest case whose second broken run fails another test prints INVALID with that test, never FLAKY, and is not counted', () => {
+    expect(jestSecond('', { runAll: true })).toEqual({
+      status: 1,
+      lines: [
+        'INVALID: tax is dropped (a different test failed: a zero price is free)',
+        '0 of 1 caught',
+      ],
+      runs: '3',
+    });
+  });
+
+  test('a jest case whose second broken run crashes prints INVALID for the crash, never FLAKY, and is not counted', () => {
+    expect(jestSecond("throw new Error('boom');")).toEqual({
+      status: 1,
+      lines: [
+        'INVALID: tax is dropped (the test crashed instead of failing an assertion)',
+        '0 of 1 caught',
+      ],
+      runs: '3',
+    });
+  });
+
+  test('a command case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted', () => {
+    expect(commandSecond('setTimeout(() => {}, 60000);')).toEqual({
+      status: 1,
+      lines: ['TIMEOUT: tax is dropped (after 3000 ms)', '0 of 1 caught'],
+      runs: '3',
+    });
+  });
+
+  test('a command case whose second broken run fails without the expected text prints INVALID, never FLAKY, and is not counted', () => {
+    expect(
+      commandSecond("console.error('something else'); process.exit(1);"),
+    ).toEqual({
+      status: 1,
+      lines: [
+        'INVALID: tax is dropped (failed for another reason)',
+        '0 of 1 caught',
+      ],
+      runs: '3',
+    });
+  });
+
+  test('a pytest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted', () => {
+    expect(pytestSecond('time.sleep(60)')).toEqual({
       status: 1,
       lines: ['TIMEOUT: second hangs (after 20000 ms)', '0 of 1 caught'],
+      runs: '3',
+    });
+  });
+
+  test('a pytest case whose second broken run fails without an assert prints INVALID, never FLAKY, and is not counted', () => {
+    expect(pytestSecond('raise RuntimeError("boom")')).toEqual({
+      status: 1,
+      lines: [
+        'INVALID: second hangs (the test failed on something other than a failed assert, pytest.raises or pytest.warns)',
+        '0 of 1 caught',
+      ],
+      runs: '3',
     });
   });
 });

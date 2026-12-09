@@ -61,7 +61,13 @@
       "sees": "caught: <case>, and N of N caught, exit 0",
       "tests": [
         "test/sabotage.test.js > the sabotage runner > what counts as caught > counts a case as caught when the named test fails on an assertion, and never touches the real file",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a jest case whose second broken run crashes prints INVALID for the crash, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a command case whose second broken run fails without the expected text prints INVALID, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a pytest case whose second broken run fails without an assert prints INVALID, never FLAKY, and is not counted",
         "test/sabotage.test.js > the sabotage runner > what counts as caught > counts a case only when the named test fails again on a second run of the broken code",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a test that fails once and then passes on the same broken code is FLAKY",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a second broken run that crashes or does not build prints INVALID for the run with the break, never FLAKY",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a second broken run that times out prints TIMEOUT, never FLAKY",
         "test/sabotage.test.js > the sabotage runner > what counts as caught > refuses to break anything when the test fails before the code is broken"
       ]
     },
@@ -176,7 +182,13 @@
         "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a jest case whose second broken run fails another test prints INVALID with that test, never FLAKY, and is not counted",
         "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a command case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted",
         "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a pytest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted",
-        "test/sabotage.test.js > the sabotage runner > what counts as caught > counts a case only when the named test fails again on a second run of the broken code"
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a jest case whose second broken run crashes prints INVALID for the crash, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a command case whose second broken run fails without the expected text prints INVALID, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a pytest case whose second broken run fails without an assert prints INVALID, never FLAKY, and is not counted",
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > counts a case only when the named test fails again on a second run of the broken code",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a test that fails once and then passes on the same broken code is FLAKY",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a second broken run that crashes or does not build prints INVALID for the run with the break, never FLAKY",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a second broken run that times out prints TIMEOUT, never FLAKY"
       ]
     },
     "R:plain-test-env": {
