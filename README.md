@@ -61,7 +61,9 @@ Needs Claude Code 2.1.292 or newer.
 /plugin install attest@attest
 ```
 
-The plugin gives Claude Code the attest agents, the spec-grill skill and the guard. It does nothing in a repository without `attest.json`. Start Claude Code at the repository root: in a subfolder the guard does not run yet. To set up a repository, ask Claude Code to set up attest: it runs `attest init`, which pins the attest release the repository uses. Without the plugin, use the quick start below.
+The plugin gives Claude Code the attest agents, the spec-grill skill and the guard. It does nothing in a repository without `attest.json`. Start Claude Code at the repository root: in a subfolder the guard does not run yet. To set up a repository, ask Claude Code to set up attest: it runs `attest init`, which pins the attest release the repository uses. The repository keeps its specs and tests, and no attest code: Jest loads attest through the `attest-jest` dev dependency, and CI fetches the pinned commit with the [CI step](docs/getting-started.md#a-pinned-repository). To move to another release, a person runs `npx -y github:pratikbodkhe/attest pin <tag>`. Without the plugin, use the quick start below.
+
+On Codex, Cursor, Gemini CLI or another coding agent, read [Other coding agents](docs/getting-started.md#other-coding-agents).
 
 ## Quick start
 

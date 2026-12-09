@@ -35,7 +35,30 @@ const git = (cwd, ...args) =>
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
   });
 
-const writeAtomic = (file, text) => {
+// The commit a release tag points at in the attest repository: undefined when there is no such
+// release, null when the repository cannot be reached. The tag goes to git as an argument.
+export const releaseCommit = (cwd, tag) => {
+  const found = git(
+    cwd,
+    'ls-remote',
+    '--tags',
+    DEFAULT_SOURCE,
+    `refs/tags/${tag}`,
+    `refs/tags/${tag}^{}`,
+  );
+  if (found.status !== 0) return null;
+  const refs = Object.fromEntries(
+    found.stdout
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.split('\t').reverse()),
+  );
+  // An annotated tag points at a tag object; the commit is the peeled ^{} line.
+  const commit = refs[`refs/tags/${tag}^{}`] ?? refs[`refs/tags/${tag}`];
+  return /^[0-9a-f]{40}$/.test(commit ?? '') ? commit : undefined;
+};
+
+export const writeAtomic = (file, text) => {
   mkdirSync(dirname(file), { recursive: true });
   const temp = `${file}.attest-${randomBytes(6).toString('hex')}`;
   try {
@@ -51,7 +74,7 @@ const notRelease = (tag) =>
   refuse(
     `attest init: plugin ${tag} is not a release. Update the attest plugin and run init again.`,
   );
-const invalid = (why) => [
+export const invalid = (why) => [
   problem('INVALID', `INVALID attest.json: ${why}. A person must fix it.`),
 ];
 
@@ -128,27 +151,12 @@ export function init(start, version) {
     ];
   }
 
-  const found = git(
-    root,
-    'ls-remote',
-    '--tags',
-    DEFAULT_SOURCE,
-    `refs/tags/${tag}`,
-    `refs/tags/${tag}^{}`,
-  );
-  if (found.status !== 0)
+  const commit = releaseCommit(root, tag);
+  if (commit === null)
     return refuse(
       `attest init needs the network once to look up attest ${tag}. Nothing was written.`,
     );
-  const refs = Object.fromEntries(
-    found.stdout
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => line.split('\t').reverse()),
-  );
-  // An annotated tag points at a tag object; the commit is the peeled ^{} line.
-  const commit = refs[`refs/tags/${tag}^{}`] ?? refs[`refs/tags/${tag}`];
-  if (!/^[0-9a-f]{40}$/.test(commit ?? '')) return notRelease(tag);
+  if (!commit) return notRelease(tag);
 
   if (changed) writeAtomic(settingsFile, after);
   writeAtomic(

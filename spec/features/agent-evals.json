@@ -88,7 +88,7 @@
     {
       "id": "suite-file",
       "from": ["Q3", "Q7"],
-      "ears": "IF evals/<suite>/suite.json is not an object with exactly the keys prompt, grader, model, runs, pass, timeoutSeconds, maxCostUsd and removals, with the prompt a file inside the repository reached through no link, runs at least 2, pass from 1 to runs minus 1, timeoutSeconds at least 1, maxCostUsd above 0, and at least 1 removal holding exactly name, case and text, each name listed once and each case a case folder of the suite, THE eval command SHALL print INVALID evals/<suite>/suite.json: <problem> with the first problem in the order not found, not JSON, not an object, unknown key <key>, prompt must be a file inside the repository, grader must be sabotage-proof, labelled-verdicts or planted-gap, model must be text, runs must be a whole number of at least 2, pass must be a whole number from 1 to runs minus 1, timeoutSeconds must be a whole number of at least 1, maxCostUsd must be a number above 0, no cases, removals must be a list with at least 1 removal, removal <position> needs name, case and text, removal <name> is listed twice, removal <name> names no case: <case>"
+      "ears": "IF evals/<suite>/suite.json is not an object with exactly the keys prompt, grader, model, runs, pass, timeoutSeconds, maxCostUsd and removals, with the prompt a file inside the repository reached through no link, runs at least 2, pass from 1 to runs minus 1, timeoutSeconds at least 1, maxCostUsd above 0, and at least 1 removal holding exactly name, case and text, each name listed once and each case a case folder of the suite, THE eval command SHALL print INVALID evals/<suite>/suite.json: <problem> with the first problem in the order not found, not JSON, not an object, unknown key <key>, prompt must be a file inside the repository, grader must be sabotage-proof, labelled-verdicts, planted-gap or skill-steps, model must be text, runs must be a whole number of at least 2, pass must be a whole number from 1 to runs minus 1, timeoutSeconds must be a whole number of at least 1, maxCostUsd must be a number above 0, no cases, removals must be a list with at least 1 removal, removal <position> needs name, case and text, removal <name> is listed twice, removal <name> names no case: <case>"
     },
     {
       "id": "case-file",
@@ -233,9 +233,9 @@
   ],
   "cases": {
     "R:three-suites": {
-      "sees": "in this repository, attest eval --check prints exactly the three lines spec-grill: ready, cases <n>, removals <r>, test-architect: ready, cases <n>, removals <r> and test-judge: ready, cases <n>, removals <r> with every n at least 3 and every r at least 1, starts no agent (a fake evals.agent that logs every start logs nothing) and exits 0; each suite.json names its prompt and grader as the rule says",
+      "sees": "in this repository, attest eval --check prints exactly the lines spec-grill: ready, cases <n>, removals <r>, test-architect: ready, cases <n>, removals <r>, test-judge: ready, cases <n>, removals <r> and then work: ready, cases 3, removals 2, with every n at least 3 and every r at least 1, starts no agent (a fake evals.agent that logs every start logs nothing) and exits 0; each suite.json names its prompt and grader as the rule says",
       "tests": [
-        "test/agent-evals.repo.test.js > this repository proves its three agent prompts with eval suites > evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines, starts no agent and exits 0"
+        "test/agent-evals.repo.test.js > this repository proves its three agent prompts with eval suites > evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines and then the work line, starts no agent and exits 0"
       ]
     },
     "R:suite-file": {

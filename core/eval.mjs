@@ -27,13 +27,27 @@ export const ATTEST_FILES = [
   'defaults',
 ];
 export const RESULTS = '.receipts/evals.json';
-export const GRADERS = ['sabotage-proof', 'labelled-verdicts', 'planted-gap'];
+export const GRADERS = [
+  'sabotage-proof',
+  'labelled-verdicts',
+  'planted-gap',
+  'skill-steps',
+];
 export const VERDICTS = ['match', 'partial', 'mismatch'];
 // Where each grader reads the agent's answer; any other change in the copy fails the run.
 export const OUTPUTS = {
   'labelled-verdicts': () => ['spec/judgements'],
   'planted-gap': () => ['spec/grill'],
   'sabotage-proof': (c) => c.testPaths.map(trimSlash),
+  'skill-steps': (c) =>
+    c.consent
+      ? [
+          ...c.testPaths.map(trimSlash),
+          `spec/features/${c.feature}.json`,
+          `spec/judgements/${c.feature}.json`,
+          '.receipts',
+        ]
+      : [`spec/judgements/${c.feature}.json`],
 };
 const SUITE_KEYS = [
   'prompt',
@@ -49,6 +63,7 @@ const CASE_KEYS = {
   'sabotage-proof': ['task', 'test', 'testPaths', 'sabotage', 'reference'],
   'labelled-verdicts': ['task', 'feature', 'labels'],
   'planted-gap': ['task', 'feature', 'planted', 'maxFindings', 'reference'],
+  'skill-steps': ['task', 'feature', 'consent', 'testPaths'],
 };
 
 export const sha256 = (bytes) =>
@@ -69,6 +84,7 @@ export const safePath = (p) =>
   trimSlash(p)
     .split('/')
     .every((part) => part !== '' && part !== '.' && part !== '..');
+const pathList = (v) => Array.isArray(v) && v.length > 0 && v.every(safePath);
 
 export const isDir = (path) =>
   lstatSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
@@ -136,7 +152,7 @@ export function readSuite(root, name) {
     (!promptOk(root, s.prompt) &&
       'prompt must be a file inside the repository') ||
     (!GRADERS.includes(s.grader) &&
-      'grader must be sabotage-proof, labelled-verdicts or planted-gap') ||
+      'grader must be sabotage-proof, labelled-verdicts, planted-gap or skill-steps') ||
     (typeof s.model !== 'string' && 'model must be text') ||
     (!whole(s.runs, 2) && 'runs must be a whole number of at least 2') ||
     ((!whole(s.pass, 1) || s.pass > s.runs - 1) &&
@@ -201,12 +217,7 @@ export function readCase(root, suiteName, grader, name) {
       !text(c.test.title)
     )
       return kind('test', 'an object with file and title');
-    if (
-      !Array.isArray(c.testPaths) ||
-      !c.testPaths.length ||
-      !c.testPaths.every(safePath)
-    )
-      return kind('testPaths', 'a list of paths');
+    if (!pathList(c.testPaths)) return kind('testPaths', 'a list of paths');
     if (
       !isObject(c.sabotage) ||
       Object.keys(c.sabotage).sort().join() !== 'file,find,replace' ||
@@ -222,6 +233,13 @@ export function readCase(root, suiteName, grader, name) {
     if (grader === 'labelled-verdicts') {
       if (!isObject(c.labels) || !Object.keys(c.labels).length)
         return kind('labels', 'an object of case ids and verdicts');
+    } else if (grader === 'skill-steps') {
+      if (typeof c.consent !== 'boolean')
+        return kind('consent', 'true or false');
+      if (!c.consent && c.testPaths !== undefined)
+        return { problem: 'case.json: unknown key testPaths' };
+      if (c.consent && !pathList(c.testPaths))
+        return kind('testPaths', 'a list of paths');
     } else {
       const { planted } = c;
       if (

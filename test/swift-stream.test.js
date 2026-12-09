@@ -935,7 +935,7 @@ describe('writing the receipts file', () => {
       }).toEqual({
         oldStillWhole: true,
         newWritten: 11,
-        inFolder: ['receipts.json'],
+        inFolder: ['attest-versions.json', 'receipts.json'],
       });
     } finally {
       rmSync(holder, { recursive: true, force: true });
@@ -1063,7 +1063,7 @@ describe('writing the receipts file', () => {
       others: readdirSync(join(dir, '.receipts')).filter(
         (name) => name !== 'receipts.json',
       ),
-    }).toEqual({ lock: false, others: [] });
+    }).toEqual({ lock: false, others: ['attest-versions.json'] });
   });
 
   test('Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results', async () => {
@@ -1107,7 +1107,7 @@ describe('writing the receipts file', () => {
       lines: ['attest run: stopped after the receipts were written.'],
       written: 11,
       lock: false,
-      others: [],
+      others: ['attest-versions.json'],
     });
   });
 

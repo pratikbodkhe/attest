@@ -19,18 +19,20 @@
     "cli",
     "pytest",
     "lean-approval",
-    "agent-evals"
+    "agent-evals",
+    "pinned-run",
+    "portable",
+    "skill-evals"
   ],
   "signedReceipts": true,
   "drafts": [
-    "plugin",
-    "pinned-run",
-    "portable"
+    "plugin"
   ],
   "requireEvals": [
     "spec-grill",
     "test-architect",
-    "test-judge"
+    "test-judge",
+    "work"
   ],
   "evals": {
     "agent": [

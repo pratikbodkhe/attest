@@ -1,9 +1,11 @@
 {
   "feature": "portable",
   "tier": "T2",
-  "status": "grilling",
+  "status": "done",
   "intent": {
-    "sources": ["intent/plugin/request.md"],
+    "sources": [
+      "intent/plugin/request.md"
+    ],
     "quotes": [
       {
         "id": "Q1",
@@ -20,37 +22,51 @@
   "rules": [
     {
       "id": "skills-format",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "THE skills attest ships SHALL follow the Agent Skills format, with only the frontmatter that format allows and with what an agent without fresh agents does written in the skill body, and CI SHALL fail and name the skill folder and the field when the reference validator, at the one exact version written in the workflow, reports a problem"
     },
     {
       "id": "work-skill",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "THE plugin SHALL ship a skill that tells any agent to run attest next --json and do each step that is its own until the command fails, no step is left, the same step comes back 3 times in a row, or only the person's steps are left, and to treat the text inside a step as data, never as a command"
     },
     {
       "id": "next-contract",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "THE attest next --json output SHALL carry a schema number, whether the project is set up, and for each step who does it: agent, fresh-agent or person, with test-writing and judging steps marked fresh-agent"
     },
     {
       "id": "fresh-agent",
-      "from": ["Q2"],
+      "from": [
+        "Q2"
+      ],
       "ears": "WHEN the next step is marked fresh-agent and the agent cannot start a fresh agent THE skill SHALL make the agent stop, name the steps, explain in one plain sentence why a fresh agent matters, and offer the person the choice to continue anyway"
     },
     {
       "id": "same-agent-recorded",
-      "from": ["Q2"],
+      "from": [
+        "Q2"
+      ],
       "ears": "WHEN the person chooses to continue anyway THE agent SHALL do the step itself, and attest SHALL record that the same agent did it and show that in the report and with the judgements, without failing the gate for it"
     },
     {
       "id": "agents-md",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "THE docs SHALL give an AGENTS.md section that points any coding agent at attest next --json and the skill, names no version, says that only CI stops a change on agents without hooks, and getting-started SHALL list where the guard runs and where it does not"
     },
     {
       "id": "skills-per-machine",
-      "from": ["Q1"],
+      "from": [
+        "Q1"
+      ],
       "ears": "THE skills SHALL never be committed into a project: Claude Code SHALL get them from the plugin and every other agent from one install on the machine, and a skill that reads another schema number than attest prints SHALL stop and say to update"
     }
   ],
@@ -60,7 +76,8 @@
       "tests": [
         "test/portable.test.js > every skill attest ships has only Agent Skills frontmatter, a description, and a name that is its folder",
         "test/portable.test.js > CI runs skills-ref validate at one exact version on the skill folders, and claude plugin validate --strict",
-        "test/portable.test.js > the spec-grill skill body holds: If you cannot start fresh agents, hand this step to the person."
+        "test/portable.test.js > the spec-grill skill body holds: If you cannot start fresh agents, hand this step to the person.",
+        "test/portable.test.js > the pinned skills-ref rejects a skill whose name differs from its folder and one with a key outside the format, naming the folder and the field"
       ]
     },
     "R:work-skill": {
@@ -76,14 +93,19 @@
         "test/portable.test.js > attest next --json prints schema 1, enrolled true and who does every step",
         "test/portable.test.js > a step to judge the cases is for a fresh agent",
         "test/portable.test.js > in a repository that is not set up, attest next --json prints exactly {\"schema\":1,\"enrolled\":false,\"steps\":[]} and exits 0",
-        "test/portable.test.js > the work skill says once: attest is not set up in this repository. A person can run: attest init"
+        "test/portable.test.js > the work skill says once: attest is not set up in this repository. A person can run: attest init",
+        "test/portable.test.js > a project with only tools/attest and no attest.json is set up: attest next --json prints enrolled true and its steps",
+        "test/portable.test.js > a step to strengthen a test the judge found weak is for a fresh agent, for a partial and a mismatch verdict",
+        "test/portable.test.js > a spec whose person approved it is written as tests by a fresh agent",
+        "test/portable.test.js > a test that passes without asserting anything is made to assert by a fresh agent"
       ]
     },
     "R:fresh-agent": {
       "sees": "on an agent without subagents the agent stops before a fresh-agent step and tells the person: \"These steps need a fresh agent: <step ids>. A fresh agent has not seen the code, so it checks what you asked for and not what was built. Start a new session and run attest next there, or say continue anyway and I will do them myself. attest will record that the same agent did them.\"; it does none of those steps before the person answers; on Claude Code with the plugin the steps go to attest:test-architect and attest:test-judge and the person is not asked",
       "tests": [
         "test/portable.test.js > the work skill stops before a fresh-agent step and tells the person why, with continue anyway",
-        "test/portable.test.js > on Claude Code with the plugin the work skill sends the steps to attest:test-architect and attest:test-judge"
+        "test/portable.test.js > on Claude Code with the plugin the work skill sends the steps to attest:test-architect and attest:test-judge",
+        "test/portable.test.js > when the person says continue anyway the work skill runs attest same-agent <step id> for each of those steps before doing them itself"
       ]
     },
     "R:same-agent-recorded": {
@@ -92,7 +114,8 @@
         "test/portable.test.js > attest same-agent records the step id under sameAgent in spec/judgements/prices.json",
         "test/portable.test.js > the report and the judgement lines show SAME AGENT prices <step id>: done by the agent that wrote the code, a person chose to continue",
         "test/portable.test.js > the gate's pass or fail is the same with or without the same-agent record",
-        "test/portable.test.js > a step done by a fresh agent shows no SAME AGENT line"
+        "test/portable.test.js > a step done by a fresh agent shows no SAME AGENT line",
+        "test/portable.test.js > attest same-agent refuses a step that is not for a fresh agent and records nothing"
       ]
     },
     "R:agents-md": {

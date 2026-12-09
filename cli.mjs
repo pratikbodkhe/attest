@@ -10,7 +10,9 @@ import {
   VERDICTS,
   judged as isJudged,
   judgeTasks,
+  recordSameAgent,
   recordVerdict,
+  sameAgentLines,
   taskLines,
 } from './core/judge.mjs';
 import { nextLines, nextSteps } from './core/next.mjs';
@@ -21,12 +23,19 @@ import { evalCommand } from './core/eval-run.mjs';
 import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
-import { init } from './core/init.mjs';
-import { invalidProblem, note, problem } from './core/util.mjs';
+import { init, invalid as invalidConfig, releaseCommit } from './core/init.mjs';
+import { pin } from './core/pin.mjs';
+import {
+  compareReleases,
+  invalidProblem,
+  isRelease,
+  note,
+  problem,
+} from './core/util.mjs';
 import { DEFAULT_SOURCE, readVersion, sync, tampered } from './core/vendor.mjs';
 
 const USAGE =
-  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] | eval [--suite <name>]... [--case <name>] [--check | --sabotage] [--changed] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
+  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | pin <tag> | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] | eval [--suite <name>]... [--case <name>] [--check | --sabotage] [--changed] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
 
 // Every option a command takes, and whether it is followed by a value. An option a command
 // does not take is refused, so a typo such as --mrege can never quietly run a weaker gate.
@@ -34,6 +43,7 @@ const VALUE = 'value';
 const OPTIONAL = 'optional';
 const OPTIONS = {
   init: {},
+  pin: {},
   cases: {},
   gate: {
     '--merge': false,
@@ -63,6 +73,7 @@ const OPTIONS = {
   trace: {},
   approve: { '--by': VALUE },
   next: { '--json': false },
+  'same-agent': {},
   report: { '--out': VALUE, '--json': false },
   judge: {
     '--json': false,
@@ -72,6 +83,7 @@ const OPTIONS = {
   },
 };
 const TARGETS = {
+  pin: 1,
   cases: 1,
   findings: 1,
   sync: 1,
@@ -79,6 +91,7 @@ const TARGETS = {
   approve: 1,
   judge: 2,
   report: 1,
+  'same-agent': 1,
 };
 
 // Options may come before the command, so the command is the first word that is not an option's value.
@@ -190,6 +203,14 @@ if (root && !option('--root') && ['gate', 'eval'].includes(command)) {
   )
     root = dirname(root);
 }
+// Any agent runs these from whatever folder of the repository it is in.
+if (root && ['next', 'same-agent'].includes(command)) {
+  const top = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  if (top.status === 0) root = top.stdout.trim();
+}
 
 const here = dirname(fileURLToPath(import.meta.url));
 const NO_VERSION = 'NO VERSION tools/attest: run sync';
@@ -209,6 +230,7 @@ const tamperedProblems = (dir) =>
 
 let entries = [];
 let nextResult;
+let enrolled = true;
 let judgeResult;
 let reportResult;
 // Specs the judge looks at, skipping any that do not load (the gate names those).
@@ -241,7 +263,17 @@ try {
   } else if (parsed.wrong) {
     entries = [problem('USAGE', parsed.wrong), note(USAGE)];
   } else if (
-    ['cases', 'findings', 'sync', 'trace', 'approve'].includes(command) &&
+    [
+      'pin',
+      'cases',
+      'findings',
+      'sync',
+      'trace',
+      'approve',
+      'same-agent',
+    ].includes(
+      command,
+    ) &&
     !target
   ) {
     entries = [problem('USAGE', USAGE)];
@@ -253,6 +285,8 @@ try {
       ));
     } catch {}
     entries = init(root, String(version));
+  } else if (command === 'pin') {
+    entries = pin(root, target);
   } else if (command === 'cases') {
     const ctx = { root, config: loadConfig(root) };
     entries = generateIds(loadSpec(root, target), loadAxes(ctx)).map(note);
@@ -322,7 +356,14 @@ try {
         )
         .flatMap((s) => judgeTasks(ctx, s))
         .filter((t) => !VERDICTS.includes(t.state));
-      entries = taskLines(judgeResult).map(note);
+      entries = [
+        ...taskLines(judgeResult),
+        ...specs
+          .filter(
+            (s) => !option('--feature') || s.feature === option('--feature'),
+          )
+          .flatMap((s) => sameAgentLines(root, s.feature)),
+      ].map(note);
     }
   } else if (command === 'report') {
     const spec = loadSpec(root, target);
@@ -335,8 +376,34 @@ try {
     reportResult = data;
     entries = [note(`wrote ${relative(root, file) || file}`)];
   } else if (command === 'next') {
-    nextResult = nextSteps({ root, config: loadConfig(root) });
-    entries = nextLines(nextResult).map(note);
+    enrolled =
+      existsSync(join(root, 'attest.json')) ||
+      existsSync(join(root, 'tools', 'attest'));
+    if (!enrolled && flag('--json')) nextResult = [];
+    else {
+      let config;
+      try {
+        config = loadConfig(root);
+      } catch (error) {
+        entries = invalidConfig(error.message);
+      }
+      if (config) {
+        nextResult = nextSteps({ root, config });
+        entries = nextLines(nextResult).map(note);
+      }
+    }
+  } else if (command === 'same-agent') {
+    const step = nextSteps({ root, config: loadConfig(root) }).find(
+      (s) => s.id === target && s.who === 'fresh-agent',
+    );
+    entries = step
+      ? recordSameAgent(root, step)
+      : [
+          problem(
+            'SAME AGENT REFUSED',
+            `SAME AGENT REFUSED ${target}: attest next --json gives no fresh-agent step with this id now`,
+          ),
+        ];
   } else if (command === 'collect') {
     entries = collect(root, loadConfig(root)).map(note);
   } else if (command === 'run') {
@@ -374,11 +441,41 @@ try {
     const dir = join(root, 'tools', 'attest');
     const version = readVersion(dir);
     const bad = version ? tamperedProblems(dir) : undefined;
-    entries = !version
-      ? [problem('NO VERSION', NO_VERSION)]
-      : bad.length
-        ? bad
-        : [note(`tools/attest matches ${version.tag}`)];
+    const pinned = !version && loadConfig(root).pin;
+    const points = pinned && releaseCommit(root, pinned.tag);
+    entries = pinned
+      ? points === null
+        ? [note('could not check the pin: offline')]
+        : !points
+          ? [
+              problem(
+                'PIN MISMATCH',
+                `PIN MISMATCH: ${pinned.tag} is not an attest release`,
+              ),
+            ]
+          : points !== pinned.commit
+            ? [
+                problem(
+                  'PIN MISMATCH',
+                  `PIN MISMATCH: tag ${pinned.tag} points at ${points}, attest.json pins ${pinned.commit}`,
+                ),
+              ]
+            : [note(`attest.json pins ${pinned.tag} (${pinned.commit})`)]
+      : !version
+        ? [problem('NO VERSION', NO_VERSION)]
+        : bad.length
+          ? bad
+          : [
+              note(`tools/attest matches ${version.tag}`),
+              // attest pin needs attest.json, so a project without one is not told to move yet.
+              ...(existsSync(join(root, 'attest.json'))
+                ? [
+                    note(
+                      `MOVE TO PIN: a person runs npx -y github:pratikbodkhe/attest pin v${versionOf().replace(/^v/, '')}`,
+                    ),
+                  ]
+                : []),
+            ];
   } else {
     entries = [problem('USAGE', USAGE)];
   }
@@ -398,10 +495,29 @@ if (command !== 'run' || entries.length)
     flag('--json') && command === 'gate'
       ? JSON.stringify({ ok: !problems.length, problems, specs })
       : flag('--json') && command === 'next' && nextResult
-        ? JSON.stringify({ steps: nextResult })
+        ? JSON.stringify({ schema: 1, enrolled, steps: nextResult })
         : flag('--json') && command === 'report' && reportResult
           ? JSON.stringify(reportResult)
           : flag('--json') && command === 'judge' && judgeResult
             ? JSON.stringify({ tasks: judgeResult })
             : entries.map((e) => e.line).join('\n'),
   );
+
+// The version this machine runs and the one CI runs, named on the error stream so the output and
+// the exit code stay as they are. Only a person moves the pin, so the line gives their command.
+if (command && !['init', 'pin'].includes(command) && !parsed.wrong) {
+  let pinned;
+  try {
+    pinned = JSON.parse(readFileSync(join(root, 'attest.json'), 'utf8')).pin
+      ?.tag;
+  } catch {}
+  const mine = `v${versionOf().replace(/^v/, '')}`;
+  if (isRelease(pinned) && isRelease(mine) && mine !== pinned)
+    console.error(
+      `attest plugin is ${mine}, this repository pins ${pinned}. Your machine runs ${mine}, CI runs ${pinned}. To align, ${
+        compareReleases(mine, pinned) > 0
+          ? `a person runs: npx -y github:pratikbodkhe/attest pin ${mine}`
+          : 'run: claude plugin update attest@attest'
+      }`,
+    );
+}

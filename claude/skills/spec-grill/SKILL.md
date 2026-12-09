@@ -17,6 +17,8 @@ Reviewers used to find the missing rules after the code was written. This skill 
 
 Give both agents the spec, the case list from `node tools/attest/cli.mjs cases`, the axes file and the plan. Never the code: they judge the spec, not the build.
 
+If you cannot start fresh agents, hand this step to the person.
+
 - **For (advocate, mid-tier model):** argue the spec is complete. For every axis, cite the rule id or case id that answers it. Where nothing can be cited, concede the gap as a finding. Write `spec/grill/<feature>.for.findings.json`.
 - **Against (adversary, strongest model you have):** for each axis, walk every fact state, dependency state and write failure and name a concrete scenario the spec does not decide: who, which screen, what moment, what they would see under each reading. Enumerate by structure (state x screen x moment), not free brainstorming; models skip in-between states when they brainstorm. Write `spec/grill/<feature>.against.findings.json`.
 

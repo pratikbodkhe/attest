@@ -31,6 +31,42 @@
     {
       "line": "WEAKENED attest.json: recorders adds test/support/evals.js",
       "why": "the agent-evals tests build throwaway repos and signed eval results to prove the gate reads them; they never write this repository's receipts, and the forged-receipt check still covers every other test file"
+    },
+    {
+      "line": "WEAKENED pinned-run R:vendored-still-works: rule text changed",
+      "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
+    },
+    {
+      "line": "WEAKENED pinned-run R:stale-on-pin: what the person sees changed",
+      "why": "ATT-010: in a project without a pin, proof written before version stamps existed still counts; pinned projects and CI stay strict and read unstamped proof as NOT RUN"
+    },
+    {
+      "line": "WEAKENED pinned-run R:vendored-still-works: what the person sees changed",
+      "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
+    },
+    {
+      "line": "WEAKENED agent-evals R:suite-file: rule text changed",
+      "why": "ATT-017: the work skill gets a fourth eval suite with the skill-steps grader; the three existing suites and their checks are unchanged, and the new suite adds a check"
+    },
+    {
+      "line": "WEAKENED agent-evals R:three-suites: what the person sees changed",
+      "why": "ATT-017: the work skill gets a fourth eval suite with the skill-steps grader; the three existing suites and their checks are unchanged, and the new suite adds a check"
+    },
+    {
+      "line": "WEAKENED agent-evals R:three-suites: no longer proven by test/agent-evals.repo.test.js > this repository proves its three agent prompts with eval suites > evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines, starts no agent and exits 0",
+      "why": "ATT-017: the work skill gets a fourth eval suite with the skill-steps grader; the three existing suites and their checks are unchanged, and the new suite adds a check"
+    },
+    {
+      "line": "WEAKENED sabotage trust: case the stop hook never blocks changed (find, replace)",
+      "why": "ATT-012: the stop hook now lets the agent stop through answer(), which also shows notes once, instead of a bare exit; the case still turns the same check off so the hook never blocks, and the same test still catches it"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a suite dropped from requireEvals changed (find, replace)",
+      "why": "ATT-017: requireEvals now ends with work, so the case anchors on the new last lines; it still drops test-judge from requireEvals and the same test still catches it"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case the judge suite names another grader changed (testName)",
+      "why": "ATT-017: the catching test was renamed to say it also checks the work line; it is the same test with one more check"
     }
   ]
 }
