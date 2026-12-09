@@ -75,7 +75,9 @@
       "tests": [
         "test/signing.test.js > receipts signed with a key only CI holds > takes the key before any test runs: the key file is gone and no test sees the key",
         "test/require-sabotage.test.js > requireSabotage: a rule needs a sabotage case caught on its current code and test > takes the key before any case runs, so a case cannot read it and sign forged results",
-        "test/signing.test.js > receipts signed with a key only CI holds > deletes the key file even when the key also came in a variable"
+        "test/signing.test.js > receipts signed with a key only CI holds > deletes the key file even when the key also came in a variable",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > sabotage --changed takes the receipt key before it reads the Swift package, so Package.swift cannot see it",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > sabotage --check takes the receipt key before it reads the Swift package, so Package.swift cannot see it"
       ]
     },
     "R:no-key-merge": {
