@@ -1,0 +1,58 @@
+{
+  "feature": "unreadable",
+  "tier": "T3",
+  "status": "grilling",
+  "intent": {
+    "sources": ["intent/unreadable/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/unreadable/request.md",
+        "text": "attest run names the unreadable folder instead of failing"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "named",
+      "from": ["Q1"],
+      "ears": "IF a folder or file that attest reads exists but cannot be opened THE command that reads it (gate, next, judge, report, trace, approve, collect, attest run and the Jest reporter) SHALL print one line, INVALID <path>: cannot be read, for the first such path it meets, where <path> is from the project root with / between parts and none at the end and is the outermost folder or file that cannot be opened (src when src cannot be opened, never src/sum.js inside it), SHALL count no case as covered, proven or waived, SHALL leave .receipts/receipts.json as it was and SHALL exit 1; and it SHALL NOT print the system's error text, the project's full path, a stack trace or a FAILED <command>: line for it; sabotage, and a folder that can be read but not written, keep the lines their own specs give"
+    },
+    {
+      "id": "not-missing",
+      "from": ["Q1"],
+      "ears": "IF a folder or file that attest reads exists but cannot be opened THE command SHALL NOT treat it as missing or broken: it SHALL print no NO RECEIPTS, NOT APPROVED, not found, not JSON or malformed line and no step to run the tests again for it, SHALL list no case as missing a verdict because of it, and SHALL NOT name a spec it was given when the path that cannot be opened is another one; a spec file that cannot be opened SHALL be handled as one that is not JSON is, with cannot be read as its reason"
+    },
+    {
+      "id": "ignored",
+      "from": ["Q1"],
+      "ears": "WHILE the only folder or file that cannot be opened is one attest does not read (a folder git does not track outside spec, .receipts and the guard roots; node_modules; anything inside .git) THE cli SHALL print, for every command, the same lines and exit with the same status as when it can be opened"
+    }
+  ],
+  "cases": {
+    "R:named": {
+      "sees": "in a project whose tracked src/sum.js is tested by test/sum.test.js and proven by a passing run: with src at mode 000, attest gate, attest gate --merge, attest next, attest collect and attest report spec/features/sum.json each print \"INVALID src: cannot be read\" as the only line and exit 1, never \"sum: 8 cases covered, 0 waived\", and attest gate --json prints ok false with one problem, code INVALID, line \"INVALID src: cannot be read\"; with only src/sum.js at mode 000 they print \"INVALID src/sum.js: cannot be read\"; with the tracked test/helpers at mode 000 \"INVALID test/helpers: cannot be read\"; with spec/features at mode 000 gate, next and judge print \"INVALID spec/features: cannot be read\"; attest run -- pytest with the tracked lib at mode 000 prints \"INVALID lib: cannot be read\" once and exits 1; npx jest with the tracked src/extra at mode 000, which no test needs, shows Jest's own output, then \"INVALID src/extra: cannot be read\" once, and Jest exits 1; in each .receipts/receipts.json is byte for byte as before and no output holds EACCES, permission denied, FAILED, the project's full path or a stack trace"
+    },
+    "R:not-missing": {
+      "sees": "with .receipts at mode 000 the gate prints \"INVALID .receipts: cannot be read\", never \"NO RECEIPTS: run npm test first\", and attest next prints the same line, never \"sum: run the whole test suite, then ask again\"; with .receipts/receipts.json at mode 000 the gate prints \"INVALID .receipts/receipts.json: cannot be read\", never malformed; with spec/approvals at mode 000, for a spec with intent and an approval, the gate prints \"INVALID spec/approvals: cannot be read\", never \"NOT APPROVED <feature>: a person approves the spec before it is built\"; with spec/judgements at mode 000 attest judge prints \"INVALID spec/judgements: cannot be read\", exit 1, and lists no case as (missing); with attest.json at mode 000 gate, next, judge, report and collect print \"INVALID attest.json: cannot be read\", never not JSON; with src at mode 000 attest report spec/features/sum.json never prints \"INVALID spec/features/sum.json: malformed\"; with spec/features/sum.json at mode 000 beside a readable spec/features/total.json the gate prints \"INVALID spec/features/sum.json: cannot be read\" and total's lines as usual, exit 1, attest next shows \"sum: fix spec/features/sum.json: cannot be read\", and attest approve and attest trace given that file print the same INVALID line"
+    },
+    "R:ignored": {
+      "sees": "with any one of these at mode 000: build/cache that git does not track, node_modules/dep, or a folder inside .git; attest gate, attest gate --merge, attest next, attest judge, attest report spec/features/sum.json and attest collect print exactly what they print with it readable (the gate \"sum: 8 cases covered, 0 waived\", exit 0)"
+    },
+    "X:stale-proof": {
+      "sees": "a path that cannot be opened never keeps old proof alive and never spoils it: the gate counts nothing while src is at mode 000 and, once the mode is put back with no test run in between, prints \"sum: 8 cases covered, 0 waived\" and exits 0 again"
+    },
+    "X:hostile-input": {
+      "sees": "the path is printed from the project root, never the full path, and as it is when its name has a space: \"INVALID test/my helpers: cannot be read\""
+    },
+    "X:partial-run": {
+      "sees": "attest collect with .receipts/events at mode 000 prints \"INVALID .receipts/events: cannot be read\" and exits 1, and once the mode is put back receipts.json is byte for byte as before and a second collect writes receipts as usual"
+    },
+    "X:faked-proof": {
+      "sees": "a forged recorder in a folder git does not track under test, test/later, at mode 000 is never passed over: the gate prints \"INVALID test/later: cannot be read\", counts nothing and exits 1"
+    },
+    "X:elsewhere": {
+      "sees": "the same lines with the same paths when the command runs from another folder with --root"
+    }
+  }
+}
