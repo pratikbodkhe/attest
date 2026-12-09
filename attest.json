@@ -25,7 +25,8 @@
   ],
   "signedReceipts": true,
   "drafts": [
-    "plugin"
+    "plugin",
+    "skill-evals"
   ],
   "requireEvals": [
     "spec-grill",

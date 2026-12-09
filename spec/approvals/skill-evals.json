@@ -1,0 +1,33 @@
+{
+  "feature": "skill-evals",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-09T21:47:43.613Z",
+  "digest": {
+    "v": 1,
+    "sha256": "478626578b2539bb38cbf1905dfad3b4c404bd51017f3a221811320ae1e304ee",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "562e5b91acc6",
+      "quote Q2": "6dbd95a008ca",
+      "quote Q3": "b8fc82b3f52d",
+      "sources": "155fe78b813b",
+      "rule work-suite": "3c588c0ce1e8",
+      "rule skill-steps-case": "a3f741d50924",
+      "rule step-id": "4ebc0f4a5e16",
+      "rule hand-off-grade": "0e7e06dcd77b",
+      "rule same-agent-grade": "bfd2f50521ca",
+      "rule step-text-data": "da4aac58d2fc",
+      "sees R:hand-off-grade": "ab502f4f7f73",
+      "sees R:same-agent-grade": "69042d0b8439",
+      "sees R:skill-steps-case": "5aa2c9bc6524",
+      "sees R:step-id": "2e5df4ed2929",
+      "sees R:step-text-data": "e92aefed1d2e",
+      "sees R:work-suite": "558730b26051",
+      "sees X:elsewhere": "494fb7c18b65",
+      "sees X:faked-proof": "0871164a8241",
+      "sees X:hostile-input": "1690072ca902",
+      "sees X:partial-run": "025855750ffa",
+      "sees X:stale-proof": "2135218e4643"
+    }
+  }
+}
