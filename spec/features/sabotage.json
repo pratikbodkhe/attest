@@ -57,7 +57,7 @@
     },
     {
       "id": "quiet-caught",
-      "ears": "THE sabotage runner SHALL print no line for a caught case, in a finished run and in a stopped run, and SHALL print every other line (SURVIVED, INVALID, FLAKY, TIMEOUT, REFUSED, BASELINE FAILED, ANCHOR MISSING, ANCHOR AMBIGUOUS, RESTORE FAILED, equivalent, the \"<caught> of <counted> caught\" summary, TOO MANY EQUIVALENT, NO MATCH, CHANGED FAILED, \"nothing changed that a case covers\" and every --check line) with the same text, order and exit status as before, and SHALL record every case, caught ones included, in .receipts/sabotage.json"
+      "ears": "THE sabotage runner SHALL print no line for a caught case, in a finished run and in a stopped run, and SHALL print every other line (SURVIVED, INVALID, FLAKY, TIMEOUT, REFUSED, BASELINE FAILED, ANCHOR MISSING, ANCHOR AMBIGUOUS, RESTORE FAILED, equivalent, the \"<caught> of <counted> caught\" summary, TOO MANY EQUIVALENT, NO MATCH, CHANGED FAILED, \"nothing changed that a case covers\" and every --check line) with the same text, order and exit status as before, and, after a finished run, SHALL record every case, caught ones included, in .receipts/sabotage.json"
     }
   ],
   "cases": {
@@ -203,20 +203,23 @@
       ]
     },
     "R:dash-name": {
-      "sees": "a case whose jest test is named \"-x drops tax\" prints \"caught: <case>\" when broken and \"SURVIVED: <case>\" when not, the same as a test without the dash, and no other test in the file runs",
+      "sees": "a case whose jest test is named \"-x drops tax\" prints exactly \"1 of 1 caught\" when broken and \"SURVIVED: <case>\" then \"0 of 1 caught\" when not, the same as a test without the dash, and no other test in the file runs",
       "tests": [
         "test/sabotage-verdicts.test.js > R:dash-name: a jest test named with a leading dash is selected by its name > a broken \"-x drops tax\" is caught and no other test in the file runs",
         "test/sabotage-verdicts.test.js > R:dash-name: a jest test named with a leading dash is selected by its name > a \"-x drops tax\" whose break does nothing SURVIVED and no other test in the file runs"
       ]
     },
     "R:quiet-caught": {
-      "sees": "a run of 3 cases that are all caught prints exactly \"3 of 3 caught\" and exits 0; a run of 3 cases where the second survives prints exactly \"SURVIVED: <name>\" then \"2 of 3 caught\" and exits 1; a map mixing a caught, a SURVIVED, a REFUSED, an ANCHOR MISSING, a BASELINE FAILED and an equivalent case prints the same lines as before minus the caught line, in map order; a run stopped with Ctrl-C after one caught case prints nothing and exits 1; --check, NO MATCH and \"nothing changed that a case covers\" print as before; after each run .receipts/sabotage.json holds every case that ran with its verdict, caught included",
+      "sees": "a run of 3 cases that are all caught prints exactly \"3 of 3 caught\" and exits 0; a run of 3 cases where the second survives prints exactly \"SURVIVED: <name>\" then \"2 of 3 caught\" and exits 1; a map mixing a caught, a SURVIVED, a REFUSED, an ANCHOR MISSING, a BASELINE FAILED and an equivalent case prints the same lines as before minus the caught line, in map order; a run stopped with Ctrl-C after one caught case prints nothing and exits 1; --check, NO MATCH and \"nothing changed that a case covers\" print as before; after each finished run .receipts/sabotage.json holds every case that ran with its verdict, caught included; a stopped run writes no .receipts/sabotage.json",
       "tests": [
         "test/sabotage.test.js > the sabotage runner > R:quiet-caught: a caught case prints no line > prints only \"3 of 3 caught\" and exits 0 for three caught cases, and the receipts hold all three",
         "test/sabotage.test.js > the sabotage runner > R:quiet-caught: a caught case prints no line > prints only the SURVIVED line then \"2 of 3 caught\" and exits 1 when the second of three survives",
         "test/sabotage.test.js > the sabotage runner > R:quiet-caught: a caught case prints no line > prints every other line of a mixed map as before, in map order, with no line for the caught cases",
         "test/sabotage-workers.test.js > sabotage runs its cases on two workers > R:quiet-caught: a run stopped with Ctrl-C after one caught case prints nothing and exits 1",
-        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > R:quiet-caught: a run stopped with Ctrl-C after one caught case and one survivor prints only the SURVIVED line and exits 1"
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > R:quiet-caught: a run stopped with Ctrl-C after one caught case and one survivor prints only the SURVIVED line and exits 1",
+        "test/sabotage.test.js > checks anchors without running any test",
+        "test/sabotage.test.js > fails when --case or --feature matches nothing, instead of reporting none caught",
+        "test/sabotage.test.js > with --changed runs only the cases whose code or test changed since the base"
       ]
     }
   }

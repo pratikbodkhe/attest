@@ -112,6 +112,13 @@ const lineOf = (lines, name) =>
     return rest === name || rest.startsWith(`${name} (`);
   });
 
+const verdictsOf = (dir) =>
+  Object.fromEntries(
+    JSON.parse(
+      readFileSync(join(dir, '.receipts', 'sabotage.json'), 'utf8'),
+    ).cases.map((c) => [c.name, c.verdict]),
+  );
+
 const EXTRA = {
   'src/extra.py': [
     'GPU = False',
@@ -399,6 +406,7 @@ describe('a real sabotage run on pytest cases', () => {
       PYTEST_ADDOPTS: '--collect-only',
       TMPDIR: at.temp,
     });
+    at.verdicts = verdictsOf(dir);
     at.receiptsAfter = receiptsBytes(dir);
     at.gateAfter = gate();
     at.status = gitStatus(dir);
@@ -410,7 +418,7 @@ describe('a real sabotage run on pytest cases', () => {
     at.gateEdited = gate();
   }, 900000);
 
-  test('one line per case: SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count', () => {
+  test('one line per case that is not caught: SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count', () => {
     expect(pytestReady()).toBe('ok');
     expect(at.sabotage.lines).toEqual([
       ...EVERY_LINE,
@@ -440,6 +448,15 @@ describe('a real sabotage run on pytest cases', () => {
         'INVALID: class only (pytest also ran tests/test_totals.py::TestTotals::TestInner::test_deep)',
       ],
     ]);
+    const verdicts = at.verdicts;
+    expect(
+      [
+        'adds is broken',
+        'free is broken',
+        'doubling one set',
+        'doubling all sets',
+      ].map((name) => verdicts[name]),
+    ).toEqual(['caught', 'caught', 'caught', 'caught']);
   });
 
   test('a break that raises, a break in product code that trips an assert there, and a parameter set that raises are INVALID, never caught', () => {
@@ -467,6 +484,7 @@ describe('a real sabotage run on pytest cases', () => {
   test('the case runs in the folder of the nearest pytest config above the test file, passing over a pyproject.toml and a tox.ini without a pytest section', () => {
     expect(pytestReady()).toBe('ok');
     expect(lineOf(at.sabotage.lines, 'config above')).toEqual([]);
+    expect(at.verdicts['config above']).toBe('caught');
   });
 
   test('with PYTEST_ADDOPTS in the environment the cases are caught exactly as without it, and a same-size break in the same second is caught', () => {
@@ -476,6 +494,10 @@ describe('a real sabotage run on pytest cases', () => {
         lineOf(at.sabotage.lines, name),
       ),
     ).toEqual([[], []]);
+    const verdicts = at.verdicts;
+    expect(
+      ['adds is broken', 'doubling same size'].map((name) => verdicts[name]),
+    ).toEqual(['caught', 'caught']);
   });
 
   test('a break that makes a module level pytest.importorskip skip the file prints the skipped line, never SURVIVED or caught, and does not count', () => {
@@ -613,9 +635,11 @@ describe('a real sabotage run on pytest cases', () => {
     expect({
       receiptsWritten: at.receiptsBefore !== null,
       caught: lineOf(at.sabotage.lines, 'adds is broken'),
+      verdict: at.verdicts['adds is broken'],
     }).toEqual({
       receiptsWritten: true,
       caught: [],
+      verdict: 'caught',
     });
     expect(at.status.filter((l) => !l.startsWith('!! '))).toEqual([
       `?? ${'.receipts'}/`,

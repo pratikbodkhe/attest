@@ -164,6 +164,11 @@ describe('a real sabotage run on Swift cases', () => {
     at.sabotage = attest(dir, ['sabotage', '--work', work], {
       timeout: 1800000,
     });
+    at.verdicts = Object.fromEntries(
+      JSON.parse(
+        readFileSync(join(dir, '.receipts', 'sabotage.json'), 'utf8'),
+      ).cases.map((c) => [c.name, c.verdict]),
+    );
     at.gateAfter = gate();
     const before = readFileSync(join(dir, SOURCE));
     appendFileSync(join(dir, SOURCE), '\n// edited\n');
@@ -233,6 +238,7 @@ describe('a real sabotage run on Swift cases', () => {
   test('a case caught on the current code with testName Totals > adds() proves the ref spelled with the display name', () => {
     expect(toolchain([6, 0])).toBe('ok');
     expect(lineOf('adds is broken')).toEqual([]);
+    expect(at.verdicts['adds is broken']).toBe('caught');
     expect(attestSaid(at.gateAfter.lines).sort()).toEqual(
       [
         unverified('totals', 'R:nothing', REFS.nothing),
@@ -268,6 +274,10 @@ describe('a real sabotage run on Swift cases', () => {
       [],
       [],
     ]);
+    expect([
+      at.verdicts['adds is broken'],
+      at.verdicts['doubling is broken'],
+    ]).toEqual(['caught', 'caught']);
   });
 
   test('a display name as testName, or a function name without its suite, ran 0 tests and never counts', () => {
@@ -317,6 +327,7 @@ describe('a real sabotage run on Swift cases', () => {
       ],
       adds: [],
     });
+    expect(at.verdicts['adds is broken']).toBe('caught');
   });
 
   test('a package whose dependencies cannot be got gives no result before the break', () => {

@@ -919,6 +919,7 @@ describe('sabotage runs its cases on two workers', () => {
       signal: null,
       stdout: 'SURVIVED: quiet survivor\n',
     });
+    expect(existsSync(join(dir, '.receipts', 'sabotage.json'))).toBe(false);
   });
 
   it('R:quiet-caught: a run stopped with Ctrl-C after one caught case prints nothing and exits 1', async () => {
@@ -942,6 +943,7 @@ describe('sabotage runs its cases on two workers', () => {
       signal: result.signal,
       stdout: result.stdout,
     }).toEqual({ status: 1, signal: null, stdout: '' });
+    expect(existsSync(join(dir, '.receipts', 'sabotage.json'))).toBe(false);
   });
 
   it('Ctrl-C stops both workers, removes both copies and exits 1', async () => {
