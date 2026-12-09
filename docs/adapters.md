@@ -11,7 +11,7 @@ attest has two parts:
 |---|---|---|
 | Test runners | Jest, Swift Testing (`attest run -- swift test`) and pytest (`attest run -- pytest`), with the built-in adapters. Any runner that writes [receipt events](#adapter-contract). | A reader for JUnit XML reports from go test, cargo, Gradle, Maven, RSpec, PHPUnit and dotnet test. |
 | Languages | Any language for specs, the gate, and `sabotage` with `cmd`. | Receipts for any language, through JUnit XML. |
-| AI agents | Claude Code: the test-judge and test-architect agents, the spec-grill skill, the guard hook and the stop hook. Any agent can run the CLI and follow `attest next --json`. | An `AGENTS.md` section, [Agent Skills](https://agentskills.io) for other agents, and plugins for other agents. |
+| AI agents | Claude Code: the test-judge and test-architect agents, the spec-grill and work skills, the guard hook and the stop hook. Any agent: `attest next --json`, the [Agent Skills](https://agentskills.io) installed once on the machine and an [`AGENTS.md` section](getting-started.md#the-agentsmd-section). | Plugins for other agents. |
 | CI | Any CI that runs a command and reads its exit code. | |
 | Operating systems | macOS and Linux | Windows |
 

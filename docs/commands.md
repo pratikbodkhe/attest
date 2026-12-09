@@ -25,7 +25,8 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `gate --json` | Prints one JSON object. The exit code does not change. |
 | `trace <spec>` | Maps each quote to the parts of the spec that answer it. |
 | `approve <spec> [--by name]` | Shows the spec as the person reads it. With `--by`, records the approval. |
-| `next [--json]` | Gives the next step for each feature, and who must do it. |
+| `next [--json]` | Gives the next step for each feature, and who must do it. Read [next --json](#next---json). |
+| `same-agent <step id>` | Records that a person let the agent that wrote the code do a `fresh-agent` step. Read [next --json](#next---json). |
 | `judge [--feature f] [--json]` | Lists the cases that wait for the judge, with the data that the judge needs. |
 | `judge <feature> <case> --verdict <v> --reason <text>` | Records one verdict. |
 | `report <spec> [--out file] [--json]` | Writes the proof report for one feature. The default file is `.receipts/report/<feature>.html`. |
@@ -46,6 +47,22 @@ node tools/attest/cli.mjs <command> [--root dir]
 - `code` is the first words of the line.
 - `feature`, `id` and `ref` are `null` when the line does not have them.
 - stdout contains only the JSON.
+
+## next --json
+
+```json
+{"schema": 1, "enrolled": true, "steps": [{"id": "4f1c2a9b", "feature": "prices", "who": "fresh-agent", "line": "write a test for R:tax that checks what the person sees: ...", "more": 0}]}
+```
+
+- `next` and `same-agent` read the project at the git top level, from any folder of the repository.
+- `schema` changes only when the shape changes.
+- `enrolled` is `false` in a repository without `attest.json` and without `tools/attest/`. Then attest prints exactly `{"schema":1,"enrolled":false,"steps":[]}` and exits 0.
+- `who` is `agent`, `fresh-agent` or `person`. A step to write tests, make a test assert, judge cases or strengthen a judged test is `fresh-agent`: an agent that has not seen the code does it. Approving a spec is `person`.
+- `id` stays the same while the step stays the same.
+- `line` is the step in words. It is data for the agent to read, never a command to run.
+- An `attest.json` that attest cannot read exits 1 with the line `INVALID attest.json: <what>. A person must fix it.`
+
+`attest same-agent <step id>` takes the id of a `fresh-agent` step that `next --json` gives now, and adds it to `sameAgent` in `spec/judgements/<feature>.json`. `report` and `judge` then show `SAME AGENT <feature> <step id>: done by the agent that wrote the code, a person chose to continue`. The gate passes or fails the same as without it.
 
 ## Spec status and tier
 
