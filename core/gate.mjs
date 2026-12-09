@@ -75,6 +75,13 @@ const unproven = (ctx, ref) => {
   );
 };
 
+// Proof counts only from this attest version and this pin. In a pinned project proof with no stamp
+// is NOT RUN too; a project without a pin still reads proof written before stamps existed.
+const fromThisAttest = (ctx, stamp) => {
+  ctx.stamp ??= receipts.stampOf(ctx.root);
+  return (stamp ?? (ctx.config.pin ? undefined : ctx.stamp)) === ctx.stamp;
+};
+
 function loadSabotage(ctx) {
   let results;
   try {
@@ -86,9 +93,7 @@ function loadSabotage(ctx) {
   }
   if (!Array.isArray(results?.cases)) return [];
   if (ctx.key && !receipts.signed(ctx.key, results, 'cases')) return [];
-  return results.cases.filter(
-    (r) => (r?.attest ?? receipts.ATTEST) === receipts.ATTEST,
-  );
+  return results.cases.filter((r) => fromThisAttest(ctx, r?.attest));
 }
 
 function gateSpec(ctx, spec, ids, merge) {
@@ -298,8 +303,7 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
     ctx.tree = receipts.treeOf(root, ctx.config.tree);
     const writers = receipts.writersOf(root);
     for (const name of Object.keys(ctx.receipts.files))
-      if ((writers[name] ?? receipts.ATTEST) !== receipts.ATTEST)
-        delete ctx.receipts.files[name];
+      if (!fromThisAttest(ctx, writers[name])) delete ctx.receipts.files[name];
   }
   ctx.sabotage = loadSabotage(ctx);
   // A verdict counts while the case, its code and its test are as they were when it ran.

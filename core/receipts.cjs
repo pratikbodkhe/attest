@@ -44,7 +44,17 @@ const ATTEST = (() => {
     return 'unknown';
   }
 })();
-// Which attest wrote each Jest receipt, kept beside receipts.json so that file keeps its shape.
+// What wrote a receipt or a sabotage result: this attest's version and the commit attest.json
+// pins, so a new version or a moved pin makes the proof NOT RUN even when the tree leaves
+// attest.json out. Receipts keep theirs beside receipts.json, so that file keeps its shape.
+const stampOf = (root) => {
+  let pinned;
+  try {
+    pinned = JSON.parse(readFileSync(join(root, 'attest.json'), 'utf8')).pin
+      ?.commit;
+  } catch {}
+  return pinned ? `${ATTEST} ${pinned}` : ATTEST;
+};
 const WRITERS = 'attest-versions.json';
 const writersOf = (root) => {
   try {
@@ -258,7 +268,6 @@ const mergeReceipts = (
     replace = false,
     skipped = [],
     lockWait,
-    stamp = false,
   } = {},
 ) =>
   withLock(
@@ -311,8 +320,13 @@ const mergeReceipts = (
           tests: [],
           skipped: true,
         };
+      const writers = writersOf(root);
+      for (const name of [...Object.keys(fresh), ...skipped])
+        writers[name] = stampOf(root);
       const temp = join(dir, `receipts.json.${process.pid}.tmp`);
       try {
+        writeFileSync(temp, JSON.stringify(writers));
+        renameSync(temp, join(dir, WRITERS));
         writeFileSync(
           temp,
           JSON.stringify(
@@ -324,18 +338,12 @@ const mergeReceipts = (
         rmSync(temp, { force: true });
         throw error;
       }
-      if (stamp) {
-        const writers = writersOf(root);
-        for (const name of Object.keys(fresh)) writers[name] = ATTEST;
-        writeFileSync(temp, JSON.stringify(writers));
-        renameSync(temp, join(dir, WRITERS));
-      }
     },
     lockWait,
   );
 
 module.exports = {
-  ATTEST,
+  stampOf,
   writersOf,
   signatureOf,
   signed,
