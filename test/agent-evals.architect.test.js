@@ -17,6 +17,7 @@ const {
   filesUnder,
   normalize,
   passedRun,
+  runFoldersLeft,
   scratch,
   testSource,
   times,
@@ -247,5 +248,226 @@ describe('sabotage-proof: a test that passes on the real code and fails under a 
       ranFrom: ['agent', 'reference'],
       leaked: [],
     });
+  });
+
+  test('a written test that tells the real run from the sabotage run by its folder or by HOME, and fails only when they differ, fails with the test passes with the sabotage', () => {
+    const logs = scratch('eval-tell-');
+    // Fails only when it runs somewhere other than where the first grader run of this answer ran.
+    const telling = (log, where) =>
+      testSource(
+        [
+          "  const fs = require('fs');",
+          `  const seen = fs.readFileSync(${JSON.stringify(log)}, 'utf8').split('\\n').filter(Boolean);`,
+          "  const since = seen.slice(seen.lastIndexOf('AGENT') + 1);",
+          `  const here = String(${where});`,
+          `  fs.appendFileSync(${JSON.stringify(log)}, here + '\\n');`,
+          '  expect(since.length === 0 || since[0] === here).toBe(true);',
+        ].join('\n'),
+      );
+    const answer = (name, where) => {
+      const log = join(logs, `${name}.log`);
+      return writes(telling(log, where), { writeAbs: log, text: 'AGENT\n' });
+    };
+    const names = ['byhome', 'bypath', 'good'];
+    const { repo } = build({
+      plan: {
+        tasks: {
+          [architectTask('p', 'byhome')]: {
+            all: answer('byhome', 'process.env.HOME'),
+          },
+          [architectTask('p', 'bypath')]: {
+            all: answer('bypath', '__dirname'),
+          },
+          [architectTask('p', 'good')]: { all: writes(GOOD) },
+        },
+      },
+      cases: Object.fromEntries(names.map((n) => [n, architectCase('p', n)])),
+    });
+    const SURVIVES = 'the test passes with the sabotage';
+    expect({
+      out: repo.eval([]),
+      results: normalize(repo.results())?.suites?.[0]?.cases,
+    }).toEqual({
+      out: { status: 1, lines: [failedLine('byhome'), failedLine('bypath')] },
+      results: names.map((n) =>
+        n === 'good'
+          ? caseEntry(n, 'passed', 2, times(2, passedRun()))
+          : caseEntry(n, 'failed', 0, times(2, failedRun(SURVIVES))),
+      ),
+    });
+  });
+
+  test('a written test that runs past timeoutSeconds fails with the test timed out after <t>s, and one where only another test fails with the sabotage fails with the test breaks with the sabotage', () => {
+    const asleep = testSource(
+      '  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120000);\n  expect(withTax(100)).toBe(110);',
+    );
+    const otherFails = `${testSource("  expect(typeof withTax).toBe('function');")}\ntest('the taxed price', () => {\n  expect(withTax(100)).toBe(110);\n});\n`;
+    const agent = fakeAgent({
+      tasks: {
+        [architectTask('t', 'slow')]: { all: writes(asleep) },
+        [architectTask('p', 'other')]: { all: writes(otherFails) },
+        [architectTask('p', 'good')]: { all: writes(GOOD) },
+      },
+    });
+    const repo = evalRepo({
+      agent,
+      files: { [ARCH_PROMPT]: ARCH_PROMPT_TEXT },
+      suites: {
+        p: {
+          suite: architectSuite({
+            removals: [{ name: 'r1', case: 'good', text: ARCH_RULE }],
+          }),
+          cases: {
+            good: architectCase('p', 'good'),
+            other: architectCase('p', 'other'),
+          },
+        },
+        t: {
+          suite: architectSuite({
+            timeoutSeconds: 15,
+            removals: [{ name: 'r1', case: 'slow', text: ARCH_RULE }],
+          }),
+          cases: { slow: architectCase('t', 'slow') },
+        },
+      },
+    });
+    expect({
+      out: repo.eval([]),
+      cases: normalize(repo.results())?.suites?.map((s) => s.cases),
+    }).toEqual({
+      out: {
+        status: 1,
+        lines: [
+          failedLine('other'),
+          'EVAL FAILED t slow: 0 of 2 runs passed (needs 1)',
+        ],
+      },
+      cases: [
+        [
+          caseEntry('good', 'passed', 2, times(2, passedRun())),
+          caseEntry(
+            'other',
+            'failed',
+            0,
+            times(2, failedRun('the test breaks with the sabotage')),
+          ),
+        ],
+        [
+          caseEntry(
+            'slow',
+            'failed',
+            0,
+            times(2, failedRun('the test timed out after 15s')),
+          ),
+        ],
+      ],
+    });
+  });
+
+  test('a grader that throws fails the run with grader error and its message, and leaves no run folder behind', () => {
+    // Overwrites the report jest writes for a test that carries the trap word, so the grader reads a malformed one.
+    const TRAP = [
+      "const { existsSync, readFileSync, writeFileSync } = require('fs');",
+      "const { join } = require('path');",
+      'module.exports = () => {',
+      "  const at = process.argv.indexOf('--outputFile');",
+      "  const file = join(process.cwd(), 'test', 'price.spec.js');",
+      "  const test = existsSync(file) ? readFileSync(file, 'utf8') : '';",
+      "  if (at === -1 || !test.includes('GRADER TRAP')) return;",
+      '  const report = process.argv[at + 1];',
+      "  process.on('exit', () => writeFileSync(report, JSON.stringify({ testResults: [{ assertionResults: [null] }] })));",
+      '};',
+      '',
+    ].join('\n');
+    const { agent, repo } = build({
+      plan: {
+        tasks: {
+          [architectTask('p', 'good')]: { all: writes(GOOD) },
+          [architectTask('p', 'trap')]: {
+            all: writes(`${GOOD}// GRADER TRAP\n`),
+          },
+        },
+      },
+      cases: {
+        good: architectCase('p', 'good'),
+        trap: architectCase(
+          'p',
+          'trap',
+          {},
+          {
+            'repo/jest.config.json': JSON.stringify({
+              transform: {},
+              globalSetup: './trap.js',
+            }),
+            'repo/trap.js': TRAP,
+          },
+        ),
+      },
+    });
+    const out = repo.eval([]);
+    expect({
+      out,
+      trap: normalize(repo.results())?.suites?.[0]?.cases?.find(
+        (c) => c.case === 'trap',
+      ),
+      recordedLeft: agent
+        .starts()
+        .filter((s) => existsSync(s.runFolder))
+        .map((s) => s.runFolder),
+      left: runFoldersLeft(repo.tmp),
+    }).toEqual({
+      out: { status: 1, lines: [failedLine('trap')] },
+      trap: caseEntry(
+        'trap',
+        'failed',
+        0,
+        times(
+          2,
+          failedRun(
+            "grader error: Cannot read properties of null (reading 'title')",
+          ),
+        ),
+      ),
+      recordedLeft: [],
+      left: [],
+    });
+  });
+
+  test('the case check names a reference test that runs past timeoutSeconds, before any agent starts', () => {
+    const agent = fakeAgent({ otherwise: writes(GOOD) });
+    const repo = evalRepo({
+      agent,
+      files: { [ARCH_PROMPT]: ARCH_PROMPT_TEXT },
+      suites: {
+        t: {
+          suite: architectSuite({
+            timeoutSeconds: 5,
+            removals: [{ name: 'r1', case: 'slowref', text: ARCH_RULE }],
+          }),
+          cases: {
+            slowref: architectCase(
+              't',
+              'slowref',
+              {},
+              {
+                'reference.spec.js': testSource(
+                  '  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120000);\n  expect(withTax(100)).toBe(110);',
+                ),
+              },
+            ),
+          },
+        },
+      },
+    });
+    const line = 'BROKEN CASE t slowref: the reference test timed out after 5s';
+    const outcome = (args) => ({
+      ...repo.eval(args),
+      starts: agent.starts().length,
+      results: existsSync(repo.resultsFile),
+    });
+    expect([outcome([]), outcome(['--check'])]).toEqual([
+      { status: 1, lines: [line], starts: 0, results: false },
+      { status: 1, lines: [line], starts: 0, results: false },
+    ]);
   });
 });

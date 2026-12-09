@@ -397,6 +397,16 @@
       "test": "test/agent-evals.repo.test.js",
       "testName": "CI runs the evals job on ubuntu-latest outside any matrix, writing the key file before each of eval --changed and eval --sabotage --changed and uploading eval-results, and every gate --merge job needs it and downloads the results first",
       "why": "the test judge prompt would merge with no eval result"
+    },
+    {
+      "name": "a signal leaves agents running and run folders behind",
+      "requirement": "A-4",
+      "file": "core/eval-run.mjs",
+      "find": "  const onSignal = () => {",
+      "replace": "  const onSignal = () => {\n    process.exit(1);",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "SIGTERM during --sabotage keeps the removals that finished, writes nothing for the one in flight, removes its run folder, stops every agent process and exits 1",
+      "why": "a stopped eval would leave a paid agent running and its copy of the case on disk"
     }
   ]
 }

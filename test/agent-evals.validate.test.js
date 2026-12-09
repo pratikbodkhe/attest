@@ -29,6 +29,7 @@ const {
   grillSuite,
   judgeCase,
   judgeSuite,
+  otherLines,
   scratch,
 } = require('./support/evals');
 
@@ -429,6 +430,84 @@ describe('attest eval checks its inputs before any agent starts', () => {
     );
   });
 
+  test('each case.json key of the wrong kind prints its own BROKEN CASE line: sabotage, reference, feature, labels, planted and maxFindings', () => {
+    const { repo, outcome } = build({
+      suites: {
+        s: twoCases(),
+        p: {
+          suite: architectSuite(),
+          cases: { c: architectCase('p', 'c') },
+        },
+        g: {
+          suite: grillSuite(),
+          cases: { c: grillCase('g', 'c') },
+        },
+      },
+    });
+    const good = {
+      s: judgeCase('s', 'c').json,
+      p: architectCase('p', 'c').json,
+      g: grillCase('g', 'c').json,
+    };
+    const rows = [
+      [
+        'p',
+        { ...good.p, sabotage: 'src/price.js' },
+        'BROKEN CASE p c: case.json: sabotage must be an object with file, find and replace',
+      ],
+      [
+        'p',
+        { ...good.p, reference: 5 },
+        'BROKEN CASE p c: case.json: reference must be a path',
+      ],
+      [
+        's',
+        { ...good.s, feature: 7 },
+        'BROKEN CASE s c: case.json: feature must be text',
+      ],
+      [
+        's',
+        { ...good.s, labels: ['R:x'] },
+        'BROKEN CASE s c: case.json: labels must be an object of case ids and verdicts',
+      ],
+      [
+        'g',
+        { ...good.g, feature: 7 },
+        'BROKEN CASE g c: case.json: feature must be text',
+      ],
+      [
+        'g',
+        { ...good.g, planted: 'midnight' },
+        'BROKEN CASE g c: case.json: planted must be an object with axis and words',
+      ],
+      [
+        'g',
+        { ...good.g, maxFindings: '2' },
+        'BROKEN CASE g c: case.json: maxFindings must be a whole number of at least 1',
+      ],
+      [
+        'g',
+        { ...good.g, reference: ['reference.json'] },
+        'BROKEN CASE g c: case.json: reference must be a path',
+      ],
+    ];
+    const seen = rows.map(([suite, json]) => {
+      repo.put(`evals/${suite}/c/case.json`, JSON.stringify(json));
+      const result = {
+        eval: outcome(['--suite', suite]),
+        check: outcome(['--check', '--suite', suite]),
+      };
+      repo.put(`evals/${suite}/c/case.json`, JSON.stringify(good[suite]));
+      return result;
+    });
+    expect(seen).toEqual(
+      rows.map(([, , line]) => ({
+        eval: refused([line]),
+        check: refused([line]),
+      })),
+    );
+  });
+
   test('a case with no repo folder or with a link in its repo prints its BROKEN CASE line, and nothing starts', () => {
     const { repo, outcome } = build();
     const rows = [
@@ -558,6 +637,54 @@ describe('attest eval checks its inputs before any agent starts', () => {
     ]);
   });
 
+  test('the planted-gap case check names reference findings that fail attest findings, and a case with two problems prints only the first', () => {
+    const { outcome } = build({
+      suites: {
+        g: {
+          suite: grillSuite({
+            removals: [{ name: 'r1', case: 'ok', text: GRILL_RULE }],
+          }),
+          cases: {
+            noscen: grillCase(
+              'g',
+              'noscen',
+              {},
+              {
+                'reference.json': findingsFile([
+                  {
+                    axis: 'day-boundary',
+                    missing: 'Which time zone decides the evening before?',
+                    severity: 'high',
+                    routeTo: 'owner',
+                  },
+                ]),
+              },
+            ),
+            ok: grillCase('g', 'ok'),
+            two: grillCase(
+              'g',
+              'two',
+              { task: 'grill the booking spec and think about Midnight' },
+              {
+                'reference.json': findingsFile([
+                  finding({ axis: 'unknown-state' }),
+                ]),
+              },
+            ),
+          },
+        },
+      },
+    });
+    const lines = [
+      'BROKEN CASE g noscen: the reference findings fail attest findings: INVALID reference.json: finding 1 has no scenario',
+      'BROKEN CASE g two: the reference findings do not name the planted gap',
+    ];
+    expect([outcome([]), outcome(['--check'])]).toEqual([
+      refused(lines),
+      refused(lines),
+    ]);
+  });
+
   test('prints NO AGENT, then per suite in name order its INVALID line or its BROKEN CASE and ANCHOR MISSING lines, and runs nothing', () => {
     const suites = {
       a: {
@@ -585,16 +712,25 @@ describe('attest eval checks its inputs before any agent starts', () => {
     ];
     const without = build({ withAgent: false, suites });
     const withAgent = build({ suites });
+    // Nothing else: no line beyond the problem lines.
+    const stray = (b, args) => otherLines(b.repo.run(['eval', ...args]).lines);
     expect({
       noAgent: without.outcome([]),
       noAgentCheck: without.outcome(['--check']),
       agent: withAgent.outcome([]),
       agentSabotage: withAgent.outcome(['--sabotage']),
+      stray: [
+        stray(without, []),
+        stray(without, ['--check']),
+        stray(withAgent, []),
+        stray(withAgent, ['--sabotage']),
+      ],
     }).toEqual({
       noAgent: refused([NO_AGENT, ...problems]),
       noAgentCheck: refused(problems),
       agent: refused(problems),
       agentSabotage: refused(problems),
+      stray: [[], [], [], []],
     });
   });
 

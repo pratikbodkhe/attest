@@ -400,7 +400,8 @@
     "R:prompt-sabotage": {
       "sees": "a fake agent that only does the task right while the prompt holds the removal text records, under attest eval --sabotage, the removal caught with passed 0 and runs entries showing the text absent from the prompt copy it read; a fake agent that ignores the prompt records the removal survived with passed 5; a fake agent that exits 1 on every run records the removal not run, never caught, and attest eval exits 1; the normal cases are not started under --sabotage (the log shows only the removal's case)",
       "tests": [
-        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > --sabotage > cuts the removal text once from the prompt copy and runs only the removal case: an agent that needs the text is caught with passed 0, one that ignores the prompt survives with passed 5"
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > --sabotage > cuts the removal text once from the prompt copy and runs only the removal case: an agent that needs the text is caught with passed 0, one that ignores the prompt survives with passed 5",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > --sabotage > an agent that exits 1 on every run records the removal not run, never caught, and attest eval exits 1"
       ]
     },
     "R:eval-exit": {

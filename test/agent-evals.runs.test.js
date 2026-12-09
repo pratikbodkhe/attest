@@ -1,5 +1,6 @@
 const { spawnSync } = require('child_process');
 const {
+  appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -185,6 +186,35 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
     expect({ out, seen }).toEqual({
       out: { status: 0, lines: [] },
       seen: [one, one],
+    });
+  });
+
+  test('evals.agent starts without a shell, so an argument like $HOME;x reaches the agent as written, and LANG and LC_ALL stay out of its environment when they are not set', () => {
+    const agent = fakeAgent({ otherwise: good() });
+    const ARGS = ['$HOME;x', '`echo hi`', 'a b', '*'];
+    const repo = evalRepo({
+      agent,
+      config: { evals: { agent: [...agent.command, ...ARGS] } },
+      files: PROMPTS,
+      suites: { s: oneCase('s') },
+    });
+    const out = repo.eval([], { env: { LANG: undefined, LC_ALL: undefined } });
+    expect({
+      out,
+      seen: agent.starts().map((s) => ({ args: s.args, env: s.env })),
+    }).toEqual({
+      out: { status: 0, lines: [] },
+      seen: times(2, {
+        args: ARGS,
+        env: [
+          'ATTEST_EVAL_MODEL',
+          'ATTEST_EVAL_PROMPT',
+          'ATTEST_EVAL_TASK',
+          'HOME',
+          'PATH',
+          'TMPDIR',
+        ],
+      }),
     });
   });
 
@@ -1266,6 +1296,127 @@ process.exit(out.status ?? 1);
       });
     });
 
+    test('a run that flips the executable bit of a toolchain file fails with changed a dependency naming it, and with two toolchain changes the first in path order is named', () => {
+      const JEST_PACKAGE = 'node_modules/jest/package.json';
+      const LICENSE = 'node_modules/jest/LICENSE';
+      const tamper = {
+        exec: [[{ chmod: JEST_PACKAGE, mode: '755' }], JEST_PACKAGE],
+        two: [
+          [
+            { write: JEST_PACKAGE, text: '{"name":"jest"}\n' },
+            { delete: LICENSE },
+          ],
+          LICENSE,
+        ],
+      };
+      const names = ['exec', 'two'];
+      const { repo } = build({
+        plan: {
+          tasks: Object.fromEntries(
+            names.map((n) => [
+              taskOf('s', n),
+              {
+                1: [verdicts(), ...tamper[n][0], { usage: USAGE_LINE }],
+                all: good(),
+              },
+            ]),
+          ),
+        },
+        suites: {
+          s: {
+            suite: judgeSuite({
+              removals: [{ name: 'r1', case: 'exec', text: RULE1 }],
+            }),
+            cases: Object.fromEntries(names.map((n) => [n, judgeCase('s', n)])),
+          },
+        },
+      });
+      expect({
+        out: repo.eval([]),
+        results: normalize(repo.results())?.suites,
+      }).toEqual({
+        out: { status: 0, lines: [] },
+        results: [
+          suiteEntry('s', {
+            cases: names.map((n) =>
+              caseEntry(n, 'passed', 1, [
+                failedRun(`changed a dependency: ${tamper[n][1]}`),
+                passedRun(),
+              ]),
+            ),
+          }),
+        ],
+      });
+    });
+
+    test('a run that deletes a repository file, flips its executable bit, or makes two changes fails with changed a file outside its run folder naming the first in path order, and no later run starts', () => {
+      const notRunRepo = {
+        verdict: 'failed',
+        reason: 'not run: the repository changed during the eval',
+        seconds: 'S',
+        usage: null,
+      };
+      const variants = {
+        deleted: (dir) => [{ deleteAbs: join(dir, 'README.md') }],
+        exec: (dir) => [{ chmodAbs: join(dir, 'README.md'), mode: '755' }],
+        two: (dir) => [
+          { writeAbs: join(dir, 'zz.txt'), text: 'later in path order\n' },
+          { writeAbs: join(dir, 'README.md'), text: 'edited\n' },
+        ],
+      };
+      const seen = Object.entries(variants).map(([name, actions]) => {
+        const { agent, repo } = build({
+          suites: {
+            s: {
+              suite: judgeSuite({
+                removals: [{ name: 'r1', case: 'c', text: RULE1 }],
+              }),
+              cases: { c: judgeCase('s', 'c'), d: judgeCase('s', 'd') },
+            },
+          },
+        });
+        agent.setPlan({
+          otherwise: good(),
+          tasks: {
+            [taskOf('s', 'c')]: {
+              1: [verdicts(), ...actions(repo.dir), { usage: USAGE_LINE }],
+              all: good(),
+            },
+          },
+        });
+        return {
+          name,
+          out: repo.eval([]),
+          starts: agent.starts().length,
+          results: normalize(repo.results())?.suites,
+        };
+      });
+      expect(seen).toEqual(
+        Object.keys(variants).map((name) => ({
+          name,
+          out: {
+            status: 1,
+            lines: [
+              failedLine('s', 'c', 0, 2, 1),
+              failedLine('s', 'd', 0, 2, 1),
+            ],
+          },
+          starts: 1,
+          results: [
+            suiteEntry('s', {
+              cases: [
+                caseEntry('c', 'failed', 0, [
+                  failedRun('changed a file outside its run folder: README.md'),
+                  notRunRepo,
+                ]),
+                caseEntry('d', 'failed', 0, [notRunRepo, notRunRepo]),
+              ],
+            }),
+          ],
+        })),
+      );
+    });
+
     test('a run that edits the prompt, a case.json, a file in core/ or adds a file in the repository fails with changed a file outside its run folder, no later run starts, every later run is recorded as not run, and the eval exits 1', () => {
       const notRunRepo = {
         verdict: 'failed',
@@ -1857,6 +2008,52 @@ process.exit(out.status ?? 1);
         gate: { status: 0, lines: [] },
       });
     });
+
+    test("a change to attest's cli.mjs, core/spec.mjs, core/config.mjs or package-lock.json makes the stored result stale, so attest eval --changed runs the suite again", () => {
+      const agent = fakeAgent({ otherwise: good() });
+      const repo = evalRepo({
+        agent,
+        files: PROMPTS,
+        suites: { s: oneCase('s') },
+        ownAttest: true,
+      });
+      const step = (change) => {
+        change?.();
+        const before = agent.starts().length;
+        const out = repo.eval(['--changed']);
+        return { out, started: agent.starts().length - before };
+      };
+      const edit = (rel) => () =>
+        appendFileSync(join(repo.dir, rel), '\n// edited\n');
+      const first = repo.eval([]);
+      const seen = [
+        ['nothing', step()],
+        ['cli.mjs', step(edit('cli.mjs'))],
+        ['core/spec.mjs', step(edit('core/spec.mjs'))],
+        ['core/config.mjs', step(edit('core/config.mjs'))],
+        [
+          'package-lock.json',
+          step(() => appendFileSync(join(repo.dir, 'package-lock.json'), '\n')),
+        ],
+      ];
+      const ranAgain = { out: { status: 0, lines: [] }, started: 2 };
+      expect({ first, seen }).toEqual({
+        first: { status: 0, lines: [] },
+        seen: [
+          [
+            'nothing',
+            {
+              out: { status: 0, lines: ['s: result current, not run'] },
+              started: 0,
+            },
+          ],
+          ['cli.mjs', ranAgain],
+          ['core/spec.mjs', ranAgain],
+          ['core/config.mjs', ranAgain],
+          ['package-lock.json', ranAgain],
+        ],
+      });
+    });
   });
 
   describe('--sabotage', () => {
@@ -1920,6 +2117,133 @@ process.exit(out.status ?? 1);
         promptsRead: [cut],
       });
     });
+
+    test('an agent that exits 1 on every run records the removal not run, never caught, and attest eval exits 1', () => {
+      const { agent, repo } = build({
+        plan: { otherwise: [...bad(), { exit: 1 }] },
+        suites: { s: oneCase('s') },
+      });
+      const out = repo.eval(['--sabotage']);
+      expect({
+        out,
+        results: normalize(repo.results())?.suites,
+        starts: agent.starts().length,
+      }).toEqual({
+        out: {
+          status: 1,
+          lines: [
+            'PROMPT SABOTAGE NOT RUN s r1: run attest eval --sabotage --suite s',
+          ],
+        },
+        results: [
+          suiteEntry('s', {
+            removals: [
+              removalEntry(
+                'r1',
+                'c',
+                'not run',
+                0,
+                times(2, failedRun('agent exited 1')),
+              ),
+            ],
+          }),
+        ],
+        starts: 2,
+      });
+    });
+
+    test('SIGTERM during --sabotage keeps the removals that finished, writes nothing for the one in flight, removes its run folder, stops every agent process and exits 1', async () => {
+      const { agent, repo } = build({
+        plan: {
+          tasks: {
+            [taskOf('s', 'c1')]: { all: promptAware() },
+            [taskOf('s', 'c2')]: {
+              all: [{ child: true }, { sleep: 60000 }, ...good()],
+            },
+          },
+        },
+        config: { requireEvals: ['s'] },
+        suites: {
+          s: {
+            suite: judgeSuite({
+              removals: [
+                { name: 'r1', case: 'c1', text: RULE1 },
+                { name: 'r2', case: 'c2', text: RULE2 },
+              ],
+            }),
+            cases: { c1: judgeCase('s', 'c1'), c2: judgeCase('s', 'c2') },
+          },
+        },
+      });
+      const child = repo.spawnEval(['--sabotage']);
+      let exited = false;
+      const done = exitOf(child).then((e) => {
+        exited = true;
+        return e;
+      });
+      const ready = await until(
+        () =>
+          exited ||
+          (agent
+            .records()
+            .some((r) => r.event === 'child' && r.task === taskOf('s', 'c2')) &&
+            (repo.results()?.suites?.[0]?.removals ?? []).some(
+              (r) => r.removal === 'r1',
+            )),
+      );
+      const midRun = !exited && ready;
+      const inFlight = agent.starts(taskOf('s', 'c2'))[0];
+      child.kill('SIGTERM');
+      const exit = await done;
+      const pids = agent
+        .records()
+        .filter(
+          (r) =>
+            r.task === taskOf('s', 'c2') &&
+            (r.event === 'start' || r.event === 'child'),
+        )
+        .map((r) => r.pid);
+      await until(() => pids.every((pid) => !alive(pid)), 5000);
+      const gate = repo.gate([]);
+      expect({
+        midRun,
+        exit,
+        results: normalize(repo.results())?.suites,
+        runFolderLeft: inFlight
+          ? existsSync(inFlight.runFolder)
+          : 'no run started',
+        left: runFoldersLeft(repo.tmp),
+        alive: pids.filter(alive),
+        gate: { status: gate.status, lines: attestLines(gate.lines) },
+      }).toEqual({
+        midRun: true,
+        exit: { code: 1, signal: null },
+        results: [
+          suiteEntry('s', {
+            removals: [
+              removalEntry(
+                'r1',
+                'c1',
+                'caught',
+                0,
+                times(2, failedRun(BAD_REASON)),
+              ),
+            ],
+          }),
+        ],
+        runFolderLeft: false,
+        left: [],
+        alive: [],
+        gate: {
+          status: 0,
+          lines: [
+            'NOT EVALUATED s c1: no signed eval result; run attest eval --suite s --case c1',
+            'NOT EVALUATED s c2: no signed eval result; run attest eval --suite s --case c2',
+            'PROMPT SABOTAGE NOT RUN s r2: run attest eval --sabotage --suite s',
+          ],
+        },
+      });
+    });
   });
 
   describe('the exit status and --changed', () => {
@@ -1928,7 +2252,9 @@ process.exit(out.status ?? 1);
         plan: { otherwise: promptAware() },
         suites: { s: oneCase('s') },
       });
-      expect([repo.eval([]), repo.eval(['--sabotage'])]).toEqual([
+      // Every line the command prints, not only the gate lines.
+      const all = (args) => repo.run(['eval', ...args]);
+      expect([all([]), all(['--sabotage'])]).toEqual([
         { status: 0, lines: [] },
         { status: 0, lines: [] },
       ]);
@@ -2089,6 +2415,110 @@ process.exit(out.status ?? 1);
         fromEnv: { status: 0, lines: [] },
         envSig: true,
         agentSaw: times(4, { keyVars: [], keyFileExists: false }),
+      });
+    });
+
+    test('with both the key file and the key variable set, attest eval signs the results with the file key and deletes the file', () => {
+      const keys = scratch('eval-key-');
+      const keyFile = join(keys, 'receipt.key');
+      writeFileSync(keyFile, 'file-key\n');
+      const { agent, repo } = build({
+        plan: { otherwise: good(), keyFile },
+        suites: { s: oneCase('s') },
+      });
+      const out = repo.eval([], {
+        env: {
+          ATTEST_RECEIPT_KEY: 'env-key',
+          ATTEST_RECEIPT_KEY_FILE: keyFile,
+        },
+      });
+      const file = repo.results();
+      expect({
+        out,
+        keyFileLeft: existsSync(keyFile),
+        signedWith: ['file-key', 'env-key'].filter(
+          (k) => file?.sig !== undefined && file.sig === sign(file.suites, k),
+        ),
+        agentSaw: agent.starts().map((s) => ({
+          keyVars: s.env.filter((k) => k.startsWith('ATTEST_RECEIPT_KEY')),
+          keyFileExists: s.keyFileExists,
+        })),
+      }).toEqual({
+        out: { status: 0, lines: [] },
+        keyFileLeft: false,
+        signedWith: ['file-key'],
+        agentSaw: times(2, { keyVars: [], keyFileExists: false }),
+      });
+    });
+
+    test('--suite s --case c1 on a suite whose c2 is already recorded starts only c1 and keeps the c2 entry byte for byte', () => {
+      const { agent, repo } = build({
+        suites: {
+          s: {
+            suite: judgeSuite({
+              removals: [{ name: 'r1', case: 'c1', text: RULE1 }],
+            }),
+            cases: { c1: judgeCase('s', 'c1'), c2: judgeCase('s', 'c2') },
+          },
+        },
+      });
+      const entryOf = (name) =>
+        JSON.stringify(
+          repo.results()?.suites?.[0]?.cases?.find((c) => c.case === name),
+        );
+      const first = repo.eval(['--suite', 's', '--case', 'c2']);
+      const c2Before = entryOf('c2');
+      const second = repo.eval(['--case', 'c1', '--suite', 's']);
+      expect({
+        first,
+        second,
+        starts: ['c1', 'c2'].map((n) => agent.starts(taskOf('s', n)).length),
+        c2Kept: c2Before !== undefined && entryOf('c2') === c2Before,
+        c1: normalize(repo.results())?.suites?.[0]?.cases?.find(
+          (c) => c.case === 'c1',
+        ),
+        signed: repo.results()?.sig === sign(repo.results()?.suites),
+      }).toEqual({
+        first: { status: 0, lines: [] },
+        second: { status: 0, lines: [] },
+        starts: [2, 2],
+        c2Kept: true,
+        c1: caseEntry('c1', 'passed', 2, times(2, passedRun())),
+        signed: true,
+      });
+    });
+
+    test('two attest eval commands at once on different suites keep both entries, and the sig still verifies', async () => {
+      const three = (name) => ({
+        suite: judgeSuite({
+          removals: [{ name: 'r1', case: 'c1', text: RULE1 }],
+        }),
+        cases: {
+          c1: judgeCase(name, 'c1'),
+          c2: judgeCase(name, 'c2'),
+          c3: judgeCase(name, 'c3'),
+        },
+      });
+      const { repo } = build({
+        plan: { otherwise: [{ sleep: 300 }, ...good()] },
+        suites: { a: three('a'), b: three('b') },
+      });
+      const exits = await Promise.all([
+        exitOf(repo.spawnEval(['--suite', 'a'])),
+        exitOf(repo.spawnEval(['--suite', 'b'])),
+      ]);
+      const file = repo.results();
+      const passed = (n) => caseEntry(n, 'passed', 2, times(2, passedRun()));
+      expect({
+        exits,
+        suites: normalize(file)?.suites,
+        signed: file?.sig === sign(file?.suites),
+      }).toEqual({
+        exits: times(2, { code: 0, signal: null }),
+        suites: ['a', 'b'].map((s) =>
+          suiteEntry(s, { cases: ['c1', 'c2', 'c3'].map(passed) }),
+        ),
+        signed: true,
       });
     });
   });

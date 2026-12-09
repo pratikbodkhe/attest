@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A stand-in for one agent run under attest eval. It logs what it was given to a file outside its
 // working folder, then does its task well or badly as the plan for its task and run number says.
-// Usage: node agent.js <plan.json> <log.jsonl> [anything else is ignored]
+// Usage: node agent.js <plan.json> <log.jsonl> [more arguments, logged as given]
 const { spawn, spawnSync } = require('child_process');
 const {
   appendFileSync,
@@ -123,6 +123,7 @@ const start = {
   prompt: promptPath,
   promptText: promptPath ? read(promptPath) : null,
   model: process.env.ATTEST_EVAL_MODEL ?? null,
+  args: process.argv.slice(4),
   envValues: Object.values(process.env),
   passed: Object.fromEntries(
     (plan.echo ?? []).map((name) => [name, process.env[name] ?? null]),
@@ -217,6 +218,12 @@ const act = (actions) => {
     } else if (a.delete !== undefined) {
       if (guarded(join(cwd, a.delete))) continue;
       rmSync(join(cwd, a.delete), { recursive: true, force: true });
+    } else if (a.deleteAbs !== undefined) {
+      if (guarded(a.deleteAbs)) continue;
+      rmSync(a.deleteAbs, { recursive: true, force: true });
+    } else if (a.chmodAbs !== undefined) {
+      if (guarded(a.chmodAbs)) continue;
+      chmodSync(a.chmodAbs, parseInt(a.mode, 8));
     } else if (a.chmod !== undefined) {
       if (guarded(join(cwd, a.chmod))) continue;
       chmodSync(join(cwd, a.chmod), parseInt(a.mode, 8));

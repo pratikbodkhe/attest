@@ -263,9 +263,28 @@ const envFor = (tmp, extra) => {
   return env;
 };
 
-const evalRepo = ({ agent, config = {}, files = {}, suites = {} } = {}) => {
+// attest's own files, for a repo that runs its own copy of attest.
+const ATTEST_OWN = [
+  'cli.mjs',
+  'package.json',
+  'package-lock.json',
+  'core',
+  'adapters',
+  'defaults',
+];
+
+const evalRepo = ({
+  agent,
+  config = {},
+  files = {},
+  suites = {},
+  ownAttest = false,
+} = {}) => {
   const dir = scratch('eval-repo-');
   git(dir, 'init', '-q');
+  if (ownAttest)
+    for (const name of ATTEST_OWN)
+      cpSync(join(REPO, name), join(dir, name), { recursive: true });
   const writeConfig = (cfg) =>
     write(dir, 'attest.json', `${JSON.stringify(cfg, null, 2)}\n`);
   writeConfig(
@@ -280,17 +299,17 @@ const evalRepo = ({ agent, config = {}, files = {}, suites = {} } = {}) => {
   symlinkSync(join(REPO, 'node_modules'), join(dir, 'node_modules'));
   git(dir, 'add', '-A');
   git(dir, 'commit', '-qm', 'base');
-  return wrapRepo(dir);
+  return wrapRepo(dir, ownAttest ? join(dir, 'cli.mjs') : CLI);
 };
 
 // The commands and files of a built repo; each wrap gets its own temporary folder for attest.
-const wrapRepo = (dir) => {
+const wrapRepo = (dir, cli = CLI) => {
   const tmp = scratch('eval-tmp-');
   const writeConfig = (cfg) =>
     write(dir, 'attest.json', `${JSON.stringify(cfg, null, 2)}\n`);
   const resultsFile = join(dir, '.receipts', 'evals.json');
   const run = (args, { cwd = dir, env = {}, timeout = 600000 } = {}) => {
-    const out = spawnSync('node', [CLI, ...args], {
+    const out = spawnSync('node', [cli, ...args], {
       cwd,
       encoding: 'utf8',
       timeout,
@@ -312,7 +331,7 @@ const wrapRepo = (dir) => {
     },
     gate: (args = [], opts) => run(['gate', ...args], opts),
     spawnEval: (args = [], { env = {} } = {}) =>
-      spawn('node', [CLI, 'eval', ...args], {
+      spawn('node', [cli, 'eval', ...args], {
         cwd: dir,
         env: envFor(tmp, env),
         stdio: 'ignore',

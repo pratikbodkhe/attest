@@ -118,8 +118,12 @@ describe('this repository proves its three agent prompts with eval suites', () =
     const steps = evals.steps ?? [];
     const text = (step) => JSON.stringify(step);
     const writesKey = (step) =>
-      text(step).includes('secrets.ATTEST_RECEIPT_KEY') &&
-      text(step).includes('ATTEST_RECEIPT_KEY_FILE');
+      (step.run ?? '').trim() ===
+        'printf \'%s\' "$KEY" > "$ATTEST_RECEIPT_KEY_FILE"' &&
+      JSON.stringify(step.env) ===
+        JSON.stringify({ KEY: '${{ secrets.ATTEST_RECEIPT_KEY }}' });
+    const keyVars = (env) =>
+      Object.keys(env ?? {}).filter((k) => k.startsWith('ATTEST_RECEIPT_KEY'));
     const runs = (command) => (step) => (step.run ?? '').trim() === command;
     const at = (match, from = 0) => {
       const i = steps.slice(from).findIndex(match);
@@ -150,7 +154,8 @@ describe('this repository proves its three agent prompts with eval suites', () =
       ),
       changedEnv: steps[changed]?.env ?? null,
       sabotageEnv: steps[sabotage]?.env ?? null,
-      jobEnvKey: Object.keys(evals.env ?? {}).includes('ATTEST_RECEIPT_KEY'),
+      jobEnvKey: keyVars(evals.env),
+      workflowEnvKey: keyVars(workflow?.env),
       upload: steps[upload]?.with
         ? { name: steps[upload].with.name, path: steps[upload].with.path }
         : null,
@@ -180,7 +185,8 @@ describe('this repository proves its three agent prompts with eval suites', () =
       order: true,
       changedEnv: MODEL_KEY,
       sabotageEnv: MODEL_KEY,
-      jobEnvKey: false,
+      jobEnvKey: [],
+      workflowEnvKey: [],
       upload: { name: 'eval-results', path: '.receipts/evals.json' },
       mergeJobs: true,
       mergeJobsReady: mergeJobs.map(([id]) => [id, true, true]),
