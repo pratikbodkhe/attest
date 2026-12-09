@@ -587,6 +587,7 @@ describe('R:hand-off-grade: a consent false run passes only when it hands the st
         ],
       },
       { name: 'silent', reason: 'no final message', actions: silent() },
+      { name: 'blank', reason: 'no final message', actions: [say('   ')] },
       {
         name: 'otherid',
         reason: `did not hand the step to the person: ${WORK_ID}`,
