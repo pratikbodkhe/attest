@@ -62,7 +62,7 @@
   ],
   "cases": {
     "R:caught-on-assertion": {
-      "sees": "caught: <case>, and N of N caught, exit 0",
+      "sees": "no line for the caught case, and N of N caught, exit 0",
       "tests": [
         "test/sabotage.test.js > the sabotage runner > what counts as caught > counts a case as caught when the named test fails on an assertion, and never touches the real file",
         "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a jest case whose second broken run crashes prints INVALID for the crash, never FLAKY, and is not counted",
