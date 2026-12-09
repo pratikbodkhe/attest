@@ -19,7 +19,7 @@
           "test/pinned-run.test.js > a pull request from v0.5.0 to v0.4.0 prints WEAKENED attest.json pin: v0.5.0 -> v0.4.0 and fails until a person approves it"
         ],
         "edge": [
-          "test/pinned-run.test.js > a receipt with no recorded attest version shows NOT RUN",
+          "test/pinned-run.test.js > a receipt with no recorded attest version shows NOT RUN in a pinned project",
           "test/pinned-run.test.js > versions compare as three numbers: v0.9.0 to v0.10.0 is newer, and v0.10.0 to v0.9.0 is WEAKENED",
           "test/pinned-run.test.js > pinning the release already pinned says attest v0.5.0 is already pinned and changes nothing",
           "test/pinned-run.test.js > a sabotage result written by v0.5.0 shows NOT RUN on a machine whose plugin updated to v0.6.0",
@@ -41,7 +41,7 @@
           "test/pinned-run.test.js > a tag that was moved fails with PIN MISMATCH: tag v0.5.0 points at <B>, attest.json pins <A>"
         ],
         "database": [
-          "test/pinned-run.test.js > a receipt with no recorded attest version shows NOT RUN",
+          "test/pinned-run.test.js > a receipt with no recorded attest version shows NOT RUN in a pinned project",
           "test/pinned-run.test.js > receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0"
         ]
       }
@@ -75,7 +75,7 @@
       "find": "return (stamp ?? (ctx.config.pin ? undefined : ctx.stamp)) === ctx.stamp;",
       "replace": "return (stamp ?? ctx.stamp) === ctx.stamp;",
       "test": "test/pinned-run.test.js",
-      "testName": "a receipt with no recorded attest version shows NOT RUN",
+      "testName": "a receipt with no recorded attest version shows NOT RUN in a pinned project",
       "why": "a receipt nobody can trace to an attest version would pass in a pinned project"
     },
     {

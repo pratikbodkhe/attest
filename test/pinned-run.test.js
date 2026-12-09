@@ -137,7 +137,7 @@ const provenProject = (tag = 'v0.5.0', extra = {}) => {
   );
   if (approved.status !== 0)
     throw new Error(`approve failed: ${approved.lines.join(' | ')}`);
-  put(dir, 'attest.json', { pin: pin(tag), ...extra });
+  put(dir, 'attest.json', { ...(tag ? { pin: pin(tag) } : {}), ...extra });
   commitAll(dir, 'project');
   return dir;
 };
@@ -225,12 +225,19 @@ describe('R:pin-command: a person moves the pin with attest pin', () => {
   });
 
   test('pinning the release already pinned says attest v0.5.0 is already pinned and changes nothing', () => {
-    const dir = pinned('v0.5.0');
+    const dir = provenProject('v0.5.0');
+    expect(jestWith(dir, copies['0.5.0']).status).toBe(0);
+    expect(run(['gate'], { cwd: dir }).status).toBe(0);
     const bytes = read(dir, 'attest.json');
     const out = run(['pin', 'v0.5.0'], { cwd: dir });
     expect(out.status).toBe(0);
     expect(out.lines).toContain('attest v0.5.0 is already pinned');
     expect(read(dir, 'attest.json')).toBe(bytes);
+    const after = run(['gate'], { cwd: dir });
+    expect([
+      after.status,
+      after.lines.filter((l) => l.startsWith('NOT RUN')),
+    ]).toEqual([0, []]);
   });
 
   test('npx -y github:pratikbodkhe/attest runs the attest command line, so a person can pin from any terminal', () => {
@@ -337,6 +344,20 @@ describe('R:pin-protected: only a person changes the attest version', () => {
       'attest --root . pin v0.6.0',
       `node ${join(REPO, 'cli.mjs')} --root x pin v0.6.0`,
       'attest --root=. pin v0.6.0',
+    ];
+    expect(commands.map((c) => [c, bash(c, { cwd: dir }).reason])).toEqual(
+      commands.map((c) => [c, PERSON_PINS]),
+    );
+  });
+});
+
+describe('R:pin-protected: pin hidden inside another command', () => {
+  test("the agent's attest pin is denied inside bash -lc, env bash -c and eval", () => {
+    const dir = pinned();
+    const commands = [
+      'bash -lc "attest pin v0.6.0"',
+      'env bash -c "attest pin v0.6.0"',
+      'eval "attest pin v0.6.0"',
     ];
     expect(commands.map((c) => [c, bash(c, { cwd: dir }).reason])).toEqual(
       commands.map((c) => [c, PERSON_PINS]),
@@ -880,7 +901,7 @@ describe('R:stale-on-pin: receipts of other attest versions, by kind', () => {
     );
   });
 
-  test('a receipt with no recorded attest version shows NOT RUN', () => {
+  test('a receipt with no recorded attest version shows NOT RUN in a pinned project', () => {
     const dir = provenProject('v0.5.0');
     const plugin = copies['0.5.0'];
     expect(jestWith(dir, plugin).status).toBe(0);
@@ -891,6 +912,20 @@ describe('R:stale-on-pin: receipts of other attest versions, by kind', () => {
     const out = run(['gate'], { plugin, cwd: dir });
     expect(out.status).toBe(1);
     expect(out.lines).toContain(NOT_RUN);
+  });
+
+  test('in a project without a pin, a receipt with no recorded attest version still counts', () => {
+    const dir = provenProject(null);
+    const plugin = copies['0.5.0'];
+    expect(jestWith(dir, plugin).status).toBe(0);
+    const recorded = join(dir, RECEIPTS, 'attest-versions.json');
+    expect(existsSync(recorded)).toBe(true);
+    rmSync(recorded);
+    const out = run(['gate'], { plugin, cwd: dir });
+    expect([
+      out.status,
+      out.lines.filter((l) => l.startsWith('NOT RUN')),
+    ]).toEqual([0, []]);
   });
 
   test('after attest pin every receipt shows NOT RUN in a project whose tree.extensions leaves attest.json out', () => {
@@ -1384,6 +1419,21 @@ describe('R:vendored-still-works: a project with tools/attest keeps working and 
         .decision,
     ).toBe('deny');
     expect(existsSync(join(dir, 'tools'))).toBe(false);
+  });
+
+  test("an agent's attest sync is denied in a pinned project, no tools folder appears and the pin stays protected", () => {
+    const dir = pinned('v0.5.0');
+    expect(bash('attest sync v0.4.0', { cwd: dir })).toMatchObject({
+      decision: 'deny',
+      reason: protectedReason('tools/attest/'),
+    });
+    expect(existsSync(join(dir, 'tools'))).toBe(false);
+    expect(
+      edit('attest.json', {
+        cwd: dir,
+        input: { old_string: '"tag": "v0.5.0"', new_string: '"tag": "v0.6.0"' },
+      }),
+    ).toMatchObject({ decision: 'deny', reason: PERSON_PINS });
   });
 
   test('doctor in a tools/attest project without attest.json prints no MOVE TO PIN line', () => {
