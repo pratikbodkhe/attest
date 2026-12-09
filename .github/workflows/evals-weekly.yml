@@ -25,6 +25,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm install -g @anthropic-ai/claude-code@2.1.332
+      # The agent's shell commands run in Claude Code's sandbox (bubblewrap on Linux); Ubuntu's AppArmor rule
+      # against unprivileged user namespaces would stop bubblewrap, so it is lifted on this throwaway runner.
+      - name: Sandbox for the agent's shell commands
+        if: env.PAID == 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Receipt key for the evals
         if: env.PAID == 'true'
         run: printf '%s' "$KEY" > "$ATTEST_RECEIPT_KEY_FILE"
