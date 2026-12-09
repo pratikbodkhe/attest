@@ -1,10 +1,10 @@
 {
   "feature": "agent-evals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-09T10:14:26.229Z",
+  "at": "2026-12-09T22:02:36.468Z",
   "digest": {
     "v": 1,
-    "sha256": "500bedebd8ab27e9ac1fae2586f417731a6b72502336599d1201bd8cc3f88e50",
+    "sha256": "c258d027b79693e170b3fe8a439fd9fdea84bbc9a4c4a5f4e67799b131d0c8e4",
     "tier": "T2",
     "items": {
       "quote Q1": "6b0102783b08",
@@ -23,7 +23,7 @@
       "quote Q14": "9bd47a572d0b",
       "sources": "ac9513274611",
       "rule three-suites": "49ab588740d8",
-      "rule suite-file": "b8b6d43bbacf",
+      "rule suite-file": "1f00145022e5",
       "rule case-file": "407d6efdc7a6",
       "rule case-repo": "9ce2b2f1100b",
       "rule toolchain": "80a1b084e2d6",
@@ -76,7 +76,7 @@
       "sees R:stamp": "2d6028c20398",
       "sees R:stop-signal": "3c226a953c21",
       "sees R:suite-file": "eb480577434b",
-      "sees R:three-suites": "5425436fc3b3",
+      "sees R:three-suites": "afde56fb54b5",
       "sees R:toolchain": "129242891c54",
       "sees R:untouched-files": "4bec78f2c37f",
       "sees R:usage": "23b57e9b0f9a",
