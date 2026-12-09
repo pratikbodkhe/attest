@@ -1,9 +1,15 @@
 import { createHash } from 'crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'fs';
 import { dirname, join } from 'path';
 import { loadAxes } from './config.mjs';
 import { generateIds } from './spec.mjs';
-import { filled, inside, invalid, problem } from './util.mjs';
+import { cannotRead, filled, inside, invalid, problem } from './util.mjs';
 
 // The judge answers one question per case: does its test check what the spec says the person
 // sees? A model answers it, as the test-judge subagent in the project's own Claude Code session;
@@ -268,7 +274,7 @@ export function quotesOf(spec, id) {
 
 export function readJudgements(root, feature) {
   const file = join(root, judgementPath(feature));
-  if (!existsSync(file)) return { feature, cases: {} };
+  if (!statSync(file, { throwIfNoEntry: false })) return { feature, cases: {} };
   try {
     const parsed = JSON.parse(readFileSync(file, 'utf8'));
     // Every verdict is one attest knows, with its reason and the hash of what was judged.
@@ -284,7 +290,9 @@ export function readJudgements(root, feature) {
       )
     )
       return parsed;
-  } catch {}
+  } catch (error) {
+    if (cannotRead(root, error)) throw error;
+  }
   throw invalid(judgementPath(feature), 'malformed');
 }
 

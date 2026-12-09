@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'fs';
+import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
 import { approvalProblems } from './approval.mjs';
 import { weakenings } from './base.mjs';
@@ -20,7 +20,7 @@ import {
 } from './proof.mjs';
 import { inputsOf, mapCases } from './sabotage.mjs';
 import { generateIds, loadSpec } from './spec.mjs';
-import { filled, invalidProblem, note, problem } from './util.mjs';
+import { cannotRead, filled, invalidProblem, note, problem } from './util.mjs';
 
 const WASTE_SHARE = 0.4;
 
@@ -250,7 +250,7 @@ function gateSpec(ctx, spec, ids, merge) {
 export function gate(ctx, merge, base, { acceptNew = false } = {}) {
   const { root } = ctx;
   const dir = join(root, 'spec', 'features');
-  const names = existsSync(dir)
+  const names = statSync(dir, { throwIfNoEntry: false })
     ? readdirSync(dir)
         .filter((n) => n.endsWith('.json'))
         .sort()
@@ -376,7 +376,13 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
             spec.feature,
           ),
         );
-    } catch (error) {
+    } catch (caught) {
+      const error = cannotRead(root, caught) ?? caught;
+      if (
+        error.message === 'cannot be read' &&
+        error.invalidPath !== `spec/features/${name}`
+      )
+        throw error;
       entries.push(invalidProblem(error, `spec/features/${name}`));
     }
   }

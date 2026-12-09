@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'fs';
+import { readFileSync, statSync } from 'fs';
 import { extname } from 'path';
 import { inside, problem } from './util.mjs';
 
@@ -62,7 +62,7 @@ export function intentProblems(root, spec) {
   const texts = new Map();
   for (const source of intent.sources) {
     const full = inside(root, source);
-    if (!full || !existsSync(full)) {
+    if (!full || !statSync(full, { throwIfNoEntry: false })) {
       say(
         'MISSING SOURCE',
         `${source} is not in the repo; save what was asked for there`,

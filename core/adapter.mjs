@@ -54,16 +54,21 @@ export function keyOf(top, raw, cache, tracked) {
 }
 
 // Every file in the tree as the content and change time it has now.
-export const snapshot = (top) =>
-  new Map(
-    receipts.treeFiles(top).map((path) => {
-      const full = join(top, path);
-      return [
-        path,
-        `${receipts.sha1(readFileSync(full))} ${statSync(full, { bigint: true }).ctimeNs}`,
-      ];
-    }),
-  );
+export const snapshot = (top) => {
+  try {
+    return new Map(
+      receipts.treeFiles(top).map((path) => {
+        const full = join(top, path);
+        return [
+          path,
+          `${receipts.sha1(readFileSync(full))} ${statSync(full, { bigint: true }).ctimeNs}`,
+        ];
+      }),
+    );
+  } catch (error) {
+    throw receipts.cannotRead(top, error) ?? error;
+  }
+};
 
 // Installed before the tree is first read and kept until attest run ends. The tree is read and the receipts
 // are written without yielding, so a signal then runs this only afterwards, when `written` says which line is true.

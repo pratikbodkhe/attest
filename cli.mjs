@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'fs';
+import { readdirSync, readFileSync, realpathSync, statSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { approve } from './core/approval.mjs';
@@ -20,7 +20,7 @@ import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
 import { init } from './core/init.mjs';
-import { invalidProblem, note, problem } from './core/util.mjs';
+import { cannotRead, invalidProblem, note, problem } from './core/util.mjs';
 import { DEFAULT_SOURCE, readVersion, sync, tampered } from './core/vendor.mjs';
 
 const USAGE =
@@ -179,7 +179,7 @@ let reportResult;
 const judgedSpecs = (ctx) => {
   const dir = join(root, 'spec', 'features');
   return (
-    existsSync(dir)
+    statSync(dir, { throwIfNoEntry: false })
       ? readdirSync(dir)
           .filter((n) => n.endsWith('.json'))
           .sort()
@@ -336,8 +336,9 @@ try {
   } else {
     entries = [problem('USAGE', USAGE)];
   }
-} catch (error) {
+} catch (caught) {
   // A file attest could not read is named; anything else says what went wrong, never "undefined".
+  const error = cannotRead(root, caught) ?? caught;
   entries = [
     error.invalidPath || target
       ? invalidProblem(error, target)
