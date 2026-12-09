@@ -272,6 +272,9 @@ const allowed = new Set(
   input.agent_type ? (allow[input.agent_type] ?? []) : (allow.main ?? []),
 );
 const guarded = paths.filter((p) => !allowed.has(p));
+// A VERSION in tools/attest/ switches the plugin's hooks off, so the plugin guards that folder
+// whatever attest.json says.
+if (process.argv.includes('--plugin')) guarded.push('tools/attest/');
 const who = input.agent_type ? `the ${input.agent_type} agent` : 'this session';
 const why = (path) =>
   `attest guard: ${path} is protected, so ${who} may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.`;
@@ -337,14 +340,14 @@ const pinOf = (text) => {
 /** The tag a command line runs attest pin with, or undefined. */
 const pinTag = (line) => {
   for (const words of parse(line)) {
-    const at = words.findIndex(
-      (w, i) =>
-        w === 'pin' &&
-        /(^|\/)(attest|cli\.mjs)$|^github:pratikbodkhe\/attest\b/.test(
-          words[i - 1] ?? '',
-        ),
-    );
-    if (at !== -1) return words[at + 1] ?? '';
+    for (const [at, word] of words.entries()) {
+      if (!/(^|\/)(attest|cli\.mjs)$|^github:pratikbodkhe\/attest\b/.test(word))
+        continue;
+      // Options may come before the command, as attest reads them: --root takes the next word.
+      let i = at + 1;
+      while (words[i]?.startsWith('-')) i += words[i] === '--root' ? 2 : 1;
+      if (words[i] === 'pin') return words[i + 1] ?? '';
+    }
     const flag = words.indexOf('-c');
     const inner =
       SHELLS.has(words[0]?.split('/').pop()) &&
