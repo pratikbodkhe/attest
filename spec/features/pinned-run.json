@@ -106,7 +106,7 @@
     {
       "id": "vendored-still-works",
       "from": ["Q2"],
-      "ears": "WHILE a project still has tools/attest THE vendored copy SHALL decide the gate, the hooks and doctor, the plugin's hooks SHALL stand down there, doctor SHALL say how to move to a pin, and attest pin run by a person SHALL do the whole move"
+      "ears": "WHILE a project still has tools/attest THE vendored copy SHALL decide the gate and doctor, WHILE tools/attest is also in the project's last commit THE vendored hooks SHALL decide and the plugin's hooks SHALL stand down, a tools/attest that is not committed SHALL leave the plugin's hooks on, doctor SHALL say how to move to a pin, and attest pin run by a person SHALL do the whole move"
     }
   ],
   "cases": {
@@ -231,7 +231,7 @@
       ]
     },
     "R:vendored-still-works": {
-      "sees": "a project with tools/attest/cli.mjs and the plugin on runs one guard and one stop hook (the vendored ones), passes the gate as before, and doctor prints \"MOVE TO PIN: a person runs npx -y github:pratikbodkhe/attest pin <tag>\"; that command removes tools/attest/, .claude/hooks/attest-guard.mjs and attest-stop.mjs with their entries in .claude/settings.json, removes .claude/agents/test-architect.md when it matches the vendored copy, renames test-architect keys in protect.allow to attest:test-architect, replaces tools/attest/adapters/jest paths in the Jest config with attest-jest/setup and attest-jest/reporter, adds attest-jest to devDependencies, writes the pin last, and prints each file it changed, \"Run your package manager's install.\" and the CI step to use; a project never holds a pin beside tools/attest; in a pinned project doctor checks the pin's shape and that the tag points at the commit, and prints \"could not check the pin: offline\" when it cannot",
+      "sees": "a project with a committed tools/attest/cli.mjs and the plugin on runs one guard and one stop hook (the vendored ones), passes the gate as before, and doctor prints \"MOVE TO PIN: a person runs npx -y github:pratikbodkhe/attest pin <tag>\"; that command removes tools/attest/, .claude/hooks/attest-guard.mjs and attest-stop.mjs with their entries in .claude/settings.json, removes .claude/agents/test-architect.md when it matches the vendored copy, renames test-architect keys in protect.allow to attest:test-architect, replaces tools/attest/adapters/jest paths in the Jest config with attest-jest/setup and attest-jest/reporter, adds attest-jest to devDependencies, writes the pin last, and prints each file it changed, \"Run your package manager's install.\" and the CI step to use; a project never holds a pin beside tools/attest; in a pinned project doctor checks the pin's shape and that the tag points at the commit, and prints \"could not check the pin: offline\" when it cannot",
       "tests": [
         "test/pinned-run.test.js > with tools/attest and the plugin on, the plugin's hooks stand down and the vendored gate still passes",
         "test/pinned-run.test.js > doctor says how a person moves to a pin",
@@ -240,7 +240,11 @@
         "test/pinned-run.test.js > in a pinned project doctor checks that the tag points at the commit, and says could not check the pin: offline when it cannot",
         "test/pinned-run.test.js > an agent cannot make tools/attest/VERSION to switch the plugin's hooks off when protect.paths leaves tools/attest out",
         "test/pinned-run.test.js > doctor in a tools/attest project without attest.json prints no MOVE TO PIN line",
-        "test/pinned-run.test.js > an agent's attest sync is denied in a pinned project, no tools folder appears and the pin stays protected"
+        "test/pinned-run.test.js > an agent's attest sync is denied in a pinned project, no tools folder appears and the pin stays protected",
+        "test/pinned-run.test.js > a tools/attest that is not committed leaves the plugin's guard and stop hook on",
+        "test/pinned-run.test.js > a forged tools/attest/cli.mjs with a guard entry in .claude/settings.json, not committed, leaves the plugin's hooks on",
+        "test/pinned-run.test.js > after a person's attest pin removes tools/attest, the plugin's hooks are on before the next commit",
+        "test/pinned-run.test.js > a project with no commit yet and a tools/attest folder keeps the plugin's hooks on"
       ]
     },
     "X:stale-proof": {

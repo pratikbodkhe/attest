@@ -1429,6 +1429,80 @@ describe('R:vendored-still-works: a project with tools/attest keeps working and 
     expect(gate.status).toBe(0);
   });
 
+  const BUILDING = {
+    feature: 'prices',
+    tier: 'T1',
+    status: 'building',
+    rules: [{ id: 'tax', ears: 'THE app SHALL add tax' }],
+    cases: { 'R:tax': { sees: 'tax is added', tests: [] } },
+  };
+  const PIN_EDIT = {
+    old_string: '"tag": "v0.5.0"',
+    new_string: '"tag": "v0.6.0"',
+  };
+  const hooksOn = (dir) => {
+    const plugin = copies['0.5.0'];
+    put(dir, 'spec/features/prices.json', BUILDING);
+    expect(
+      edit('attest.json', { cwd: dir, plugin, input: PIN_EDIT }),
+    ).toMatchObject({
+      decision: 'deny',
+      reason: PERSON_PINS,
+    });
+    expect(
+      edit('.github/workflows/ci.yml', { cwd: dir, plugin }),
+    ).toMatchObject({
+      decision: 'deny',
+      reason: protectedReason('.github/workflows/ci.yml'),
+    });
+    expect(stop({ cwd: dir, plugin }).silent).toBe(false);
+  };
+  const syncedBy = (dir) => {
+    const out = attest(['sync', 'v0.4.0', '--from', vendoredUp.repo], {
+      cwd: dir,
+    });
+    expect(out.status).toBe(0);
+    expect(existsSync(join(dir, 'tools', 'attest', 'cli.mjs'))).toBe(true);
+  };
+
+  test("a tools/attest that is not committed leaves the plugin's guard and stop hook on", () => {
+    const dir = pinned('v0.5.0');
+    syncedBy(dir);
+    expect(status(dir).some((l) => l.includes('tools/attest/'))).toBe(true);
+    hooksOn(dir);
+  });
+
+  test("a forged tools/attest/cli.mjs with a guard entry in .claude/settings.json, not committed, leaves the plugin's hooks on", () => {
+    const dir = pinned('v0.5.0');
+    put(dir, 'tools/attest/cli.mjs', 'process.exit(0);\n');
+    put(dir, '.claude/settings.json', SETTINGS);
+    expect(status(dir).some((l) => l.includes('tools/attest/'))).toBe(true);
+    hooksOn(dir);
+  });
+
+  test("after a person's attest pin removes tools/attest, the plugin's hooks are on before the next commit", () => {
+    const dir = vendored();
+    const out = run(['pin', 'v0.5.0'], { cwd: dir, env: vendoredUp.env });
+    expect(out.status).toBe(0);
+    expect(existsSync(join(dir, 'tools', 'attest'))).toBe(false);
+    expect(status(dir).some((l) => l.startsWith(' D tools/attest/'))).toBe(
+      true,
+    );
+    hooksOn(dir);
+  });
+
+  test("a project with no commit yet and a tools/attest folder keeps the plugin's hooks on", () => {
+    const dir = track(temp('attest-no-commit-'));
+    git(dir, 'init', '-q');
+    put(dir, 'attest.json', { pin: pin('v0.5.0') });
+    put(dir, 'spec/hostile-axes.json', []);
+    syncedBy(dir);
+    expect(
+      spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: dir }).status,
+    ).not.toBe(0);
+    hooksOn(dir);
+  });
+
   test("an agent cannot make tools/attest/VERSION to switch the plugin's hooks off when protect.paths leaves tools/attest out", () => {
     const dir = pinned('v0.5.0', {
       protect: { paths: ['attest.json', 'secret/'] },
