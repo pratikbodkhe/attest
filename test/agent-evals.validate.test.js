@@ -246,7 +246,7 @@ describe('attest eval checks its inputs before any agent starts', () => {
         [valid({ prompt: 'prompts' }), PROMPT],
         [
           valid({ grader: 'judge' }),
-          'grader must be sabotage-proof, labelled-verdicts or planted-gap',
+          'grader must be sabotage-proof, labelled-verdicts, planted-gap or skill-steps',
         ],
         [valid({ model: 5 }), 'model must be text'],
         [valid({ runs: 1 }), RUNS],
@@ -324,7 +324,7 @@ describe('attest eval checks its inputs before any agent starts', () => {
       const rows = [
         [
           valid({ grader: 'judge', runs: 1 }),
-          'grader must be sabotage-proof, labelled-verdicts or planted-gap',
+          'grader must be sabotage-proof, labelled-verdicts, planted-gap or skill-steps',
         ],
         [valid({ extra: 1, prompt: '../x.md' }), 'unknown key extra'],
         [

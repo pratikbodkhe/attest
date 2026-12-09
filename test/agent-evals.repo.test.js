@@ -42,7 +42,7 @@ const caseFolders = (suite) => {
 };
 
 describe('this repository proves its three agent prompts with eval suites', () => {
-  test('evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines, starts no agent and exits 0', () => {
+  test('evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines and then the work line, starts no agent and exits 0', () => {
     const suites = Object.fromEntries(
       Object.keys(SUITES).map((name) => {
         const suite = readJson(`evals/${name}/suite.json`);
@@ -100,10 +100,13 @@ describe('this repository proves its three agent prompts with eval suites', () =
       starts: agent.starts().length,
     }).toEqual({
       status: 0,
-      lines: Object.keys(SUITES).map(
-        (name) =>
-          `${name}: ready, cases ${caseFolders(name).length}, removals ${readJson(`evals/${name}/suite.json`).removals.length}`,
-      ),
+      lines: [
+        ...Object.keys(SUITES).map(
+          (name) =>
+            `${name}: ready, cases ${caseFolders(name).length}, removals ${readJson(`evals/${name}/suite.json`).removals.length}`,
+        ),
+        'work: ready, cases 3, removals 2',
+      ],
       starts: 0,
     });
   });
@@ -190,7 +193,7 @@ describe('this repository proves its three agent prompts with eval suites', () =
       upload: { name: 'eval-results', path: '.receipts/evals.json' },
       mergeJobs: true,
       mergeJobsReady: mergeJobs.map(([id]) => [id, true, true]),
-      requireEvals: ['spec-grill', 'test-architect', 'test-judge'],
+      requireEvals: ['spec-grill', 'test-architect', 'test-judge', 'work'],
       evalsEnv: ['ATTEST_EVAL_MODEL_KEY'],
     });
   });

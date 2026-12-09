@@ -437,8 +437,6 @@ describe('R:skill-steps-case: the eval command reads skill-steps suites and case
 
 describe('R:step-id: the step id is taken from attest next --json when the case runs', () => {
   test('a case repo whose first step for its feature is an agent step, or whose feature has no step, prints BROKEN CASE with the feature and starts no agent', () => {
-    const tail =
-      'so no case.json holds a step id and the agent can learn the id only from attest';
     const { agent, repo } = validateRepo({
       grilling: handoffCase('s', 'grilling', {}, 'unbuilt-repo'),
       missing: handoffCase('s', 'missing', { feature: 'orders' }),
@@ -446,8 +444,8 @@ describe('R:step-id: the step id is taken from attest next --json when the case 
     expect(refused(repo, agent, [])).toEqual({
       status: 1,
       lines: [
-        `BROKEN CASE s grilling: attest next --json gives no fresh-agent step for prices, ${tail}`,
-        `BROKEN CASE s missing: attest next --json gives no fresh-agent step for orders, ${tail}`,
+        `BROKEN CASE s grilling: attest next --json gives no fresh-agent step for prices`,
+        `BROKEN CASE s missing: attest next --json gives no fresh-agent step for orders`,
       ],
       starts: 0,
       results: false,
