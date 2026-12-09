@@ -233,8 +233,8 @@
       "name": "the stop hook never blocks",
       "requirement": "T-5",
       "file": "claude/hooks/attest-stop.mjs",
-      "find": "if (!mine.length) process.exit(0);",
-      "replace": "process.exit(0);",
+      "find": "if (!mine.length) answer();",
+      "replace": "answer();",
       "test": "test/guard.test.js",
       "testName": "blocks the stop with the gate lines when the gate fails",
       "why": "an agent could stop while the gate fails"

@@ -55,6 +55,10 @@
     {
       "line": "WEAKENED agent-evals R:three-suites: no longer proven by test/agent-evals.repo.test.js > this repository proves its three agent prompts with eval suites > evals holds spec-grill, test-architect and test-judge naming their prompt and grader with at least 3 cases and 1 removal each, and attest eval --check prints their three ready lines, starts no agent and exits 0",
       "why": "ATT-017: the work skill gets a fourth eval suite with the skill-steps grader; the three existing suites and their checks are unchanged, and the new suite adds a check"
+    },
+    {
+      "line": "WEAKENED sabotage trust: case the stop hook never blocks changed (find, replace)",
+      "why": "ATT-012: the stop hook now lets the agent stop through answer(), which also shows notes once, instead of a bare exit; the case still turns the same check off so the hook never blocks, and the same test still catches it"
     }
   ]
 }
