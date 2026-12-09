@@ -18,12 +18,28 @@
     "trust",
     "cli",
     "pytest",
-    "lean-approval"
+    "lean-approval",
+    "agent-evals"
   ],
   "signedReceipts": true,
   "drafts": [
     "plugin",
     "pinned-run",
     "portable"
-  ]
+  ],
+  "requireEvals": [
+    "spec-grill",
+    "test-architect",
+    "test-judge"
+  ],
+  "evals": {
+    "agent": [
+      "sh",
+      "-c",
+      "ANTHROPIC_API_KEY=\"$ATTEST_EVAL_MODEL_KEY\" exec claude --bare -p \"$ATTEST_EVAL_TASK\" --model \"$ATTEST_EVAL_MODEL\" --append-system-prompt-file \"$ATTEST_EVAL_PROMPT\" --permission-mode bypassPermissions --output-format json"
+    ],
+    "env": [
+      "ATTEST_EVAL_MODEL_KEY"
+    ]
+  }
 }

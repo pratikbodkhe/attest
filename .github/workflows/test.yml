@@ -22,7 +22,72 @@ jobs:
       - run: npm install -g @anthropic-ai/claude-code@2.1.332
       - name: The marketplace and the plugin pass strict validation
         run: claude plugin validate --strict .
+  # Paid model runs of the three prompt evals (docs/evals.md). Only suites whose inputs changed since the
+  # last signed result run (the results ride in the actions cache), each on the one model its suite.json
+  # pins, 5 runs with 4 to pass. Pull requests from forks get no secrets, so they never start a paid run.
+  evals:
+    runs-on: ubuntu-latest
+    name: prompt evals
+    permissions:
+      contents: read
+    env:
+      PAID: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && secrets.ATTEST_EVAL_MODEL_KEY != '' && secrets.ATTEST_RECEIPT_KEY != '' }}
+    steps:
+      - name: Where the receipt key file goes
+        run: echo "ATTEST_RECEIPT_KEY_FILE=$RUNNER_TEMP/attest.key" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The agent each eval run starts is headless Claude Code at one exact version.
+      - run: npm install -g @anthropic-ai/claude-code@2.1.332
+      - name: Signed results of earlier runs
+        uses: actions/cache/restore@v4
+        with:
+          path: .receipts/evals.json
+          key: attest-evals-${{ hashFiles('evals/**', 'claude/**', 'core/eval.mjs', 'core/eval-run.mjs', 'attest.json') }}-${{ github.run_id }}
+          restore-keys: |
+            attest-evals-${{ hashFiles('evals/**', 'claude/**', 'core/eval.mjs', 'core/eval-run.mjs', 'attest.json') }}-
+            attest-evals-
+      # attest eval reads the key file and deletes it before any agent starts.
+      - name: Receipt key for the evals
+        if: env.PAID == 'true'
+        run: printf '%s' "$KEY" > "$ATTEST_RECEIPT_KEY_FILE"
+        env:
+          KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
+      - name: Every eval case passes
+        if: env.PAID == 'true'
+        run: node cli.mjs eval --changed
+        env:
+          ATTEST_EVAL_MODEL_KEY: ${{ secrets.ATTEST_EVAL_MODEL_KEY }}
+      - name: Receipt key for prompt sabotage
+        if: always() && env.PAID == 'true'
+        run: printf '%s' "$KEY" > "$ATTEST_RECEIPT_KEY_FILE"
+        env:
+          KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
+      - name: Every prompt removal is caught
+        if: always() && env.PAID == 'true'
+        run: node cli.mjs eval --sabotage --changed
+        env:
+          ATTEST_EVAL_MODEL_KEY: ${{ secrets.ATTEST_EVAL_MODEL_KEY }}
+      - name: Keep the signed results for the next run
+        if: always() && hashFiles('.receipts/evals.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .receipts/evals.json
+          key: attest-evals-${{ hashFiles('evals/**', 'claude/**', 'core/eval.mjs', 'core/eval-run.mjs', 'attest.json') }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: .receipts/evals.json
+          if-no-files-found: warn
   test:
+    needs: evals
+    # A failed eval still lets the tests run; the merge gate then names it.
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -69,6 +134,12 @@ jobs:
           KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
       - name: Every sabotage case is caught
         run: node cli.mjs sabotage
+      # The merge gate reads the signed eval results the evals job wrote. A fork has none, like it has no key.
+      - uses: actions/download-artifact@v4
+        continue-on-error: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        with:
+          name: eval-results
+          path: .receipts
       - name: Merge gate
         run: node cli.mjs gate --merge
         env:

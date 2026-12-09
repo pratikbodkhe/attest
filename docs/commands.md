@@ -34,6 +34,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `run -- swift test [options]`, `run -- pytest [options]` | Runs `swift test` or pytest and writes one receipt for each test. Read [run](#run). |
 | `sync <tag>` | Puts a tagged version of attest into the project. |
 | `sabotage [--check \| --changed [ref]] [--feature name] [--case name]` | Breaks code on purpose and checks that the named test fails. Read [Sabotage](sabotage.md). |
+| `eval [--suite name]... [--case name] [--check \| --sabotage] [--changed]` | Runs the prompt eval suites in `evals/` and signs the results. Read [Prompt evals](evals.md). |
 | `doctor` | Compares `tools/attest/` with `tools/attest/VERSION`. Prints `TAMPERED tools/attest/<path>` and exits 1 for each difference. |
 
 ## gate --json
