@@ -133,6 +133,41 @@ const noLeaks = (repo, results) =>
     ),
   ).toEqual(Object.fromEntries(Object.keys(results).map((name) => [name, []])));
 
+const approve = (repo) => {
+  write(repo.dir, 'intent/sum/request.md', 'Show the total of two numbers.\n');
+  const spec = sumSpec();
+  spec.intent = {
+    sources: ['intent/sum/request.md'],
+    quotes: [
+      {
+        id: 'Q1',
+        source: 'intent/sum/request.md',
+        text: 'Show the total of two numbers.',
+      },
+    ],
+  };
+  spec.rules[0].from = ['Q1'];
+  repo.writeSpec(spec, 'sum.json');
+  expect(
+    repo.run('approve', 'spec/features/sum.json', '--by', 'Sam').status,
+  ).toBe(0);
+};
+
+const judgeAll = (repo) => {
+  for (const id of Object.keys(sumSpec().cases))
+    expect(
+      repo.run(
+        'judge',
+        'sum',
+        id,
+        '--verdict',
+        'match',
+        '--reason',
+        'checks the total',
+      ).status,
+    ).toBe(0);
+};
+
 const FIVE = ['gate', 'gate --merge', 'next', 'report', 'collect'];
 
 describe('R:named: a folder or file that cannot be read is named instead of failing', () => {
@@ -327,27 +362,7 @@ describe('R:not-missing: a path that cannot be opened is never called missing or
   });
 
   test('with spec/approvals unreadable, for a spec with intent and an approval, the gate prints INVALID spec/approvals: cannot be read, never NOT APPROVED', () => {
-    write(
-      repo.dir,
-      'intent/sum/request.md',
-      'Show the total of two numbers.\n',
-    );
-    const spec = sumSpec();
-    spec.intent = {
-      sources: ['intent/sum/request.md'],
-      quotes: [
-        {
-          id: 'Q1',
-          source: 'intent/sum/request.md',
-          text: 'Show the total of two numbers.',
-        },
-      ],
-    };
-    spec.rules[0].from = ['Q1'];
-    repo.writeSpec(spec, 'sum.json');
-    expect(
-      repo.run('approve', 'spec/features/sum.json', '--by', 'Sam').status,
-    ).toBe(0);
+    approve(repo);
     expect(repo.run('gate').status).toBe(0);
     const out = withLocked(repo.dir, 'spec/approvals', () =>
       everyOf(repo, ['gate']),
@@ -358,18 +373,7 @@ describe('R:not-missing: a path that cannot be opened is never called missing or
 
   test('with spec/judgements unreadable attest judge prints INVALID spec/judgements: cannot be read, exits 1 and lists no case as missing', () => {
     const judged = sumRepo({ config: { requireJudge: ['sum'] } });
-    for (const id of Object.keys(sumSpec().cases))
-      expect(
-        judged.run(
-          'judge',
-          'sum',
-          id,
-          '--verdict',
-          'match',
-          '--reason',
-          'checks the total',
-        ).status,
-      ).toBe(0);
+    judgeAll(judged);
     expect(judged.run('judge')).toEqual({
       status: 0,
       lines: [NOTHING_TO_JUDGE],
@@ -378,6 +382,44 @@ describe('R:not-missing: a path that cannot be opened is never called missing or
       everyOf(judged, ['judge']),
     );
     expect(out).toEqual(sameFor(['judge'], invalid('spec/judgements')));
+    noLeaks(judged, out);
+  });
+
+  test('with the intent folder, the intent file or the approval file of an approved spec unreadable the gate names that path, never malformed or NOT APPROVED', () => {
+    const both = sumRepo({ total: true });
+    approve(both);
+    expect(both.run('gate').lines).toEqual([
+      PASSING,
+      'total: 8 cases covered, 0 waived',
+    ]);
+    const paths = [
+      'intent/sum',
+      'intent/sum/request.md',
+      'spec/approvals/sum.json',
+    ];
+    const out = Object.fromEntries(
+      paths.map((path) => [
+        path,
+        withLocked(both.dir, path, () => both.run('gate')),
+      ]),
+    );
+    expect(out).toEqual(
+      Object.fromEntries(
+        paths.map((path) => [path, { status: 1, lines: [invalid(path)] }]),
+      ),
+    );
+    noLeaks(both, out);
+  });
+
+  test('with spec/judgements/sum.json unreadable attest judge names that file and lists no case as missing', () => {
+    const judged = sumRepo({ config: { requireJudge: ['sum'] } });
+    judgeAll(judged);
+    const out = withLocked(judged.dir, 'spec/judgements/sum.json', () =>
+      everyOf(judged, ['judge']),
+    );
+    expect(out).toEqual(
+      sameFor(['judge'], invalid('spec/judgements/sum.json')),
+    );
     noLeaks(judged, out);
   });
 
