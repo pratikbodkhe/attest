@@ -452,13 +452,14 @@ const pycacheUnder = (root) => {
   const found = [];
   const walk = (at) => {
     for (const entry of readdirSync(join(root, at), { withFileTypes: true })) {
+      const rel = at ? `${at}/${entry.name}` : entry.name;
       if (
         !entry.isDirectory() ||
         entry.name === '.git' ||
-        entry.name === 'node_modules'
+        entry.name === 'node_modules' ||
+        rel === '.cache/attest-py-envs'
       )
         continue;
-      const rel = at ? `${at}/${entry.name}` : entry.name;
       if (entry.name === '__pycache__') found.push(rel);
       else walk(rel);
     }
