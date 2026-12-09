@@ -19,8 +19,15 @@ import { gate } from './core/gate.mjs';
 import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
-import { init } from './core/init.mjs';
-import { invalidProblem, note, problem } from './core/util.mjs';
+import { init, releaseCommit } from './core/init.mjs';
+import { pin } from './core/pin.mjs';
+import {
+  compareReleases,
+  invalidProblem,
+  isRelease,
+  note,
+  problem,
+} from './core/util.mjs';
 import { DEFAULT_SOURCE, readVersion, sync, tampered } from './core/vendor.mjs';
 
 const USAGE =
@@ -32,6 +39,7 @@ const VALUE = 'value';
 const OPTIONAL = 'optional';
 const OPTIONS = {
   init: {},
+  pin: {},
   cases: {},
   gate: {
     '--merge': false,
@@ -63,6 +71,7 @@ const OPTIONS = {
   },
 };
 const TARGETS = {
+  pin: 1,
   cases: 1,
   findings: 1,
   sync: 1,
@@ -205,7 +214,9 @@ try {
   } else if (parsed.wrong) {
     entries = [problem('USAGE', parsed.wrong), note(USAGE)];
   } else if (
-    ['cases', 'findings', 'sync', 'trace', 'approve'].includes(command) &&
+    ['pin', 'cases', 'findings', 'sync', 'trace', 'approve'].includes(
+      command,
+    ) &&
     !target
   ) {
     entries = [problem('USAGE', USAGE)];
@@ -217,6 +228,8 @@ try {
       ));
     } catch {}
     entries = init(root, String(version));
+  } else if (command === 'pin') {
+    entries = pin(root, target);
   } else if (command === 'cases') {
     const ctx = { root, config: loadConfig(root) };
     entries = generateIds(loadSpec(root, target), loadAxes(ctx)).map(note);
@@ -328,11 +341,41 @@ try {
     const dir = join(root, 'tools', 'attest');
     const version = readVersion(dir);
     const bad = version ? tamperedProblems(dir) : undefined;
-    entries = !version
-      ? [problem('NO VERSION', NO_VERSION)]
-      : bad.length
-        ? bad
-        : [note(`tools/attest matches ${version.tag}`)];
+    const pinned = !version && loadConfig(root).pin;
+    const points = pinned && releaseCommit(root, pinned.tag);
+    entries = pinned
+      ? points === null
+        ? [note('could not check the pin: offline')]
+        : !points
+          ? [
+              problem(
+                'PIN MISMATCH',
+                `PIN MISMATCH: ${pinned.tag} is not an attest release`,
+              ),
+            ]
+          : points !== pinned.commit
+            ? [
+                problem(
+                  'PIN MISMATCH',
+                  `PIN MISMATCH: tag ${pinned.tag} points at ${points}, attest.json pins ${pinned.commit}`,
+                ),
+              ]
+            : [note(`attest.json pins ${pinned.tag} (${pinned.commit})`)]
+      : !version
+        ? [problem('NO VERSION', NO_VERSION)]
+        : bad.length
+          ? bad
+          : [
+              note(`tools/attest matches ${version.tag}`),
+              // attest pin needs attest.json, so a project without one is not told to move yet.
+              ...(existsSync(join(root, 'attest.json'))
+                ? [
+                    note(
+                      `MOVE TO PIN: a person runs npx -y github:pratikbodkhe/attest pin v${versionOf().replace(/^v/, '')}`,
+                    ),
+                  ]
+                : []),
+            ];
   } else {
     entries = [problem('USAGE', USAGE)];
   }
@@ -359,3 +402,22 @@ if (command !== 'run' || entries.length)
             ? JSON.stringify({ tasks: judgeResult })
             : entries.map((e) => e.line).join('\n'),
   );
+
+// The version this machine runs and the one CI runs, named on the error stream so the output and
+// the exit code stay as they are. Only a person moves the pin, so the line gives their command.
+if (command && !['init', 'pin'].includes(command) && !parsed.wrong) {
+  let pinned;
+  try {
+    pinned = JSON.parse(readFileSync(join(root, 'attest.json'), 'utf8')).pin
+      ?.tag;
+  } catch {}
+  const mine = `v${versionOf().replace(/^v/, '')}`;
+  if (isRelease(pinned) && isRelease(mine) && mine !== pinned)
+    console.error(
+      `attest plugin is ${mine}, this repository pins ${pinned}. Your machine runs ${mine}, CI runs ${pinned}. To align, ${
+        compareReleases(mine, pinned) > 0
+          ? `a person runs: npx -y github:pratikbodkhe/attest pin ${mine}`
+          : 'run: claude plugin update attest@attest'
+      }`,
+    );
+}
