@@ -2252,11 +2252,29 @@ process.exit(out.status ?? 1);
         plan: { otherwise: promptAware() },
         suites: { s: oneCase('s') },
       });
-      // Every line the command prints, not only the gate lines.
-      const all = (args) => repo.run(['eval', ...args]);
+      // Every line the command prints; only the measured seconds, a number with at most one decimal, become N.
+      const all = (args) => {
+        const out = repo.run(['eval', ...args]);
+        return {
+          status: out.status,
+          lines: out.lines.map((l) => l.replace(/ in \d+(\.\d)?s$/, ' in Ns')),
+        };
+      };
       expect([all([]), all(['--sabotage'])]).toEqual([
-        { status: 0, lines: [] },
-        { status: 0, lines: [] },
+        {
+          status: 0,
+          lines: [
+            's c run 1 of 2: passed in Ns',
+            's c run 2 of 2: passed in Ns',
+          ],
+        },
+        {
+          status: 0,
+          lines: [
+            's r1 (c) run 1 of 2: failed, R:x: mismatch, labelled match in Ns',
+            's r1 (c) run 2 of 2: failed, R:x: mismatch, labelled match in Ns',
+          ],
+        },
       ]);
     });
 
