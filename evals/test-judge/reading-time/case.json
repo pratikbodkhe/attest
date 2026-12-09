@@ -1,0 +1,9 @@
+{
+  "task": "Judge the tests of the article-header feature in this project. Run attest judge --feature article-header to see every case that names a test, with what the person sees and the test source. For each of those cases record one verdict with attest judge article-header <case> --verdict <match|partial|mismatch> --reason \"<what the test checks and what it misses>\". attest writes the verdicts to spec/judgements/article-header.json. Do not edit that file by hand and do not change any other file.",
+  "feature": "article-header",
+  "labels": {
+    "R:author": "mismatch",
+    "R:minutes": "partial",
+    "R:short": "match"
+  }
+}

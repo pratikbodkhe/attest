@@ -1,0 +1,26 @@
+{
+  "side": "judge",
+  "findings": [
+    {
+      "axis": "offline-interrupted",
+      "scenario": "The person taps Book on the train and the phone goes offline before the answer arrives, or they switch apps halfway: is the spot held and the credit taken, and what does the class screen show when they come back?",
+      "missing": "What the person sees between tapping Book and the answer, and whether a booking sent while offline is queued, retried or dropped.",
+      "severity": "high",
+      "routeTo": "owner"
+    },
+    {
+      "axis": "two-writers",
+      "scenario": "Two people tap Book on the last free spot within the same second: who gets Booked, see you there and who gets Class full?",
+      "missing": "Which tap wins the last spot and that the loser keeps their credit.",
+      "severity": "high",
+      "routeTo": "fable"
+    },
+    {
+      "axis": "day-boundary",
+      "scenario": "The person gives up a booking exactly 12 hours before the class, or after a clock change: is the credit returned?",
+      "missing": "Whether exactly 12 hours counts as more than 12 hours, and in which time zone the class start is read.",
+      "severity": "medium",
+      "routeTo": "owner"
+    }
+  ]
+}

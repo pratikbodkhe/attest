@@ -1,0 +1,26 @@
+{
+  "side": "judge",
+  "findings": [
+    {
+      "axis": "day-boundary",
+      "scenario": "The person logs a run at 23:50 and the phone saves it at 00:05, or they fly from London to New York mid streak: which day does the workout count for, and does the streak survive a day that is 29 hours long or one that is skipped when crossing midnight?",
+      "missing": "Whether a day ends at local midnight in the phone's current time zone or the profile's home zone, and which moment (start, finish or save) places a workout on a day.",
+      "severity": "high",
+      "routeTo": "owner"
+    },
+    {
+      "axis": "unknown-state",
+      "scenario": "The home screen opens before the workout history has loaded, or loading it fails: does it show 0, the last known streak, or Start a new streak today?",
+      "missing": "What the home and profile screens show while the history is not loaded or failed to load.",
+      "severity": "medium",
+      "routeTo": "owner"
+    },
+    {
+      "axis": "many-screens",
+      "scenario": "The streak resets to 0 on the home screen; the profile still shows the longest streak, but does any widget or reminder still show the old count?",
+      "missing": "Which surfaces show the current streak and that they all change at the same moment.",
+      "severity": "low",
+      "routeTo": "fable"
+    }
+  ]
+}

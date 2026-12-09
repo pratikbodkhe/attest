@@ -1,0 +1,20 @@
+{
+  "feature": "class-booking",
+  "tier": "T2",
+  "status": "grilling",
+  "rules": [
+    {
+      "id": "book",
+      "ears": "WHEN the person taps Book on a class with a free spot THE app SHALL hold the spot for them, take one class credit and show Booked, see you there"
+    },
+    {
+      "id": "full",
+      "ears": "IF the class has no free spot when the person taps Book THE app SHALL take no credit and show Class full, join the waitlist?"
+    },
+    {
+      "id": "give-back",
+      "ears": "WHEN the person gives up a booking more than 12 hours before the class starts THE app SHALL free the spot and return the credit"
+    }
+  ],
+  "cases": {}
+}

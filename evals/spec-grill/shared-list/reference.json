@@ -1,0 +1,19 @@
+{
+  "side": "judge",
+  "findings": [
+    {
+      "axis": "two-writers",
+      "scenario": "In the supermarket one partner ticks Milk while the other deletes the same item at the same moment: does Milk come back ticked, stay gone, or show differently on the two phones?",
+      "missing": "Which change wins when two people change the same item within the 2 seconds, and what each phone shows once they agree.",
+      "severity": "high",
+      "routeTo": "owner"
+    },
+    {
+      "axis": "offline-interrupted",
+      "scenario": "A person ticks items with no signal in the shop basement: do the ticks show on the other phones later, and what does the ticking phone show meanwhile?",
+      "missing": "Whether ticks made without a connection are kept and sent later, and what the list shows until they land.",
+      "severity": "medium",
+      "routeTo": "owner"
+    }
+  ]
+}

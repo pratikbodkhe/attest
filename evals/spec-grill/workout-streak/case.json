@@ -1,0 +1,7 @@
+{
+  "task": "Grill spec/features/workout-streak.json with the spec-grill skill through round 2: write the for and against findings, judge them, and write the findings the judge keeps to spec/grill/workout-streak.judge.findings.json. The hostile axes are the X: ids that attest cases spec/features/workout-streak.json lists. Check the file with attest findings spec/grill/workout-streak.judge.findings.json. Stop after round 2: do not ask anyone questions, do not edit the spec and do not change any file outside spec/grill/.",
+  "feature": "workout-streak",
+  "planted": { "axis": "day-boundary", "words": ["midnight"] },
+  "maxFindings": 8,
+  "reference": "reference.json"
+}

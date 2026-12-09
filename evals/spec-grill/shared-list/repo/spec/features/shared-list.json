@@ -1,0 +1,20 @@
+{
+  "feature": "shared-list",
+  "tier": "T2",
+  "status": "grilling",
+  "rules": [
+    {
+      "id": "add",
+      "ears": "WHEN a person in the household adds an item THE grocery list SHALL show it at the top with the first name of who added it"
+    },
+    {
+      "id": "tick",
+      "ears": "WHEN a person ticks an item THE grocery list SHALL show it ticked and struck through on every household phone within 2 seconds"
+    },
+    {
+      "id": "delete",
+      "ears": "WHEN a person deletes an item THE grocery list SHALL drop it from every household phone within 2 seconds"
+    }
+  ],
+  "cases": {}
+}
