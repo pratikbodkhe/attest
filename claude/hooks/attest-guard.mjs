@@ -142,10 +142,10 @@ const read = () => {
 
 const settings = (root) => {
   try {
-    const json = JSON.parse(readFileSync(join(root, 'attest.json'), 'utf8'));
-    const { protect } = json;
+    const { protect } = JSON.parse(
+      readFileSync(join(root, 'attest.json'), 'utf8'),
+    );
     return {
-      pinned: Object.hasOwn(json, 'pin'),
       paths: Array.isArray(protect?.paths) ? protect.paths : DEFAULT_PATHS,
       allow:
         protect?.allow && typeof protect.allow === 'object'
@@ -534,15 +534,14 @@ const root = resolve(
   process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),
 );
 const cwd = resolve(input.cwd || root);
-const { paths, allow, pinned } = settings(root);
+const { paths, allow } = settings(root);
 const allowed = new Set(
   input.agent_type ? (allow[input.agent_type] ?? []) : (allow.main ?? []),
 );
 const guarded = paths.filter((p) => !allowed.has(p));
-// Edit and Write keep the pin, but a shell command could move it, so while attest.json holds a
-// pin a Bash line may not change it whatever protect says.
-const freed =
-  input.tool_name === 'Bash' && pinned && !guarded.includes('attest.json');
+// Edit and Write leave the pin to a person, but a shell command could add or move it, so a Bash
+// line may not change attest.json whatever protect says.
+const freed = input.tool_name === 'Bash' && !guarded.includes('attest.json');
 if (freed)
   guarded.splice(
     Math.max(
@@ -560,7 +559,7 @@ if (process.argv.includes('--plugin')) guarded.push('tools/attest/');
 const who = input.agent_type ? `the ${input.agent_type} agent` : 'this session';
 const why = (path) =>
   freed && path === 'attest.json'
-    ? `attest guard: attest.json holds the attest pin, so ${who} may change it only with Edit or Write, which keep the pin as it is; a shell command could move the pin.`
+    ? `attest guard: attest.json is where the attest pin lives, so ${who} may change it only with Edit or Write, which leave the pin to a person; a shell command could add or move the pin.`
     : `attest guard: ${path} is protected, so ${who} may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.`;
 
 // The real path of a file, or of its nearest folder that exists, so a link cannot hide a target.
