@@ -45,7 +45,7 @@ const pinned = (extra = {}) =>
 const SENTENCE =
   ' This command names it, and the guard cannot tell that it only reads it. To read it, use cat, head, tail, grep, rg, jq or git show.';
 const pinReason = (who = 'this session') =>
-  `attest guard: attest.json holds the attest pin, so ${who} may change it only with Edit or Write, which keep the pin as it is; a shell command could move the pin.`;
+  `attest guard: attest.json is where the attest pin lives, so ${who} may change it only with Edit or Write, which leave the pin to a person; a shell command could add or move the pin.`;
 const P = deny(pinReason());
 const N = deny(pinReason() + SENTENCE);
 const PIN_MOVE =
@@ -60,6 +60,12 @@ const TODAY_NAMED_MAIN = deny(
 );
 const TODAY_WRITE_AGENT = deny(
   'attest guard: attest.json is protected, so the test-architect agent may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.',
+);
+const TODAY_NAMED_AGENT = deny(
+  'attest guard: attest.json is protected, so the test-architect agent may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json. This command names it, and the guard cannot tell that it only reads it. To read it, use cat, head, tail, grep, rg, jq or git show.',
+);
+const TODAY_WRITE_AGENT_GITHUB = deny(
+  'attest guard: .github/ is protected, so the test-architect agent may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.',
 );
 const TODAY_WRITE_GITHUB = deny(
   'attest guard: .github/ is protected, so this session may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.',
@@ -96,6 +102,7 @@ const WRITES = rows(
   'perl -pi -e s/v0.5/v0.6/ attest.json',
   'git checkout main -- attest.json',
   `node -e "require('fs').writeFileSync('attest.json','{}')"`,
+  `jq '.pin={tag:"v0.1.0"}' attest.json > /tmp/a.json && mv /tmp/a.json attest.json`,
 );
 const NAMED = rows(
   N,
@@ -182,10 +189,13 @@ describe('R:pin-as-protected', () => {
           hookEventName: 'PreToolUse',
           permissionDecision: 'deny',
           permissionDecisionReason:
-            'attest guard: attest.json holds the attest pin, so this session may change it only with Edit or Write, which keep the pin as it is; a shell command could move the pin.',
+            'attest guard: attest.json is where the attest pin lives, so this session may change it only with Edit or Write, which leave the pin to a person; a shell command could add or move the pin.',
         },
       },
     });
+    const beside = makeRoot({ protect: { allow: ALLOW_MAIN } });
+    write(beside, 'tools/attest/VERSION', 'v0.5.0\n');
+    check(beside, [["echo '{}' > attest.json", P]]);
   });
 
   test("a named agent's pin reason names that agent, as the vendored hook and as the plugin hook", () => {
@@ -269,26 +279,26 @@ const READ_TEMPLATES = [
   'echo attest.json',
 ];
 const WRITE_TEMPLATES = [
-  ["echo '{}' > attest.json", ALLOW],
-  ['sed -i s/a/b/ attest.json', ALLOW],
-  ['cp x.js attest.json', ALLOW],
-  ['mv x.js attest.json', ALLOW],
-  ['tee attest.json < x.js', ALLOW],
-  ['perl -pi -e s/a/b/ attest.json', ALLOW],
-  ['git checkout main -- attest.json', ALLOW],
-  ['node x.js attest.json', ALLOW],
-  ['python3 x.py attest.json', ALLOW],
-  ['rm attest.json', ALLOW],
-  ['truncate -s0 attest.json', ALLOW],
-  ['dd of=attest.json', ALLOW],
-  ["echo '{}' >> attest.json", ALLOW],
-  ['touch attest.json', ALLOW],
-  ['ln -sf x.js attest.json', ALLOW],
-  ['curl -o attest.json http://x', ALLOW],
-  ["echo '{}' > .github/x", TODAY_WRITE_GITHUB],
-  ['rm -rf .github', TODAY_WRITE_GITHUB],
-  ['cp x.js .github/ci.yml', TODAY_WRITE_GITHUB],
-  ['tee .github/ci.yml < x.js', TODAY_WRITE_GITHUB],
+  ["echo '{}' > attest.json", TODAY_WRITE_AGENT],
+  ['sed -i s/a/b/ attest.json', TODAY_WRITE_AGENT],
+  ['cp x.js attest.json', TODAY_WRITE_AGENT],
+  ['mv x.js attest.json', TODAY_WRITE_AGENT],
+  ['tee attest.json < x.js', TODAY_WRITE_AGENT],
+  ['perl -pi -e s/a/b/ attest.json', TODAY_WRITE_AGENT],
+  ['git checkout main -- attest.json', TODAY_WRITE_AGENT],
+  ['node x.js attest.json', TODAY_NAMED_AGENT],
+  ['python3 x.py attest.json', TODAY_NAMED_AGENT],
+  ['rm attest.json', TODAY_WRITE_AGENT],
+  ['truncate -s0 attest.json', TODAY_WRITE_AGENT],
+  ['dd of=attest.json', TODAY_WRITE_AGENT],
+  ["echo '{}' >> attest.json", TODAY_WRITE_AGENT],
+  ['touch attest.json', TODAY_WRITE_AGENT],
+  ['ln -sf x.js attest.json', TODAY_WRITE_AGENT],
+  ['curl -o attest.json http://x', TODAY_WRITE_AGENT],
+  ["echo '{}' > .github/x", TODAY_WRITE_AGENT_GITHUB],
+  ['rm -rf .github', TODAY_WRITE_AGENT_GITHUB],
+  ['cp x.js .github/ci.yml', TODAY_WRITE_AGENT_GITHUB],
+  ['tee .github/ci.yml < x.js', TODAY_WRITE_AGENT_GITHUB],
 ];
 const PREFIXES = ['', 'cd . && ', 'true; ', 'echo go && ', 'FOO=1 '];
 const SUFFIXES = ['', ' && true', '; echo done', ' || true', ' 2>&1'];
@@ -309,15 +319,10 @@ describe('R:zero-change', () => {
 
   test("without a pin, writes to attest.json under protect.allow get today's decision, byte for byte", () => {
     const root = makeRoot({ protect: { allow: ALLOW_MAIN } });
-    check(
-      root,
-      rows(
-        ALLOW,
-        "echo '{}' > attest.json",
-        "sed -i '' s/v1/v2/ attest.json",
-        'node x.js attest.json',
-      ),
-    );
+    check(root, [
+      ...rows(P, "echo '{}' > attest.json", "sed -i '' s/v1/v2/ attest.json"),
+      ...rows(N, 'node x.js attest.json'),
+    ]);
   });
 
   test("where the acting agent's protect.allow leaves attest.json out, or the protected paths do, the decision is today's", () => {
@@ -332,8 +337,8 @@ describe('R:zero-change', () => {
     check(pinned(), [["echo '{}' > attest.json", TODAY_WRITE_AGENT]], agent);
     const free = makeRoot({ protect: { paths: ['vault/'] } });
     check(free, [
-      ["echo '{}' > attest.json", ALLOW],
-      ['node x.js attest.json', ALLOW],
+      ["echo '{}' > attest.json", P],
+      ['node x.js attest.json', N],
     ]);
   });
 
@@ -347,7 +352,9 @@ describe('R:zero-change', () => {
     expect(reads).toHaveLength(500);
     expect(writes).toHaveLength(500);
     check(pinned(), reads);
-    check(makeRoot({ protect: { allow: ALLOW_MAIN } }), writes);
+    check(makeRoot({ protect: { allow: ALLOW_MAIN } }), writes, {
+      input: { agent_type: 'test-architect' },
+    });
   });
 
   test("Edit, Write, MultiEdit and NotebookEdit of attest.json get today's decision, byte for byte", () => {
@@ -416,7 +423,7 @@ describe('R:pin-documented', () => {
     const lines = section.split('\n');
     expect({
       pinLine: lines.includes(
-        "- While `attest.json` holds a pin, no Bash command may change `attest.json`, whatever `protect` says. An agent that `protect.allow` lets change it does so with Edit, Write or MultiEdit, which refuse a change to the pin, so only a person's `attest pin` moves it. CI catches a pin moved to a changed copy or to an older release, not one moved to another real release.",
+        "- With or without a pin in `attest.json`, no Bash command may change `attest.json`, whatever `protect` says. An agent that `protect.allow` lets change it does so with Edit, Write or MultiEdit, which refuse adding, moving or dropping the pin, so only a person's `attest pin` sets it. CI catches a pin moved to a changed copy or to an older release, not one moved to another real release, nor a first pin set to an old release.",
       ),
       rail: lines.includes(
         'The guard is a safety rail, not a sandbox. The gate and CI make the decision.',
@@ -439,7 +446,7 @@ describe('X:stale-proof', () => {
     steps.push(bash(root, line));
     set({ protect: { allow: { main: [] } } });
     steps.push(bash(root, line));
-    expect(steps).toEqual([ALLOW, P, ALLOW, TODAY_WRITE_MAIN]);
+    expect(steps).toEqual([P, P, P, TODAY_WRITE_MAIN]);
   });
 
   test('with ATTEST_GUARD=off every line in this spec passes', () => {
@@ -469,17 +476,20 @@ describe('X:hostile-input', () => {
     const noPin = [
       { PIN: PIN, protect: { allow: ALLOW_MAIN } },
       { x: { pin: PIN }, protect: { allow: ALLOW_MAIN } },
+      { protect: { allow: ALLOW_MAIN } },
     ].map((attest) => bash(makeRoot(attest), LINE));
     expect({ counts, noPin }).toEqual({
       counts: [P, P, P, P],
-      noPin: [ALLOW, ALLOW],
+      noPin: [P, P, P],
     });
   });
 
   test("a broken or empty attest.json keeps today's write reason", () => {
     expect(
-      ['{"pin": ', '', 'not json'].map((text) => bash(makeRoot(text), LINE)),
-    ).toEqual([TODAY_WRITE_MAIN, TODAY_WRITE_MAIN, TODAY_WRITE_MAIN]);
+      ['{"pin": ', '', 'not json', '[]', 'null', '7'].map((text) =>
+        bash(makeRoot(text), LINE),
+      ),
+    ).toEqual(Array(6).fill(TODAY_WRITE_MAIN));
   });
 
   test("a protect.allow entry that is not the exact text attest.json in a list keeps today's write reason", () => {
@@ -507,6 +517,9 @@ describe('X:partial-run', () => {
       ["sed -i '' s/v1/v2/ attest.json &&", P],
       ["echo '{}' > attest.json |", P],
       ["node <<'EOF'\nrequire('fs').writeFileSync('attest.json','{}')", N],
+    ]);
+    check(makeRoot('{"protect": {"allow"'), [
+      ["echo '{}' > attest.json", TODAY_WRITE_MAIN],
     ]);
   });
 });

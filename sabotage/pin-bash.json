@@ -96,44 +96,14 @@
   ],
   "cases": [
     {
-      "name": "a pin of null counts as no pin",
-      "requirement": "PB-1",
-      "file": "claude/hooks/attest-guard.mjs",
-      "find": "pinned: Object.hasOwn(json, 'pin'),",
-      "replace": "pinned: json.pin != null,",
-      "test": "test/pin-bash.test.js",
-      "testName": "any value under the top-level pin key counts as a pin, and a PIN key or a nested pin does not",
-      "why": "a null pin would leave attest.json open to a shell line"
-    },
-    {
-      "name": "no pin is ever found",
-      "requirement": "PB-1",
-      "file": "claude/hooks/attest-guard.mjs",
-      "find": "pinned: Object.hasOwn(json, 'pin'),",
-      "replace": "pinned: false,",
-      "test": "test/pin-bash.test.js",
-      "testName": "with a pin and attest.json under protect.allow, a redirect, sed -i, cp, mv, tee, perl -i, git checkout or inline code that writes attest.json is denied with the pin reason",
-      "why": "every shell line that writes a pinned attest.json would pass"
-    },
-    {
-      "name": "the pin check also frees Edit and Write",
+      "name": "the Bash-only check also frees Edit and Write",
       "requirement": "PB-2",
       "file": "claude/hooks/attest-guard.mjs",
-      "find": "input.tool_name === 'Bash' && pinned &&",
-      "replace": "pinned &&",
+      "find": "input.tool_name === 'Bash' &&",
+      "replace": "true &&",
       "test": "test/pin-bash.test.js",
       "testName": "Edit, Write, MultiEdit and NotebookEdit of attest.json get today's decision, byte for byte",
       "why": "an Edit of protect.allow would be refused for a session that may change it"
-    },
-    {
-      "name": "attest.json is protected with no pin",
-      "requirement": "PB-2",
-      "file": "claude/hooks/attest-guard.mjs",
-      "find": "input.tool_name === 'Bash' && pinned &&",
-      "replace": "input.tool_name === 'Bash' &&",
-      "test": "test/pin-bash.test.js",
-      "testName": "without a pin, writes to attest.json under protect.allow get today's decision, byte for byte",
-      "why": "a project with no pin would lose the protect.allow it set"
     },
     {
       "name": "attest.json is left out of the order's filter",
@@ -204,6 +174,16 @@
       "test": "test/pin-bash.test.js",
       "testName": "docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it",
       "why": "the docs would tell a reader that a shell line may change a pinned attest.json"
+    },
+    {
+      "name": "a pin condition is brought back",
+      "requirement": "PB-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "input.tool_name === 'Bash' &&",
+      "replace": "input.tool_name === 'Bash' && Object.hasOwn(json ?? {}, 'pin') &&",
+      "test": "test/pin-bash.test.js",
+      "testName": "without a pin, writes to attest.json under protect.allow get today's decision, byte for byte",
+      "why": "a project with no pin would let a shell line change attest.json and add the first pin"
     }
   ]
 }
