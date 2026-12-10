@@ -2,7 +2,7 @@ const { spawnSync } = require('child_process');
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('fs');
 const { tmpdir } = require('os');
 const { join } = require('path');
-const { git, gitRepo, runCli, write } = require('./support/repo');
+const { git, gitRepo, gitWith, runCli, write } = require('./support/repo');
 
 const NOSPECS = 'no specs in spec/features';
 const AXES = [{ id: 'unknown-state', question: 'q' }];
@@ -20,12 +20,13 @@ describe("gate --base compares with the last readable attest.json when the base'
     dirs.push(dir);
     return dir;
   };
-  const commit = (message, files = {}, where = dir) => {
+  const commit = (message, files = {}, where = dir, date) => {
+    const env = date ? { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : {};
     for (const [file, body] of Object.entries(files))
       if (body === null) git(where, 'rm', '-q', file);
       else write(where, file, body);
     git(where, 'add', '-A');
-    git(where, 'commit', '-q', '-m', message);
+    gitWith(env, where, 'commit', '-q', '-m', message);
     return git(where, 'rev-parse', 'HEAD').trim();
   };
   const run = (...args) => runCli(['gate', ...args], { cwd: dir });
@@ -261,34 +262,52 @@ describe("gate --base compares with the last readable attest.json when the base'
     });
   });
 
-  it('a base broken by a merge commit compares with the newest readable commit by commit date', () => {
-    const at = (date, fn) => {
-      process.env.GIT_COMMITTER_DATE = date;
-      process.env.GIT_AUTHOR_DATE = date;
-      try {
-        return fn();
-      } finally {
-        delete process.env.GIT_COMMITTER_DATE;
-        delete process.env.GIT_AUTHOR_DATE;
-      }
-    };
+  it("a base broken by a merge commit compares with the last readable attest.json on main's own line, not with a newer merged-in branch", () => {
     const X = JSON.stringify({ recorders: ['test/x.test.js'] });
+    const xDate = '2020-05-01T00:00:00Z';
     repo();
-    at('2020-01-01T00:00:00Z', () => commit('a', { 'attest.json': A }));
+    const a = commit('a', { 'attest.json': A }, dir, '2020-01-01T00:00:00Z');
     git(dir, 'checkout', '-q', '-b', 'side');
-    const x = at('2020-03-01T00:00:00Z', () =>
-      commit('x', { 'attest.json': X }),
-    );
+    const x = commit('x', { 'attest.json': X }, dir, xDate);
     git(dir, 'checkout', '-q', 'main');
-    at('2020-02-01T00:00:00Z', () => commit('main moves on', { 'n.txt': '1' }));
-    at('2020-04-01T00:00:00Z', () => {
-      git(dir, 'merge', '-q', '--no-ff', '--no-commit', 'side');
-      commit('merge writes a broken file', { 'attest.json': BROKEN });
-    });
+    commit('main moves on', { 'n.txt': '1' }, dir, '2020-02-01T00:00:00Z');
+    gitWith(
+      {
+        GIT_AUTHOR_DATE: '2020-04-01T00:00:00Z',
+        GIT_COMMITTER_DATE: '2020-04-01T00:00:00Z',
+      },
+      dir,
+      'merge',
+      '-q',
+      '--no-ff',
+      '--no-commit',
+      'side',
+    );
+    commit(
+      'merge writes a broken file',
+      { 'attest.json': BROKEN },
+      dir,
+      '2020-04-01T00:00:00Z',
+    );
+    expect(git(dir, 'log', '-1', '--format=%cI', x)).toBe(
+      '2020-05-01T00:00:00Z',
+    );
     put('attest.json', X);
+    const line = 'WEAKENED attest.json: recorders adds test/x.test.js';
     expect(seen('--base', 'main')).toEqual({
+      status: 1,
+      lines: [NOSPECS, note('main', 'not JSON', a), line],
+    });
+    put('spec/weakened.json', {
+      accepted: [{ line, why: 'a person looked at it' }],
+    });
+    expect(seen('--base', 'main', '--accept-new')).toEqual({
       status: 0,
-      lines: [NOSPECS, note('main', 'not JSON', x)],
+      lines: [
+        NOSPECS,
+        note('main', 'not JSON', a),
+        `accepted: ${line} (a person looked at it)`,
+      ],
     });
   });
 
