@@ -4,14 +4,13 @@ const { tmpdir } = require('os');
 const { join } = require('path');
 const { git, gitRepo, runCli, write } = require('./support/repo');
 
+const NOSPECS = 'no specs in spec/features';
 const AXES = [{ id: 'unknown-state', question: 'q' }];
 const A = JSON.stringify({
   requireSabotage: ['T3'],
   recorders: ['test/a.test.js'],
 });
 const BROKEN = A.slice(0, -1);
-const SABOTAGE_NOTE =
-  /^(WEAKENED|BASE|base attest\.json at|accepted:|NEW ACC|INVALID)/;
 
 describe("gate --base compares with the last readable attest.json when the base's is broken", () => {
   const dirs = [];
@@ -32,10 +31,7 @@ describe("gate --base compares with the last readable attest.json when the base'
   const run = (...args) => runCli(['gate', ...args], { cwd: dir });
   const seen = (...args) => {
     const out = run(...args);
-    return {
-      status: out.status,
-      lines: out.lines.filter((l) => SABOTAGE_NOTE.test(l)),
-    };
+    return { status: out.status, lines: out.lines };
   };
   const twelve = (sha) => sha.slice(0, 12);
   const note = (ref, why, sha) =>
@@ -59,7 +55,7 @@ describe("gate --base compares with the last readable attest.json when the base'
     put('attest.json', A);
     expect(seen('--base', 'main')).toEqual({
       status: 0,
-      lines: [note('main', 'not JSON', a)],
+      lines: [NOSPECS, note('main', 'not JSON', a)],
     });
   });
 
@@ -69,6 +65,7 @@ describe("gate --base compares with the last readable attest.json when the base'
     expect(seen('--base', 'main')).toEqual({
       status: 1,
       lines: [
+        NOSPECS,
         note('main', 'not JSON', a),
         'WEAKENED attest.json: requireSabotage drops T3',
       ],
@@ -84,6 +81,7 @@ describe("gate --base compares with the last readable attest.json when the base'
     expect(seen('--base', 'main')).toEqual({
       status: 1,
       lines: [
+        NOSPECS,
         note('main', 'not JSON', a),
         'WEAKENED attest.json: recorders adds test/b.test.js',
       ],
@@ -97,7 +95,7 @@ describe("gate --base compares with the last readable attest.json when the base'
     put('attest.json', A);
     expect(seen('--base', 'main')).toEqual({
       status: 0,
-      lines: [note('main', 'not an object', a)],
+      lines: [NOSPECS, note('main', 'not an object', a)],
     });
   });
 
@@ -119,6 +117,7 @@ describe("gate --base compares with the last readable attest.json when the base'
     expect(seen('--base', 'main')).toEqual({
       status: 1,
       lines: [
+        NOSPECS,
         note('main', 'not JSON', a),
         'WEAKENED sabotage trust: case keeps two removed',
       ],
@@ -152,7 +151,10 @@ describe("gate --base compares with the last readable attest.json when the base'
     repo();
     commit('broken from the start', { 'attest.json': '{"drafts":' });
     put('attest.json', {});
-    expect(seen('--base', 'main')).toEqual({ status: 1, lines: [UNREADABLE] });
+    expect(seen('--base', 'main')).toEqual({
+      status: 1,
+      lines: [NOSPECS, UNREADABLE],
+    });
   });
 
   it('with no readable attest.json the gate still names a removed spec case', () => {
@@ -176,7 +178,11 @@ describe("gate --base compares with the last readable attest.json when the base'
     put('spec/features/prices.json', spec([tax]));
     expect(seen('--base', 'main')).toEqual({
       status: 1,
-      lines: [UNREADABLE, 'WEAKENED prices R:round: case removed'],
+      lines: [
+        'prices: grilling, 2 cases, 2 without a test',
+        UNREADABLE,
+        'WEAKENED prices R:round: case removed',
+      ],
     });
   });
 
@@ -196,8 +202,8 @@ describe("gate --base compares with the last readable attest.json when the base'
       spawnSync('git', ['fetch', '-q', '--unshallow'], { cwd: dir }).status,
     ).toBe(0);
     expect({ before, after: seen('--base', 'main') }).toEqual({
-      before: { status: 1, lines: [UNREADABLE] },
-      after: { status: 0, lines: [note('main', 'not JSON', a)] },
+      before: { status: 1, lines: [NOSPECS, UNREADABLE] },
+      after: { status: 0, lines: [NOSPECS, note('main', 'not JSON', a)] },
     });
   });
 
@@ -207,10 +213,10 @@ describe("gate --base compares with the last readable attest.json when the base'
     put('attest.json', { requireSabotage: [], recorders: ['test/a.test.js'] });
     expect(seen('--base', 'main')).toEqual({
       status: 1,
-      lines: ['WEAKENED attest.json: requireSabotage drops T3'],
+      lines: [NOSPECS, 'WEAKENED attest.json: requireSabotage drops T3'],
     });
     put('attest.json', A);
-    expect(seen('--base', 'main')).toEqual({ status: 0, lines: [] });
+    expect(seen('--base', 'main')).toEqual({ status: 0, lines: [NOSPECS] });
   });
 
   it('a base with no attest.json compares against no settings, as before', () => {
@@ -219,7 +225,7 @@ describe("gate --base compares with the last readable attest.json when the base'
     put('attest.json', { drafts: ['x'] });
     expect(seen('--base', 'main')).toEqual({
       status: 1,
-      lines: ['WEAKENED attest.json: drafts adds x'],
+      lines: [NOSPECS, 'WEAKENED attest.json: drafts adds x'],
     });
   });
 
@@ -229,17 +235,14 @@ describe("gate --base compares with the last readable attest.json when the base'
     put('attest.json', { requireSabotage: [], recorders: ['test/x.test.js'] });
     expect(seen('--base', 'main')).toEqual({
       status: 1,
-      lines: ['WEAKENED attest.json: recorders adds test/x.test.js'],
+      lines: [NOSPECS, 'WEAKENED attest.json: recorders adds test/x.test.js'],
     });
     const docs = readFileSync(
       join(__dirname, '..', 'docs', 'commands.md'),
       'utf8',
     );
-    const stated = docs
-      .split('\n')
-      .map((l) => l.trim().replace(/^- /, '').replace(/\.$/, '').toLowerCase());
-    expect(stated).toContain(
-      'only a base attest.json that is not json or not an object counts as unreadable',
+    expect(docs.split('\n')).toContain(
+      '- Only a base `attest.json` that is not JSON or not an object counts as unreadable. A setting with the wrong type at the base is compared as before.',
     );
   });
 
@@ -254,7 +257,38 @@ describe("gate --base compares with the last readable attest.json when the base'
     put('attest.json', { recorders: ['test/a.test.js'] });
     expect(seen('--base', 'main')).toEqual({
       status: 0,
-      lines: [note('main', 'not JSON', b)],
+      lines: [NOSPECS, note('main', 'not JSON', b)],
+    });
+  });
+
+  it('a base broken by a merge commit compares with the newest readable commit by commit date', () => {
+    const at = (date, fn) => {
+      process.env.GIT_COMMITTER_DATE = date;
+      process.env.GIT_AUTHOR_DATE = date;
+      try {
+        return fn();
+      } finally {
+        delete process.env.GIT_COMMITTER_DATE;
+        delete process.env.GIT_AUTHOR_DATE;
+      }
+    };
+    const X = JSON.stringify({ recorders: ['test/x.test.js'] });
+    repo();
+    at('2020-01-01T00:00:00Z', () => commit('a', { 'attest.json': A }));
+    git(dir, 'checkout', '-q', '-b', 'side');
+    const x = at('2020-03-01T00:00:00Z', () =>
+      commit('x', { 'attest.json': X }),
+    );
+    git(dir, 'checkout', '-q', 'main');
+    at('2020-02-01T00:00:00Z', () => commit('main moves on', { 'n.txt': '1' }));
+    at('2020-04-01T00:00:00Z', () => {
+      git(dir, 'merge', '-q', '--no-ff', '--no-commit', 'side');
+      commit('merge writes a broken file', { 'attest.json': BROKEN });
+    });
+    put('attest.json', X);
+    expect(seen('--base', 'main')).toEqual({
+      status: 0,
+      lines: [NOSPECS, note('main', 'not JSON', x)],
     });
   });
 
@@ -271,7 +305,7 @@ describe("gate --base compares with the last readable attest.json when the base'
     put('attest.json', A);
     expect(seen('--base', 'main')).toEqual({
       status: 1,
-      lines: ['WEAKENED attest.json: requireSabotage drops T4'],
+      lines: [NOSPECS, 'WEAKENED attest.json: requireSabotage drops T4'],
     });
   });
 
@@ -283,9 +317,9 @@ describe("gate --base compares with the last readable attest.json when the base'
     const list = commit('list', { 'attest.json': '[1]' });
     put('attest.json', A);
     expect([empty, nul, list].map((ref) => seen('--base', ref))).toEqual([
-      { status: 0, lines: [note(empty, 'not JSON', a)] },
-      { status: 0, lines: [note(nul, 'not an object', a)] },
-      { status: 0, lines: [note(list, 'not an object', a)] },
+      { status: 0, lines: [NOSPECS, note(empty, 'not JSON', a)] },
+      { status: 0, lines: [NOSPECS, note(nul, 'not an object', a)] },
+      { status: 0, lines: [NOSPECS, note(list, 'not an object', a)] },
     ]);
   });
 
@@ -309,6 +343,7 @@ describe("gate --base compares with the last readable attest.json when the base'
     expect(seen('--base', 'main')).toEqual({
       status: 1,
       lines: [
+        NOSPECS,
         note('main', 'not JSON', a),
         'WEAKENED attest.json: requireSabotage drops T3',
       ],
@@ -321,7 +356,10 @@ describe("gate --base compares with the last readable attest.json when the base'
     commit('breaks and loosens', { 'attest.json': '{"requireSabotage": []' });
     put('attest.json', { requireSabotage: [], recorders: ['test/a.test.js'] });
     const line = 'WEAKENED attest.json: requireSabotage drops T3';
-    const expected = { status: 1, lines: [note('main', 'not JSON', a), line] };
+    const expected = {
+      status: 1,
+      lines: [NOSPECS, note('main', 'not JSON', a), line],
+    };
     expect(seen('--base', 'main')).toEqual(expected);
     expect(seen('--base', 'main', '--accept-new')).toEqual(expected);
     put('spec/weakened.json', {
@@ -330,6 +368,7 @@ describe("gate --base compares with the last readable attest.json when the base'
     expect(seen('--base', 'main', '--accept-new')).toEqual({
       status: 0,
       lines: [
+        NOSPECS,
         note('main', 'not JSON', a),
         `accepted: ${line} (a person looked at it)`,
       ],
@@ -346,12 +385,10 @@ describe("gate --base compares with the last readable attest.json when the base'
     const out = runCli(['gate', '--root', dir, '--base', b], {
       cwd: elsewhere,
     });
-    expect({
-      status: out.status,
-      lines: out.lines.filter((l) => SABOTAGE_NOTE.test(l)),
-    }).toEqual({
+    expect({ status: out.status, lines: out.lines }).toEqual({
       status: 1,
       lines: [
+        NOSPECS,
         note(b, 'not JSON', a),
         'WEAKENED attest.json: requireSabotage drops T3',
       ],
