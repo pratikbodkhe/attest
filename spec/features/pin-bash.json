@@ -1,7 +1,7 @@
 {
   "feature": "pin-bash",
   "tier": "T3",
-  "status": "grilling",
+  "status": "done",
   "intent": {
     "sources": [
       "intent/pin-bash/request.md"
@@ -78,7 +78,8 @@
         "test/pin-bash.test.js > the pin reason names this session and points to Edit or Write",
         "test/pin-bash.test.js > a named agent's pin reason names that agent, as the vendored hook and as the plugin hook",
         "test/pin-bash.test.js > the pin reason neither repeats the pin message nor tells the agent to list attest.json under protect.allow",
-        "test/pin-bash.test.js > protect.paths that leaves attest.json out still guards it, and attest.json comes first"
+        "test/pin-bash.test.js > protect.paths that leaves attest.json out still guards it, and attest.json comes first",
+        "test/pin-bash.test.js > attest.json keeps its place among the protected paths, or comes first when they do not hold it"
       ]
     },
     "R:zero-change": {

@@ -134,6 +134,30 @@ const AGENT_LINES = (who) => [
 ];
 
 describe('R:pin-as-protected', () => {
+  test('attest.json keeps its place among the protected paths, or comes first when they do not hold it', () => {
+    const named = (path) =>
+      deny(
+        `attest guard: ${path} is protected, so this session may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.${SENTENCE}`,
+      );
+    const held = makeRoot({
+      pin: PIN,
+      protect: {
+        paths: ['vault/', 'attest.json', '.github/'],
+        allow: ALLOW_MAIN,
+      },
+    });
+    check(held, [
+      ['node x.js vault attest.json', named('vault/')],
+      ['node x.js attest.json .github', N],
+      ['node x.js .github attest.json', N],
+    ]);
+    const missing = makeRoot({
+      pin: PIN,
+      protect: { paths: ['vault/', '.github/'] },
+    });
+    check(missing, [['node x.js vault attest.json', N]]);
+  });
+
   test('with a pin and attest.json under protect.allow, a redirect, sed -i, cp, mv, tee, perl -i, git checkout or inline code that writes attest.json is denied with the pin reason', () => {
     check(pinned(), WRITES);
   });

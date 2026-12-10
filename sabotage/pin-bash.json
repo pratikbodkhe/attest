@@ -1,0 +1,209 @@
+{
+  "feature": "pin-bash",
+  "requirements": [
+    {
+      "id": "PB-1",
+      "requirement": "While attest.json holds a pin, a Bash line is judged as if attest.json were protected, at its place, with the pin reason",
+      "tier": "T3",
+      "impact": "an agent rewrites attest.json and its pin through a shell command, so CI runs the attest it chose",
+      "blastRadius": "every project that vendors attest and lets an agent change attest.json",
+      "security": "an agent could move the attest pin or weaken the gate",
+      "ui": "none, a hook that denies with a reason",
+      "devops": "a pin check that is missing, or in the wrong place, lets a shell line through or hides why it stopped",
+      "tests": {
+        "positive": [
+          "test/pin-bash.test.js > with a pin and attest.json under protect.allow, a redirect, sed -i, cp, mv, tee, perl -i, git checkout or inline code that writes attest.json is denied with the pin reason",
+          "test/pin-bash.test.js > with a pin and attest.json under protect.allow, a script or interpreter that names attest.json is denied with the pin reason and the named sentence"
+        ],
+        "edge": [
+          "test/pin-bash.test.js > attest.json keeps its place among the protected paths, or comes first when they do not hold it",
+          "test/pin-bash.test.js > protect.paths that leaves attest.json out still guards it, and attest.json comes first"
+        ],
+        "negative": [
+          "test/pin-bash.test.js > without a pin, writes to attest.json under protect.allow get today's decision, byte for byte"
+        ],
+        "persistence": [
+          "test/pin-bash.test.js > adding or removing the pin, or the protect.allow entry, applies to the very next command"
+        ],
+        "failure": [
+          "test/pin-bash.test.js > a line cut after an operator or inside a heredoc is judged as written"
+        ],
+        "database": [
+          "test/pin-bash.test.js > a broken or empty attest.json keeps today's write reason"
+        ]
+      }
+    },
+    {
+      "id": "PB-2",
+      "requirement": "Lines that only read, lines with no pin, and Edit, Write, MultiEdit and NotebookEdit calls get today's decision",
+      "tier": "T3",
+      "impact": "an agent rewrites attest.json and its pin through a shell command, so CI runs the attest it chose",
+      "blastRadius": "every project that vendors attest and lets an agent change attest.json",
+      "security": "an agent could move the attest pin or weaken the gate",
+      "ui": "none, a hook that denies with a reason",
+      "devops": "a pin check that is missing, or in the wrong place, lets a shell line through or hides why it stopped",
+      "tests": {
+        "positive": [
+          "test/pin-bash.test.js > Edit, Write, MultiEdit and NotebookEdit of attest.json get today's decision, byte for byte"
+        ],
+        "edge": [
+          "test/pin-bash.test.js > where the acting agent's protect.allow leaves attest.json out, or the protected paths do, the decision is today's"
+        ],
+        "negative": [
+          "test/pin-bash.test.js > without a pin, writes to attest.json under protect.allow get today's decision, byte for byte"
+        ],
+        "persistence": [
+          "test/pin-bash.test.js > adding or removing the pin, or the protect.allow entry, applies to the very next command"
+        ],
+        "failure": [
+          "test/pin-bash.test.js > generated read-only lines with a pin, and generated writes without one, get today's decision, byte for byte"
+        ],
+        "database": [
+          "test/pin-bash.test.js > a protect.allow entry that is not the exact text attest.json in a list keeps today's write reason"
+        ]
+      }
+    },
+    {
+      "id": "PB-3",
+      "requirement": "docs/trust.md says that a pinned attest.json cannot be changed by Bash",
+      "tier": "T3",
+      "impact": "an agent rewrites attest.json and its pin through a shell command, so CI runs the attest it chose",
+      "blastRadius": "every project that vendors attest and lets an agent change attest.json",
+      "security": "an agent could move the attest pin or weaken the gate",
+      "ui": "none, a hook that denies with a reason",
+      "devops": "a pin check that is missing, or in the wrong place, lets a shell line through or hides why it stopped",
+      "tests": {
+        "positive": [
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+        ],
+        "edge": [
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+        ],
+        "negative": [
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+        ],
+        "persistence": [
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+        ],
+        "failure": [
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+        ],
+        "database": [
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a pin of null counts as no pin",
+      "requirement": "PB-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "pinned: Object.hasOwn(json, 'pin'),",
+      "replace": "pinned: json.pin != null,",
+      "test": "test/pin-bash.test.js",
+      "testName": "any value under the top-level pin key counts as a pin, and a PIN key or a nested pin does not",
+      "why": "a null pin would leave attest.json open to a shell line"
+    },
+    {
+      "name": "no pin is ever found",
+      "requirement": "PB-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "pinned: Object.hasOwn(json, 'pin'),",
+      "replace": "pinned: false,",
+      "test": "test/pin-bash.test.js",
+      "testName": "with a pin and attest.json under protect.allow, a redirect, sed -i, cp, mv, tee, perl -i, git checkout or inline code that writes attest.json is denied with the pin reason",
+      "why": "every shell line that writes a pinned attest.json would pass"
+    },
+    {
+      "name": "the pin check also frees Edit and Write",
+      "requirement": "PB-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "input.tool_name === 'Bash' && pinned &&",
+      "replace": "pinned &&",
+      "test": "test/pin-bash.test.js",
+      "testName": "Edit, Write, MultiEdit and NotebookEdit of attest.json get today's decision, byte for byte",
+      "why": "an Edit of protect.allow would be refused for a session that may change it"
+    },
+    {
+      "name": "attest.json is protected with no pin",
+      "requirement": "PB-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "input.tool_name === 'Bash' && pinned &&",
+      "replace": "input.tool_name === 'Bash' &&",
+      "test": "test/pin-bash.test.js",
+      "testName": "without a pin, writes to attest.json under protect.allow get today's decision, byte for byte",
+      "why": "a project with no pin would lose the protect.allow it set"
+    },
+    {
+      "name": "attest.json is left out of the order's filter",
+      "requirement": "PB-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "p === 'attest.json' || !allowed.has(p)",
+      "replace": "!allowed.has(p)",
+      "test": "test/pin-bash.test.js",
+      "testName": "attest.json keeps its place among the protected paths, or comes first when they do not hold it",
+      "why": "attest.json would jump ahead of the entries before it"
+    },
+    {
+      "name": "attest.json is put after its place",
+      "requirement": "PB-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": ".indexOf('attest.json'),",
+      "replace": ".indexOf('attest.json') + 1,",
+      "test": "test/pin-bash.test.js",
+      "testName": "attest.json keeps its place among the protected paths, or comes first when they do not hold it",
+      "why": "a line naming attest.json and the entry after it would give the wrong reason"
+    },
+    {
+      "name": "attest.json is not put first when the paths lack it",
+      "requirement": "PB-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "Math.max(",
+      "replace": "Number(",
+      "test": "test/pin-bash.test.js",
+      "testName": "attest.json keeps its place among the protected paths, or comes first when they do not hold it",
+      "why": "a line naming attest.json and another entry would give the other entry's reason"
+    },
+    {
+      "name": "the pin reason falls back to the write reason",
+      "requirement": "PB-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "freed && path === 'attest.json'",
+      "replace": "false && path === 'attest.json'",
+      "test": "test/pin-bash.test.js",
+      "testName": "the pin reason names this session and points to Edit or Write",
+      "why": "the person would be told to list attest.json under protect.allow, which it already is"
+    },
+    {
+      "name": "the main session takes another agent's allow list",
+      "requirement": "PB-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "(allow.main ?? [])",
+      "replace": "(allow['test-architect'] ?? [])",
+      "test": "test/pin-bash.test.js",
+      "testName": "with a pin and attest.json under protect.allow, a redirect, sed -i, cp, mv, tee, perl -i, git checkout or inline code that writes attest.json is denied with the pin reason",
+      "why": "the main session would get the write reason in place of the pin reason"
+    },
+    {
+      "name": "a named agent takes the main session's allow list",
+      "requirement": "PB-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "allow[input.agent_type] ?? []",
+      "replace": "allow.main ?? []",
+      "test": "test/pin-bash.test.js",
+      "testName": "a named agent's pin reason names that agent, as the vendored hook and as the plugin hook",
+      "why": "a named agent would get the write reason in place of the pin reason"
+    },
+    {
+      "name": "the docs line allows Bash",
+      "requirement": "PB-3",
+      "file": "docs/trust.md",
+      "find": "no Bash command may change",
+      "replace": "Bash commands may change",
+      "test": "test/pin-bash.test.js",
+      "testName": "docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it",
+      "why": "the docs would tell a reader that a shell line may change a pinned attest.json"
+    }
+  ]
+}
