@@ -65,7 +65,9 @@ The guard hook stops edits to protected paths.
 - It denies an Edit, Write, MultiEdit or NotebookEdit on a protected path. Letter case and links do not change the result.
 - For Bash, it finds what the command writes, moves or deletes. It reads redirect targets and the arguments of `rm`, `mv`, `cp`, `tee` and `touch`. It also reads `sed -i`, `curl -o` and `git checkout -- <file>`.
 - It reads scripts in `node -e`, `python -c` and `bash -c`, and commands after `cd` into a protected folder.
-- It denies the command only when one of those targets is protected. A command that reads a protected file, or runs attest, always passes.
+- It denies the command when one of those targets is protected.
+- For Bash, a command that names a protected path is denied unless it is a read-only form: cd, cat, head, tail, grep, rg, ls, wc, stat, file, diff, pwd, echo, jq, the sha and md5 sums, find without -delete, sed -n with line numbers, git status, diff, show, log, add and commit, a copy out with cp, and attest's own commands.
+- It does not read script files, so `sh x.sh` or `node x.js` passes when the command names no protected path. It cannot see a path that a program builds while it runs, an environment variable, git or tool settings, or a command aimed at the whole project from its root, such as `rm -rf .`.
 - The protected paths come from `protect` in `attest.json`.
 - A deny from the hook applies in all permission modes.
 - To turn off the guard, a person starts Claude with `ATTEST_GUARD=off`.
@@ -101,6 +103,7 @@ An independent review of v0.2.0 found each bypass below. A test now covers each 
 | Someone writes `.receipts/receipts.json` manually. | `UNSIGNED RECEIPTS`. The guard hook denies the write. | a receipt key is set, and the hook is registered |
 | Waivers, rewritten rules or promises, tests that point to a different case, a looser `attest.json`, or changed sabotage cases. | `WEAKENED` under `--base`, line by line. An accepted line needs a label from a person on that push. | CI runs `--base` |
 | Someone edits the vendored copy and calculates the `VERSION` hashes again. | The guard hook denies edits to `tools/attest/`. | in Claude Code only |
+| A script file that the agent wrote changes a protected file. | **Open.** The guard does not read script files. Signed receipts and CI catch a forged receipt. | |
 | Code reads the receipt key before the reporter takes it. | Protect `jest.config.js`, `globalSetup` files and `package.json` with `protect.paths`. | the project lists them |
 | A test records a layer through a computed recorder name. | **Open.** The forgery guard reads source text. | |
 | Test code writes records into the Swift event stream. | **Open.** The stream file lives in a temporary folder that the test process can reach, so a Swift test can write its own records before attest reads them. A written record never proves a test: a passing Swift test counts only through a caught sabotage case, and a case is caught only when the test passes on the real code and fails on the broken code, which is a check of the code. The same holds for the receipts the sabotage copy writes. What is left is a test that reads the source text and looks for the break, the same gap Jest has. | |

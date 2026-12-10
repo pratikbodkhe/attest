@@ -7,8 +7,10 @@
 //
 // For Bash, the guard works out what each command writes to (redirect targets, the files that
 // rm, mv, cp, tee, sed -i, curl -o and the like change, scripts given to node -e or python -c)
-// and denies only when one of those is protected. Reading a protected file, or running attest
-// itself, is never denied. It is a guard rail, not a sandbox: the gate and CI stay the judge.
+// and denies when one of those is protected. It fails closed: a command that names a protected
+// path is denied unless it is a known read-only form. A line that names no protected path gets
+// exactly the decision of the guard before that rule. It is a guard rail, not a sandbox: the
+// gate and CI stay the judge.
 import { spawnSync } from 'child_process';
 import { existsSync, readFileSync, realpathSync } from 'fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
@@ -135,19 +137,43 @@ const settings = (root) => {
   }
 };
 
-/** Splits a command line into simple commands of words, honouring quotes and operators. */
-export function parse(line) {
+/**
+ * Splits a command line into simple commands of words, honouring quotes and operators. Deep mode
+ * also marks unquoted glob and brace characters with \0, links a command to the one piping into
+ * it (from) and to the one holding its $( ) or backticks (into), and keeps heredoc bodies.
+ */
+export function parse(line, deep = false) {
   const commands = [];
   let words = [];
   let word = null;
+  let into;
+  let delim = false;
+  const heredocs = [];
+  const stack = [];
   const end = () => {
     if (word !== null) words.push(word);
+    if (word !== null && delim) heredocs.push([word.replace(/^-/, ''), words]);
+    delim &&= word === null;
     word = null;
   };
-  const close = () => {
+  const close = (op) => {
     end();
+    const prev = words;
     if (words.length) commands.push(words);
     words = [];
+    if (deep) Object.assign(words, { into, from: op === '|' ? prev : null });
+  };
+  const open = (tick) => {
+    end();
+    stack.push({ words, into, tick, count: commands.length });
+    into = words;
+    words = Object.assign([], { into });
+  };
+  const shut = () => {
+    close();
+    const frame = stack.pop();
+    if (frame.count === commands.length) commands.defines = true;
+    ({ words, into } = frame);
   };
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
@@ -162,11 +188,16 @@ export function parse(line) {
         if (line[j] === '\\' && j + 1 < line.length) j++;
         text += line[j++];
       }
+      for (const [, dollar, tick] of deep
+        ? text.matchAll(/\$\(([^)]*)\)|`([^`]*)`/g)
+        : [])
+        for (const sub of parse(dollar ?? tick, true))
+          commands.push(Object.assign(sub, { into: sub.into ?? words }));
       word = (word ?? '') + text;
       i = j;
     } else if (c === '\\' && i + 1 < line.length) {
       word = (word ?? '') + line[++i];
-    } else if (/\s/.test(c)) {
+    } else if (/\s/.test(c) && !(deep && c === '\n')) {
       end();
     } else if (c === ';' || c === '|' || c === '&' || c === '\n') {
       // A redirect such as 2>&1 or &> keeps its & inside the word.
@@ -174,35 +205,79 @@ export function parse(line) {
         word = (word ?? '') + c;
         continue;
       }
-      close();
+      end();
+      for (const [stop, owner] of deep && c === '\n'
+        ? heredocs.splice(0)
+        : []) {
+        const lines = line.slice(i + 1).split('\n');
+        const n = lines.findIndex((l) => l.replace(/^\t+/, '') === stop);
+        owner.heredoc = `${owner.heredoc ?? ''}${lines.slice(0, n === -1 ? lines.length : n).join('\n')}\n`;
+        i += lines.slice(0, n + 1 || lines.length).join('\n').length + 1;
+      }
+      close(line[i + 1] === c ? c + c : c);
       if (line[i + 1] === c) i++;
     } else if (c === '>' || c === '<') {
       // A redirect is its own word, even when glued to what comes before or after it.
       if (word !== null && !/^\d+$/.test(word) && word !== '&') end();
       let op = (word ?? '') + c;
       word = null;
-      while (line[i + 1] === '>' || line[i + 1] === '&' || line[i + 1] === '|')
+      while (
+        line[i + 1] === '>' ||
+        line[i + 1] === '&' ||
+        line[i + 1] === '|' ||
+        (deep && line[i + 1] === '<')
+      )
         op += line[++i];
       words.push(op);
+      delim = deep && /^\d*<<$/.test(op);
+    } else if (deep && (c === '(' || c === '`') && !stack.at(-1)?.tick) {
+      open(c === '`');
+    } else if (
+      deep &&
+      stack.length &&
+      (c === ')' ? !stack.at(-1).tick : c === '`')
+    ) {
+      shut();
     } else if (c === '(' || c === ')' || c === '`') {
       close();
     } else {
-      word = (word ?? '') + c;
+      const wild =
+        deep && (/[*?[]/.test(c) || (c === '{' && line[i - 1] !== '$'));
+      word = `${word ?? ''}${wild ? '\0' : ''}${c}`;
     }
   }
+  while (stack.length) shut();
   close();
   return commands;
 }
 
-/** The paths a command line writes to (as written, variables resolved where they were set). */
-export function writeTargets(line) {
+/**
+ * The paths a command line writes to (as written, variables resolved where they were set). In
+ * deep mode the paths are read from the folder each command runs in, and it also says whether the
+ * line names a protected path (any) and the entry named by the first command that is not a
+ * read-only form (named).
+ */
+export function writeTargets(line, deep = false) {
   const targets = [];
   const scripts = [];
   const vars = {};
   let cdInto = [];
+  let dir = cwd;
+  let inside = [];
+  const flows = new Map();
+  let any = false;
+  let named;
   const expand = (w) =>
     w.replace(/\$\{?(\w+)\}?/g, (m, name) => vars[name] ?? m);
-  for (const raw of parse(line)) {
+  const commands = parse(line, deep);
+  const defines =
+    commands.defines ||
+    commands.some(
+      (ws) =>
+        ['alias', 'function'].includes(ws[0]) ||
+        ws.some((w) => w.startsWith('PATH=')),
+    );
+  for (const raw of commands) {
     let words = raw.map(expand);
     // Leading assignments: p=attest echo ... or p=attest; ...
     while (words.length && /^\w+=/.test(words[0])) {
@@ -216,10 +291,35 @@ export function writeTargets(line) {
       )
     )
       words = words.slice(1).filter((w, i) => i > 0 || !w.startsWith('-'));
+    const own = new Set(
+      deep
+        ? [
+            ...inside,
+            ...words
+              .flatMap((w) =>
+                [
+                  w,
+                  w.includes('=') && w.slice(w.indexOf('=') + 1),
+                  /^-[A-Za-z]./.test(w) && w.slice(2),
+                ].filter(Boolean),
+              )
+              .flatMap((w) => names(resolve(dir, w))),
+          ]
+        : [],
+    );
+    any ||= own.size > 0;
     const args = [];
     for (let i = 0; i < words.length; i++) {
       const w = words[i];
-      if (/^\d*(>>?|>\||&>>?)$/.test(w)) {
+      if (deep && /^(\d*|&)[<>]/.test(w)) {
+        const to = words[++i] ?? '';
+        if (
+          w.includes('>') &&
+          !(w.endsWith('&') && /^(\d+|-)$/.test(to)) &&
+          to !== '/dev/null'
+        )
+          targets.push(resolve(dir, to));
+      } else if (/^\d*(>>?|>\||&>>?)$/.test(w)) {
         const to = words[++i];
         if (to && to !== '/dev/null' && !to.startsWith('&')) targets.push(to);
       } else if (/^\d*>&\d+$/.test(w) || /^\d*<$/.test(w)) {
@@ -232,13 +332,26 @@ export function writeTargets(line) {
     const files = rest.filter((a) => !a.startsWith('-'));
     if (name === 'cd') {
       cdInto = files.slice(0, 1);
+      if (deep) inside = names((dir = resolve(dir, files[0] ?? '')), false);
       continue;
     }
-    if (cdInto.length && !READS.has(name))
-      targets.push(...cdInto.map((d) => `${d}/`));
+    const ro = deep && !defines && readOnly(args, dir);
+    const first = targets.length;
+    const before = scripts.length;
+    if (deep ? inside.length && !ro : cdInto.length && !READS.has(name))
+      targets.push(...(deep ? [dir] : cdInto.map((d) => `${d}/`)));
+    const t = rest.findIndex((a) => /^(-t|--target-directory(=|$))/.test(a));
     if (WRITES_ALL.has(name)) targets.push(...files);
     else if (name === 'mv') targets.push(...files);
-    else if (WRITES_LAST.has(name)) targets.push(...files.slice(-1));
+    else if (WRITES_LAST.has(name))
+      targets.push(
+        ...(deep && t !== -1
+          ? [
+              rest[t].replace(/^(-t|--target-directory)=?/, '') ||
+                (rest[t + 1] ?? ''),
+            ]
+          : files.slice(-1)),
+      );
     else if (name === 'dd')
       targets.push(
         ...rest.filter((a) => a.startsWith('of=')).map((a) => a.slice(3)),
@@ -257,6 +370,10 @@ export function writeTargets(line) {
           rest[i + 1]
         )
           targets.push(rest[i + 1]);
+        else if (deep && /^(-o|-O|--output=|--output-document=)./.test(rest[i]))
+          targets.push(
+            rest[i].replace(/^(-o|-O|--output=|--output-document=)/, ''),
+          );
     } else if (name === 'git') {
       const sub = files[0];
       if (['checkout', 'restore', 'rm', 'mv'].includes(sub)) {
@@ -264,22 +381,117 @@ export function writeTargets(line) {
         targets.push(...(dash === -1 ? files.slice(1) : rest.slice(dash + 1)));
       }
       if (sub === 'apply' || sub === 'am') targets.push(...files.slice(1));
+    } else if (deep && name === 'find') {
+      targets.push(
+        ...(rest.includes('-delete') ? rest : []),
+        ...rest.filter((_, i) => /^-f(print0?|printf|ls)$/.test(rest[i - 1])),
+      );
+      commands.push(...execs(rest));
     } else if (INTERPRETERS.has(name)) {
       const flag = rest.findIndex((a) =>
         ['-e', '-c', '--eval', '-p', '--print', '-E'].includes(a),
       );
       if (flag !== -1 && rest[flag + 1]) scripts.push(rest[flag + 1]);
     } else if (SHELLS.has(name) || name === 'eval') {
-      const flag = rest.indexOf('-c');
+      const flag = rest.findIndex((a) =>
+        deep ? /^-[A-Za-z]*c$/.test(a) : a === '-c',
+      );
       const script = name === 'eval' ? rest.join(' ') : rest[flag + 1];
       if (script) {
-        const inner = writeTargets(script);
+        const inner = writeTargets(script, deep);
         targets.push(...inner.targets);
         scripts.push(...inner.scripts);
+        any ||= inner.any;
+        named ??= inner.named;
       }
     }
+    if (!deep) continue;
+    for (let k = first; k < targets.length; k++)
+      targets[k] = resolve(dir, targets[k]);
+    const code = [
+      ...scripts.slice(before),
+      ...(INTERPRETERS.has(name) || SHELLS.has(name)
+        ? [raw.heredoc, !files.length && raw.from?.join(' ')]
+        : []),
+      ...(name === 'sed' ? sedScripts(rest) : []),
+    ].filter(Boolean);
+    for (const p of spoken(code.join('\n'))) own.add(p);
+    const total = new Set([
+      ...own,
+      ...(flows.get(raw.from) ?? []),
+      ...(flows.get(raw) ?? []),
+    ]);
+    flows.set(raw, total);
+    if (raw.into)
+      flows.set(raw.into, new Set([...(flows.get(raw.into) ?? []), ...total]));
+    any ||= total.size > 0;
+    if (!ro && total.size) named ??= guarded.find((p) => total.has(p));
   }
-  return { targets, scripts };
+  return { targets, scripts, any, named };
+}
+
+/** The commands find runs with -exec, -execdir, -ok and -okdir, each up to its ; or +. */
+const execs = (rest) =>
+  rest.flatMap((a, i) => {
+    const end = rest.findIndex((b, j) => j > i && /^[;+]$/.test(b));
+    return /^-(exec|ok)(dir)?$/.test(a)
+      ? [rest.slice(i + 1, end === -1 ? rest.length : end)]
+      : [];
+  });
+const sedScripts = (rest) =>
+  rest.includes('-e')
+    ? rest.filter((_, i) => rest[i - 1] === '-e')
+    : rest.filter((a) => !a.startsWith('-')).slice(0, 1);
+
+/** Whether a command, as [program, ...arguments], is a read-only form that may name a protected path. */
+function readOnly([cmd = '', ...rest], at) {
+  const program = cmd === 'node' ? rest.find((a) => !a.startsWith('-')) : cmd;
+  if (/(^|\/)cli\.mjs$/.test(program ?? '')) {
+    const full = resolve(at, program);
+    return (
+      names(full, false).length > 0 ||
+      (home !== undefined && !relative(home, full).startsWith('..'))
+    );
+  }
+  const sub = rest.findIndex((a) => !a.startsWith('-'));
+  const has = (re, from = 0, to = rest.length) =>
+    rest.slice(from, to).some((a) => re.test(a));
+  switch (cmd) {
+    case 'attest':
+      return true;
+    case 'npx':
+      return /^github:pratikbodkhe\/attest\b/.test(rest[sub] ?? '');
+    case 'rg':
+      return !has(/^--pre(=|$)/);
+    case 'file':
+      return !has(/^(-[a-zA-Z]*C|--compile)/);
+    case 'git': {
+      const verb = rest.findIndex(
+        (a, i) => !a.startsWith('-') && rest[i - 1] !== '-C',
+      );
+      return (
+        ['status', 'diff', 'show', 'log', 'add', 'commit'].includes(
+          rest[verb],
+        ) &&
+        !has(/^(-c|--config-env|--exec-path)/, 0, verb) &&
+        !has(/^--(output|ext-diff)/, verb)
+      );
+    }
+    case 'sed':
+      return (
+        rest.includes('-n') &&
+        rest.every((a) => !a.startsWith('-') || a === '-n' || a === '-e') &&
+        sedScripts(rest).every((s) => /^[\d$,p]+$/.test(s))
+      );
+    case 'find':
+      return (
+        !rest.includes('-delete') &&
+        execs(rest).every((run) => readOnly(run, at))
+      );
+    case 'less':
+      return false;
+  }
+  return READS.has(cmd) || cmd === 'cd' || cmd === 'cp';
 }
 
 const input = read();
@@ -333,6 +545,70 @@ const protectedBy = (target) => {
   }
   return undefined;
 };
+
+const spell = (word) => {
+  const m = /\0\{([^{}]*,[^{}]*)\}/.exec(word);
+  return m
+    ? m[1]
+        .split(',')
+        .flatMap((alt) =>
+          spell(
+            word.slice(0, m.index) + alt + word.slice(m.index + m[0].length),
+          ),
+        )
+    : [word];
+};
+const glob = (segment) =>
+  new RegExp(
+    '^' +
+      segment.replace(/\0\[[^\]]*\]|\0[*?]?|[\\^$.*+?()[\]{}|]/g, (m) =>
+        m === '\0*' ? '.*' : m[0] === '\0' ? (m[1] ? '.' : '') : `\\${m}`,
+      ) +
+      '$',
+  );
+/**
+ * The protected entries, in attest.json order, that an absolute path names: the entry, a path
+ * inside it or, when above is set, a folder between the root and it. Letter case and links do not
+ * matter, and braces and unquoted globs (marked by parse) are spelled out.
+ */
+const names = (path, above = true) => {
+  const rels = spell(path)
+    .flatMap((full) =>
+      [
+        [root, full],
+        [realRoot, real(full)],
+      ].map(([base, at]) =>
+        relative(base, at).split(sep).join('/').toLowerCase(),
+      ),
+    )
+    .filter((rel) => rel && !rel.startsWith('..') && !isAbsolute(rel))
+    .map((rel) => rel.split('/'));
+  return guarded.filter((entry) => {
+    const e = entry.toLowerCase().replace(/\/$/, '').split('/');
+    return rels.some(
+      (a) =>
+        (a.length > e.length
+          ? entry.endsWith('/')
+          : above || a.length === e.length) &&
+        // No file name is 1024 long, and a longer pattern can overflow RegExp.
+        a
+          .slice(0, e.length)
+          .every((s, i) =>
+            s.includes('\0')
+              ? s.length < 1024 && glob(s).test(e[i])
+              : s === e[i],
+          ),
+    );
+  });
+};
+/** The protected entries whose text appears in code, in any letter case. */
+const spoken = (code) =>
+  guarded.filter((p) =>
+    code.toLowerCase().includes(p.replace(/\/$/, '').toLowerCase()),
+  );
+const home = process.argv.includes('--plugin')
+  ? resolve(decodeURIComponent(new URL('../..', import.meta.url).pathname))
+  : undefined;
 
 const deny = (reason) => {
   process.stdout.write(
@@ -416,17 +692,21 @@ if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
     if (command === 'sync' && process.argv.includes('--plugin'))
       deny(why('tools/attest/'));
   }
-  const { targets, scripts } = writeTargets(args.command);
+  // A line that names no protected path is judged exactly as before the fail-closed rule.
+  const deep = writeTargets(args.command, true);
+  const { targets, scripts } = deep.any ? deep : writeTargets(args.command);
   for (const target of targets) {
-    const found = protectedBy(target);
-    if (found) deny(why(found.hit));
+    const hit = deep.any ? names(target)[0] : protectedBy(target)?.hit;
+    if (hit) deny(why(hit));
   }
   // A script that writes files and names a protected path is treated as writing it.
-  for (const script of scripts)
-    if (WRITE_API.test(script))
-      for (const p of guarded) {
-        const bare = p.replace(/\/$/, '').toLowerCase();
-        if (script.toLowerCase().includes(bare)) deny(why(p));
-      }
+  for (const script of scripts) {
+    const [p] = WRITE_API.test(script) ? spoken(script) : [];
+    if (p) deny(why(p));
+  }
+  if (deep.named)
+    deny(
+      `${why(deep.named)} This command names it, and the guard cannot tell that it only reads it. To read it, use cat, head, tail, grep, rg, jq or git show.`,
+    );
 }
 process.exit(0);
