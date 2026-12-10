@@ -128,6 +128,16 @@
       "test": "test/approved-count.test.js",
       "testName": "X:partial-run: with no test run yet the gate says NO RECEIPTS but still counts the approval in --json; a cut-off approval is not counted",
       "why": "a spec whose approval matches would drop out of the count until its tests run"
+    },
+    {
+      "name": "count line added after a changed approval",
+      "requirement": "AC-1",
+      "file": "cli.mjs",
+      "find": "if (approved && !entries.some((e) => e.code))",
+      "replace": "if (approved && !entries.some((e) => e.code === 'NO RECEIPTS'))",
+      "test": "test/approved-count.test.js",
+      "testName": "R:lines-unchanged: every other line, gate --json without approved, report --json and next --json print what they printed before",
+      "why": "a gate with a changed approval would end with a verified against line beside its problem line"
     }
   ]
 }
