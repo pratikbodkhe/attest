@@ -2054,22 +2054,22 @@ process.exit(out.status ?? 1);
 
     test('editing a case file, evals.agent or the prompt changes exactly the matching stamp key, and editing README.md leaves the result current on the gate', () => {
       const { agent, repo } = stampRepo();
-      const stampNow = () => repo.results()?.suites?.[0]?.stamp;
-      repo.eval([]);
+      const stampNow = () => repo.signedResults()?.suites?.[0]?.stamp;
+      repo.eval([], { signed: true });
       const s0 = stampNow();
       repo.put('evals/s/c/case.json', JSON.stringify(judgeCase('s', 'c').json));
-      repo.eval([]);
+      repo.eval([], { signed: true });
       const s1 = stampNow();
       repo.config({
         requireEvals: ['s'],
         evals: { agent: [...agent.command, '--v2'] },
       });
-      repo.eval([]);
+      repo.eval([], { signed: true });
       const s2 = stampNow();
       repo.put(JUDGE_PROMPT, `${JUDGE_PROMPT_TEXT}One more line.\n`);
-      repo.eval([]);
+      repo.eval([], { signed: true });
       const s3 = stampNow();
-      repo.eval(['--sabotage']);
+      repo.eval(['--sabotage'], { signed: true });
       repo.put('README.md', '# A project with eval suites, edited\n');
       const gate = repo.gate([]);
       expect({
