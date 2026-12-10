@@ -318,6 +318,7 @@ def pytest_runtest_makereport(item, call):
         "failure": classify(call.excinfo, report.when, _state.top) if failed else None,
         "checks": checks,
     }
+    report.user_properties[:] = [p for p in report.user_properties if p[0] != PROPERTY]
     report.user_properties.append((PROPERTY, info))
 
 
