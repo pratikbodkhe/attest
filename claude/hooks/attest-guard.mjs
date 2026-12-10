@@ -323,6 +323,7 @@ export function writeTargets(line, deep = false) {
                 ].filter(Boolean),
               )
               .flatMap((w) => names(resolve(dir, w))),
+            ...words.filter((w) => /\s/.test(w)).flatMap(spoken),
           ]
         : [],
     );
@@ -494,7 +495,7 @@ function readOnly([cmd = '', ...rest], at) {
       return true;
     case 'npx':
       return /^github:pratikbodkhe\/attest\b/.test(
-        rest.find((a) => !a.startsWith('-')) ?? '',
+        rest.find((a) => a !== '-y' && a !== '--yes') ?? '',
       );
     case 'rg':
       return !has(/^--/);
