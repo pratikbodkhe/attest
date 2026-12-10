@@ -500,6 +500,26 @@
       "why": "cd vault && ls 2>&1 would be denied as writing vault/1"
     },
     {
+      "name": "a quoted script is not read for what it holds",
+      "requirement": "G-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "...words.filter((w) => /\\s/.test(w)).flatMap(spoken),",
+      "replace": "",
+      "test": "test/guard-closed.test.js",
+      "testName": "a command the guard does not know that names a protected path is denied with the named reason",
+      "why": "timeout 5 bash -c \"rm -rf vault\" would pass"
+    },
+    {
+      "name": "npx takes any option before attest",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "rest.find((a) => a !== '-y' && a !== '--yes') ?? '',",
+      "replace": "rest.find((a) => !a.startsWith('-')) ?? '',",
+      "test": "test/guard-closed.test.js",
+      "testName": "attest's own commands pass, and a cli.mjs outside a protected folder and the plugin is not attest",
+      "why": "npx --node-options=--require=./evil.js attest would count as attest"
+    },
+    {
       "name": "the variable allow list lets any variable through",
       "requirement": "G-5",
       "file": "claude/hooks/attest-guard.mjs",

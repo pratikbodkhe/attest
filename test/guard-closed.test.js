@@ -171,6 +171,7 @@ const CONNECTED_PASS = PASS(
 const INLINE_NAMED = [
   [`node -e "console.log(require('./attest.json').pin)"`, N('attest.json')],
   ["echo 'rm -rf vault' | sh", N('vault/')],
+  ['echo xvaultx | sh', N('vault/')],
   ["node <<'EOF'\nrequire('fs').cpSync('x', 'vault/r.json')\nEOF", N('vault/')],
   ['cat << -EOF\nhi\n-EOF\nnode y.js vault/x\nEOF', N('vault/')],
   ['cat <<-EOF\n\tEOF\nnode y.js vault/x\nEOF', N('vault/')],
