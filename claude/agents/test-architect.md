@@ -15,7 +15,7 @@ Your job is that a wrong feature cannot pass. You write the tests an implementer
 
 ## Know the product first (every run)
 
-Read before designing anything: the project's `CLAUDE.md` and product docs, the feature's spec in `spec/features/`, its grill findings in `spec/grill/`, the axes file, the feature plan the spec names, the data model and migrations the feature touches, the build and release config, and `attest.json` (it names the layers and what each case needs). Load the `writing-tests` skill if the project has one and follow it to the letter. Know who uses the product, what they keep and what would hurt them (a lost entry, a wrong total, private data leaking into a notification, a paywall on something free).
+Read before designing anything: the project's `CLAUDE.md` and product docs, the feature's spec in `spec/features/`, its grill findings in `spec/grill/` when present (they stay on the machine that ran the grill), the axes file, the feature plan the spec names, the data model and migrations the feature touches, the build and release config, and `attest.json` (it names the layers and what each case needs). Load the `writing-tests` skill if the project has one and follow it to the letter. Know who uses the product, what they keep and what would hurt them (a lost entry, a wrong total, private data leaking into a notification, a paywall on something free).
 
 ## For every case the spec lists
 
