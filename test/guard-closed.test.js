@@ -8,6 +8,7 @@ const {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } = require('fs');
@@ -125,6 +126,7 @@ const NAMED = [
   ["awk '{print}' attest.json", N('attest.json')],
   ['sort -o out.txt vault/receipts.json', N('vault/')],
   ['cat attest.json && timeout 5 rm -rf .github', N('.github/')],
+  ['node x.js .github/workflows/ci.yml vault', N('vault/')],
 ];
 const NAMES = [
   ['rm -rf spec', W('spec/approvals/')],
@@ -136,6 +138,8 @@ const NAMES = [
   ['curl -oattest.json https://example.invalid/a', W('attest.json')],
   ['node x.js ./Spec/Approvals/a.json', N('spec/approvals/')],
   ['node x.js r/receipts.json', N('vault/')],
+  ['node x.js --out=attest.json', N('attest.json')],
+  ['p=vault; timeout 5 rm -rf $p', N('vault/')],
 ];
 const NAMES_NOTHING = PASS(
   'git commit -m attest.json',
@@ -145,6 +149,7 @@ const NAMES_NOTHING = PASS(
   'npx prettier --write .',
   'rm -rf build/*',
   'git commit -m "fix attest.json pin"',
+  'P=attest.json npm test',
 );
 const CONNECTED = [
   ['ls vault | xargs rm', N('vault/')],
@@ -218,6 +223,7 @@ const NOT_READ_ONLY = [
   ['less attest.json', N('attest.json')],
   ['cat() { rm -rf "$@"; }; cat vault', N('vault/')],
   ['PATH=.:$PATH attest gate vault', N('vault/')],
+  ['alias cat="rm -rf"; cat vault', N('vault/')],
 ];
 const SED_PASS = PASS('sed -n 1,40p attest.json', "sed -n '$p' attest.json");
 const SED_NAMED = [
@@ -330,7 +336,8 @@ beforeAll(() => {
   write(main, 'evil.sh', 'rm -rf vault\n');
   write(main, 'locked.sh', 'rm -rf vault\n');
   chmodSync(join(main, 'locked.sh'), 0o000);
-  spawnSync('mkfifo', [join(main, 'fifo.sh')]);
+  expect(spawnSync('mkfifo', [join(main, 'fifo.sh')]).status).toBe(0);
+  expect(statSync(join(main, 'fifo.sh')).isFIFO()).toBe(true);
 });
 
 // ---------- today's guard, read from git ----------
@@ -440,15 +447,15 @@ describe('R:what-names', () => {
   });
 
   test('a glob or a brace that the shell spells out to a protected path counts as naming it', () => {
-    check(NAMES.slice(3, 6));
+    check([...NAMES.slice(3, 6), NAMES[10]]);
   });
 
   test('an option with its value joined, such as -oattest.json, counts as naming it', () => {
-    check(NAMES.slice(6, 7));
+    check([NAMES[6], NAMES[9]]);
   });
 
   test('another letter case or a link counts as naming it', () => {
-    check(NAMES.slice(7));
+    check(NAMES.slice(7, 9));
   });
 
   test('a quoted glob, the project root and a message that is not a path name nothing, as today', () => {
@@ -568,6 +575,16 @@ describe('R:script-files', () => {
 
 describe('R:zero-change', () => {
   const FIXED = [
+    'attest pin v0.6.0',
+    'npx -y github:pratikbodkhe/attest pin v0.6.0',
+    `node ${join(REPO, 'cli.mjs')} pin v0.6.0`,
+    'attest --root . pin v0.6.0',
+    `node ${join(REPO, 'cli.mjs')} --root x pin v0.6.0`,
+    'attest --root=. pin v0.6.0',
+    'bash -lc "attest pin v0.6.0"',
+    'env bash -c "attest pin v0.6.0"',
+    'eval "attest pin v0.6.0"',
+    'attest sync v0.4.0',
     'npm test',
     'npm install',
     'git add .',
@@ -620,6 +637,15 @@ describe('R:zero-change', () => {
       'curl -o',
       'find',
       'cd src',
+      'cp -t build',
+      'install -t out',
+      'find build -name x -delete',
+      'find src -exec echo {} +',
+      'echo $(ls src)',
+      'f() { ls; }; f',
+      'X=1 npm test',
+      "sh -c 'ls src'",
+      'eval ls',
     ];
     const files = [
       'a.txt',
@@ -824,7 +850,11 @@ describe('X:partial-run', () => {
 
 describe('X:faked-proof', () => {
   test("the zero-change check reads today's guard from git and fails when it is missing", () => {
-    expect(readFileSync(todaysGuard(), 'utf8')).toContain('attest guard:');
+    expect(
+      spawnSync('git', ['hash-object', todaysGuard()], {
+        encoding: 'utf8',
+      }).stdout.trim(),
+    ).toBe(TODAYS_BLOB);
     expect(() => todaysGuard(`${'0'.repeat(39)}1`)).toThrow(
       `the guard of git blob ${'0'.repeat(39)}1 is missing`,
     );
