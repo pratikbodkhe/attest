@@ -462,21 +462,11 @@
       "name": "the eval own results count as a change",
       "requirement": "A-2",
       "file": "core/eval-run.mjs",
-      "find": "(ours && path === RESULTS)",
-      "replace": "(false && path === RESULTS)",
+      "find": "resultsBytes(root) !== state.results && RESULTS",
+      "replace": "RESULTS",
       "test": "test/agent-evals.runs.test.js",
       "testName": "the results the eval writes under .receipts and to evals/results.json between cases never count as a change to the repository",
       "why": "every second case would fail as a changed file"
-    },
-    {
-      "name": "an agent edit of the results file goes unseen",
-      "requirement": "A-2",
-      "file": "core/eval-run.mjs",
-      "find": "(ours && path === RESULTS)",
-      "replace": "path === RESULTS",
-      "test": "test/agent-evals.runs.test.js",
-      "testName": "a run that edits evals/results.json fails with changed a file outside its run folder: evals/results.json, no later run starts, and every later run is recorded as not run",
-      "why": "an agent could write its own passing results"
     },
     {
       "name": "the eval key named in evals.env is accepted",
@@ -527,6 +517,16 @@
       "test": "test/agent-evals.repo.test.js",
       "testName": "CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and every gate --merge step gets ATTEST_EVAL_KEY from the secret beside its receipt key with no download before it",
       "why": "CI would stay NOT EVALUATED for every pull request"
+    },
+    {
+      "name": "a replayed signed results file passes the repository check",
+      "requirement": "A-2",
+      "file": "core/eval-run.mjs",
+      "find": "resultsBytes(root) !== state.results && RESULTS",
+      "replace": "false && RESULTS",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "a run that writes back an earlier correctly signed evals/results.json fails with changed a file outside its run folder: evals/results.json, and no later run starts",
+      "why": "an agent could restore an earlier passing result, or edit the file, and be graded on it"
     }
   ]
 }
