@@ -1,10 +1,10 @@
 {
   "feature": "guard-closed",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-10T01:10:38.604Z",
+  "at": "2026-12-10T01:15:12.100Z",
   "digest": {
     "v": 1,
-    "sha256": "e88cbcc8e176603d511bbfce2f8eef25992413decc3c6eb1c4d27d9da766d7f5",
+    "sha256": "67432ce2369700ee76810b2bdf381a73ba69c26069ebf036580f94326762cbbe",
     "tier": "T3",
     "items": {
       "quote Q1": "115745fc0e34",
@@ -19,7 +19,7 @@
       "rule what-names": "8477cdcd191d",
       "rule connected": "6a1f62e51503",
       "rule inline-code": "d7d87ccd53f9",
-      "rule read-only-forms": "6592c403e8a7",
+      "rule read-only-forms": "7632abe2ff79",
       "rule target-dir": "5a42c9c62f25",
       "rule find-acts": "07f0c6fd5d60",
       "rule redirects": "735917400ed1",
@@ -31,8 +31,8 @@
       "sees R:inline-code": "4eaf5e4574a7",
       "sees R:limits-documented": "ba621af566b8",
       "sees R:message-order": "0bf1d6197ceb",
-      "sees R:names-denied": "2e5ab76e851f",
-      "sees R:read-only-forms": "1b40b2b4c53d",
+      "sees R:names-denied": "8acfcbe8f02c",
+      "sees R:read-only-forms": "b1181c743413",
       "sees R:redirects": "f314ed3dc7e6",
       "sees R:script-files": "21a39bab31d1",
       "sees R:target-dir": "c622d71857c3",
