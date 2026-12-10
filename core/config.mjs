@@ -147,6 +147,12 @@ function parse(root) {
     )
   )
     bad('evals.env may not name the receipt key');
+  if (
+    (evals.env ?? []).some((v) =>
+      ['ATTEST_EVAL_KEY', 'ATTEST_EVAL_KEY_FILE'].includes(v),
+    )
+  )
+    bad('evals.env may not name the eval key');
   const { protect = {} } = raw;
   const names = (value) =>
     Array.isArray(value) && value.every((v) => typeof v === 'string');

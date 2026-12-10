@@ -23,6 +23,7 @@ import {
   HERE,
   OUTPUTS,
   RESULTS,
+  UNSIGNED,
   VERDICTS,
   anchorProblems,
   failedLine,
@@ -46,8 +47,13 @@ import { findings, generateIds, loadSpec } from './spec.mjs';
 const GRACE_MS = 2000;
 const NO_AGENT =
   'NO AGENT: set evals.agent in attest.json to the command that runs one agent';
-const NO_KEY =
-  'NO RECEIPT KEY: attest eval signs its results; set ATTEST_RECEIPT_KEY_FILE';
+const NO_KEY = 'NO EVAL KEY: ATTEST_EVAL_KEY_FILE names no readable key';
+const KEY_VARS = [
+  'ATTEST_EVAL_KEY',
+  'ATTEST_EVAL_KEY_FILE',
+  'ATTEST_RECEIPT_KEY',
+  'ATTEST_RECEIPT_KEY_FILE',
+];
 const REPO_CHANGED = 'not run: the repository changed during the eval';
 
 // Failed runs the grader never judged: they never count toward a caught removal.
@@ -210,6 +216,7 @@ function firstChange(dir, before, skip = () => false) {
   };
   if (existsSync(dir)) walk('');
   for (const path of [...new Set([...before.keys(), ...now.keys()])].sort()) {
+    if (skip(path)) continue;
     const was = before.get(path);
     const stat = now.get(path);
     if (!was || !stat) return path;
@@ -263,8 +270,27 @@ function toolchainChange(state) {
   return path;
 }
 
+// evals/results.json still signed with the eval key was written by an attest eval (this one or another at
+// once); an agent holds no key, so any other change to it is the agent's.
+const signedByKey = (root, key) => {
+  try {
+    return receipts.signed(
+      key,
+      JSON.parse(readFileSync(join(root, RESULTS), 'utf8')),
+      'suites',
+    );
+  } catch {
+    return false;
+  }
+};
+
 function outsideChange(root, state) {
-  const inRepo = firstChange(root, state.repoFiles, repoSkip);
+  const ours = state.key !== undefined && signedByKey(root, state.key);
+  const inRepo = firstChange(
+    root,
+    state.repoFiles,
+    (path) => repoSkip(path) || (ours && path === RESULTS),
+  );
   if (inRepo) return inRepo;
   for (const o of state.outside) {
     const path = firstChange(o.dir, o.files, o.skip);
@@ -623,17 +649,30 @@ const notRun = (reason) => {
 
 /** attest eval: validate everything, then run each selected case (or removal) runs times and record it. */
 export async function evalCommand(root, opts) {
-  // Taken before evals/ is read or anything starts, in every mode; the key file wins over the variable.
-  const file = process.env.ATTEST_RECEIPT_KEY_FILE;
-  let fromFile;
+  // Taken before evals/ is read or anything starts, in every mode. Only the eval key signs, so a key kept
+  // on a laptop never signs test receipts; the receipt key file is deleted all the same.
+  const file = process.env.ATTEST_EVAL_KEY_FILE;
+  let key;
   try {
-    fromFile = (file && readFileSync(file, 'utf8').trim()) || undefined;
+    key = (file && readFileSync(file, 'utf8').trim()) || undefined;
   } catch {}
-  const taken = receipts.signingKey({ consume: true });
-  const key = fromFile ?? taken;
+  for (const path of [file, process.env.ATTEST_RECEIPT_KEY_FILE])
+    try {
+      if (path) rmSync(path, { force: true });
+    } catch {}
+  for (const name of KEY_VARS) delete process.env[name];
   const config = loadConfig(root);
-  if (!opts.check && config.signedReceipts && !key)
-    return { lines: [NO_KEY], code: 1 };
+  if (!opts.check && file && !key) return { lines: [NO_KEY], code: 1 };
+  const logins = config.evals?.env ?? [];
+  if (
+    !opts.check &&
+    logins.length &&
+    logins.every((name) => process.env[name] === undefined)
+  )
+    return {
+      lines: [`NO EVAL LOGIN: set one of ${logins.join(', ')}`],
+      code: 1,
+    };
   const tmp = realOr(tmpdir());
   if (insideOf(root, tmp))
     return {
@@ -721,6 +760,7 @@ async function evalRun(root, opts, key, config, tmp) {
   }
 
   const state = {
+    key,
     repoChanged: false,
     toolchain: undefined,
     repoFiles: undefined,
@@ -1001,11 +1041,12 @@ const byName = (field) => (a, b) =>
   a[field] < b[field] ? -1 : a[field] > b[field] ? 1 : 0;
 
 /**
- * Writes the suite's entry after a case or removal ends: under .receipts/.lock, through a temporary file and a
+ * Writes the suite's entry after a case or removal ends, to evals/results.json signed with the eval key or,
+ * without it, to .receipts/evals.json unsigned: under .receipts/.lock, through a temporary file beside it and a
  * rename, keeping trusted entries of other suites and the same suite's results at the same stamp.
  */
 function writeResults(root, key, p, fresh) {
-  receipts.withLock(root, (dir) => {
+  receipts.withLock(root, () => {
     const suites = readResults(root, key);
     const old = suites.find((e) => e?.suite === p.name);
     const same = old && JSON.stringify(old.stamp) === JSON.stringify(p.stamp);
@@ -1031,10 +1072,11 @@ function writeResults(root, key, p, fresh) {
     const body = key
       ? { suites: next, sig: receipts.signatureOf(key, next) }
       : { suites: next };
-    const temp = join(dir, `evals.json.${process.pid}.tmp`);
+    const file = join(root, key ? RESULTS : UNSIGNED);
+    const temp = `${file}.${process.pid}.tmp`;
     try {
       writeFileSync(temp, `${JSON.stringify(body, null, 2)}\n`);
-      renameSync(temp, join(root, RESULTS));
+      renameSync(temp, file);
     } catch (error) {
       rmSync(temp, { force: true });
       throw error;

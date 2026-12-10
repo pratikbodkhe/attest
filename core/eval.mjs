@@ -12,8 +12,8 @@ import { fileURLToPath } from 'url';
 import receipts from './receipts.cjs';
 import { note, problem } from './util.mjs';
 
-// attest eval: the suites under evals/, the signed results in .receipts/evals.json, and what the gate
-// reads from them. Running the agents lives in eval-run.mjs.
+// attest eval: the suites under evals/, the results signed with the eval key in evals/results.json, and
+// what the gate reads from them. Running the agents lives in eval-run.mjs.
 
 export const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The files whose bytes decide how an eval runs and grades; a change to any makes every result stale.
@@ -26,7 +26,9 @@ export const ATTEST_FILES = [
   'adapters',
   'defaults',
 ];
-export const RESULTS = '.receipts/evals.json';
+export const RESULTS = 'evals/results.json';
+// Where a run without the eval key writes; no gate reads it.
+export const UNSIGNED = '.receipts/evals.json';
 export const GRADERS = ['sabotage-proof', 'labelled-verdicts', 'planted-gap'];
 export const VERDICTS = ['match', 'partial', 'mismatch'];
 // Where each grader reads the agent's answer; any other change in the copy fails the run.
@@ -324,13 +326,15 @@ const entryOk = (e) =>
   );
 
 /**
- * The suites of .receipts/evals.json that can be trusted: with a key, only a file whose sig verifies;
- * without one, only a file that carries no sig. Anything else holds no suites.
+ * The suites that can be trusted: with the eval key, only those of evals/results.json whose sig verifies;
+ * without one, only those of .receipts/evals.json carrying no sig. Anything else holds no suites.
  */
 export function readResults(root, key) {
   let body;
   try {
-    body = JSON.parse(readFileSync(join(root, RESULTS), 'utf8'));
+    body = JSON.parse(
+      readFileSync(join(root, key ? RESULTS : UNSIGNED), 'utf8'),
+    );
   } catch {
     return [];
   }
@@ -340,11 +344,9 @@ export function readResults(root, key) {
   return body.suites;
 }
 
-/** The usable entry for a suite: signed with the key and well shaped. */
+/** The usable entry for a suite: trusted as readResults says and well shaped. */
 export const signedEntry = (root, key, name) =>
-  key
-    ? readResults(root, key).find((e) => e?.suite === name && entryOk(e))
-    : undefined;
+  readResults(root, key).find((e) => e?.suite === name && entryOk(e));
 
 const staleWhat = (key) =>
   key.startsWith('attest#')
@@ -362,10 +364,18 @@ export const notRunLine = (suite, name) =>
 
 /** What the gate says about each suite requireEvals lists: a line per missing, stale or failed result. */
 export function evalGateLines(root, config, merge) {
-  const key = receipts.signingKey();
+  const key = process.env.ATTEST_EVAL_KEY || undefined;
   const say = (line) => (merge ? problem('EVAL', line) : note(line));
   const lines = [];
   for (const name of [...config.requireEvals].sort()) {
+    if (!key) {
+      lines.push(
+        say(
+          `NOT EVALUATED ${name}: this gate holds no eval key, so it cannot check evals/results.json; CI checks it`,
+        ),
+      );
+      continue;
+    }
     const entry = signedEntry(root, key, name);
     if (!entry) {
       lines.push(
