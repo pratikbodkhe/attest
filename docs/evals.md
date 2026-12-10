@@ -27,6 +27,8 @@ Every suite runs on Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest model. A
 
 The command exits 0 only when every selected case passed and every selected removal was caught.
 
+A run that changes a file outside its run folder on purpose stops the eval with exit 1, and its case gets another attempt on the next `--changed`. Until then its entry still shows the failed run.
+
 ## A suite
 
 `evals/<suite>/suite.json`:

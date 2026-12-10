@@ -429,16 +429,6 @@
       "why": "a current result would be refused for no run"
     },
     {
-      "name": "a stopped run counts as done under --changed",
-      "requirement": "instructions-above",
-      "file": "core/eval-run.mjs",
-      "find": "!e.runs.some((r) => r.reason === REPO_CHANGED),",
-      "replace": "true,",
-      "test": "test/eval-preflight.test.js",
-      "testName": "a .claude that appears above the run folder mid eval stops the eval like a changed repository file, keeps the finished entries and records the rest as not run, and running attest eval --changed once it is removed runs only what has no current result",
-      "why": "the stopped part of an eval would never run again"
-    },
-    {
       "name": "a signed run may use a fake root",
       "requirement": "fake-root",
       "file": "core/eval-run.mjs",

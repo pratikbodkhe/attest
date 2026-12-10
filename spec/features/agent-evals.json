@@ -233,7 +233,7 @@
     {
       "id": "changed-only",
       "from": ["Q10"],
-      "ears": "WHEN attest eval --changed runs THE command SHALL run only the selected cases, or with --sabotage the selected removals, that have no result in a signed entry whose stamp is current, never run a recorded failure again, and print <suite>: result current, not run once for each suite where it ran nothing"
+      "ears": "WHEN attest eval --changed runs THE command SHALL run only the selected cases, or with --sabotage the selected removals, that have no result in a signed entry whose stamp is current, never run a recorded failure again, except an entry holding a run it did not start (reason not run: the repository changed during the eval), which counts as having no result, and print <suite>: result current, not run once for each suite where it ran nothing"
     },
     {
       "id": "gate-evals",
@@ -469,10 +469,11 @@
       ]
     },
     "R:changed-only": {
-      "sees": "with a signed current result for suite a and none for b, attest eval --changed starts agents only for b's cases (the log shows no start for a) and prints a: result current, not run once; after editing a's prompt it runs a again; with --sabotage --changed the same holds for removals",
+      "sees": "with a signed current result for suite a and none for b, attest eval --changed starts agents only for b's cases (the log shows no start for a) and prints a: result current, not run once; after editing a's prompt it runs a again; with --sabotage --changed the same holds for removals; after an eval stopped by a changed file, attest eval --changed runs the stopped case and the cases it never started, and no finished one",
       "tests": [
         "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the exit status and --changed > attest eval --changed runs only suites with no current signed result, prints result current for the others, and runs a suite again once its prompt changed; --sabotage --changed does the same for removals",
-        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the exit status and --changed > attest eval --changed on a current but failed result runs nothing, prints the same EVAL FAILED line and exits 1"
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the exit status and --changed > attest eval --changed on a current but failed result runs nothing, prints the same EVAL FAILED line and exits 1",
+        "test/eval-preflight.test.js > X:partial-run > a .claude that appears above the run folder mid eval stops the eval like a changed repository file, keeps the finished entries and records the rest as not run, and running attest eval --changed once it is removed runs only what has no current result"
       ]
     },
     "R:gate-evals": {

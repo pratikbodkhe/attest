@@ -1,10 +1,10 @@
 {
   "feature": "agent-evals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-10T14:22:58.647Z",
+  "at": "2026-12-10T16:15:40.980Z",
   "digest": {
     "v": 1,
-    "sha256": "37e83cbf41312915e7d3d499cce5c8b01bfd48b995bc0c25a6943bd130adb380",
+    "sha256": "aaffbfb9731ccec7b37ae8bdcb5f88fec47b91f76e82aaa00d18d8551256d640",
     "tier": "T2",
     "items": {
       "quote Q1": "6b0102783b08",
@@ -52,7 +52,7 @@
       "rule prompt-sabotage": "c8f9d83d5a6e",
       "rule eval-exit": "75ff34f9fc57",
       "rule eval-options": "7fcd76a8224f",
-      "rule changed-only": "774a54d97886",
+      "rule changed-only": "6308e5e61ddb",
       "rule gate-evals": "260b1bcc0306",
       "rule weakened": "5c5d9726b62b",
       "rule key-change-named": "8e803a44eb79",
@@ -66,7 +66,7 @@
       "sees R:case-check": "debb6724ab01",
       "sees R:case-file": "2ee7ba781eea",
       "sees R:case-repo": "6df572d1a445",
-      "sees R:changed-only": "3babd612f5f1",
+      "sees R:changed-only": "6339d25c3430",
       "sees R:ci-gates": "afd53ede880c",
       "sees R:config-evals": "41b8092a1c58",
       "sees R:eval-exit": "1c704e35701b",
