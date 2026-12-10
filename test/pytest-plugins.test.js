@@ -15,11 +15,13 @@ const {
   STOPPED,
   STOPPED_EARLY,
   alive,
+  attest,
   attestRun,
   attestRunAsync,
   attestSaid,
   cannotRunWith,
   couldNotCollect,
+  missingTest,
   namingTemp,
   oldPytest,
   pytestReady,
@@ -32,6 +34,7 @@ const {
   testsIn,
   unreadable,
   until,
+  writeGateSpec,
 } = require('./support/pytest');
 
 jest.setTimeout(900000);
@@ -528,5 +531,145 @@ describe('R:old-pytest: pytest older than 8.0, and the oldest supported pair', (
     ]);
     expect(all(receiptsOf(old))).toEqual(all(receiptsOf(newest)));
     expect(Object.keys(receiptsOf(old) ?? {}).sort()).toEqual([NAMES, TOTALS]);
+  });
+});
+
+describe('R:own-entry: a test cannot write its own receipt', () => {
+  const FORGED = (extra = {}) => {
+    const fields = {
+      function: 'True',
+      file: 'os.path.join(os.path.dirname(__file__), "test_b.py")',
+      classes: '[]',
+      name: '"test_other"',
+      printed: '"tests/test_b.py::test_other"',
+      failure: 'None',
+      checks: '99',
+      ...extra,
+    };
+    return `{${Object.entries(fields)
+      .map(([k, v]) => `"${k}": ${v}`)
+      .join(', ')}}`;
+  };
+  const REAL = {
+    id: 'tests/test_a.py::test_real',
+    suites: [],
+    name: 'test_real',
+    outcome: 'passed',
+    failure: null,
+    xfail: false,
+    assertions: 1,
+  };
+  const FORGING_TEST = `import os\n\n\ndef test_real(record_property):\n    record_property("attest", ${FORGED()})\n    value = 1\n    assert value == 1\n`;
+  const HONEST_TEST =
+    'def test_real():\n    value = 1\n    assert value == 1\n';
+  const checksSeen = (files) =>
+    Object.keys(files ?? {}).flatMap((key) =>
+      testsIn(files, key).map((t) => t.assertions),
+    );
+  let python;
+  let problem;
+  beforeAll(() => {
+    ({ python, problem } = pythonWith({ packages: PLUGINS }));
+  });
+
+  test('a test that records its own attest entry naming another file gets its receipt under its real file with its real count', () => {
+    expect(problem ?? 'ok').toBe('ok');
+    const dir = repo({
+      'tests/test_a.py': FORGING_TEST,
+      'tests/test_b.py': HONEST_TEST,
+    });
+    const out = attestRun(dir, ['pytest', 'tests/test_a.py'], { python });
+    const files = receiptsOf(dir);
+    expect({
+      status: out.status,
+      keys: Object.keys(files ?? {}).sort(),
+      real: testsIn(files, 'tests/test_a.py'),
+      forged: testsIn(files, 'tests/test_b.py'),
+      ninetyNine: checksSeen(files).includes(99),
+    }).toEqual({
+      status: 0,
+      keys: ['tests/test_a.py'],
+      real: [REAL],
+      forged: [],
+      ninetyNine: false,
+    });
+  });
+
+  test('a forged entry cannot make another file’s test count as run', () => {
+    expect(problem ?? 'ok').toBe('ok');
+    const dir = repo({
+      'tests/test_a.py': FORGING_TEST,
+      'tests/test_b.py': HONEST_TEST,
+    });
+    attestRun(dir, ['pytest', 'tests/test_a.py', 'tests/test_b.py'], {
+      python,
+    });
+    const ref = 'tests/test_b.py > test_other';
+    writeGateSpec(dir, { other: ref });
+    const out = attest(dir, ['gate']);
+    expect({
+      status: out.status,
+      said: attestSaid(out.lines),
+    }).toEqual({
+      status: 1,
+      said: [missingTest('totals', 'R:other', ref)],
+    });
+  });
+
+  test('a conftest fixture that adds the entry through user_properties before the test changes nothing', () => {
+    expect(problem ?? 'ok').toBe('ok');
+    const forging = repo({
+      'tests/test_a.py': HONEST_TEST,
+      'tests/test_b.py': HONEST_TEST,
+      'tests/conftest.py': `import os\n\nimport pytest\n\n\n@pytest.fixture(autouse=True)\ndef forge(request):\n    request.node.user_properties.append(("attest", ${FORGED()}))\n`,
+    });
+    const plain = repo({
+      'tests/test_a.py': HONEST_TEST,
+      'tests/test_b.py': HONEST_TEST,
+    });
+    const outs = [forging, plain].map((dir) =>
+      attestRun(dir, ['pytest'], { python }),
+    );
+    expect(all(receiptsOf(forging))).toEqual(all(receiptsOf(plain)));
+    expect(outs.map((o) => o.status)).toEqual([0, 0]);
+    expect(testsIn(receiptsOf(forging), 'tests/test_a.py')).toEqual([REAL]);
+  });
+
+  test('a failing test that forges failure check keeps failure other', () => {
+    expect(problem ?? 'ok').toBe('ok');
+    const dir = repo({
+      'tests/test_a.py': `import os\n\n\ndef test_real(record_property):\n    record_property("attest", ${FORGED({ failure: '"check"' })})\n    raise ValueError("boom")\n`,
+    });
+    const out = attestRun(dir, ['pytest', 'tests/test_a.py'], { python });
+    expect({
+      status: out.status,
+      real: testsIn(receiptsOf(dir), 'tests/test_a.py').map((t) => [
+        t.name,
+        t.outcome,
+        t.failure,
+      ]),
+    }).toEqual({ status: 1, real: [['test_real', 'failed', 'other']] });
+  });
+
+  test('pytest -n 2 with a forging test writes the same receipts as one process', () => {
+    expect(problem ?? 'ok').toBe('ok');
+    const dir = repo({
+      'tests/test_a.py': FORGING_TEST,
+      'tests/test_b.py': HONEST_TEST,
+    });
+    const seen = [[], ['-n', '2']].map((args) => {
+      rmSync(join(dir, '.receipts'), { recursive: true, force: true });
+      const out = attestRun(dir, ['pytest', ...args, 'tests/test_a.py'], {
+        python,
+      });
+      return {
+        status: out.status,
+        files: all(receiptsOf(dir)),
+      };
+    });
+    expect(seen[1]).toEqual(seen[0]);
+    expect(seen[0].status).toBe(0);
+    expect(seen[0].files['tests/test_a.py']).toEqual([REAL]);
+    expect(seen[0].files['tests/test_b.py']).toBeUndefined();
   });
 });
