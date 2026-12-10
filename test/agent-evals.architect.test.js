@@ -114,7 +114,7 @@ describe('sabotage-proof: a test that passes on the real code and fails under a 
     const outcome = (args) => ({
       ...repo.eval(args),
       starts: agent.starts().length,
-      results: existsSync(repo.resultsFile),
+      results: repo.written(),
     });
     expect([outcome([]), outcome(['--check'])]).toEqual([
       { status: 1, lines, starts: 0, results: false },
@@ -202,14 +202,15 @@ describe('sabotage-proof: a test that passes on the real code and fails under a 
     expect(agent.starts()).toHaveLength(16);
   });
 
-  test('the receipt key never reaches the reference test or a test the agent wrote: neither key variable is set and the key file is gone when they run', () => {
+  test('no eval key, receipt key or key file reaches the reference test or a test the agent wrote: none of the four variables is set and the eval key file is gone when they run', () => {
     const logs = scratch('eval-env-log-');
     const log = join(logs, 'env.jsonl');
-    const keyFile = join(logs, 'receipt.key');
+    const keyFile = join(logs, 'eval.key');
+    const receiptFile = join(logs, 'receipt.key');
     const recording = (where) =>
       testSource(
         [
-          `  require('fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify({ where: ${JSON.stringify(where)}, keys: Object.keys(process.env).filter((k) => k.startsWith('ATTEST_RECEIPT_KEY')), keyFile: require('fs').existsSync(${JSON.stringify(keyFile)}) }) + '\\n');`,
+          `  require('fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify({ where: ${JSON.stringify(where)}, keys: Object.keys(process.env).filter((k) => k.startsWith('ATTEST_RECEIPT_KEY') || k.startsWith('ATTEST_EVAL_KEY')), keyFile: require('fs').existsSync(${JSON.stringify(keyFile)}) }) + '\\n');`,
           '  expect(withTax(100)).toBe(110);',
         ].join('\n'),
       );
@@ -225,10 +226,13 @@ describe('sabotage-proof: a test that passes on the real code and fails under a 
       },
     });
     writeFileSync(keyFile, 'file-key\n');
+    writeFileSync(receiptFile, 'receipt-file-key\n');
     const out = repo.eval([], {
       env: {
-        ATTEST_RECEIPT_KEY: undefined,
-        ATTEST_RECEIPT_KEY_FILE: keyFile,
+        ATTEST_EVAL_KEY: 'env-eval-key',
+        ATTEST_EVAL_KEY_FILE: keyFile,
+        ATTEST_RECEIPT_KEY: 'env-receipt-key',
+        ATTEST_RECEIPT_KEY_FILE: receiptFile,
       },
     });
     const records = existsSync(log)
@@ -240,11 +244,13 @@ describe('sabotage-proof: a test that passes on the real code and fails under a 
     expect({
       out,
       keyFileLeft: existsSync(keyFile),
+      receiptFileLeft: existsSync(receiptFile),
       ranFrom: [...new Set(records.map((r) => r.where))].sort(),
       leaked: records.filter((r) => r.keys.length || r.keyFile),
     }).toEqual({
       out: { status: 0, lines: [] },
       keyFileLeft: false,
+      receiptFileLeft: false,
       ranFrom: ['agent', 'reference'],
       leaked: [],
     });
@@ -463,7 +469,7 @@ describe('sabotage-proof: a test that passes on the real code and fails under a 
     const outcome = (args) => ({
       ...repo.eval(args),
       starts: agent.starts().length,
-      results: existsSync(repo.resultsFile),
+      results: repo.written(),
     });
     expect([outcome([]), outcome(['--check'])]).toEqual([
       { status: 1, lines: [line], starts: 0, results: false },

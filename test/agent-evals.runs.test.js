@@ -19,6 +19,7 @@ const {
   GRILL_RULE,
   JUDGE_PROMPT,
   JUDGE_PROMPT_TEXT,
+  EVAL_KEY,
   KEY,
   RULE1,
   RULE2,
@@ -99,6 +100,8 @@ const suiteEntry = (
   cases,
   removals,
 });
+const signedBytes = (repo) =>
+  existsSync(repo.signedFile) ? readFileSync(repo.signedFile, 'utf8') : null;
 const JUDGE_FILES = filesUnder(FIXTURES, 'judge-repo')
   .map((p) => p.slice('judge-repo/'.length))
   .sort();
@@ -284,7 +287,7 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
     });
   });
 
-  test("attest's git commands in the copy run no hook and no fsmonitor from global, system, environment or template git config, see GIT_CONFIG_GLOBAL=/dev/null and GIT_CONFIG_NOSYSTEM=1 and no receipt key or evals.env variable, and the copy still gets its one commit", () => {
+  test("attest's git commands in the copy run no hook and no fsmonitor from global, system, environment or template git config, see GIT_CONFIG_GLOBAL=/dev/null and GIT_CONFIG_NOSYSTEM=1 and no receipt key, eval key or evals.env variable, and the copy still gets its one commit", () => {
     const box = scratch('eval-git-config-');
     const hooksLog = join(box, 'hooks.log');
     const fsmonitorLog = join(box, 'fsmonitor.log');
@@ -327,6 +330,8 @@ describe('attest eval runs each case in a throwaway copy and grades it in code',
     const WATCHED = [
       'ATTEST_RECEIPT_KEY',
       'ATTEST_RECEIPT_KEY_FILE',
+      'ATTEST_EVAL_KEY',
+      'ATTEST_EVAL_KEY_FILE',
       'EVAL_MODEL_KEY',
     ];
     writeFileSync(
@@ -370,6 +375,8 @@ process.exit(out.status ?? 1);
         GIT_CONFIG_KEY_1: 'core.fsmonitor',
         GIT_CONFIG_VALUE_1: fsmonitor,
         EVAL_MODEL_KEY: 'model-key',
+        ATTEST_EVAL_KEY: 'env-eval-key',
+        ATTEST_EVAL_KEY_FILE: repo.keyFile(),
       },
     });
     const starts = agent.starts();
@@ -1641,7 +1648,7 @@ process.exit(out.status ?? 1);
       });
     });
 
-    test('the results the eval writes under .receipts between cases never count as a change to the repository', () => {
+    test('the results the eval writes under .receipts and to evals/results.json between cases never count as a change to the repository', () => {
       const { agent, repo } = build({
         files: { 'core/notes.js': 'module.exports = {};\n' },
         suites: {
@@ -1653,13 +1660,13 @@ process.exit(out.status ?? 1);
           },
         },
       });
-      const out = repo.eval([]);
-      const again = repo.eval([]);
+      const out = repo.eval([], { signed: true });
+      const again = repo.eval([], { signed: true });
       expect({
         out,
         again,
         starts: agent.starts().length,
-        results: normalize(repo.results())?.suites,
+        results: normalize(repo.signedResults())?.suites,
       }).toEqual({
         out: { status: 0, lines: [] },
         again: { status: 0, lines: [] },
@@ -1671,6 +1678,109 @@ process.exit(out.status ?? 1);
               caseEntry('d', 'passed', 2, times(2, passedRun())),
             ],
           }),
+        ],
+      });
+    });
+
+    test('a run that edits evals/results.json fails with changed a file outside its run folder: evals/results.json, no later run starts, and every later run is recorded as not run', () => {
+      const notRunRepo = {
+        verdict: 'failed',
+        reason: 'not run: the repository changed during the eval',
+        seconds: 'S',
+        usage: null,
+      };
+      const { agent, repo } = build({
+        suites: {
+          s: {
+            suite: judgeSuite({
+              removals: [{ name: 'r1', case: 'c', text: RULE1 }],
+            }),
+            cases: { c: judgeCase('s', 'c'), d: judgeCase('s', 'd') },
+          },
+        },
+      });
+      agent.setPlan({
+        otherwise: good(),
+        tasks: {
+          [taskOf('s', 'c')]: {
+            1: [
+              verdicts(),
+              { writeAbs: repo.signedFile, text: '{"suites":[]}\n' },
+              { usage: USAGE_LINE },
+            ],
+            all: good(),
+          },
+        },
+      });
+      expect({
+        out: repo.eval([], { signed: true }),
+        starts: agent.starts().length,
+        results: normalize(repo.signedResults())?.suites,
+      }).toEqual({
+        out: {
+          status: 1,
+          lines: [failedLine('s', 'c', 0, 2, 1), failedLine('s', 'd', 0, 2, 1)],
+        },
+        starts: 1,
+        results: [
+          suiteEntry('s', {
+            cases: [
+              caseEntry('c', 'failed', 0, [
+                failedRun(
+                  'changed a file outside its run folder: evals/results.json',
+                ),
+                notRunRepo,
+              ]),
+              caseEntry('d', 'failed', 0, [notRunRepo, notRunRepo]),
+            ],
+          }),
+        ],
+      });
+    });
+
+    test('a run that writes back an earlier correctly signed evals/results.json fails with changed a file outside its run folder: evals/results.json, and no later run starts', () => {
+      const { agent, repo } = build({
+        suites: {
+          a: oneCase('a'),
+          b: {
+            suite: judgeSuite({
+              removals: [{ name: 'r1', case: 'c', text: RULE1 }],
+            }),
+            cases: { c: judgeCase('b', 'c'), d: judgeCase('b', 'd') },
+          },
+        },
+      });
+      repo.eval(['--suite', 'a'], { signed: true });
+      const earlier = signedBytes(repo);
+      agent.setPlan({
+        otherwise: good(),
+        tasks: {
+          [taskOf('b', 'd')]: {
+            1: [
+              verdicts(),
+              { deleteAbs: repo.signedFile },
+              { writeAbs: repo.signedFile, text: earlier ?? 'missing' },
+              { usage: USAGE_LINE },
+            ],
+            all: good(),
+          },
+        },
+      });
+      const out = repo.eval(['--suite', 'b'], { signed: true });
+      const d = repo
+        .signedResults()
+        ?.suites?.find((e) => e.suite === 'b')
+        ?.cases?.find((e) => e.case === 'd');
+      expect({
+        status: out.status,
+        starts: agent.starts(taskOf('b', 'd')).length,
+        reasons: d?.runs?.map((r) => r.reason).sort(),
+      }).toEqual({
+        status: 1,
+        starts: 1,
+        reasons: [
+          'changed a file outside its run folder: evals/results.json',
+          'not run: the repository changed during the eval',
         ],
       });
     });
@@ -1692,20 +1802,22 @@ process.exit(out.status ?? 1);
       times(2, failedRun(BAD_REASON)),
     );
 
-    test('after a run of two suites .receipts/evals.json holds suites sorted by name in the documented shape with a sig over the suites, and a sabotage run adds the removals to the same entries', () => {
+    test('with the eval key evals/results.json holds suites sorted by name in the documented shape with a sig over the suites made with the eval key and not the receipt key, a sabotage run adds the removals to the same entries, and no .receipts/evals.json is written', () => {
       const { repo } = twoSuites();
-      const first = repo.eval([]);
-      const afterCases = repo.results();
-      const sabotage = repo.eval(['--sabotage']);
-      const afterRemovals = repo.results();
+      const first = repo.eval([], { signed: true });
+      const afterCases = repo.signedResults();
+      const sabotage = repo.eval(['--sabotage'], { signed: true });
+      const afterRemovals = repo.signedResults();
       expect({
         first,
         keys: afterCases && Object.keys(afterCases),
-        signedCases: verifies(afterCases, KEY),
+        signedCases: verifies(afterCases, EVAL_KEY),
         cases: normalize(afterCases)?.suites,
         sabotage,
-        signedRemovals: verifies(afterRemovals, KEY),
+        signedRemovals: verifies(afterRemovals, EVAL_KEY),
+        signedWithReceiptKey: verifies(afterRemovals, KEY),
         removals: normalize(afterRemovals)?.suites,
+        receiptsFile: existsSync(repo.unsignedFile),
       }).toEqual({
         first: { status: 0, lines: [] },
         keys: ['suites', 'sig'],
@@ -1716,6 +1828,7 @@ process.exit(out.status ?? 1);
         ],
         sabotage: { status: 0, lines: [] },
         signedRemovals: true,
+        signedWithReceiptKey: false,
         removals: [
           suiteEntry('a', {
             cases: [casesPassed],
@@ -1726,19 +1839,20 @@ process.exit(out.status ?? 1);
             removals: [removalCaught],
           }),
         ],
+        receiptsFile: false,
       });
     });
 
-    test('a later run of one suite keeps the other suite entry byte for byte, and a file with a forged sig is replaced by only the new suite', () => {
+    test('a later run of one suite keeps the other suite entry in evals/results.json byte for byte, and a file with a forged sig is replaced by only the new suite', () => {
       const { repo } = twoSuites();
-      repo.eval([]);
-      repo.eval(['--sabotage']);
-      const before = repo.results();
-      const later = repo.eval(['--suite', 'b']);
-      const after = repo.results();
+      repo.eval([], { signed: true });
+      repo.eval(['--sabotage'], { signed: true });
+      const before = repo.signedResults();
+      const later = repo.eval(['--suite', 'b'], { signed: true });
+      const after = repo.signedResults();
       repo.writeResults({ ...after, sig: 'f'.repeat(64) });
-      const forged = repo.eval(['--suite', 'b']);
-      const replaced = repo.results();
+      const forged = repo.eval(['--suite', 'b'], { signed: true });
+      const replaced = repo.signedResults();
       expect({
         later,
         aKept:
@@ -1746,10 +1860,10 @@ process.exit(out.status ?? 1);
             JSON.stringify(before?.suites?.[0]) &&
           before?.suites?.[0]?.suite === 'a',
         b: normalize(after)?.suites?.[1],
-        signed: verifies(after, KEY),
+        signed: verifies(after, EVAL_KEY),
         forged,
         replaced: normalize(replaced)?.suites,
-        replacedSigned: verifies(replaced, KEY),
+        replacedSigned: verifies(replaced, EVAL_KEY),
       }).toEqual({
         later: { status: 0, lines: [] },
         aKept: true,
@@ -1764,7 +1878,28 @@ process.exit(out.status ?? 1);
       });
     });
 
-    test('attest eval --check and a command that stops at validation leave the file absent or byte for byte, and with no key the file is written without a sig', () => {
+    test('an unsigned run writes .receipts/evals.json without a sig whatever the receipt key is, and leaves a signed evals/results.json byte for byte, never merging it in', () => {
+      const { repo } = twoSuites();
+      const signed = repo.eval(['--suite', 'a'], { signed: true });
+      const bytes = signedBytes(repo);
+      const unsigned = repo.eval(['--suite', 'b']);
+      const unsignedFile = repo.unsignedResults();
+      expect({
+        signed,
+        unsigned,
+        signedBytesKept: signedBytes(repo) === bytes,
+        unsignedKeys: unsignedFile && Object.keys(unsignedFile),
+        unsignedSuites: normalize(unsignedFile)?.suites,
+      }).toEqual({
+        signed: { status: 0, lines: [] },
+        unsigned: { status: 0, lines: [] },
+        signedBytesKept: true,
+        unsignedKeys: ['suites'],
+        unsignedSuites: [suiteEntry('b', { cases: [casesPassed] })],
+      });
+    });
+
+    test('attest eval --check and a command that stops at validation leave evals/results.json absent or byte for byte', () => {
       const twoByTwo = (name) => ({
         suite: judgeSuite({
           removals: [
@@ -1782,24 +1917,18 @@ process.exit(out.status ?? 1);
         'a: ready, cases 2, removals 2',
         'b: ready, cases 2, removals 2',
       ];
-      const checkWithout = repo.eval(['--check']);
-      const absentAfterCheck = existsSync(repo.resultsFile);
-      const unsigned = repo.eval(['--suite', 'a'], {
-        env: { ATTEST_RECEIPT_KEY: undefined },
-      });
-      const unsignedFile = repo.results();
-      repo.eval([]);
+      const checkWithout = repo.eval(['--check'], { signed: true });
+      const absentAfterCheck = repo.written();
+      repo.eval([], { signed: true });
       const bytes = repo.resultsText();
-      const checkWith = repo.eval(['--check']);
+      const checkWith = repo.eval(['--check'], { signed: true });
       const afterCheck = repo.resultsText();
       repo.put('evals/b/suite.json', '{"prompt": ');
-      const stopped = repo.eval([]);
+      const stopped = repo.eval([], { signed: true });
       expect({
         checkWithout,
         absentAfterCheck,
-        unsigned,
-        unsignedKeys: unsignedFile && Object.keys(unsignedFile),
-        unsignedSuites: normalize(unsignedFile)?.suites,
+        signedFile: bytes === signedBytes(repo) && bytes !== undefined,
         checkWith,
         sameAfterCheck: afterCheck === bytes && bytes !== undefined,
         stopped,
@@ -1807,13 +1936,7 @@ process.exit(out.status ?? 1);
       }).toEqual({
         checkWithout: { status: 0, lines: READY },
         absentAfterCheck: false,
-        unsigned: { status: 0, lines: [] },
-        unsignedKeys: ['suites'],
-        unsignedSuites: [
-          suiteEntry('a', {
-            cases: [casesPassed, { ...casesPassed, case: 'd' }],
-          }),
-        ],
+        signedFile: true,
         checkWith: { status: 0, lines: READY },
         sameAfterCheck: true,
         stopped: {
@@ -1826,7 +1949,7 @@ process.exit(out.status ?? 1);
   });
 
   describe.each(['SIGTERM', 'SIGINT', 'SIGHUP'])('a %s mid suite', (signal) => {
-    test(`${signal} while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1`, async () => {
+    test(`${signal} while the second case runs keeps the first case result in evals/results.json, writes nothing for the second, removes its run folder, stops every agent process and exits 1`, async () => {
       const plan = {
         tasks: {
           [taskOf('s', 'c1')]: { all: good() },
@@ -1850,7 +1973,7 @@ process.exit(out.status ?? 1);
           },
         },
       });
-      const child = repo.spawnEval([]);
+      const child = repo.spawnEval([], { signed: true });
       let exited = false;
       const done = exitOf(child).then((e) => {
         exited = true;
@@ -1862,7 +1985,7 @@ process.exit(out.status ?? 1);
           (agent
             .records()
             .some((r) => r.event === 'child' && r.task === taskOf('s', 'c2')) &&
-            (repo.results()?.suites?.[0]?.cases ?? []).some(
+            (repo.signedResults()?.suites?.[0]?.cases ?? []).some(
               (c) => c.case === 'c1',
             )),
       );
@@ -1883,7 +2006,7 @@ process.exit(out.status ?? 1);
       expect({
         midRun,
         exit,
-        results: normalize(repo.results())?.suites,
+        results: normalize(repo.signedResults())?.suites,
         runFolderLeft: inFlight
           ? existsSync(inFlight.runFolder)
           : 'no run started',
@@ -1978,22 +2101,22 @@ process.exit(out.status ?? 1);
 
     test('editing a case file, evals.agent or the prompt changes exactly the matching stamp key, and editing README.md leaves the result current on the gate', () => {
       const { agent, repo } = stampRepo();
-      const stampNow = () => repo.results()?.suites?.[0]?.stamp;
-      repo.eval([]);
+      const stampNow = () => repo.signedResults()?.suites?.[0]?.stamp;
+      repo.eval([], { signed: true });
       const s0 = stampNow();
       repo.put('evals/s/c/case.json', JSON.stringify(judgeCase('s', 'c').json));
-      repo.eval([]);
+      repo.eval([], { signed: true });
       const s1 = stampNow();
       repo.config({
         requireEvals: ['s'],
         evals: { agent: [...agent.command, '--v2'] },
       });
-      repo.eval([]);
+      repo.eval([], { signed: true });
       const s2 = stampNow();
       repo.put(JUDGE_PROMPT, `${JUDGE_PROMPT_TEXT}One more line.\n`);
-      repo.eval([]);
+      repo.eval([], { signed: true });
       const s3 = stampNow();
-      repo.eval(['--sabotage']);
+      repo.eval(['--sabotage'], { signed: true });
       repo.put('README.md', '# A project with eval suites, edited\n');
       const gate = repo.gate([]);
       expect({
@@ -2152,7 +2275,7 @@ process.exit(out.status ?? 1);
       });
     });
 
-    test('SIGTERM during --sabotage keeps the removals that finished, writes nothing for the one in flight, removes its run folder, stops every agent process and exits 1', async () => {
+    test('SIGTERM during --sabotage keeps the removals that finished in evals/results.json, writes nothing for the one in flight, removes its run folder, stops every agent process and exits 1', async () => {
       const { agent, repo } = build({
         plan: {
           tasks: {
@@ -2175,7 +2298,7 @@ process.exit(out.status ?? 1);
           },
         },
       });
-      const child = repo.spawnEval(['--sabotage']);
+      const child = repo.spawnEval(['--sabotage'], { signed: true });
       let exited = false;
       const done = exitOf(child).then((e) => {
         exited = true;
@@ -2187,7 +2310,7 @@ process.exit(out.status ?? 1);
           (agent
             .records()
             .some((r) => r.event === 'child' && r.task === taskOf('s', 'c2')) &&
-            (repo.results()?.suites?.[0]?.removals ?? []).some(
+            (repo.signedResults()?.suites?.[0]?.removals ?? []).some(
               (r) => r.removal === 'r1',
             )),
       );
@@ -2208,7 +2331,7 @@ process.exit(out.status ?? 1);
       expect({
         midRun,
         exit,
-        results: normalize(repo.results())?.suites,
+        results: normalize(repo.signedResults())?.suites,
         runFolderLeft: inFlight
           ? existsSync(inFlight.runFolder)
           : 'no run started',
@@ -2286,14 +2409,14 @@ process.exit(out.status ?? 1);
         suites: { s: oneCase('s', { runs: 5, pass: 4 }) },
       });
       const first = repo.eval([]);
-      const bytes = repo.resultsText();
+      const bytes = repo.unsignedText();
       const startsBefore = agent.starts().length;
       const changed = repo.eval(['--changed']);
       expect({
         first,
         changed,
         newStarts: agent.starts().length - startsBefore,
-        same: repo.resultsText() === bytes && bytes !== undefined,
+        same: repo.unsignedText() === bytes && bytes !== undefined,
       }).toEqual({
         first: { status: 1, lines: [failedLine('s', 'c', 3, 5, 4)] },
         changed: {
@@ -2358,7 +2481,7 @@ process.exit(out.status ?? 1);
     });
   });
 
-  describe('options and the receipt key', () => {
+  describe('options and the eval key', () => {
     test('--suite a --suite b runs suites a and b and not c, the same with the options in another order and from another folder with --root', () => {
       const { agent, repo } = build({
         suites: { a: oneCase('a'), b: oneCase('b'), c: oneCase('c') },
@@ -2397,75 +2520,118 @@ process.exit(out.status ?? 1);
       });
     });
 
-    test('attest eval takes the receipt key before anything starts: the agent never sees either key variable or the key file, and the results are signed with the key it took', () => {
+    test('attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the eval key and not the receipt key', () => {
       const keys = scratch('eval-key-');
-      const keyFile = join(keys, 'receipt.key');
-      writeFileSync(keyFile, 'file-key\n');
+      const evalFile = join(keys, 'eval.key');
+      const receiptFile = join(keys, 'receipt.key');
+      writeFileSync(evalFile, 'file-eval-key\n');
+      writeFileSync(receiptFile, 'file-receipt-key\n');
       const { agent, repo } = build({
-        plan: { otherwise: good(), keyFile },
-        suites: { s: oneCase('s') },
-      });
-      const fromFile = repo.eval([], {
-        env: {
-          ATTEST_RECEIPT_KEY: undefined,
-          ATTEST_RECEIPT_KEY_FILE: keyFile,
-        },
-      });
-      const fileSigned = repo.results();
-      const fromEnv = repo.eval([], {
-        env: { ATTEST_RECEIPT_KEY: 'env-key' },
-      });
-      const envSigned = repo.results();
-      expect({
-        fromFile,
-        keyFileLeft: existsSync(keyFile),
-        fileSig: fileSigned?.sig === sign(fileSigned?.suites, 'file-key'),
-        fromEnv,
-        envSig: envSigned?.sig === sign(envSigned?.suites, 'env-key'),
-        agentSaw: agent.starts().map((s) => ({
-          keyVars: s.env.filter((k) => k.startsWith('ATTEST_RECEIPT_KEY')),
-          keyFileExists: s.keyFileExists,
-        })),
-      }).toEqual({
-        fromFile: { status: 0, lines: [] },
-        keyFileLeft: false,
-        fileSig: true,
-        fromEnv: { status: 0, lines: [] },
-        envSig: true,
-        agentSaw: times(4, { keyVars: [], keyFileExists: false }),
-      });
-    });
-
-    test('with both the key file and the key variable set, attest eval signs the results with the file key and deletes the file', () => {
-      const keys = scratch('eval-key-');
-      const keyFile = join(keys, 'receipt.key');
-      writeFileSync(keyFile, 'file-key\n');
-      const { agent, repo } = build({
-        plan: { otherwise: good(), keyFile },
+        plan: { otherwise: good(), keyFile: evalFile },
         suites: { s: oneCase('s') },
       });
       const out = repo.eval([], {
         env: {
-          ATTEST_RECEIPT_KEY: 'env-key',
-          ATTEST_RECEIPT_KEY_FILE: keyFile,
+          ATTEST_EVAL_KEY_FILE: evalFile,
+          ATTEST_EVAL_KEY: 'env-eval-key',
+          ATTEST_RECEIPT_KEY: 'env-receipt-key',
+          ATTEST_RECEIPT_KEY_FILE: receiptFile,
         },
       });
-      const file = repo.results();
+      const file = repo.signedResults();
+      const values = [
+        'file-eval-key',
+        'env-eval-key',
+        'file-receipt-key',
+        'env-receipt-key',
+      ];
       expect({
         out,
-        keyFileLeft: existsSync(keyFile),
-        signedWith: ['file-key', 'env-key'].filter(
+        evalKeyFileLeft: existsSync(evalFile),
+        receiptKeyFileLeft: existsSync(receiptFile),
+        signedWith: values.filter(
           (k) => file?.sig !== undefined && file.sig === sign(file.suites, k),
         ),
         agentSaw: agent.starts().map((s) => ({
-          keyVars: s.env.filter((k) => k.startsWith('ATTEST_RECEIPT_KEY')),
+          keyVars: s.env.filter(
+            (k) =>
+              k.startsWith('ATTEST_EVAL_KEY') ||
+              k.startsWith('ATTEST_RECEIPT_KEY'),
+          ),
+          keyValues: s.envValues.filter((v) =>
+            values.some((k) => v.includes(k)),
+          ),
           keyFileExists: s.keyFileExists,
         })),
       }).toEqual({
         out: { status: 0, lines: [] },
-        keyFileLeft: false,
-        signedWith: ['file-key'],
-        agentSaw: times(2, { keyVars: [], keyFileExists: false }),
+        evalKeyFileLeft: false,
+        receiptKeyFileLeft: false,
+        signedWith: ['file-eval-key'],
+        agentSaw: times(2, {
+          keyVars: [],
+          keyValues: [],
+          keyFileExists: false,
+        }),
+      });
+    });
+
+    test('with no eval key file attest eval runs as asked and writes .receipts/evals.json without a sig, with a receipt key set and with signedReceipts true, never an evals/results.json and never NO RECEIPT KEY', () => {
+      const { agent, repo } = build({ suites: { s: oneCase('s') } });
+      repo.config({ signedReceipts: true, evals: { agent: agent.command } });
+      const out = repo.run(['eval'], {
+        env: { ATTEST_RECEIPT_KEY: 'env-receipt-key' },
+      });
+      const file = repo.unsignedResults();
+      expect({
+        status: out.status,
+        printed: out.lines.filter((l) => l.startsWith('NO ')),
+        keys: file && Object.keys(file),
+        suites: normalize(file)?.suites,
+        signedFile: existsSync(repo.signedFile),
+      }).toEqual({
+        status: 0,
+        printed: [],
+        keys: ['suites'],
+        suites: [
+          suiteEntry('s', {
+            cases: [caseEntry('c', 'passed', 2, times(2, passedRun()))],
+          }),
+        ],
+        signedFile: false,
+      });
+    });
+
+    test('with ATTEST_EVAL_KEY_FILE naming a missing file or an empty one attest eval prints NO EVAL KEY, starts no agent, leaves evals/results.json byte for byte and exits 1, while --check prints its ready lines and exits 0', () => {
+      const { agent, repo } = build({ suites: { s: oneCase('s') } });
+      repo.eval([], { signed: true });
+      const bytes = signedBytes(repo);
+      const startsBefore = agent.starts().length;
+      const keys = scratch('eval-key-');
+      const empty = join(keys, 'empty.key');
+      const blank = join(keys, 'blank.key');
+      writeFileSync(empty, '');
+      writeFileSync(blank, '\n');
+      const NO_KEY = 'NO EVAL KEY: ATTEST_EVAL_KEY_FILE names no readable key';
+      const seen = [join(keys, 'missing.key'), empty, blank].map((file) => ({
+        eval: repo.eval([], { env: { ATTEST_EVAL_KEY_FILE: file } }),
+        sabotage: repo.eval(['--sabotage'], {
+          env: { ATTEST_EVAL_KEY_FILE: file },
+        }),
+        check: repo.eval(['--check'], { env: { ATTEST_EVAL_KEY_FILE: file } }),
+      }));
+      expect({
+        seen,
+        started: agent.starts().length - startsBefore,
+        bytesKept: bytes !== null && signedBytes(repo) === bytes,
+      }).toEqual({
+        seen: times(3, {
+          eval: { status: 1, lines: [NO_KEY] },
+          sabotage: { status: 1, lines: [NO_KEY] },
+          check: { status: 0, lines: ['s: ready, cases 1, removals 1'] },
+        }),
+        started: 0,
+        bytesKept: true,
       });
     });
 
@@ -2495,18 +2661,16 @@ process.exit(out.status ?? 1);
         c1: normalize(repo.results())?.suites?.[0]?.cases?.find(
           (c) => c.case === 'c1',
         ),
-        signed: repo.results()?.sig === sign(repo.results()?.suites),
       }).toEqual({
         first: { status: 0, lines: [] },
         second: { status: 0, lines: [] },
         starts: [2, 2],
         c2Kept: true,
         c1: caseEntry('c1', 'passed', 2, times(2, passedRun())),
-        signed: true,
       });
     });
 
-    test('two attest eval commands at once on different suites keep both entries, and the sig still verifies', async () => {
+    test('two attest eval commands at once on different suites keep both entries in .receipts/evals.json', async () => {
       const three = (name) => ({
         suite: judgeSuite({
           removals: [{ name: 'r1', case: 'c1', text: RULE1 }],
@@ -2525,18 +2689,16 @@ process.exit(out.status ?? 1);
         exitOf(repo.spawnEval(['--suite', 'a'])),
         exitOf(repo.spawnEval(['--suite', 'b'])),
       ]);
-      const file = repo.results();
+      const file = repo.unsignedResults();
       const passed = (n) => caseEntry(n, 'passed', 2, times(2, passedRun()));
       expect({
         exits,
         suites: normalize(file)?.suites,
-        signed: file?.sig === sign(file?.suites),
       }).toEqual({
         exits: times(2, { code: 0, signal: null }),
         suites: ['a', 'b'].map((s) =>
           suiteEntry(s, { cases: ['c1', 'c2', 'c3'].map(passed) }),
         ),
-        signed: true,
       });
     });
   });

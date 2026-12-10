@@ -23,6 +23,7 @@ import {
   HERE,
   OUTPUTS,
   RESULTS,
+  UNSIGNED,
   VERDICTS,
   anchorProblems,
   failedLine,
@@ -46,8 +47,13 @@ import { findings, generateIds, loadSpec } from './spec.mjs';
 const GRACE_MS = 2000;
 const NO_AGENT =
   'NO AGENT: set evals.agent in attest.json to the command that runs one agent';
-const NO_KEY =
-  'NO RECEIPT KEY: attest eval signs its results; set ATTEST_RECEIPT_KEY_FILE';
+const NO_KEY = 'NO EVAL KEY: ATTEST_EVAL_KEY_FILE names no readable key';
+const KEY_VARS = [
+  'ATTEST_EVAL_KEY',
+  'ATTEST_EVAL_KEY_FILE',
+  'ATTEST_RECEIPT_KEY',
+  'ATTEST_RECEIPT_KEY_FILE',
+];
 const REPO_CHANGED = 'not run: the repository changed during the eval';
 
 // Failed runs the grader never judged: they never count toward a caught removal.
@@ -229,9 +235,18 @@ function firstChange(dir, before, skip = () => false) {
 }
 
 // The repository as git keeps changing it itself stays out of the check; .git/config, hooks and info stay in.
+// evals/results.json is compared instead with the bytes the eval itself last wrote there, or its bytes at start.
 const GIT_OWN =
   /^\.git\/(objects|refs|logs)(\/|$)|^\.git\/(index|packed-refs)$|^\.git\/(.*\/)?[^/]*HEAD$/;
-const repoSkip = (path) => path === '.receipts' || GIT_OWN.test(path);
+const repoSkip = (path) =>
+  path === '.receipts' || path === RESULTS || GIT_OWN.test(path);
+const resultsBytes = (root) => {
+  try {
+    return readFileSync(join(root, RESULTS), 'utf8');
+  } catch {
+    return null;
+  }
+};
 const topNot = (names) => (path) => !names.includes(path.split('/')[0]);
 
 // What the repository reaches outside its own folder: the real node_modules, attest itself and a worktree's git folder.
@@ -264,7 +279,12 @@ function toolchainChange(state) {
 }
 
 function outsideChange(root, state) {
-  const inRepo = firstChange(root, state.repoFiles, repoSkip);
+  const inRepo = [
+    firstChange(root, state.repoFiles, repoSkip),
+    resultsBytes(root) !== state.results && RESULTS,
+  ]
+    .filter(Boolean)
+    .sort()[0];
   if (inRepo) return inRepo;
   for (const o of state.outside) {
     const path = firstChange(o.dir, o.files, o.skip);
@@ -689,17 +709,30 @@ const notRun = (reason) => {
 
 /** attest eval: validate everything, then run each selected case (or removal) runs times and record it. */
 export async function evalCommand(root, opts) {
-  // Taken before evals/ is read or anything starts, in every mode; the key file wins over the variable.
-  const file = process.env.ATTEST_RECEIPT_KEY_FILE;
-  let fromFile;
+  // Taken before evals/ is read or anything starts, in every mode. Only the eval key signs, so a key kept
+  // on a laptop never signs test receipts; the receipt key file is deleted all the same.
+  const file = process.env.ATTEST_EVAL_KEY_FILE;
+  let key;
   try {
-    fromFile = (file && readFileSync(file, 'utf8').trim()) || undefined;
+    key = (file && readFileSync(file, 'utf8').trim()) || undefined;
   } catch {}
-  const taken = receipts.signingKey({ consume: true });
-  const key = fromFile ?? taken;
+  for (const path of [file, process.env.ATTEST_RECEIPT_KEY_FILE])
+    try {
+      if (path) rmSync(path, { force: true });
+    } catch {}
+  for (const name of KEY_VARS) delete process.env[name];
   const config = loadConfig(root);
-  if (!opts.check && config.signedReceipts && !key)
-    return { lines: [NO_KEY], code: 1 };
+  if (!opts.check && file && !key) return { lines: [NO_KEY], code: 1 };
+  const logins = config.evals?.env ?? [];
+  if (
+    !opts.check &&
+    logins.length &&
+    logins.every((name) => process.env[name] === undefined)
+  )
+    return {
+      lines: [`NO EVAL LOGIN: set one of ${logins.join(', ')}`],
+      code: 1,
+    };
   const tmp = realOr(tmpdir());
   if (insideOf(root, tmp))
     return {
@@ -842,7 +875,8 @@ async function evalRun(root, opts, key, config, tmp) {
           passed,
           runs,
         });
-      writeResults(root, key, p, fresh);
+      const wrote = writeResults(root, key, p, fresh);
+      if (key) state.results = wrote;
     }
     // What the gate would print for each selected case or removal, run now or found current.
     const known = (list, field, name) =>
@@ -879,7 +913,10 @@ async function evalRun(root, opts, key, config, tmp) {
 
 /** One agent run in a new folder, checked and graded; the folder is gone when it returns. */
 async function oneRun(root, tmp, config, p, c, removal, state) {
-  if (!state.repoFiles) state.repoFiles = snapshot(root, repoSkip);
+  if (!state.repoFiles) {
+    state.repoFiles = snapshot(root, repoSkip);
+    state.results = resultsBytes(root);
+  }
   state.outside ??= outsideFolders(root);
   state.toolchain ??= makeToolchain(root, tmp);
   const tc = state.toolchain.dir;
@@ -1076,11 +1113,12 @@ const byName = (field) => (a, b) =>
   a[field] < b[field] ? -1 : a[field] > b[field] ? 1 : 0;
 
 /**
- * Writes the suite's entry after a case or removal ends: under .receipts/.lock, through a temporary file and a
+ * Writes the suite's entry after a case or removal ends, to evals/results.json signed with the eval key or,
+ * without it, to .receipts/evals.json unsigned: under .receipts/.lock, through a temporary file beside it and a
  * rename, keeping trusted entries of other suites and the same suite's results at the same stamp.
  */
 function writeResults(root, key, p, fresh) {
-  receipts.withLock(root, (dir) => {
+  return receipts.withLock(root, () => {
     const suites = readResults(root, key);
     const old = suites.find((e) => e?.suite === p.name);
     const same = old && JSON.stringify(old.stamp) === JSON.stringify(p.stamp);
@@ -1106,13 +1144,16 @@ function writeResults(root, key, p, fresh) {
     const body = key
       ? { suites: next, sig: receipts.signatureOf(key, next) }
       : { suites: next };
-    const temp = join(dir, `evals.json.${process.pid}.tmp`);
+    const file = join(root, key ? RESULTS : UNSIGNED);
+    const temp = `${file}.${process.pid}.tmp`;
+    const text = `${JSON.stringify(body, null, 2)}\n`;
     try {
-      writeFileSync(temp, `${JSON.stringify(body, null, 2)}\n`);
-      renameSync(temp, join(root, RESULTS));
+      writeFileSync(temp, text);
+      renameSync(temp, file);
     } catch (error) {
       rmSync(temp, { force: true });
       throw error;
     }
+    return text;
   });
 }

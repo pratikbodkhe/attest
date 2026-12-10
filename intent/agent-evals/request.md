@@ -27,3 +27,11 @@ A security review of the first spec draft, relayed by the coordinator of this wo
 > the agent's run folder holds no link into the repository
 
 > If a full OS sandbox (separate user or container) is out of scope, say so
+
+The owner's own words in chat on 2026-12-10, after PRs 19 and 26 stayed red because CI holds no model key:
+
+> actually use local eval execution as proof.
+
+Asked where the eval signing key should live (Keychain or a plain file), the owner's words in chat on 2026-12-10:
+
+> keychain
