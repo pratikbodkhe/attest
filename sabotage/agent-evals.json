@@ -102,7 +102,7 @@
           "test/agent-evals.gate.test.js > raising runs and pass together, changing maxCostUsd or timeoutSeconds, or editing a file inside a case repo prints no WEAKENED line"
         ],
         "negative": [
-          "test/agent-evals.gate.test.js > NOT EVALUATED s when evals/results.json is missing, not JSON, unsigned, signed with another key or with the receipt key, holds no list of suites or a misshapen entry"
+          "test/agent-evals.gate.test.js > NOT EVALUATED s when evals/results.json is missing, not JSON, unsigned, signed with another Ed25519 key or with an HMAC made with the receipt key, holds no list of suites or a misshapen entry"
         ]
       }
     }
@@ -302,10 +302,10 @@
       "name": "forged results kept",
       "requirement": "A-4",
       "file": "core/eval.mjs",
-      "find": "if (key ? !receipts.signed(key, body, 'suites') : body.sig !== undefined)",
-      "replace": "if (false)",
+      "find": "Buffer.from(body.sig, 'base64'),\n    );",
+      "replace": "Buffer.from(body.sig, 'base64'),\n    ) || true;",
       "test": "test/agent-evals.gate.test.js",
-      "testName": "NOT EVALUATED s when evals/results.json is missing, not JSON, unsigned, signed with another key or with the receipt key, holds no list of suites or a misshapen entry",
+      "testName": "NOT EVALUATED s when evals/results.json is missing, not JSON, unsigned, signed with another Ed25519 key or with an HMAC made with the receipt key, holds no list of suites or a misshapen entry",
       "why": "a hand-written results file would be kept and signed again"
     },
     {
@@ -385,7 +385,7 @@
       "find": "    \"test-architect\",\n    \"test-judge\"\n  ],\n  \"evals\"",
       "replace": "    \"test-architect\"\n  ],\n  \"evals\"",
       "test": "test/agent-evals.repo.test.js",
-      "testName": "CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and every gate --merge step gets ATTEST_EVAL_KEY from the secret beside its receipt key with no download before it",
+      "testName": "CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and no step names an eval key and every gate --merge step reads the checkout with no download before it",
       "why": "the test judge prompt would merge with no eval result"
     },
     {
@@ -405,15 +405,15 @@
       "find": "      if (path) rmSync(path, { force: true });",
       "replace": "      if (path) void path;",
       "test": "test/agent-evals.runs.test.js",
-      "testName": "attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the eval key and not the receipt key",
+      "testName": "attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the Ed25519 key and no other",
       "why": "an agent could read the eval key from the file"
     },
     {
       "name": "results signed with the wrong key",
       "requirement": "A-4",
       "file": "core/eval-run.mjs",
-      "find": "sig: receipts.signatureOf(key, next)",
-      "replace": "sig: receipts.signatureOf('x', next)",
+      "find": "sig: sigOf(key, next)",
+      "replace": "sig: sigOf(key, [])",
       "test": "test/agent-evals.runs.test.js",
       "testName": "with the eval key evals/results.json holds suites sorted by name in the documented shape with a sig over the suites made with the eval key and not the receipt key, a sabotage run adds the removals to the same entries, and no .receipts/evals.json is written",
       "why": "CI would reject every result the owner signed"
@@ -435,7 +435,7 @@
       "find": "if (!opts.check && file && !key) return { lines: [NO_KEY], code: 1 };",
       "replace": "if (false) return { lines: [NO_KEY], code: 1 };",
       "test": "test/agent-evals.runs.test.js",
-      "testName": "with ATTEST_EVAL_KEY_FILE naming a missing file or an empty one attest eval prints NO EVAL KEY, starts no agent, leaves evals/results.json byte for byte and exits 1, while --check prints its ready lines and exits 0",
+      "testName": "with ATTEST_EVAL_KEY_FILE naming a missing file, an empty one or one holding an HMAC secret attest eval prints NO EVAL KEY, starts no agent, leaves evals/results.json byte for byte and exits 1, while --check prints its ready lines and exits 0",
       "why": "a mistyped key path would spend money on results nobody can use"
     },
     {
@@ -455,7 +455,7 @@
       "find": "if [ \\\"${ATTEST_EVAL_MODEL_KEY+set}\\\" ]; then",
       "replace": "if true; then",
       "test": "test/agent-evals.login.test.js",
-      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder and no API key, and no key variable or key value in its environment",
+      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment",
       "why": "the setup token would be ignored by the agent"
     },
     {
@@ -479,16 +479,6 @@
       "why": "the agent would be handed the eval key"
     },
     {
-      "name": "the gate without a key says nothing about CI",
-      "requirement": "A-5",
-      "file": "core/eval.mjs",
-      "find": "; CI checks it`",
-      "replace": "`",
-      "test": "test/agent-evals.gate.test.js",
-      "testName": "with ATTEST_EVAL_KEY unset or empty gate --merge prints the no-key line, never a pass, for a correctly signed file, an unsigned one and none, and a plain gate prints it without failing",
-      "why": "a person could not tell why the gate cannot check"
-    },
-    {
       "name": "results.json left out of the protected paths",
       "requirement": "A-5",
       "file": "attest.json",
@@ -505,18 +495,8 @@
       "find": "Run it at your Mac, not over Remote Control. ",
       "replace": "",
       "test": "test/agent-evals.repo.test.js",
-      "testName": "docs/evals.md gives the one owner command in one code block line, then Then commit evals/results.json., the Mac, re-run, one-time setup and token exposure sentences exactly, and never says the receipt key signs the results or that an actions cache holds them",
+      "testName": "docs/evals.md gives the one owner command with the key read from the Keychain through process substitution, then the setup line and its password prompt sentences, the Mac, re-run and token exposure sentences exactly, and never says the receipt key signs the results or that an actions cache holds them",
       "why": "the owner would run it where the key cannot be read"
-    },
-    {
-      "name": "the merge gate gets no eval key",
-      "requirement": "A-5",
-      "file": ".github/workflows/test.yml",
-      "find": "ATTEST_EVAL_KEY: ${{ secrets.ATTEST_EVAL_KEY }}\n      # Anything that asks for less proof",
-      "replace": "ATTEST_EVAL_KEY: ''\n      # Anything that asks for less proof",
-      "test": "test/agent-evals.repo.test.js",
-      "testName": "CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and every gate --merge step gets ATTEST_EVAL_KEY from the secret beside its receipt key with no download before it",
-      "why": "CI would stay NOT EVALUATED for every pull request"
     },
     {
       "name": "a replayed signed results file passes the repository check",
@@ -527,6 +507,66 @@
       "test": "test/agent-evals.runs.test.js",
       "testName": "a run that writes back an earlier correctly signed evals/results.json fails with changed a file outside its run folder: evals/results.json, and no later run starts",
       "why": "an agent could restore an earlier passing result, or edit the file, and be graded on it"
+    },
+    {
+      "name": "a changed public key goes unnamed",
+      "requirement": "A-5",
+      "file": "core/eval.mjs",
+      "find": "if (before?.evals?.publicKey !== after?.evals?.publicKey)",
+      "replace": "if (false)",
+      "test": "test/agent-evals.gate.test.js",
+      "testName": "gate --base prints WEAKENED attest.json: evals.publicKey changed when the key is added, removed or different, never for the same key or another change in attest.json, and merge fails on it until a person accepts it and the owner label is on",
+      "why": "a new signing key would pass the merge gate without a person seeing it"
+    },
+    {
+      "name": "the run folder keeps its Claude Code files",
+      "requirement": "A-2",
+      "file": "core/eval-run.mjs",
+      "find": "for (const name of ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'])",
+      "replace": "for (const name of [])",
+      "test": "test/agent-evals.login.test.js",
+      "testName": "with ATTEST_EVAL_MODEL_KEY set every agent starts with --bare and ANTHROPIC_API_KEY equal to it, as before, with no .claude, CLAUDE.md or CLAUDE.local.md in its folder, and no key variable in its environment",
+      "why": "a case repo could steer its agent through settings and hooks"
+    },
+    {
+      "name": "a pipe key is deleted like a file",
+      "requirement": "A-2",
+      "file": "core/eval-run.mjs",
+      "find": "regular = lstatSync(file).isFile();",
+      "replace": "regular = true;",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "with ATTEST_EVAL_KEY_FILE naming a pipe the eval reads the key through it, deletes nothing and signs the results",
+      "why": "a key piped from the Keychain would be unlinked"
+    },
+    {
+      "name": "project settings load in the agent",
+      "requirement": "A-2",
+      "file": "attest.json",
+      "find": "--setting-sources user --strict-mcp-config",
+      "replace": "--strict-mcp-config",
+      "test": "test/agent-evals.login.test.js",
+      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment",
+      "why": "the run folder settings and hooks would reach the agent"
+    },
+    {
+      "name": "MCP servers load in the agent",
+      "requirement": "A-2",
+      "file": "attest.json",
+      "find": "--setting-sources user --strict-mcp-config",
+      "replace": "--setting-sources user",
+      "test": "test/agent-evals.login.test.js",
+      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment",
+      "why": "a run folder .mcp.json would start servers for the agent"
+    },
+    {
+      "name": "the agent may edit .claude",
+      "requirement": "A-2",
+      "file": "attest.json",
+      "find": ",Edit(.claude/**)",
+      "replace": "",
+      "test": "test/agent-evals.login.test.js",
+      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment",
+      "why": "the agent could plant a hook for its next start"
     }
   ]
 }

@@ -2,6 +2,7 @@ const { existsSync, readFileSync, writeFileSync } = require('fs');
 const { join } = require('path');
 const {
   ARCH_PROMPT,
+  EVAL_KEY,
   ARCH_PROMPT_TEXT,
   ARCH_RULE,
   FIXTURES,
@@ -225,7 +226,7 @@ describe('sabotage-proof: a test that passes on the real code and fails under a 
         ),
       },
     });
-    writeFileSync(keyFile, 'file-key\n');
+    writeFileSync(keyFile, `${EVAL_KEY.privateKey}\n`);
     writeFileSync(receiptFile, 'receipt-file-key\n');
     const out = repo.eval([], {
       env: {

@@ -1,7 +1,7 @@
 {
   "feature": "agent-evals",
   "tier": "T2",
-  "status": "grilling",
+  "status": "done",
   "intent": {
     "sources": ["intent/agent-evals/request.md"],
     "quotes": [

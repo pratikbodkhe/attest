@@ -8,6 +8,7 @@ const {
 } = require('fs');
 const { basename, join } = require('path');
 const {
+  EVAL_KEY,
   ARCH_PROMPT,
   ARCH_PROMPT_TEXT,
   GRILL_PROMPT,
@@ -773,8 +774,8 @@ describe('attest eval checks its inputs before any agent starts', () => {
         ATTEST_EVAL_KEY_FILE: join(keys, `${name}.eval.key`),
         ATTEST_RECEIPT_KEY_FILE: join(keys, `${name}.receipt.key`),
       };
-      for (const file of Object.values(files))
-        writeFileSync(file, 'file-key\n');
+      writeFileSync(files.ATTEST_EVAL_KEY_FILE, `${EVAL_KEY.privateKey}\n`);
+      writeFileSync(files.ATTEST_RECEIPT_KEY_FILE, 'file-key\n');
       return files;
     };
     const left = (files) =>

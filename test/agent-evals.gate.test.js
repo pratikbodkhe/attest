@@ -673,7 +673,7 @@ describe('gate --base names every eval weakening', () => {
     const LINE = 'WEAKENED attest.json: evals.publicKey changed';
     const { agent, config, repo } = base();
     const sha = repo.git('rev-parse', 'HEAD');
-    const keyLines = (out) => out.lines.filter((l) => l.includes('publicKey'));
+    const keyLines = (out) => out.lines.filter((l) => l === LINE);
     const reset = () => {
       repo.git('checkout', '-q', '--', '.');
       repo.git('clean', '-fdq');
