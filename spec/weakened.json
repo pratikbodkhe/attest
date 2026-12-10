@@ -23,6 +23,10 @@
     {
       "line": "WEAKENED jest-adapter X:partial-run: what the person sees changed",
       "why": "the old words said a new run starts with no events left, which stopped being true once each run keeps its own folder for up to 24 hours; the promise is now exact: a new run's receipts hold no counts from any earlier run, and a run that never started says so and leaves receipts as they were"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case could not write hides the reason changed (file)",
+      "why": "ATT-055: the could not write text moved from core/pytest.mjs into the shared notWritten helper in core/adapter.mjs, so the case breaks it there; still caught"
     }
   ]
 }
