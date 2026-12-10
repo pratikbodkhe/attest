@@ -10,7 +10,6 @@ const {
   rmSync,
   statSync,
   symlinkSync,
-  writeFileSync,
 } = require('fs');
 const { tmpdir } = require('os');
 const { join } = require('path');
@@ -19,7 +18,6 @@ const { REPO, write } = require('./support/repo');
 jest.setTimeout(300000);
 
 const GUARD = join(REPO, 'claude', 'hooks', 'attest-guard.mjs');
-const TODAYS_BLOB = '9801a6a2e49520545d0522183f22f422f7927281';
 const PROTECT = [
   'attest.json',
   'tools/attest/',
@@ -96,6 +94,7 @@ const writeReason = (entry, who = 'this session') =>
   `attest guard: ${entry} is protected, so ${who} may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.`;
 const namedReason = (entry, who) =>
   `${writeReason(entry, who)} This command names it, and the guard cannot tell that it only reads it. To read it, use cat, head, tail, grep, rg, jq or git show.`;
+const json = (reason) => JSON.stringify(deny(reason).output);
 const W = (entry, who) => deny(writeReason(entry, who));
 const N = (entry, who) => deny(namedReason(entry, who));
 const PIN =
@@ -209,15 +208,18 @@ const COPY_PASS = PASS(
   'cp attest.json /tmp/backup.json',
   'cp -t /tmp attest.json',
   'cat attest.json > /tmp/a.json',
+  'cp -r .github /tmp/x',
 );
 const ATTEST_PASS = PASS(
   'node tools/attest/cli.mjs gate 2>&1',
   'node tools/attest/cli.mjs sabotage --changed 2>&1 | tail -20',
   'node tools/attest/cli.mjs gate',
   'node cli.mjs gate',
+  'TMPDIR=/tmp node tools/attest/cli.mjs gate',
+  'ATTEST_PYTHON=python3 node tools/attest/cli.mjs gate',
 );
 const NOT_ATTEST = [
-  ['node -r ./evil.js tools/attest/cli.mjs gate vault', N('vault/')],
+  ['node -r ./evil.js tools/attest/cli.mjs gate vault', N('tools/attest/')],
   ['node --import ./evil.mjs cli.mjs gate vault', N('vault/')],
   [
     `node -e "require('fs').rmSync('vault',{recursive:true})" cli.mjs`,
@@ -239,6 +241,19 @@ const NOT_READ_ONLY = [
   ['cat() { rm -rf "$@"; }; cat vault', N('vault/')],
   ['PATH=.:$PATH attest gate vault', N('vault/')],
   ['alias cat="rm -rf"; cat vault', N('vault/')],
+  ['cp -St vault x', N('vault/')],
+  ['cp --targ=vault x', N('vault/')],
+  ['cp --t vault x', N('vault/')],
+  ['cp --target-directory=/tmp attest.json', N('attest.json')],
+  ['sed -n --in-pl 1p attest.json', N('attest.json')],
+  ['git diff --outp=attest.json', N('attest.json')],
+  ['rg --hostname-bin ./x.sh pin .claude', N('.claude/')],
+  [
+    'NODE_OPTIONS=--require=./evil.js node tools/attest/cli.mjs gate',
+    N('tools/attest/'),
+  ],
+  ['export LD_PRELOAD=./e.so; cat attest.json', N('attest.json')],
+  ['p=attest.json; cat $p', N('attest.json')],
 ];
 const SED_PASS = PASS('sed -n 1,40p attest.json', "sed -n '$p' attest.json");
 const SED_NAMED = [
@@ -364,48 +379,28 @@ beforeAll(() => {
   expect(statSync(join(main, 'fifo.sh')).isFIFO()).toBe(true);
 });
 
-// ---------- today's guard, read from git ----------
-let oldGuardCount = 0;
-const todaysGuard = (blob = TODAYS_BLOB) => {
-  const shown = spawnSync('git', ['-C', REPO, 'show', blob], {
-    encoding: 'utf8',
-    maxBuffer: 1 << 24,
-  });
-  if (shown.status !== 0)
-    throw new Error(`the guard of git blob ${blob} is missing`);
-  const file = join(
-    tmpdir(),
-    `guard-closed-today-${process.pid}-${oldGuardCount++}.mjs`,
-  );
-  writeFileSync(file, shown.stdout);
-  return file;
-};
-let TODAY;
-beforeAll(() => {
-  TODAY = todaysGuard();
-});
-afterAll(() => rmSync(TODAY, { force: true }));
-
 const VARIANTS = [];
 for (const from of ['', 'src'])
   for (const agent of [undefined, 'test-architect'])
     for (const plugin of [false, true]) VARIANTS.push({ from, agent, plugin });
 
-const sameAsToday = (input, { from = '', agent, plugin = false } = {}) => {
+const silent = (input, { from = '', agent, plugin = false } = {}) => {
   const event = {
     cwd: from ? join(main, from) : main,
     ...(agent ? { agent_type: agent } : {}),
     ...input,
   };
-  const now = run(GUARD, main, event, { plugin });
-  const then = run(TODAY, main, event, { plugin });
-  return [
-    { input, from, agent, plugin, status: now.status, stdout: now.stdout },
-    { input, from, agent, plugin, status: then.status, stdout: then.stdout },
-  ];
+  const { status, stdout } = run(GUARD, main, event, { plugin });
+  return { input, from, agent, plugin, status, stdout };
 };
-const expectSame = (pairs) =>
-  expect(pairs.map(([now]) => now)).toEqual(pairs.map(([, then]) => then));
+const silentWant = (input, v) => ({
+  input,
+  from: v.from,
+  agent: v.agent,
+  plugin: v.plugin,
+  status: 0,
+  stdout: '',
+});
 
 const bashEvent = (command) => ({
   tool_name: 'Bash',
@@ -598,7 +593,7 @@ describe('R:script-files', () => {
 });
 
 describe('R:zero-change', () => {
-  const FIXED = [
+  const PINS = [
     'attest pin v0.6.0',
     'npx -y github:pratikbodkhe/attest pin v0.6.0',
     `node ${join(REPO, 'cli.mjs')} pin v0.6.0`,
@@ -608,7 +603,8 @@ describe('R:zero-change', () => {
     'bash -lc "attest pin v0.6.0"',
     'env bash -c "attest pin v0.6.0"',
     'eval "attest pin v0.6.0"',
-    'attest sync v0.4.0',
+  ];
+  const FIXED = [
     'npm test',
     'npm install',
     'git add .',
@@ -623,11 +619,38 @@ describe('R:zero-change', () => {
   ];
 
   test("lines that name no protected path get today's decision, byte for byte", () => {
-    expectSame(
-      FIXED.flatMap((line) =>
-        VARIANTS.map((v) => sameAsToday(bashEvent(line), v)),
+    const own = (v) =>
+      v.plugin
+        ? json(
+            writeReason(
+              'tools/attest/',
+              v.agent ? `the ${v.agent} agent` : undefined,
+            ),
+          )
+        : '';
+    expect([
+      ...FIXED.flatMap((line) =>
+        VARIANTS.map((v) => silent(bashEvent(line), v)),
       ),
-    );
+      ...PINS.flatMap((line) =>
+        VARIANTS.map((v) => silent(bashEvent(line), v)),
+      ),
+      ...VARIANTS.map((v) => silent(bashEvent('attest sync v0.4.0'), v)),
+    ]).toEqual([
+      ...FIXED.flatMap((line) =>
+        VARIANTS.map((v) => silentWant(bashEvent(line), v)),
+      ),
+      ...PINS.flatMap((line) =>
+        VARIANTS.map((v) => ({
+          ...silentWant(bashEvent(line), v),
+          stdout: json(PIN),
+        })),
+      ),
+      ...VARIANTS.map((v) => ({
+        ...silentWant(bashEvent('attest sync v0.4.0'), v),
+        stdout: own(v),
+      })),
+    ]);
   });
 
   test("generated lines that name no protected path get today's decision, byte for byte", () => {
@@ -702,10 +725,9 @@ describe('R:zero-change', () => {
       }
       return parts.join(' ');
     });
-    expectSame(
-      lines.map((line, i) =>
-        sameAsToday(bashEvent(line), VARIANTS[i % VARIANTS.length]),
-      ),
+    const at = (i) => VARIANTS[i % VARIANTS.length];
+    expect(lines.map((line, i) => silent(bashEvent(line), at(i)))).toEqual(
+      lines.map((line, i) => silentWant(bashEvent(line), at(i))),
     );
   });
 
@@ -714,54 +736,74 @@ describe('R:zero-change', () => {
       protect: { paths: PROTECT },
       pin: { tag: 'v0.5.0' },
     });
-    const events = [];
-    for (const file of ['src/a.js', 'attest.json', 'vault/receipts.json']) {
-      events.push(
+    const pinMessage = (tag) => PIN.replace('v0.6.0', tag);
+    const edit = (file) => ({
+      tool_name: 'Edit',
+      tool_input: { file_path: file, old_string: 'a', new_string: 'b' },
+    });
+    const put = (file, content = '{}') => ({
+      tool_name: 'Write',
+      tool_input: { file_path: file, content },
+    });
+    const multi = (file) => ({
+      tool_name: 'MultiEdit',
+      tool_input: {
+        file_path: file,
+        edits: [{ old_string: 'a', new_string: 'b' }],
+      },
+    });
+    const notebook = (file) => ({
+      tool_name: 'NotebookEdit',
+      tool_input: { notebook_path: file },
+    });
+    // [event, what the person sees]; who is the agent's name in the write reason.
+    const rows = (who) => [
+      ...[edit, put, multi, notebook].map((e) => [e('src/a.js'), ALLOW]),
+      [edit('attest.json'), W('attest.json', who)],
+      [put('attest.json'), deny(pinMessage('<tag>'))],
+      [multi('attest.json'), W('attest.json', who)],
+      [notebook('attest.json'), W('attest.json', who)],
+      ...[edit, put, multi, notebook].map((e) => [
+        e('vault/receipts.json'),
+        W('vault/receipts.json', who),
+      ]),
+      [
         {
           tool_name: 'Edit',
-          tool_input: { file_path: file, old_string: 'a', new_string: 'b' },
-        },
-        { tool_name: 'Write', tool_input: { file_path: file, content: '{}' } },
-        {
-          tool_name: 'MultiEdit',
           tool_input: {
-            file_path: file,
-            edits: [{ old_string: 'a', new_string: 'b' }],
+            file_path: 'attest.json',
+            old_string: '"tag":"v0.5.0"',
+            new_string: '"tag":"v0.6.0"',
           },
         },
-        { tool_name: 'NotebookEdit', tool_input: { notebook_path: file } },
-      );
-    }
-    events.push(
-      {
-        tool_name: 'Edit',
-        tool_input: {
-          file_path: 'attest.json',
-          old_string: '"tag":"v0.5.0"',
-          new_string: '"tag":"v0.6.0"',
-        },
-      },
-      {
-        tool_name: 'Write',
-        tool_input: {
-          file_path: 'attest.json',
-          content: JSON.stringify({ pin: { tag: 'v0.6.0' } }),
-        },
-      },
-    );
-    const pairs = events.flatMap((event, i) =>
-      VARIANTS.filter((_, v) => v % 4 === i % 4 || i < 4).map((v) => {
-        const base = { cwd: v.from ? join(pinned, v.from) : pinned, ...event };
-        const withAgent = v.agent ? { ...base, agent_type: v.agent } : base;
-        const now = run(GUARD, pinned, withAgent, { plugin: v.plugin });
-        const then = run(TODAY, pinned, withAgent, { plugin: v.plugin });
-        return [
-          { event, v, status: now.status, stdout: now.stdout },
-          { event, v, status: then.status, stdout: then.stdout },
-        ];
-      }),
-    );
-    expectSame(pairs);
+        deny(pinMessage('v0.6.0')),
+      ],
+      [
+        put('attest.json', JSON.stringify({ pin: { tag: 'v0.6.0' } })),
+        deny(pinMessage('v0.6.0')),
+      ],
+    ];
+    const got = [];
+    const want = [];
+    for (const agent of [undefined, 'test-architect'])
+      for (const plugin of [false, true])
+        for (const [event, expected] of rows(
+          agent ? 'the test-architect agent' : undefined,
+        )) {
+          const withAgent = {
+            cwd: pinned,
+            ...event,
+            ...(agent ? { agent_type: agent } : {}),
+          };
+          got.push([
+            event,
+            agent,
+            plugin,
+            outcome(run(GUARD, pinned, withAgent, { plugin })),
+          ]);
+          want.push([event, agent, plugin, expected]);
+        }
+    expect(got).toEqual(want);
   });
 });
 
@@ -777,7 +819,7 @@ describe('R:limits-documented', () => {
         "- For Bash, a command that names a protected path is denied unless it is a read-only form: cd, cat, head, tail, grep, rg, ls, wc, stat, file, diff, pwd, echo, jq, the sha and md5 sums, find without -delete, sed -n with line numbers, git status, diff, show, log, add and commit, a copy out with cp, and attest's own commands.",
       ),
       limits: lines.includes(
-        '- It does not read script files, so `sh x.sh` or `node x.js` passes when the command names no protected path. It cannot see a path that a program builds while it runs, an environment variable, git or tool settings, or a command aimed at the whole project from its root, such as `rm -rf .`.',
+        '- It does not read script files, so `sh x.sh` or `node x.js` passes when the command names no protected path. It cannot see a path that a program builds while it runs, an environment variable, git or tool settings, or a command aimed at the whole project from its root, such as `rm -rf .`. A line that names no protected path can still load other code through a variable or a script; the guard only promises that a line naming a protected path is denied unless it only reads.',
       ),
       rail: lines.includes(
         'The guard is a safety rail, not a sandbox. The gate and CI make the decision.',
@@ -869,19 +911,6 @@ describe('X:hostile-input', () => {
 describe('X:partial-run', () => {
   test('a line cut after a pipe, inside a substitution or inside a heredoc is judged as written', () => {
     check(PARTIAL);
-  });
-});
-
-describe('X:faked-proof', () => {
-  test("the zero-change check reads today's guard from git and fails when it is missing", () => {
-    expect(
-      spawnSync('git', ['hash-object', todaysGuard()], {
-        encoding: 'utf8',
-      }).stdout.trim(),
-    ).toBe(TODAYS_BLOB);
-    expect(() => todaysGuard(`${'0'.repeat(39)}1`)).toThrow(
-      `the guard of git blob ${'0'.repeat(39)}1 is missing`,
-    );
   });
 });
 

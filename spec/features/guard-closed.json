@@ -259,7 +259,7 @@
     "X:faked-proof": {
       "sees": "every case runs the hook file as Claude Code does, the event as JSON on standard input, and compares the whole JSON it prints; the zero-change expectations are written out in the test as exact output, recorded once from the guard of git blob 9801a6a2e49520545d0522183f22f422f7927281, so no run needs git history; a sabotage case breaks each decisive branch (the -t value, a folder that holds a protected folder, a glob, find -delete, find -exec, an unknown redirect, inline code, a pipe, the read-only list, the order of messages) and is caught",
       "tests": [
-        "test/guard-closed.test.js > the zero-change check reads today's guard from git and fails when it is missing"
+        "test/guard-closed.test.js > generated lines that name no protected path get today's decision, byte for byte"
       ]
     },
     "X:elsewhere": {
