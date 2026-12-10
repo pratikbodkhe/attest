@@ -41,31 +41,58 @@
   ],
   "cases": {
     "R:count-line": {
-      "sees": "a repo with two building specs that have intent, both approved with attest approve --by \"Sam\" and unchanged since, whose tests pass: attest gate prints every line it printed before this change, then verified against 2 human-approved specs as its last line, and exits 0; with only one such spec the last line is verified against 1 human-approved spec; a passing repo whose only spec is done and has no intent prints <feature>: <n> cases covered, 0 waived then verified against 0 human-approved specs, and exits 0; a repo with no spec/features folder prints no specs in spec/features then verified against 0 human-approved specs, and exits 0; one approved building spec and one approved spec set back to grilling (its approval still matches, because status is not approved content): attest gate prints <draft>: grilling, <n> cases, <m> without a test and ends with verified against 1 human-approved spec; attest gate --json gives approved 1; docs/commands.md under gate holds \"verified against <N> human-approved specs: how many specs match an approval on file. attest records the name given to attest approve and cannot tell who typed it.\""
+      "sees": "a repo with two building specs that have intent, both approved with attest approve --by \"Sam\" and unchanged since, whose tests pass: attest gate prints every line it printed before this change, then verified against 2 human-approved specs as its last line, and exits 0; with only one such spec the last line is verified against 1 human-approved spec; a passing repo whose only spec is done and has no intent prints <feature>: <n> cases covered, 0 waived then verified against 0 human-approved specs, and exits 0; a repo with no spec/features folder prints no specs in spec/features then verified against 0 human-approved specs, and exits 0; one approved building spec and one approved spec set back to grilling (its approval still matches, because status is not approved content): attest gate prints <draft>: grilling, <n> cases, <m> without a test and ends with verified against 1 human-approved spec; attest gate --json gives approved 1; docs/commands.md under gate holds \"verified against <N> human-approved specs: how many specs match an approval on file. attest records the name given to attest approve and cannot tell who typed it.\"",
+      "tests": [
+        "test/approved-count.test.js > the gate says how many specs match an approval on file > R:count-line: a passing gate ends with how many specs match an approval, in the right plural, on every kind of repo"
+      ]
     },
     "R:no-line-on-fail": {
-      "sees": "a repo with one approved spec and one case with no test prints UNCOVERED <feature> <case> and no line starting with verified against, and exits 1; under --merge, a repo whose only problem is DRAFT <feature> also prints no verified against line"
+      "sees": "a repo with one approved spec and one case with no test prints UNCOVERED <feature> <case> and no line starting with verified against, and exits 1; under --merge, a repo whose only problem is DRAFT <feature> also prints no verified against line",
+      "tests": [
+        "test/approved-count.test.js > the gate says how many specs match an approval on file > R:no-line-on-fail: a gate with a problem prints no verified against line, whatever else it counts"
+      ]
     },
     "R:json-field": {
-      "sees": "attest gate --json on the repo with two approved building specs prints one JSON object whose keys are ok, problems, specs, approved in that order, with ok true and approved 2; on the repo with one of them edited it gives ok false and approved 1; stdout holds only the JSON and no problem line starts with verified against"
+      "sees": "attest gate --json on the repo with two approved building specs prints one JSON object whose keys are ok, problems, specs, approved in that order, with ok true and approved 2; on the repo with one of them edited it gives ok false and approved 1; stdout holds only the JSON and no problem line starts with verified against",
+      "tests": [
+        "test/approved-count.test.js > the gate says how many specs match an approval on file > R:json-field: gate --json ends with approved, the same count as the text line, on a failing run too"
+      ]
     },
     "R:lines-unchanged": {
-      "sees": "on each repo above, attest gate output with its last verified against line taken off is byte for byte the output of the attest before this change, gate --json without the approved key is byte for byte the same, and attest report --json and attest next --json print the same bytes as before"
+      "sees": "on each repo above, attest gate output with its last verified against line taken off is byte for byte the output of the attest before this change, gate --json without the approved key is byte for byte the same, and attest report --json and attest next --json print the same bytes as before",
+      "tests": [
+        "test/approved-count.test.js > the gate says how many specs match an approval on file > R:lines-unchanged: every other line, gate --json without approved, report --json and next --json print what they printed before"
+      ]
     },
     "X:stale-proof": {
-      "sees": "after an approved spec has one rule edited, attest gate --json gives approved one less than before and the text output has no verified against line; putting the rule text back exactly gives the earlier count and the verified against line again"
+      "sees": "after an approved spec has one rule edited, attest gate --json gives approved one less than before and the text output has no verified against line; putting the rule text back exactly gives the earlier count and the verified against line again",
+      "tests": [
+        "test/approved-count.test.js > the gate says how many specs match an approval on file > X:stale-proof: an edited approved rule lowers the count and drops the line; putting the text back restores both"
+      ]
     },
     "X:hostile-input": {
-      "sees": "an approval file that holds only null gives INVALID spec/approvals/<feature>.json: malformed, no verified against line, exit 1, and gate --json does not count that spec; an approval file for a feature with no spec in spec/features is never counted: a passing repo with only that file prints verified against 0 human-approved specs"
+      "sees": "an approval file that holds only null gives INVALID spec/approvals/<feature>.json: malformed, no verified against line, exit 1, and gate --json does not count that spec; an approval file for a feature with no spec in spec/features is never counted: a passing repo with only that file prints verified against 0 human-approved specs",
+      "tests": [
+        "test/approved-count.test.js > the gate says how many specs match an approval on file > X:hostile-input: an approval holding only null is INVALID and not counted; an approval with no spec is never counted"
+      ]
     },
     "X:partial-run": {
-      "sees": "an approved building spec with Jest tests and no test run yet gives NO RECEIPTS: run npm test first, no verified against line, and gate --json gives approved 1; an approval file cut off to no items gives INVALID spec/approvals/<feature>.json: malformed and is not counted"
+      "sees": "an approved building spec with Jest tests and no test run yet gives NO RECEIPTS: run npm test first, no verified against line, and gate --json gives approved 1; an approval file cut off to no items gives INVALID spec/approvals/<feature>.json: malformed and is not counted",
+      "tests": [
+        "test/approved-count.test.js > the gate says how many specs match an approval on file > X:partial-run: with no test run yet the gate says NO RECEIPTS but still counts the approval in --json; a cut-off approval is not counted"
+      ]
     },
     "X:faked-proof": {
-      "sees": "an approval whose whole fingerprint was edited by hand gives CHANGED SINCE APPROVAL <feature>: the approved spec changed; Sam approved it on <date> and is not counted; a done spec with no intent and a hand-written approval file beside it is not counted: the passing repo prints verified against 0 human-approved specs"
+      "sees": "an approval whose whole fingerprint was edited by hand gives CHANGED SINCE APPROVAL <feature>: the approved spec changed; Sam approved it on <date> and is not counted; a done spec with no intent and a hand-written approval file beside it is not counted: the passing repo prints verified against 0 human-approved specs",
+      "tests": [
+        "test/approved-count.test.js > the gate says how many specs match an approval on file > X:faked-proof: a hand-edited fingerprint and a hand-written approval on a spec with no intent are not counted"
+      ]
     },
     "X:elsewhere": {
-      "sees": "attest gate --root <repo> run from another folder, and attest gate --json --root <repo> with the options in either order, give the same verified against 2 human-approved specs line and approved 2 as running inside the repo"
+      "sees": "attest gate --root <repo> run from another folder, and attest gate --json --root <repo> with the options in either order, give the same verified against 2 human-approved specs line and approved 2 as running inside the repo",
+      "tests": [
+        "test/approved-count.test.js > the gate says how many specs match an approval on file > X:elsewhere: --root from another folder, with --json in either place, gives the same line and count"
+      ]
     }
   }
 }
