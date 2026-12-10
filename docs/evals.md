@@ -106,13 +106,13 @@ The one way to make results CI accepts is this command, followed by a commit of 
 security find-generic-password -s attest-eval-key -w > "$TMPDIR/attest-eval.key" && CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE="$TMPDIR/attest-eval.key" node cli.mjs eval --changed && security find-generic-password -s attest-eval-key -w > "$TMPDIR/attest-eval.key" && CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE="$TMPDIR/attest-eval.key" node cli.mjs eval --sabotage --changed
 ```
 
-Then commit evals/results.json. Run it at your Mac, not over Remote Control. Every change to a prompt, a file under evals/<suite>/, evals in attest.json or attest's eval code needs this command again.
+Then commit evals/results.json. Run it at your Mac, not over Remote Control. Run one signed eval at a time. Every change to a prompt, a file under evals/<suite>/, evals in attest.json or attest's eval code needs this command again.
 
 One-time setup, yours only: a Keychain item with service attest-eval-key, and the same value as the repository secret ATTEST_EVAL_KEY; run claude setup-token once and save its token as a Keychain item with service attest-eval-agent.
 
 An agent can run attest eval unsigned to iterate, read results, commit the file the owner signed and name stale suites. It cannot sign, cannot edit a result without the gate printing NOT EVALUATED, and cannot make a changed prompt count. `attest.json` lists `evals/results.json` under `protect.paths`, so the guard hook denies an agent's edit of it, while `attest eval`, `git add` and `git commit` pass.
 
-The agent under eval can read CLAUDE_CODE_OAUTH_TOKEN in its own environment, the same exposure ATTEST_EVAL_MODEL_KEY has today.
+The agent under eval can read CLAUDE_CODE_OAUTH_TOKEN in its own environment, the same exposure ATTEST_EVAL_MODEL_KEY has today. On the login route, Claude Code still loads managed settings and any CLAUDE.md in a folder above the system temp folder. Keep none there, or the eval grades that file too.
 
 ## The gate
 

@@ -31,6 +31,166 @@
     {
       "line": "WEAKENED attest.json: recorders adds test/support/evals.js",
       "why": "the agent-evals tests build throwaway repos and signed eval results to prove the gate reads them; they never write this repository's receipts, and the forged-receipt check still covers every other test file"
+    },
+    {
+      "line": "WEAKENED agent-evals R:receipt-key: case removed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:repo-untouched: rule text changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:config-evals: rule text changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:results-file: rule text changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:stop-signal: rule text changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:gate-evals: rule text changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:ci-gates: rule text changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:suite-file: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:case-repo: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > attest's git commands in the copy run no hook and no fsmonitor from global, system, environment or template git config, see GIT_CONFIG_GLOBAL=/dev/null and GIT_CONFIG_NOSYSTEM=1 and no receipt key or evals.env variable, and the copy still gets its one commit",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:repo-untouched: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:repo-untouched: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the toolchain and the repository stay as they were > the results the eval writes under .receipts between cases never count as a change to the repository",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:config-evals: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:validation-order: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:run-folder: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a SIGTERM mid suite > SIGTERM while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:results-file: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:results-file: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the results file > after a run of two suites .receipts/evals.json holds suites sorted by name in the documented shape with a sig over the suites, and a sabotage run adds the removals to the same entries",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:results-file: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the results file > a later run of one suite keeps the other suite entry byte for byte, and a file with a forged sig is replaced by only the new suite",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:results-file: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > the results file > attest eval --check and a command that stops at validation leave the file absent or byte for byte, and with no key the file is written without a sig",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:stop-signal: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:stop-signal: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a SIGTERM mid suite > SIGTERM while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:stop-signal: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a SIGINT mid suite > SIGINT while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:stop-signal: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a SIGHUP mid suite > SIGHUP while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:eval-options: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the receipt key > --suite a --suite b runs suites a and b and not c, the same with the options in another order and from another folder with --root",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:gate-evals: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:gate-evals: no longer proven by test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > NOT EVALUATED s when the results file is missing, not JSON, unsigned, signed with another key, holds no list of suites or a misshapen entry",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:ci-gates: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:ci-gates: no longer proven by test/agent-evals.repo.test.js > this repository proves its three agent prompts with eval suites > CI runs the evals job on ubuntu-latest outside any matrix, writing the key file before each of eval --changed and eval --sabotage --changed and uploading eval-results, and every gate --merge job needs it and downloads the results first",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:partial-run: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > a SIGTERM mid suite > SIGTERM while the second case runs keeps the first case result, writes nothing for the second, removes its run folder, stops every agent process and exits 1",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:faked-proof: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:faked-proof: no longer proven by test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > NOT EVALUATED s when the results file is missing, not JSON, unsigned, signed with another key, holds no list of suites or a misshapen entry",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:faked-proof: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the receipt key > attest eval takes the receipt key before anything starts: the agent never sees either key variable or the key file, and the results are signed with the key it took",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:faked-proof: no longer proven by test/agent-evals.architect.test.js > sabotage-proof: a test that passes on the real code and fails under a known sabotage > the receipt key never reaches the reference test or a test the agent wrote: neither key variable is set and the key file is gone when they run",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:elsewhere: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:elsewhere: no longer proven by test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > gate run from a subfolder or from another folder with --root, with options in any order, reads the same results and prints the same lines with the same exit status",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:elsewhere: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the receipt key > --suite a --suite b runs suites a and b and not c, the same with the options in another order and from another folder with --root",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case receipt key left in place removed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case forged results kept changed (test, testName)",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a suite dropped from requireEvals changed (testName)",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a signal leaves agents running and run folders behind changed (testName)",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED attest.json: evals.agent changed",
+      "why": "the agent command drops --bare only on the login route; the API key route is unchanged"
     }
   ]
 }

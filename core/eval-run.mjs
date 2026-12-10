@@ -216,7 +216,6 @@ function firstChange(dir, before, skip = () => false) {
   };
   if (existsSync(dir)) walk('');
   for (const path of [...new Set([...before.keys(), ...now.keys()])].sort()) {
-    if (skip(path)) continue;
     const was = before.get(path);
     const stat = now.get(path);
     if (!was || !stat) return path;
@@ -236,9 +235,18 @@ function firstChange(dir, before, skip = () => false) {
 }
 
 // The repository as git keeps changing it itself stays out of the check; .git/config, hooks and info stay in.
+// evals/results.json is compared instead with the bytes the eval itself last wrote there, or its bytes at start.
 const GIT_OWN =
   /^\.git\/(objects|refs|logs)(\/|$)|^\.git\/(index|packed-refs)$|^\.git\/(.*\/)?[^/]*HEAD$/;
-const repoSkip = (path) => path === '.receipts' || GIT_OWN.test(path);
+const repoSkip = (path) =>
+  path === '.receipts' || path === RESULTS || GIT_OWN.test(path);
+const resultsBytes = (root) => {
+  try {
+    return readFileSync(join(root, RESULTS), 'utf8');
+  } catch {
+    return null;
+  }
+};
 const topNot = (names) => (path) => !names.includes(path.split('/')[0]);
 
 // What the repository reaches outside its own folder: the real node_modules, attest itself and a worktree's git folder.
@@ -270,27 +278,13 @@ function toolchainChange(state) {
   return path;
 }
 
-// evals/results.json still signed with the eval key was written by an attest eval (this one or another at
-// once); an agent holds no key, so any other change to it is the agent's.
-const signedByKey = (root, key) => {
-  try {
-    return receipts.signed(
-      key,
-      JSON.parse(readFileSync(join(root, RESULTS), 'utf8')),
-      'suites',
-    );
-  } catch {
-    return false;
-  }
-};
-
 function outsideChange(root, state) {
-  const ours = state.key !== undefined && signedByKey(root, state.key);
-  const inRepo = firstChange(
-    root,
-    state.repoFiles,
-    (path) => repoSkip(path) || (ours && path === RESULTS),
-  );
+  const inRepo = [
+    firstChange(root, state.repoFiles, repoSkip),
+    resultsBytes(root) !== state.results && RESULTS,
+  ]
+    .filter(Boolean)
+    .sort()[0];
   if (inRepo) return inRepo;
   for (const o of state.outside) {
     const path = firstChange(o.dir, o.files, o.skip);
@@ -760,7 +754,6 @@ async function evalRun(root, opts, key, config, tmp) {
   }
 
   const state = {
-    key,
     repoChanged: false,
     toolchain: undefined,
     repoFiles: undefined,
@@ -816,7 +809,8 @@ async function evalRun(root, opts, key, config, tmp) {
           passed,
           runs,
         });
-      writeResults(root, key, p, fresh);
+      const wrote = writeResults(root, key, p, fresh);
+      if (key) state.results = wrote;
     }
     // What the gate would print for each selected case or removal, run now or found current.
     const known = (list, field, name) =>
@@ -853,7 +847,10 @@ async function evalRun(root, opts, key, config, tmp) {
 
 /** One agent run in a new folder, checked and graded; the folder is gone when it returns. */
 async function oneRun(root, tmp, config, p, c, removal, state) {
-  if (!state.repoFiles) state.repoFiles = snapshot(root, repoSkip);
+  if (!state.repoFiles) {
+    state.repoFiles = snapshot(root, repoSkip);
+    state.results = resultsBytes(root);
+  }
   state.outside ??= outsideFolders(root);
   state.toolchain ??= makeToolchain(root, tmp);
   const tc = state.toolchain.dir;
@@ -1046,7 +1043,7 @@ const byName = (field) => (a, b) =>
  * rename, keeping trusted entries of other suites and the same suite's results at the same stamp.
  */
 function writeResults(root, key, p, fresh) {
-  receipts.withLock(root, () => {
+  return receipts.withLock(root, () => {
     const suites = readResults(root, key);
     const old = suites.find((e) => e?.suite === p.name);
     const same = old && JSON.stringify(old.stamp) === JSON.stringify(p.stamp);
@@ -1074,12 +1071,14 @@ function writeResults(root, key, p, fresh) {
       : { suites: next };
     const file = join(root, key ? RESULTS : UNSIGNED);
     const temp = `${file}.${process.pid}.tmp`;
+    const text = `${JSON.stringify(body, null, 2)}\n`;
     try {
-      writeFileSync(temp, `${JSON.stringify(body, null, 2)}\n`);
+      writeFileSync(temp, text);
       renameSync(temp, file);
     } catch (error) {
       rmSync(temp, { force: true });
       throw error;
     }
+    return text;
   });
 }
