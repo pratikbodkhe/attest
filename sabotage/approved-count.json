@@ -118,6 +118,16 @@
       "test": "test/approved-count.test.js",
       "testName": "R:json-field: gate --json ends with approved, the same count as the text line, on a failing run too",
       "why": "gate --json would carry approved when no spec counts or the gate did not run"
+    },
+    {
+      "name": "approval with no test run is not counted",
+      "requirement": "AC-1",
+      "file": "core/gate.mjs",
+      "find": "entries.push(...intentProblems(root, spec), ...approval(spec));\n        continue;",
+      "replace": "entries.push(...intentProblems(root, spec), ...approvalProblems(root, spec));\n        continue;",
+      "test": "test/approved-count.test.js",
+      "testName": "X:partial-run: with no test run yet the gate says NO RECEIPTS but still counts the approval in --json; a cut-off approval is not counted",
+      "why": "a spec whose approval matches would drop out of the count until its tests run"
     }
   ]
 }

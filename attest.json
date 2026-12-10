@@ -21,7 +21,6 @@
   "drafts": [
     "plugin",
     "pinned-run",
-    "portable",
-    "approved-count"
+    "portable"
   ]
 }

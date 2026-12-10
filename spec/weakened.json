@@ -15,6 +15,10 @@
     {
       "line": "WEAKENED attest.json: drafts adds portable",
       "why": "the portable spec is new and still grilling; a draft lets the spec merge for review before any test or code exists, and the gate still fails it if its status moves to building without tests"
+    },
+    {
+      "line": "WEAKENED lean-approval R:legacy-works: what the person sees changed",
+      "why": "ATT-044: names the two approval problem lines, since a passing gate now ends with the count line"
     }
   ]
 }
