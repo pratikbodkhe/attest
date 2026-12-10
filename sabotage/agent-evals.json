@@ -577,6 +577,16 @@
       "test": "test/agent-evals.runs.test.js",
       "testName": "with the receipt key, the eval key and both key files set, a recording git first on PATH records none of them in any git call attest eval starts",
       "why": "git started by attest itself would inherit the eval key"
+    },
+    {
+      "name": "the git that finds the repository top sees the key variables",
+      "requirement": "A-2",
+      "file": "cli.mjs",
+      "find": "Object.entries(process.env).filter(([k]) => !KEY_VARS.includes(k)),",
+      "replace": "Object.entries(process.env),",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "with the receipt key, the eval key and both key files set, a recording git first on PATH records none of them in any git call attest eval starts",
+      "why": "the first git call attest eval starts would inherit the eval key"
     }
   ]
 }
