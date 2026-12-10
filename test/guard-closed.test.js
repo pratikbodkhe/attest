@@ -332,6 +332,7 @@ const REDIRECT_PASS = PASS(
   'grep x .github/ 2>/dev/null',
   'jq . < attest.json',
   'cat <<< attest.json',
+  'cd vault && ls 2>&1',
 );
 const REDIRECT_NAMED = [['node x.js < attest.json', N('attest.json')]];
 const SCRIPT_NAMED = [
@@ -358,6 +359,7 @@ const PARTIAL = [
 const KNOWN_WRITES = [
   ['echo {} > attest.json', W('attest.json')],
   ['timeout 5 cat attest.json; echo {} > vault/x', W('vault/')],
+  ['cd src && rm attest.json', W('attest.json')],
   [
     'node x.js attest.json\ncat << -EOF\nhi\n-EOF\nrm -rf vault\nEOF',
     W('vault/'),

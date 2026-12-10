@@ -220,6 +220,16 @@
       "why": "the deep pass would never find a write that today's pass cannot see"
     },
     {
+      "name": "a line the deep pass names nothing on skips today's checks",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "const { targets, scripts } = deep.any ? deep : writeTargets(args.command);",
+      "replace": "const { targets, scripts } = deep;",
+      "test": "test/guard-closed.test.js",
+      "testName": "a known write to a protected path is reported before a command that only names one",
+      "why": "a write that only today's pass finds would go through when the deep pass names another path"
+    },
+    {
       "name": "a glob is not spelled out",
       "requirement": "G-2",
       "file": "claude/hooks/attest-guard.mjs",
@@ -480,6 +490,16 @@
       "why": "jq . < attest.json would be denied"
     },
     {
+      "name": "the copy of a numbered output counts as a write",
+      "requirement": "G-4",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "!(w.endsWith('&') && /^(\\d+|-)$/.test(to)) &&",
+      "replace": "true &&",
+      "test": "test/guard-closed.test.js",
+      "testName": "reading from a protected path, joining outputs and dropping errors pass",
+      "why": "cd vault && ls 2>&1 would be denied as writing vault/1"
+    },
+    {
       "name": "the variable allow list lets any variable through",
       "requirement": "G-5",
       "file": "claude/hooks/attest-guard.mjs",
@@ -628,6 +648,16 @@
       "test": "test/guard-closed.test.js",
       "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
       "why": "less attest.json would pass"
+    },
+    {
+      "name": "a function defined with a subshell body does not void",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "commands.defines ||= frame.count === commands.length;",
+      "replace": "",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "cat() ( node evil.js ); cat vault would pass"
     },
     {
       "name": "every command is a read-only form",
