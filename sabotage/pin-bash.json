@@ -56,7 +56,7 @@
           "test/pin-bash.test.js > adding or removing the pin, or the protect.allow entry, applies to the very next command"
         ],
         "failure": [
-          "test/pin-bash.test.js > generated read-only lines with a pin, and generated writes without one, get today's decision, byte for byte"
+          "test/pin-bash.test.js > generated read-only lines with a pin, and generated writes from an agent protect.allow does not list, get today's decision, byte for byte"
         ],
         "database": [
           "test/pin-bash.test.js > a protect.allow entry that is not the exact text attest.json in a list keeps today's write reason"
@@ -74,22 +74,22 @@
       "devops": "a pin check that is missing, or in the wrong place, lets a shell line through or hides why it stopped",
       "tests": {
         "positive": [
-          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change attest.json with or without a pin, even where protect.allow lists it"
         ],
         "edge": [
-          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change attest.json with or without a pin, even where protect.allow lists it"
         ],
         "negative": [
-          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change attest.json with or without a pin, even where protect.allow lists it"
         ],
         "persistence": [
-          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change attest.json with or without a pin, even where protect.allow lists it"
         ],
         "failure": [
-          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change attest.json with or without a pin, even where protect.allow lists it"
         ],
         "database": [
-          "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+          "test/pin-bash.test.js > docs/trust.md says Bash cannot change attest.json with or without a pin, even where protect.allow lists it"
         ]
       }
     }
@@ -172,7 +172,7 @@
       "find": "no Bash command may change",
       "replace": "Bash commands may change",
       "test": "test/pin-bash.test.js",
-      "testName": "docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it",
+      "testName": "docs/trust.md says Bash cannot change attest.json with or without a pin, even where protect.allow lists it",
       "why": "the docs would tell a reader that a shell line may change a pinned attest.json"
     },
     {

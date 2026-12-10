@@ -85,14 +85,14 @@
         "test/pin-bash.test.js > with a pin, lines that only read attest.json get today's decision, byte for byte",
         "test/pin-bash.test.js > without a pin, writes to attest.json under protect.allow get today's decision, byte for byte",
         "test/pin-bash.test.js > where the acting agent's protect.allow leaves attest.json out, or the protected paths do, the decision is today's",
-        "test/pin-bash.test.js > generated read-only lines with a pin, and generated writes without one, get today's decision, byte for byte",
+        "test/pin-bash.test.js > generated read-only lines with a pin, and generated writes from an agent protect.allow does not list, get today's decision, byte for byte",
         "test/pin-bash.test.js > Edit, Write, MultiEdit and NotebookEdit of attest.json get today's decision, byte for byte"
       ]
     },
     "R:pin-documented": {
       "sees": "docs/trust.md under \"### attest-guard.mjs\" holds the line \"- With or without a pin in `attest.json`, no Bash command may change `attest.json`, whatever `protect` says. An agent that `protect.allow` lets change it does so with Edit, Write or MultiEdit, which refuse adding, moving or dropping the pin, so only a person's `attest pin` sets it. CI catches a pin moved to a changed copy or to an older release, not one moved to another real release, nor a first pin set to an old release.\" and still holds \"The guard is a safety rail, not a sandbox. The gate and CI make the decision.\"",
       "tests": [
-        "test/pin-bash.test.js > docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it"
+        "test/pin-bash.test.js > docs/trust.md says Bash cannot change attest.json with or without a pin, even where protect.allow lists it"
       ]
     },
     "X:stale-proof": {
@@ -121,7 +121,7 @@
       "sees": "every case runs the hook file as Claude Code does, the event as JSON on standard input, and compares the whole JSON it prints; no line of R:pin-as-protected runs attest, so its deny cannot come from the attest pin check; the zero-change expectations are written out in the test, so no run needs git history; a sabotage case breaks each decisive branch (the pin check, the protect.allow check, picking main or the agent_type list, the entry's place in the protected paths, the pin reason in place of the write reason, the named sentence) and is caught",
       "tests": [
         "test/pin-bash.test.js > with a pin and attest.json under protect.allow, a redirect, sed -i, cp, mv, tee, perl -i, git checkout or inline code that writes attest.json is denied with the pin reason",
-        "test/pin-bash.test.js > generated read-only lines with a pin, and generated writes without one, get today's decision, byte for byte"
+        "test/pin-bash.test.js > generated read-only lines with a pin, and generated writes from an agent protect.allow does not list, get today's decision, byte for byte"
       ]
     },
     "X:elsewhere": {

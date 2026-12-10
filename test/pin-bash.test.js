@@ -342,7 +342,7 @@ describe('R:zero-change', () => {
     ]);
   });
 
-  test("generated read-only lines with a pin, and generated writes without one, get today's decision, byte for byte", () => {
+  test("generated read-only lines with a pin, and generated writes from an agent protect.allow does not list, get today's decision, byte for byte", () => {
     const reads = generate(
       READ_TEMPLATES,
       ['', 'cd . && ', 'echo go && ', 'npm test && ', 'TMPDIR=/tmp '],
@@ -416,7 +416,7 @@ describe('R:zero-change', () => {
 });
 
 describe('R:pin-documented', () => {
-  test('docs/trust.md says Bash cannot change a pinned attest.json, even where protect.allow lists it', () => {
+  test('docs/trust.md says Bash cannot change attest.json with or without a pin, even where protect.allow lists it', () => {
     const doc = readFileSync(join(REPO, 'docs', 'trust.md'), 'utf8');
     const start = doc.indexOf('### attest-guard.mjs');
     const section = doc.slice(start, doc.indexOf('\n### ', start + 1));
