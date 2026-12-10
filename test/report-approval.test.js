@@ -16,7 +16,7 @@ const PAGE_HEAD =
 const APPROVED_BODY =
   '<h1>prices</h1>\n<p>Spec building, approved by Sam on 2026-03-04 · asked for in <code>intent/prices/brief.md</code></p>\n<div class="summary">\n<div class="stat"><span>Verdict</span><b class="verdict warn">Tests pass; the judge has doubts about 1</b></div>\n<div class="stat"><span>Cases proven</span><b>0 of 1</b></div>\n<div class="stat"><span>Judge: test checks the promise</span><b>0 of 1</b></div>\n</div>\n\n<article class="case fail">\n  <header><span class="mark">✗</span><code>R:tax</code><span class="asks">THE app SHALL add 10 percent tax</span></header>\n  <div class="row"><h4>You asked</h4><blockquote>Add tax to every price.</blockquote></div>\n  <div class="row"><h4>You were promised</h4><p>a $10.00 price shows $11.00</p></div>\n  <div class="row"><h4>What the tests saw</h4><div class="test bad"><div class="ref"><span>✗</span> shows the taxed price <small>no test run yet</small></div></div></div>\n  <div class="row"><h4>Test judge</h4><p class="judge missing"><strong>missing</strong>: not judged yet</p></div>\n  \n</article>\n\n<p><small>Built by attest from the spec, the test receipts and the judge\'s verdicts. Pass or fail is decided by code; only the judge\'s reasons are written by a model.</small></p>\n</main></body></html>\n';
 const APPROVED_JSON =
-  '{"feature":"prices","status":"building","sources":["intent/prices/brief.md"],"out":[],"approval":{"by":"Sam","at":"2026-03-04T05:06:07.000Z"},"problems":[],"cases":[{"id":"R:tax","asks":"THE app SHALL add 10 percent tax","quotes":["Add tax to every price."],"sees":"a $10.00 price shows $11.00","waiver":null,"tests":[{"ref":"price.test.js > shows the taxed price","ok":false,"status":"no test run yet","evidence":[]}],"judge":{"state":"missing","reason":null},"problems":[]}]}\n';
+  '{"feature":"prices","status":"building","sources":["intent/prices/brief.md"],"out":[],"approval":{"by":"Sam","at":"2026-03-04T23:30:00.000Z"},"problems":[],"cases":[{"id":"R:tax","asks":"THE app SHALL add 10 percent tax","quotes":["Add tax to every price."],"sees":"a $10.00 price shows $11.00","waiver":null,"tests":[{"ref":"price.test.js > shows the taxed price","ok":false,"status":"no test run yet","evidence":[]}],"judge":{"state":"missing","reason":null},"problems":[]}]}\n';
 const MISSING_BODY =
   '<h1>prices</h1>\n<p>Spec building, <strong>not approved</strong> · asked for in <code>intent/prices/brief.md</code></p>\n<div class="summary">\n<div class="stat"><span>Verdict</span><b class="verdict bad">Not proven yet</b></div>\n<div class="stat"><span>Cases proven</span><b>0 of 1</b></div>\n<div class="stat"><span>Judge: test checks the promise</span><b>0 of 1</b></div>\n</div>\n<div class="row"><h4>Gate</h4><p class="problem">NOT APPROVED prices: a person approves the spec before it is built; show it with attest approve spec/features/prices.json</p></div>\n<article class="case fail">\n  <header><span class="mark">✗</span><code>R:tax</code><span class="asks">THE app SHALL add 10 percent tax</span></header>\n  <div class="row"><h4>You asked</h4><blockquote>Add tax to every price.</blockquote></div>\n  <div class="row"><h4>You were promised</h4><p>a $10.00 price shows $11.00</p></div>\n  <div class="row"><h4>What the tests saw</h4><div class="test bad"><div class="ref"><span>✗</span> shows the taxed price <small>no test run yet</small></div></div></div>\n  <div class="row"><h4>Test judge</h4><p class="judge missing"><strong>missing</strong>: not judged yet</p></div>\n  \n</article>\n\n<p><small>Built by attest from the spec, the test receipts and the judge\'s verdicts. Pass or fail is decided by code; only the judge\'s reasons are written by a model.</small></p>\n</main></body></html>\n';
 const MISSING_JSON =
@@ -31,7 +31,7 @@ const NOT_JSON_JSON =
   '{"feature":"prices","status":"building","sources":["intent/prices/brief.md"],"out":[],"approval":null,"problems":[],"cases":[{"id":"R:tax","asks":"THE app SHALL add 10 percent tax","quotes":["Add tax to every price."],"sees":"a $10.00 price shows $11.00","waiver":null,"tests":[{"ref":"price.test.js > shows the taxed price","ok":false,"status":"no test run yet","evidence":[]}],"judge":{"state":"missing","reason":null},"problems":[]}]}\n';
 
 const BRIEF = 'Add tax to every price.\n';
-const AT = '2026-03-04T05:06:07.000Z';
+const AT = '2026-03-04T23:30:00.000Z';
 const FILE = 'spec/features/prices.json';
 const APPROVAL = 'spec/approvals/prices.json';
 const SOURCE_LINE = ' · asked for in <code>intent/prices/brief.md</code></p>';
@@ -201,6 +201,14 @@ describe('the report shows an approval only while it still matches the spec', ()
         l.startsWith('CHANGED SINCE APPROVAL'),
       ),
     ).toEqual([]);
+    put({ ...moved, status: 'done' });
+    wrote();
+    expect(line(page())).toBe(
+      `<p>Spec done, approved by Sam on 2026-03-04${SOURCE_LINE}`,
+    );
+    const done = json();
+    expect(JSON.parse(done).approval).toEqual({ by: 'Sam', at: AT });
+    noChangedSince(done);
     put({
       ...moved,
       cases: {
