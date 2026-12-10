@@ -112,6 +112,26 @@
       "test": "test/report-approval.test.js",
       "testName": "documents changedSince in the report json contract",
       "why": "the contract would not tell readers of the json about changedSince"
+    },
+    {
+      "name": "malformed approval read as changed",
+      "requirement": "R-1",
+      "file": "core/report.mjs",
+      "find": "  } catch {}\n  const cases = generateIds",
+      "replace": "  } catch {\n    changedSince = { by: 'Sam', at: '2026-03-04T00:00:00.000Z' };\n  }\n  const cases = generateIds",
+      "test": "test/report-approval.test.js",
+      "testName": "still writes the page and shows not approved for an approval file that is not JSON",
+      "why": "an approval file nobody can read would say a spec changed since someone approved it"
+    },
+    {
+      "name": "matching approval read as changed",
+      "requirement": "R-1",
+      "file": "core/report.mjs",
+      "find": "if (approval && approvalProblems(root, spec).length) {",
+      "replace": "if (approval) {",
+      "test": "test/report-approval.test.js",
+      "testName": "shows approved by Sam on the saved date while nothing approved has changed, with no changedSince key",
+      "why": "a spec that still matches its approval would be reported as changed"
     }
   ]
 }
