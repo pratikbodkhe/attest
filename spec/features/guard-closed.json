@@ -1,7 +1,7 @@
 {
   "feature": "guard-closed",
   "tier": "T3",
-  "status": "grilling",
+  "status": "done",
   "intent": {
     "sources": [
       "intent/guard-closed/request.md"

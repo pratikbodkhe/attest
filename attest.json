@@ -12,5 +12,5 @@
   ],
   "requireSabotage": ["trust", "cli", "pytest", "lean-approval", "pinned-run", "guard-closed"],
   "signedReceipts": true,
-  "drafts": ["plugin", "portable", "guard-closed"]
+  "drafts": ["plugin", "portable"]
 }
