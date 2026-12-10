@@ -48,7 +48,8 @@
       "tests": [
         "test/report-approval.test.js > the report shows an approval only while it still matches the spec > says changed since Sam approved it, never approved by, once an approved rule is reworded",
         "test/report-approval.test.js > the report shows an approval only while it still matches the spec > says changed since Sam approved it on a spec still grilling, where the gate checks no approval",
-        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > agrees with the gate: reordered rules and a renamed test stay approved, a reworded sees turns both to changed"
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > agrees with the gate: reordered rules and a renamed test stay approved, a reworded sees turns both to changed",
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > documents changedSince in the report json contract"
       ]
     },
     "R:others-unchanged": {
