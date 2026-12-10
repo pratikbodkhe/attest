@@ -1,10 +1,10 @@
 {
   "feature": "pin-bash",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-10T05:02:12.066Z",
+  "at": "2026-12-10T05:35:23.507Z",
   "digest": {
     "v": 1,
-    "sha256": "92e9da720d239f839e926c49daa2548ccf46f5681a3732c67493476e45f3f0ab",
+    "sha256": "cc6488034888f61ac317abfbf2cfa5f2295eff6c64450ad32daa7d5600ba82af",
     "tier": "T3",
     "items": {
       "quote Q1": "15e8e30bcf05",
@@ -12,19 +12,21 @@
       "quote Q3": "4dee913c092b",
       "quote Q4": "6ccef64573b3",
       "quote Q5": "62e5c3fa0ed2",
-      "quote Q6": "ecb4076b934b",
+      "quote Q6": "6406c5bf94a2",
+      "quote Q7": "e9e090d72605",
+      "quote Q8": "e6ce051360ba",
       "sources": "21a9dd32198f",
-      "rule pin-as-protected": "b70f1b60dca5",
-      "rule zero-change": "681ebe9a5f68",
-      "rule pin-documented": "e1ce01bb4c5c",
-      "sees R:pin-as-protected": "35b70e71f983",
-      "sees R:pin-documented": "f490f25bcc38",
-      "sees R:zero-change": "79e78be66173",
+      "rule pin-as-protected": "53e7d4f04501",
+      "rule zero-change": "b04046ae381a",
+      "rule pin-documented": "7d3fb1bc4d37",
+      "sees R:pin-as-protected": "e5476d367f21",
+      "sees R:pin-documented": "2069bc974cd0",
+      "sees R:zero-change": "d7d5a83f154f",
       "sees X:elsewhere": "ec7b775d3d98",
       "sees X:faked-proof": "2f1ebfca7e92",
-      "sees X:hostile-input": "e0e2744abed6",
-      "sees X:partial-run": "3458984fdef8",
-      "sees X:stale-proof": "87cee5bfd74a"
+      "sees X:hostile-input": "ce761dea7c2d",
+      "sees X:partial-run": "aaa3015a1e7a",
+      "sees X:stale-proof": "956a9693c5ee"
     }
   }
 }
