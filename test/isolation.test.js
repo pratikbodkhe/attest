@@ -66,7 +66,7 @@ describe('each harness check is enough on its own to fail a spec that otherwise 
     });
     approve();
     expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
-    expect(gate('--merge')).toEqual({ status: 0, lines: [PASSING] });
+    expect(gate('--merge')).toEqual({ status: 0, lines: [PASSING, COUNTED] });
   });
 
   it('fails with only CHANGED SINCE APPROVAL once an approved rule is edited', () => {
