@@ -353,8 +353,8 @@
       "name": "a heredoc body is not read",
       "requirement": "G-3",
       "file": "claude/hooks/attest-guard.mjs",
-      "find": "[raw.heredoc, !files.length && raw.from?.join(' ')]",
-      "replace": "[undefined, !files.length && raw.from?.join(' ')]",
+      "find": "? [raw.heredoc, ...(files.length ? [] : fed(raw.from))]",
+      "replace": "? [undefined, ...(files.length ? [] : fed(raw.from))]",
       "test": "test/guard-closed.test.js",
       "testName": "code piped or fed by a heredoc into a shell or interpreter is read for protected paths",
       "why": "a heredoc into node would pass"
@@ -363,8 +363,8 @@
       "name": "code piped into a shell is not read",
       "requirement": "G-3",
       "file": "claude/hooks/attest-guard.mjs",
-      "find": "[raw.heredoc, !files.length && raw.from?.join(' ')]",
-      "replace": "[raw.heredoc, false]",
+      "find": "? [raw.heredoc, ...(files.length ? [] : fed(raw.from))]",
+      "replace": "? [raw.heredoc]",
       "test": "test/guard-closed.test.js",
       "testName": "code piped or fed by a heredoc into a shell or interpreter is read for protected paths",
       "why": "echo 'rm -rf vault' | sh would pass"
@@ -398,6 +398,16 @@
       "test": "test/guard-closed.test.js",
       "testName": "code piped or fed by a heredoc into a shell or interpreter is read for protected paths",
       "why": "a dash heredoc would take -EOF as its end word"
+    },
+    {
+      "name": "a heredoc upstream in a pipe is not read as code",
+      "requirement": "G-3",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "? [raw.heredoc, ...(files.length ? [] : fed(raw.from))]",
+      "replace": "? [raw.heredoc, !files.length && raw.from?.join(' ')]",
+      "test": "test/guard-closed.test.js",
+      "testName": "code piped or fed by a heredoc into a shell or interpreter is read for protected paths",
+      "why": "a heredoc piped into sh or node would pass"
     },
     {
       "name": "a bundled -t is not read as the target",
