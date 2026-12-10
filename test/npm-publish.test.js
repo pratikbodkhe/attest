@@ -224,7 +224,7 @@ const smallProject = (dir) => {
       ],
     })};\n`,
   );
-  put(dir, '.gitignore', 'node_modules/\n.receipts/\n');
+  put(dir, '.gitignore', 'node_modules/\n.receipts\n');
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'small project');
 };

@@ -1,7 +1,7 @@
 {
   "feature": "npm-publish",
   "tier": "T2",
-  "status": "grilling",
+  "status": "done",
   "intent": {
     "sources": ["intent/npm-publish/request.md"],
     "quotes": [

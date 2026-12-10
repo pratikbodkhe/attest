@@ -17,13 +17,13 @@
     "pytest",
     "lean-approval",
     "sabotage-workers",
-    "lean-grill"
+    "lean-grill",
+    "npm-publish"
   ],
   "signedReceipts": true,
   "drafts": [
     "plugin",
     "pinned-run",
-    "portable",
-    "npm-publish"
+    "portable"
   ]
 }

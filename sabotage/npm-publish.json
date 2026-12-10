@@ -1,0 +1,164 @@
+{
+  "feature": "npm-publish",
+  "requirements": [
+    {
+      "id": "N-1",
+      "requirement": "The package is named attest-cli, installs the command attest, is not private and ships only the intended files",
+      "tier": "T2",
+      "impact": "a person installs the wrong package, or specs, tests and compiled files ship to npm",
+      "blastRadius": "every person who installs attest from npm",
+      "security": "a published package that carries more than intended or hides a private flag",
+      "ui": "none, a CLI and a README",
+      "devops": "what npm publish ships differs from what the tests saw",
+      "tests": {
+        "positive": [
+          "test/npm-publish.test.js > package.json names attest-cli, installs the command attest, lists its files and is not private",
+          "test/npm-publish.test.js > npm pack puts in exactly package.json, README, LICENSE, cli.mjs and the tracked files under core, adapters, claude and defaults"
+        ],
+        "edge": [
+          "test/npm-publish.test.js > npm pack puts in exactly package.json, README, LICENSE, cli.mjs and the tracked files under core, adapters, claude and defaults"
+        ],
+        "negative": [
+          "test/npm-publish.test.js > a files list that lets in spec, test or receipts fails with each extra path named",
+          "test/npm-publish.test.js > a tarball without defaults fails the surface check and the installed gate"
+        ]
+      }
+    },
+    {
+      "id": "N-2",
+      "requirement": "The tarball installs offline into an empty project and runs a full gate there",
+      "tier": "T2",
+      "impact": "npx attest-cli fails or judges nothing on the first run",
+      "blastRadius": "every person who installs attest from npm",
+      "security": "a published package that carries more than intended or hides a private flag",
+      "ui": "none, a CLI and a README",
+      "devops": "what npm publish ships differs from what the tests saw",
+      "tests": {
+        "positive": [
+          "test/npm-publish.test.js > the packed tarball installs offline into an empty folder and npx attest --version prints attest and the package version",
+          "test/npm-publish.test.js > the installed attest passes the gate on a small project whose one case is proven"
+        ],
+        "edge": [
+          "test/npm-publish.test.js > the packed tarball installs offline into an empty folder and npx attest --version prints attest and the package version"
+        ],
+        "negative": [
+          "test/npm-publish.test.js > the installed attest fails the gate with NO ASSERTION when the test checks nothing"
+        ]
+      }
+    },
+    {
+      "id": "N-3",
+      "requirement": "The version in package.json, the plugin manifest and the pin lines is one release",
+      "tier": "T2",
+      "impact": "a version on npm names a different release than the plugin or the pin",
+      "blastRadius": "every person who pins or installs a release",
+      "security": "a published package that carries more than intended or hides a private flag",
+      "ui": "none, a CLI and a README",
+      "devops": "what npm publish ships differs from what the tests saw",
+      "tests": {
+        "positive": [
+          "test/npm-publish.test.js > package.json, the plugin manifest and any marketplace version carry one version, and a difference names each file and version"
+        ],
+        "edge": [
+          "test/npm-publish.test.js > package.json, the plugin manifest and any marketplace version carry one version, and a difference names each file and version"
+        ],
+        "negative": [
+          "test/npm-publish.test.js > package.json, the plugin manifest and any marketplace version carry one version, and a difference names each file and version"
+        ]
+      }
+    },
+    {
+      "id": "N-4",
+      "requirement": "The README shows npx attest-cli init first and still shows the github pin",
+      "tier": "T2",
+      "impact": "a person copies a command that is not the npm one",
+      "blastRadius": "every person who reads the install section",
+      "security": "a published package that carries more than intended or hides a private flag",
+      "ui": "none, a CLI and a README",
+      "devops": "what npm publish ships differs from what the tests saw",
+      "tests": {
+        "positive": [
+          "test/npm-publish.test.js > the README install section shows npx attest-cli init first, then the github pin command"
+        ],
+        "edge": [
+          "test/npm-publish.test.js > the README install section shows npx attest-cli init first, then the github pin command"
+        ],
+        "negative": [
+          "test/npm-publish.test.js > the README install section shows npx attest-cli init first, then the github pin command"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "the package goes back to the name attest",
+      "requirement": "N-1",
+      "file": "package.json",
+      "find": "\"name\": \"attest-cli\",",
+      "replace": "\"name\": \"attest\",",
+      "test": "test/npm-publish.test.js",
+      "testName": "package.json names attest-cli, installs the command attest, lists its files and is not private",
+      "why": "a person installs a different package than attest-cli"
+    },
+    {
+      "name": "the package is marked private again",
+      "requirement": "N-1",
+      "file": "package.json",
+      "find": "\"license\": \"MIT\",",
+      "replace": "\"private\": true,\n  \"license\": \"MIT\",",
+      "test": "test/npm-publish.test.js",
+      "testName": "package.json names attest-cli, installs the command attest, lists its files and is not private",
+      "why": "npm refuses to publish and the surface is wrong"
+    },
+    {
+      "name": "docs ship in the tarball again",
+      "requirement": "N-1",
+      "file": "package.json",
+      "find": "\"claude/\",",
+      "replace": "\"claude/\",\n    \"docs/*.md\",",
+      "test": "test/npm-publish.test.js",
+      "testName": "npm pack puts in exactly package.json, README, LICENSE, cli.mjs and the tracked files under core, adapters, claude and defaults",
+      "why": "documentation files ship that are not the intended surface"
+    },
+    {
+      "name": "compiled python ships again",
+      "requirement": "N-1",
+      "file": "package.json",
+      "find": "\"!**/*.pyc\"",
+      "replace": "\"!**/*.pycx\"",
+      "test": "test/npm-publish.test.js",
+      "testName": "npm pack puts in exactly package.json, README, LICENSE, cli.mjs and the tracked files under core, adapters, claude and defaults",
+      "why": "a compiled file ships inside the package"
+    },
+    {
+      "name": "the command line prints another name for its version",
+      "requirement": "N-2",
+      "file": "cli.mjs",
+      "find": "entries = [note(`attest ${versionOf()}`)];",
+      "replace": "entries = [note(`attest-cli ${versionOf()}`)];",
+      "test": "test/npm-publish.test.js",
+      "testName": "the packed tarball installs offline into an empty folder and npx attest --version prints attest and the package version",
+      "why": "the installed command prints a version line nobody expects"
+    },
+    {
+      "name": "the plugin manifest names another version",
+      "requirement": "N-3",
+      "file": ".claude-plugin/plugin.json",
+      "find": "\"version\": \"0.5.0\",",
+      "replace": "\"version\": \"0.5.1\",",
+      "test": "test/npm-publish.test.js",
+      "testName": "package.json, the plugin manifest and any marketplace version carry one version, and a difference names each file and version",
+      "why": "a plugin and a package of one release carry different versions"
+    },
+    {
+      "name": "the README leads with the github pin",
+      "requirement": "N-4",
+      "file": "README.md",
+      "find": "   npx attest-cli init",
+      "replace": "   npx github:pratikbodkhe/attest#v0.5.0 sync v0.5.0",
+      "test": "test/npm-publish.test.js",
+      "testName": "the README install section shows npx attest-cli init first, then the github pin command",
+      "why": "the first command a person copies is not the npm one"
+    }
+  ]
+}
