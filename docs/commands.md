@@ -124,6 +124,7 @@ Some weakenings are correct, for example a renamed test. To accept one, add its 
 - In CI, use `--accept-new` only while a person's `attest-weakening-approved` label is on the push.
 - An unknown ref prints `BASE FAILED`.
 - Only a base `attest.json` that is not JSON or not an object counts as unreadable. A setting with the wrong type at the base is compared as before.
+- The comparison uses main's own history; a branch that was merged in by the breaking commit is not trusted as the earlier state.
 
 ## Gate lines
 
