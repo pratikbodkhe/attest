@@ -1,10 +1,10 @@
 {
   "feature": "guard-closed",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-10T01:49:30.178Z",
+  "at": "2026-12-10T02:20:52.109Z",
   "digest": {
     "v": 1,
-    "sha256": "4afd52ce4eaab28ec7f48d6b534575542c26d5dd2a089d1d692cb84988d118ce",
+    "sha256": "21bc25144bc818f902b103a3209f00b8b454210941001b8ccbfdcc870af46db9",
     "tier": "T3",
     "items": {
       "quote Q1": "115745fc0e34",
@@ -28,7 +28,7 @@
       "rule limits-documented": "17ba21ce7dd1",
       "sees R:connected": "bf78099e2284",
       "sees R:find-acts": "6ae76e54b03b",
-      "sees R:inline-code": "4eaf5e4574a7",
+      "sees R:inline-code": "2aa8187e89b5",
       "sees R:limits-documented": "ba621af566b8",
       "sees R:message-order": "0bf1d6197ceb",
       "sees R:names-denied": "8acfcbe8f02c",
