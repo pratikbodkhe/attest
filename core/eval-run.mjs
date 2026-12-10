@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'child_process';
+import { createPrivateKey } from 'crypto';
 import {
   chmodSync,
   constants,
@@ -34,6 +35,7 @@ import {
   readResults,
   readSuite,
   sha256,
+  sigOf,
   signedEntry,
   stampOf,
   survivedLine,
@@ -643,14 +645,22 @@ const notRun = (reason) => {
 
 /** attest eval: validate everything, then run each selected case (or removal) runs times and record it. */
 export async function evalCommand(root, opts) {
-  // Taken before evals/ is read or anything starts, in every mode. Only the eval key signs, so a key kept
-  // on a laptop never signs test receipts; the receipt key file is deleted all the same.
+  // Taken before evals/ is read or anything starts, in every mode: an Ed25519 private key, base64 PKCS#8 DER.
+  // Only the eval key signs, so a key kept on a laptop never signs test receipts. A pipe such as <(security ...)
+  // is read and left alone; a regular file is deleted, and so is the receipt key file.
   const file = process.env.ATTEST_EVAL_KEY_FILE;
   let key;
+  let regular = false;
   try {
-    key = (file && readFileSync(file, 'utf8').trim()) || undefined;
+    regular = lstatSync(file).isFile();
+    key = createPrivateKey({
+      key: Buffer.from(readFileSync(file, 'utf8').trim(), 'base64'),
+      format: 'der',
+      type: 'pkcs8',
+    });
   } catch {}
-  for (const path of [file, process.env.ATTEST_RECEIPT_KEY_FILE])
+  if (key?.asymmetricKeyType !== 'ed25519') key = undefined;
+  for (const path of [regular && file, process.env.ATTEST_RECEIPT_KEY_FILE])
     try {
       if (path) rmSync(path, { force: true });
     } catch {}
@@ -859,6 +869,9 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
     const copy = join(run, 'repo');
     const home = join(run, 'home');
     copyTree(c.repo, copy);
+    // Claude Code reads these from its working folder; a case repo may not steer its agent through them.
+    for (const name of ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'])
+      rmSync(join(copy, name), { recursive: true, force: true });
     mkdirSync(home);
     gitInCopy(root, copy, home, ['init', '-q']);
     gitInCopy(root, copy, home, ['add', '-A']);
@@ -1067,7 +1080,7 @@ function writeResults(root, key, p, fresh) {
       byName('suite'),
     );
     const body = key
-      ? { suites: next, sig: receipts.signatureOf(key, next) }
+      ? { suites: next, sig: sigOf(key, next) }
       : { suites: next };
     const file = join(root, key ? RESULTS : UNSIGNED);
     const temp = `${file}.${process.pid}.tmp`;

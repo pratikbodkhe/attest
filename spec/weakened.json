@@ -191,6 +191,90 @@
     {
       "line": "WEAKENED attest.json: evals.agent changed",
       "why": "the agent command drops --bare only on the login route; the API key route is unchanged"
+    },
+    {
+      "line": "WEAKENED agent-evals: status done -> grilling",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:eval-key: rule text changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:agent-login: rule text changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:owner-signs: rule text changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:eval-key: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:eval-key: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the eval key and not the receipt key",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:eval-key: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > with ATTEST_EVAL_KEY_FILE naming a missing file or an empty one attest eval prints NO EVAL KEY, starts no agent, leaves evals/results.json byte for byte and exits 1, while --check prints its ready lines and exits 0",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:agent-login: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:agent-login: no longer proven by test/agent-evals.login.test.js > the eval agent logs in with a setup token, never with the owner Claude Code > with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder and no API key, and no key variable or key value in its environment",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:agent-login: no longer proven by test/agent-evals.login.test.js > the eval agent logs in with a setup token, never with the owner Claude Code > with ATTEST_EVAL_MODEL_KEY set every agent starts with --bare and ANTHROPIC_API_KEY equal to it, as before, and no key variable in its environment",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:agent-login: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the eval key and not the receipt key",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:gate-evals: no longer proven by test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > NOT EVALUATED s when evals/results.json is missing, not JSON, unsigned, signed with another key or with the receipt key, holds no list of suites or a misshapen entry",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:gate-evals: no longer proven by test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > with ATTEST_EVAL_KEY unset or empty gate --merge prints the no-key line, never a pass, for a correctly signed file, an unsigned one and none, and a plain gate prints it without failing",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:ci-gates: no longer proven by test/agent-evals.repo.test.js > this repository proves its three agent prompts with eval suites > CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and every gate --merge step gets ATTEST_EVAL_KEY from the secret beside its receipt key with no download before it",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:owner-signs: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals R:owner-signs: no longer proven by test/agent-evals.repo.test.js > this repository proves its three agent prompts with eval suites > docs/evals.md gives the one owner command in one code block line, then Then commit evals/results.json., the Mac, re-run, one-time setup and token exposure sentences exactly, and never says the receipt key signs the results or that an actions cache holds them",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:faked-proof: no longer proven by test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > NOT EVALUATED s when evals/results.json is missing, not JSON, unsigned, signed with another key or with the receipt key, holds no list of suites or a misshapen entry",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:faked-proof: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the eval key and not the receipt key",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:local-proof: what the person sees changed",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:local-proof: no longer proven by test/agent-evals.gate.test.js > the gate reads the signed eval results for every suite requireEvals lists > a result signed at the owner Mac passes the merge gate with the eval key, one verdict edited by hand voids it with NOT EVALUATED, a changed prompt makes it STALE EVAL, and an unsigned file never passes",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED agent-evals X:local-proof: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the eval key and not the receipt key",
+      "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
     }
   ]
 }

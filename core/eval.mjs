@@ -1,5 +1,5 @@
 import { spawnSync } from 'child_process';
-import { createHash } from 'crypto';
+import { createHash, createPublicKey, sign, verify } from 'crypto';
 import {
   existsSync,
   lstatSync,
@@ -9,7 +9,6 @@ import {
 } from 'fs';
 import { dirname, isAbsolute, join } from 'path';
 import { fileURLToPath } from 'url';
-import receipts from './receipts.cjs';
 import { note, problem } from './util.mjs';
 
 // attest eval: the suites under evals/, the results signed with the eval key in evals/results.json, and
@@ -325,6 +324,22 @@ const entryOk = (e) =>
       ['caught', 'survived', 'not run'].includes(r.verdict),
   );
 
+/** sig is the base64 Ed25519 signature of JSON.stringify(suites); key is the private half or the public one. */
+export const sigOf = (key, suites) =>
+  sign(null, Buffer.from(JSON.stringify(suites)), key).toString('base64');
+const verified = (key, body) => {
+  try {
+    return verify(
+      null,
+      Buffer.from(JSON.stringify(body.suites)),
+      createPublicKey(key),
+      Buffer.from(body.sig, 'base64'),
+    );
+  } catch {
+    return false;
+  }
+};
+
 /**
  * The suites that can be trusted: with the eval key, only those of evals/results.json whose sig verifies;
  * without one, only those of .receipts/evals.json carrying no sig. Anything else holds no suites.
@@ -339,8 +354,7 @@ export function readResults(root, key) {
     return [];
   }
   if (!isObject(body) || !Array.isArray(body.suites)) return [];
-  if (key ? !receipts.signed(key, body, 'suites') : body.sig !== undefined)
-    return [];
+  if (key ? !verified(key, body) : body.sig !== undefined) return [];
   return body.suites;
 }
 
@@ -364,15 +378,19 @@ export const notRunLine = (suite, name) =>
 
 /** What the gate says about each suite requireEvals lists: a line per missing, stale or failed result. */
 export function evalGateLines(root, config, merge) {
-  const key = process.env.ATTEST_EVAL_KEY || undefined;
+  // The gate holds only the public half, from attest.json; it reads no secret.
+  const publicKey = config.evals?.publicKey;
+  const key = publicKey !== undefined && {
+    key: Buffer.from(String(publicKey), 'base64'),
+    format: 'der',
+    type: 'spki',
+  };
   const say = (line) => (merge ? problem('EVAL', line) : note(line));
   const lines = [];
   for (const name of [...config.requireEvals].sort()) {
     if (!key) {
       lines.push(
-        say(
-          `NOT EVALUATED ${name}: this gate holds no eval key, so it cannot check evals/results.json; CI checks it`,
-        ),
+        say(`NOT EVALUATED ${name}: attest.json names no evals.publicKey`),
       );
       continue;
     }
@@ -480,6 +498,9 @@ export function evalWeakenings(root, sha, before, after) {
     stable(before.evals.agent) !== stable(after?.evals?.agent)
   )
     lines.push(say('attest.json: evals.agent changed'));
+  // A new key pair signs whatever its holder likes, so adding, dropping or swapping the key is named.
+  if (before?.evals?.publicKey !== after?.evals?.publicKey)
+    lines.push(say('attest.json: evals.publicKey changed'));
   for (const name of foldersAt('evals')) {
     const was = parseJson(show(`evals/${name}/suite.json`));
     if (!isObject(was)) continue;

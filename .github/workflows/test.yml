@@ -70,12 +70,11 @@ jobs:
       - name: Every sabotage case is caught
         run: node cli.mjs sabotage
       # The merge gate checks evals/results.json from the checkout, signed at the owner's Mac (docs/evals.md),
-      # with the eval key. A fork gets no secrets, so its eval suites stay NOT EVALUATED.
+      # against evals.publicKey in attest.json. No step holds an eval key.
       - name: Merge gate
         run: node cli.mjs gate --merge
         env:
           ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
-          ATTEST_EVAL_KEY: ${{ secrets.ATTEST_EVAL_KEY }}
       # Anything that asks for less proof than the base branch fails here, line by line. A meant
       # weakening is listed in spec/weakened.json with why; a newly listed one passes only while a
       # person's attest-weakening-approved label is on the pull request, and every new push drops
@@ -94,7 +93,6 @@ jobs:
           BASE: ${{ github.base_ref }}
           ACCEPT: ${{ (contains(github.event.pull_request.labels.*.name, 'attest-weakening-approved') && github.event.action != 'synchronize') && '--accept-new' || '' }}
           ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
-          ATTEST_EVAL_KEY: ${{ secrets.ATTEST_EVAL_KEY }}
       - name: The last released attest also judges this change
         run: |
           tag=$(git describe --tags --abbrev=0 origin/main 2>/dev/null || true)
@@ -120,4 +118,3 @@ jobs:
           exit $code
         env:
           ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
-          ATTEST_EVAL_KEY: ${{ secrets.ATTEST_EVAL_KEY }}

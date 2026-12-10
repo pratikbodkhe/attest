@@ -76,12 +76,13 @@ Before any agent starts, attest checks each case in code: the reference test or 
 
 ```json
 "evals": {
-  "agent": ["sh", "-c", "if [ \"${ATTEST_EVAL_MODEL_KEY+set}\" ]; then export ANTHROPIC_API_KEY=\"$ATTEST_EVAL_MODEL_KEY\"; set -- --bare; fi; exec claude \"$@\" -p \"$ATTEST_EVAL_TASK\" --model \"$ATTEST_EVAL_MODEL\" --append-system-prompt-file \"$ATTEST_EVAL_PROMPT\" --tools Bash,Read,Edit,Write,Glob,Grep --permission-mode dontAsk --allowedTools 'Read,Edit,Write,Glob,Grep,Bash(attest *),Bash(npx jest *),Bash(ls *)' --disallowedTools 'WebFetch,WebSearch,Agent,mcp__*,Bash(curl *),Bash(wget *),Bash(git push *),Edit(package.json),Edit(package-lock.json),Edit(jest.config.*),Edit(babel.config.*),Edit(.babelrc),Edit(node_modules/**),Edit(.git/**)' --settings '{\"sandbox\":{\"enabled\":true,\"autoAllowBashIfSandboxed\":true,\"allowUnsandboxedCommands\":false,\"failIfUnavailable\":true,\"network\":{\"allowedDomains\":[]}}}' --output-format json"],
-  "env": ["ATTEST_EVAL_MODEL_KEY", "CLAUDE_CODE_OAUTH_TOKEN"]
+  "agent": ["sh", "-c", "if [ \"${ATTEST_EVAL_MODEL_KEY+set}\" ]; then export ANTHROPIC_API_KEY=\"$ATTEST_EVAL_MODEL_KEY\"; set -- --bare; else export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1; set -- --setting-sources user --strict-mcp-config; fi; exec claude \"$@\" -p \"$ATTEST_EVAL_TASK\" --model \"$ATTEST_EVAL_MODEL\" --append-system-prompt-file \"$ATTEST_EVAL_PROMPT\" --tools Bash,Read,Edit,Write,Glob,Grep --permission-mode dontAsk --allowedTools 'Read,Edit,Write,Glob,Grep,Bash(attest *),Bash(npx jest *),Bash(ls *)' --disallowedTools 'WebFetch,WebSearch,Agent,mcp__*,Bash(curl *),Bash(wget *),Bash(git push *),Edit(package.json),Edit(package-lock.json),Edit(jest.config.*),Edit(babel.config.*),Edit(.babelrc),Edit(node_modules/**),Edit(.git/**),Edit(.claude/**)' --settings '{\"sandbox\":{\"enabled\":true,\"autoAllowBashIfSandboxed\":true,\"allowUnsandboxedCommands\":false,\"failIfUnavailable\":true,\"network\":{\"allowedDomains\":[]}}}' --output-format json"],
+  "env": ["ATTEST_EVAL_MODEL_KEY", "CLAUDE_CODE_OAUTH_TOKEN"],
+  "publicKey": "<base64 SPKI DER of the eval key's public half>"
 }
 ```
 
-The agent logs in one of two ways. With `CLAUDE_CODE_OAUTH_TOKEN` set (a token from `claude setup-token`) and no `ATTEST_EVAL_MODEL_KEY`, it starts without `--bare`, with that token as its only credential and an empty home folder, so no setting, hook, plugin, memory or `CLAUDE.md` of your own Claude Code reaches it. With `ATTEST_EVAL_MODEL_KEY` set it starts with `--bare` and that API key. With neither, `attest eval` prints `NO EVAL LOGIN: set one of ATTEST_EVAL_MODEL_KEY, CLAUDE_CODE_OAUTH_TOKEN` and starts nothing.
+The agent logs in one of two ways. With `CLAUDE_CODE_OAUTH_TOKEN` set (a token from `claude setup-token`) and no `ATTEST_EVAL_MODEL_KEY`, it starts without `--bare`, with that token as its only credential and an empty home folder, so no setting, hook, plugin, memory or `CLAUDE.md` of your own Claude Code reaches it. On this route `--setting-sources user` keeps out the run folder's settings, hooks and `CLAUDE.md` files (the empty home folder holds no user settings), `--strict-mcp-config` keeps out its MCP servers, and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` turns off auto memory. On both routes attest removes `.claude`, `CLAUDE.md` and `CLAUDE.local.md` from the case copy before every start, and the agent may not edit `.claude/`. With `ATTEST_EVAL_MODEL_KEY` set it starts with `--bare` and that API key. With neither, `attest eval` prints `NO EVAL LOGIN: set one of ATTEST_EVAL_MODEL_KEY, CLAUDE_CODE_OAUTH_TOKEN` and starts nothing.
 
 The agent gets only the file tools and Bash, with `--permission-mode dontAsk`: a call outside the allow list (`attest`, `npx jest`, `ls` and the file tools) is refused, web tools, `curl`, `wget` and `git push` are denied, and the file tools may not edit `package.json`, `jest.config.*`, `babel.config.*`, `node_modules/` or `.git/`. Its shell commands run in Claude Code's sandbox with no network and writes limited to the run folder, and the sandbox may not fall back to running a command outside it. The allow list is not a security control: a test the agent writes runs any code under `npx jest`. Only the sandbox limits what that code can reach while the agent works, and it covers shell commands, not the agent's file tools. When attest grades the run, the written test runs under jest with full network. On Linux the sandbox needs `bubblewrap` and `socat`; without them every shell command fails, so the run fails.
 
@@ -92,44 +93,56 @@ Each run starts in a new folder under the system temporary folder, with only the
 - The agent works in a git copy of the case repo. It never sees `case.json`, the labels, the sabotage or the reference files.
 - The repository and a copy of its `node_modules` and of attest are checked after every run. A changed file in the repository, `evals/results.json` included, fails the run and stops the eval. A changed dependency fails the run, and the next run gets a fresh copy.
 - A change in the copy outside the grader's output folder fails the run, and so does a changed prompt.
-- The eval key is taken from the file `ATTEST_EVAL_KEY_FILE` names, and that file, the receipt key file and all four key variables are gone before anything starts, so neither the agent nor a test can sign results. Only the eval key signs results, never the receipt key.
+- The eval key, an Ed25519 private key, is read from the path `ATTEST_EVAL_KEY_FILE` names before anything starts. A regular file there is deleted (a pipe such as `<(security ...)` holds nothing to delete), and so is the receipt key file; all four key variables are removed. Neither the agent nor a test can sign results. Only the eval key signs results, never the receipt key.
 
 attest checks the repository, the toolchain copy, attest's own files, the real `node_modules` and a worktree's git settings again after each grader run, because the agent's test runs inside the grader.
 
-The agent runs as the same user, not in a separate user or container. It can read files it was not given, which is why the eval key arrives in a file that is deleted first. A process that leaves its process group, or a write elsewhere (for example in the real home folder), is not caught. The open gaps are listed in [Trust and hardening](trust.md#threat-model).
+The agent runs as the same user, not in a separate user or container. It can read files it was not given, which is why the eval key arrives through a pipe or a file that is deleted first. A process that leaves its process group, or a write elsewhere (for example in the real home folder), is not caught. The open gaps are listed in [Trust and hardening](trust.md#threat-model).
 
 ## Signed at the owner's Mac
 
-The one way to make results CI accepts is this command, followed by a commit of the file it writes:
+The one way to make results CI accepts is this command, followed by a commit of the file it writes. Each half reads the private key from the Keychain through a pipe, so it never lands in a file:
 
 ```sh
-security find-generic-password -s attest-eval-key -w > "$TMPDIR/attest-eval.key" && CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE="$TMPDIR/attest-eval.key" node cli.mjs eval --changed && security find-generic-password -s attest-eval-key -w > "$TMPDIR/attest-eval.key" && CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE="$TMPDIR/attest-eval.key" node cli.mjs eval --sabotage --changed
+CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE=<(security find-generic-password -s attest-eval-key -w) node cli.mjs eval --changed && CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE=<(security find-generic-password -s attest-eval-key -w) node cli.mjs eval --sabotage --changed
 ```
 
 Then commit evals/results.json. Run it at your Mac, not over Remote Control. Run one signed eval at a time. Every change to a prompt, a file under evals/<suite>/, evals in attest.json or attest's eval code needs this command again.
 
-One-time setup, yours only: a Keychain item with service attest-eval-key, and the same value as the repository secret ATTEST_EVAL_KEY; run claude setup-token once and save its token as a Keychain item with service attest-eval-agent.
+The setup makes an Ed25519 key pair. The private half goes only into the Keychain item attest-eval-key, passed to security on stdin, never in a command argument or a file. The line prints only the public half, derived from what the Keychain item holds.
+
+One-time setup, yours only: create the Keychain item with `-T ''` so no program may read it without asking, and when macOS asks, enter your password and choose Allow, never Always Allow.
+
+```sh
+node -e 'const {generateKeyPairSync:g}=require("crypto");console.log("add-generic-password -a attest -s attest-eval-key -T \"\" -w "+g("ed25519").privateKey.export({type:"pkcs8",format:"der"}).toString("base64"))' | security -q -i; security find-generic-password -s attest-eval-key -w | node -e 'const c=require("crypto");let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(c.createPublicKey(c.createPrivateKey({key:Buffer.from(s.trim(),"base64"),format:"der",type:"pkcs8"})).export({type:"spki",format:"der"}).toString("base64")))'
+```
+
+Human check, not a gate. macOS asks for your password before the key is printed. If it does not ask, stop: the item is readable without you, so delete it and run the line again.
+
+Put the printed line in attest.json as evals.publicKey. Run claude setup-token once and save its token as a Keychain item with service attest-eval-agent.
+
+The owner's first signed run is the proof that the real Claude Code honours the login route's flags. Plant a .claude/settings.json hook in one case repo for that run, and also a .mcp.json server and a CLAUDE.md in a subfolder, which attest does not remove. Check that none of them reached the agent, then delete them.
 
 An agent can run attest eval unsigned to iterate, read results, commit the file the owner signed and name stale suites. It cannot sign, cannot edit a result without the gate printing NOT EVALUATED, and cannot make a changed prompt count. `attest.json` lists `evals/results.json` under `protect.paths`, so the guard hook denies an agent's edit of it, while `attest eval`, `git add` and `git commit` pass.
 
-The agent under eval can read CLAUDE_CODE_OAUTH_TOKEN in its own environment, the same exposure ATTEST_EVAL_MODEL_KEY has today. On the login route, Claude Code still loads managed settings and any CLAUDE.md in a folder above the system temp folder. Keep none there, or the eval grades that file too.
+The agent under eval can read CLAUDE_CODE_OAUTH_TOKEN in its own environment, the same exposure ATTEST_EVAL_MODEL_KEY has today. On the login route, Claude Code still loads managed settings and a managed CLAUDE.md. Keep none on this Mac, or the eval grades that file too.
 
 ## The gate
 
-List suites in `requireEvals` in `attest.json`. `attest gate --merge` reads the eval key from `ATTEST_EVAL_KEY` and then fails with:
+List suites in `requireEvals` in `attest.json`. `attest gate --merge` checks the sig with the public key in `evals.publicKey` and holds no secret. It fails with:
 
-| Line                                                                                                      | Meaning                                                                                                                                                        |
-| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOT EVALUATED <suite>: this gate holds no eval key, so it cannot check evals/results.json; CI checks it` | `ATTEST_EVAL_KEY` is unset or empty, so no result can pass here.                                                                                               |
-| `NOT EVALUATED <suite>: no signed eval result; ...`                                                       | `evals/results.json` is missing, not JSON, unsigned or not signed with the eval key, or holds no entry for the suite. One edited byte voids every suite in it. |
-| `STALE EVAL <suite>: <path> changed since the eval ran; ...`                                              | The prompt, a file of the suite, `evals` in `attest.json` or attest's eval code changed.                                                                       |
-| `NOT EVALUATED <suite> <case>: ...`                                                                       | The case has no result.                                                                                                                                        |
-| `EVAL FAILED <suite> <case>: <p> of <runs> runs passed (needs <pass>)`                                    | Too few runs passed.                                                                                                                                           |
-| `PROMPT SABOTAGE SURVIVED <suite> <removal>: ...`                                                         | The prompt still passed with the text cut out.                                                                                                                 |
-| `PROMPT SABOTAGE NOT RUN <suite> <removal>: ...`                                                          | The removal has no finished result.                                                                                                                            |
+| Line                                                                   | Meaning                                                                                                                                                        |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOT EVALUATED <suite>: attest.json names no evals.publicKey`          | No public key, so no result can pass.                                                                                                                          |
+| `NOT EVALUATED <suite>: no signed eval result; ...`                    | `evals/results.json` is missing, not JSON, unsigned or not signed with the eval key, or holds no entry for the suite. One edited byte voids every suite in it. |
+| `STALE EVAL <suite>: <path> changed since the eval ran; ...`           | The prompt, a file of the suite, `evals` in `attest.json` or attest's eval code changed.                                                                       |
+| `NOT EVALUATED <suite> <case>: ...`                                    | The case has no result.                                                                                                                                        |
+| `EVAL FAILED <suite> <case>: <p> of <runs> runs passed (needs <pass>)` | Too few runs passed.                                                                                                                                           |
+| `PROMPT SABOTAGE SURVIVED <suite> <removal>: ...`                      | The prompt still passed with the text cut out.                                                                                                                 |
+| `PROMPT SABOTAGE NOT RUN <suite> <removal>: ...`                       | The removal has no finished result.                                                                                                                            |
 
-A plain `attest gate` prints the same lines without failing. `gate --base <ref>` prints a `WEAKENED` line when a suite is removed, runs or pass go down, more failures are allowed, the model or grader changes, a case or removal is removed or changed, a case's answers change, a suite leaves `requireEvals`, or `evals.agent` changes.
+A plain `attest gate` prints the same lines without failing. `gate --base <ref>` prints a `WEAKENED` line when a suite is removed, runs or pass go down, more failures are allowed, the model or grader changes, a case or removal is removed or changed, a case's answers change, a suite leaves `requireEvals`, `evals.agent` changes, or `evals.publicKey` is added, removed or changed.
 
 ## In CI
 
-CI starts no eval agent. Every step that runs `gate --merge` gets `ATTEST_EVAL_KEY` from the repository secret of that name and checks the `evals/results.json` in the checkout. Pull requests from forks get no secrets, so their eval suites stay `NOT EVALUATED`.
+CI starts no eval agent, and no step holds an eval key. Every step that runs `gate --merge` checks the `evals/results.json` in the checkout against `evals.publicKey`. An unsigned file, a fork's included, never passes.
