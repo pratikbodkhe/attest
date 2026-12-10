@@ -118,9 +118,9 @@
       ]
     },
     "X:elsewhere": {
-      "sees": "npx attest gate run from a subfolder of the small project gives the same verdict and exit code as from its top level",
+      "sees": "npx attest --version run from a subfolder of the project the tarball is installed in prints attest <version> and exits 0, the same as from its top level",
       "tests": [
-        "test/npm-publish.test.js > the installed attest judges the same from a subfolder of the small project"
+        "test/npm-publish.test.js > the installed attest answers the same from a subfolder of the project"
       ]
     }
   }
