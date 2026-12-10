@@ -23,6 +23,7 @@
   "drafts": [
     "plugin",
     "pinned-run",
-    "portable"
+    "portable",
+    "unreadable-base"
   ]
 }
