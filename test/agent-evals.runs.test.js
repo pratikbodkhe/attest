@@ -2585,6 +2585,57 @@ process.exit(out.status ?? 1);
       });
     });
 
+    test('with the receipt key, the eval key and both key files set, a recording git first on PATH records none of them in any git call attest eval starts', () => {
+      const box = scratch('eval-git-env-');
+      const log = join(box, 'git.jsonl');
+      const bin = join(box, 'bin');
+      mkdirSync(bin);
+      const realGit = spawnSync('sh', ['-c', 'command -v git'], {
+        encoding: 'utf8',
+      }).stdout.trim();
+      writeFileSync(
+        join(bin, 'git'),
+        `#!${process.execPath}
+const { appendFileSync } = require('fs');
+const { spawnSync } = require('child_process');
+appendFileSync(${JSON.stringify(log)}, JSON.stringify({
+  args: process.argv.slice(2),
+  leaked: Object.keys(process.env).filter((k) => /^ATTEST_(EVAL|RECEIPT)_KEY/.test(k)),
+}) + '\\n');
+const out = spawnSync(${JSON.stringify(realGit)}, process.argv.slice(2), { stdio: 'inherit' });
+process.exit(out.status ?? 1);
+`,
+        { mode: 0o755 },
+      );
+      const { repo } = build({ suites: { s: oneCase('s') } });
+      const receiptFile = join(box, 'receipt.key');
+      writeFileSync(receiptFile, 'receipt-file-key\n');
+      const out = repo.eval([], {
+        signed: true,
+        env: {
+          PATH: `${bin}:${process.env.PATH}`,
+          ATTEST_EVAL_KEY: 'env-eval-key',
+          ATTEST_RECEIPT_KEY: 'env-receipt-key',
+          ATTEST_RECEIPT_KEY_FILE: receiptFile,
+        },
+      });
+      const calls = existsSync(log)
+        ? readFileSync(log, 'utf8')
+            .split('\n')
+            .filter(Boolean)
+            .map((l) => JSON.parse(l))
+        : [];
+      expect({
+        out,
+        gitCalled: calls.length > 0,
+        leaked: calls.filter((c) => c.leaked.length),
+      }).toEqual({
+        out: { status: 0, lines: [] },
+        gitCalled: true,
+        leaked: [],
+      });
+    });
+
     test('with ATTEST_EVAL_KEY_FILE naming a pipe the eval reads the key through it, deletes nothing and signs the results', () => {
       const keys = scratch('eval-key-');
       const pipe = join(keys, 'eval.pipe');

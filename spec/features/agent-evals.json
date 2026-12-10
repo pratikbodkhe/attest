@@ -338,7 +338,8 @@
         "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > with ATTEST_EVAL_KEY_FILE naming a missing file, an empty one or one holding an HMAC secret attest eval prints NO EVAL KEY, starts no agent, leaves evals/results.json byte for byte and exits 1, while --check prints its ready lines and exits 0",
         "test/agent-evals.validate.test.js > attest eval checks its inputs before any agent starts > attest eval deletes the eval key file and the receipt key file it was given, in --check and when validation stops it",
         "test/agent-evals.architect.test.js > sabotage-proof: a test that passes on the real code and fails under a known sabotage > no eval key, receipt key or key file reaches the reference test or a test the agent wrote: none of the four variables is set and the eval key file is gone when they run",
-        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > with ATTEST_EVAL_KEY_FILE naming a pipe the eval reads the key through it, deletes nothing and signs the results"
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > with ATTEST_EVAL_KEY_FILE naming a pipe the eval reads the key through it, deletes nothing and signs the results",
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > with the receipt key, the eval key and both key files set, a recording git first on PATH records none of them in any git call attest eval starts"
       ]
     },
     "R:agent-login": {

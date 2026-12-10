@@ -567,6 +567,16 @@
       "test": "test/agent-evals.login.test.js",
       "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment",
       "why": "the agent could plant a hook for its next start"
+    },
+    {
+      "name": "key variables stay in the environment of attest's own git calls",
+      "requirement": "A-2",
+      "file": "core/eval-run.mjs",
+      "find": "for (const name of KEY_VARS) delete process.env[name];",
+      "replace": "void KEY_VARS;",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "with the receipt key, the eval key and both key files set, a recording git first on PATH records none of them in any git call attest eval starts",
+      "why": "git started by attest itself would inherit the eval key"
     }
   ]
 }
