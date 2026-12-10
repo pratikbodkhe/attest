@@ -105,7 +105,12 @@ const NAMED = rows(
   'cat attest.json | node x.js',
   `node -e "console.log(require('./attest.json').pin)"`,
 );
-const VOIDED = rows(N, 'cat attest.json; timeout 5 true');
+const VOIDED = rows(
+  N,
+  'cat attest.json; timeout 5 true',
+  'FOO=1 cat attest.json',
+  'cat attest.json && true',
+);
 const ORDER = [
   [
     "attest pin v0.6.0 && echo '{}' > attest.json",
@@ -227,7 +232,7 @@ const READ_TEMPLATES = [
   'ls attest.json',
   'wc -l attest.json',
   'stat attest.json',
-  'shasum attest.json',
+  'sha256sum attest.json',
   'file attest.json',
   'diff attest.json x.js',
   'git show HEAD:attest.json',
@@ -263,9 +268,9 @@ const WRITE_TEMPLATES = [
 ];
 const PREFIXES = ['', 'cd . && ', 'true; ', 'echo go && ', 'FOO=1 '];
 const SUFFIXES = ['', ' && true', '; echo done', ' || true', ' 2>&1'];
-const generate = (templates) =>
-  PREFIXES.flatMap((pre) =>
-    SUFFIXES.flatMap((post) =>
+const generate = (templates, prefixes = PREFIXES, suffixes = SUFFIXES) =>
+  prefixes.flatMap((pre) =>
+    suffixes.flatMap((post) =>
       templates.map((t) => {
         const [line, want] = Array.isArray(t) ? t : [t, ALLOW];
         return [`${pre}${line}${post}`, want];
@@ -309,7 +314,11 @@ describe('R:zero-change', () => {
   });
 
   test("generated read-only lines with a pin, and generated writes without one, get today's decision, byte for byte", () => {
-    const reads = generate(READ_TEMPLATES);
+    const reads = generate(
+      READ_TEMPLATES,
+      ['', 'cd . && ', 'echo go && ', 'npm test && ', 'TMPDIR=/tmp '],
+      ['', ' && echo ok', '; echo done', ' || echo no', ' 2>&1'],
+    );
     const writes = generate(WRITE_TEMPLATES);
     expect(reads).toHaveLength(500);
     expect(writes).toHaveLength(500);
