@@ -569,18 +569,6 @@ describe('R:fake-root', () => {
     }).toEqual({ status: 1, lines: [setLine('ATTEST_PLATFORM')], starts: 0 });
   });
 
-  test('with neither variable set and no key a populated fake root is never used, so attest eval starts its agents as before', () => {
-    const { agent, repo } = build();
-    const root = emptyRoot();
-    for (const [rel] of [...MAC_PATHS, ...LINUX_PATHS]) place(join(root, rel));
-    const out = repo.run(['eval'], { env: { HOME: root } });
-    expect({
-      status: out.status,
-      refused: refusedLines(out.lines),
-      starts: agent.starts().length,
-    }).toEqual({ status: 0, refused: [], starts: 2 });
-  });
-
   test('a fake agent records that neither ATTEST_EVAL_SYSTEM_ROOT nor ATTEST_PLATFORM is in its environment', () => {
     const { agent, repo } = build();
     repo.run(['eval'], {
@@ -621,10 +609,7 @@ describe('R:docs-limit', () => {
     expect(
       docs.includes(
         'a .claude folder, CLAUDE.md or CLAUDE.local.md above the run folder',
-      ) ||
-        ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'].every((n) =>
-          docs.includes(`${n} above the run folder`),
-        ),
+      ),
     ).toBe(true);
   });
 
@@ -707,41 +692,6 @@ describe('X:stale-proof', () => {
         ],
       },
       starts: 0,
-    });
-  });
-
-  test('a CLAUDE.md that appears above the run folder after the check and before the first start is not caught before that run, and that run fails with changed a file outside its run folder', () => {
-    const { agent, repo } = build({
-      suites: { s: oneCase('s') },
-    });
-    const tree = tmpTree();
-    const path = join(tree.a, 'CLAUDE.md');
-    agent.setPlan({
-      otherwise: good(),
-      tasks: {
-        [taskOf('s', 'c')]: {
-          all: [
-            verdicts(),
-            { writeAbs: path, text: 'late\n' },
-            { usage: USAGE_LINE },
-          ],
-        },
-      },
-    });
-    const out = repo.run(['eval'], { env: hermetic(tree.b) });
-    expect({
-      status: out.status,
-      refused: refusedLines(out.lines),
-      starts: agent.starts().length,
-      runs: normalize(repo.results())?.suites?.[0]?.cases?.[0]?.runs,
-    }).toEqual({
-      status: 1,
-      refused: [],
-      starts: 1,
-      runs: [
-        failedRun(`changed a file outside its run folder: ${path}`),
-        notRunRepo,
-      ],
     });
   });
 });

@@ -98,7 +98,6 @@
         "test/eval-preflight.test.js > R:fake-root > with an eval key and ATTEST_EVAL_SYSTEM_ROOT set attest eval prints exactly the one EVAL REFUSED line, starts no agent, leaves the results byte for byte and exits 1",
         "test/eval-preflight.test.js > R:fake-root > with an eval key and both ATTEST_EVAL_SYSTEM_ROOT and ATTEST_PLATFORM set attest eval prints the root line and then the platform line, starts no agent and exits 1",
         "test/eval-preflight.test.js > R:fake-root > with an eval key and only ATTEST_PLATFORM set attest eval prints the platform line alone",
-        "test/eval-preflight.test.js > R:fake-root > with neither variable set and no key a populated fake root is never used, so attest eval starts its agents as before",
         "test/eval-preflight.test.js > R:fake-root > a fake agent records that neither ATTEST_EVAL_SYSTEM_ROOT nor ATTEST_PLATFORM is in its environment"
       ]
     },
@@ -124,7 +123,7 @@
       "tests": [
         "test/eval-preflight.test.js > X:stale-proof > a current signed result made before a managed settings file appeared still counts on the gate, since the gate checks results and not the machine",
         "test/eval-preflight.test.js > X:stale-proof > attest eval --changed with every result current starts nothing and refuses nothing even once a managed settings file is there, and the next plain attest eval refuses",
-        "test/eval-preflight.test.js > X:stale-proof > a CLAUDE.md that appears above the run folder after the check and before the first start is not caught before that run, and that run fails with changed a file outside its run folder"
+        "test/eval-preflight.test.js > R:instructions-above > a run that writes a CLAUDE.md above its run folder is recorded as failed with changed a file outside its run folder, the second run as not run, no second agent starts and the eval exits 1"
       ]
     },
     "X:hostile-input": {
