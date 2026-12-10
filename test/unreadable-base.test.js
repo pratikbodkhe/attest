@@ -263,14 +263,16 @@ describe("gate --base compares with the last readable attest.json when the base'
   });
 
   it("a base broken by a merge commit compares with the last readable attest.json on main's own line, not with a newer merged-in branch", () => {
-    const X = JSON.stringify({ recorders: ['test/x.test.js'] });
+    const X = JSON.stringify({
+      requireSabotage: ['T3'],
+      recorders: ['test/x.test.js'],
+    });
     const xDate = '2020-05-01T00:00:00Z';
     repo();
     const a = commit('a', { 'attest.json': A }, dir, '2020-01-01T00:00:00Z');
     git(dir, 'checkout', '-q', '-b', 'side');
     const x = commit('x', { 'attest.json': X }, dir, xDate);
     git(dir, 'checkout', '-q', 'main');
-    commit('main moves on', { 'n.txt': '1' }, dir, '2020-02-01T00:00:00Z');
     gitWith(
       {
         GIT_AUTHOR_DATE: '2020-04-01T00:00:00Z',
