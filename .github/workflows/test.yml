@@ -7,10 +7,11 @@ on:
 permissions:
   contents: read
   pull-requests: write
-# A new push to a pull request stops its older run. Runs on main always finish, so each one keeps its verdicts.
+# Only a new push to a pull request stops its older run. Runs on main always finish, so each one keeps its verdicts.
+# The approval label is dropped by approval-reset.yml, which nothing cancels.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 jobs:
   plugin:
     runs-on: ubuntu-latest
@@ -82,16 +83,20 @@ jobs:
         env:
           KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
       # A verdict counts only while its case, code and test are as they were when it ran, so a pull request runs
-      # again every case whose files differ from the commit the kept verdicts ran at. Without them, every case runs.
+      # again every case whose files differ from the commit the kept verdicts ran at. Without them, or when the change
+      # touches a file a case may use that no stamp covers (a test helper, the jest setup, the adapters), every case runs.
       - name: Every sabotage case is caught
         if: env.JUDGE == 'true'
         run: |
           from=$(printf '%s' "$KEPT" | sed -n 's/^attest-sabotage-\([0-9a-f]\{40\}\)-[0-9]*$/\1/p')
+          only=
           if [ -n "$from" ] && [ -f .receipts/sabotage.json ] && git cat-file -e "$from^{commit}"; then
-            node cli.mjs sabotage --changed "$from"
-          else
-            node cli.mjs sabotage
+            changed=$(git diff --name-only --no-renames "$from" --)
+            named=$(node -e 'const fs=require("fs");for(const f of fs.readdirSync("sabotage"))if(f.endsWith(".json"))for(const c of JSON.parse(fs.readFileSync("sabotage/"+f,"utf8")).cases??[])if(c.test)console.log(c.test)')
+            unstamped=$(printf '%s\n' "$changed" | grep -E '^(test/|adapters/|core/receipts\.cjs$|package(-lock)?\.json$|jest\.config\.|\.github/workflows/test\.yml$)' | grep -vxF -f <(printf '%s\n' "$named") || true)
+            if [ -z "$unstamped" ]; then only=1; else printf 'every case runs, because no stamp covers:\n%s\n' "$unstamped"; fi
           fi
+          if [ -n "$only" ]; then node cli.mjs sabotage --changed "$from"; else node cli.mjs sabotage; fi
         env:
           KEPT: ${{ steps.verdicts.outputs.cache-matched-key }}
       - name: Keep the signed verdicts for pull requests
@@ -109,13 +114,6 @@ jobs:
       # weakening is listed in spec/weakened.json with why; a newly listed one passes only while a
       # person's attest-weakening-approved label is on the pull request, and every new push drops
       # the label, so an approval covers exactly the lines the person read.
-      - name: A new push needs a fresh approval
-        if: github.event_name == 'pull_request' && github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'attest-weakening-approved') && matrix.os == 'ubuntu-latest' && matrix.node == 22
-        run: gh pr edit "$PR" --repo "$REPO" --remove-label attest-weakening-approved || true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
       - name: Nothing loosened since the base branch
         if: env.JUDGE == 'true' && github.event_name == 'pull_request'
         run: node cli.mjs gate --merge --base "origin/$BASE" $ACCEPT
