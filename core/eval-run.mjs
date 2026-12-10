@@ -50,7 +50,7 @@ const GRACE_MS = 2000;
 const NO_AGENT =
   'NO AGENT: set evals.agent in attest.json to the command that runs one agent';
 const NO_KEY = 'NO EVAL KEY: ATTEST_EVAL_KEY_FILE names no readable key';
-const KEY_VARS = [
+export const KEY_VARS = [
   'ATTEST_EVAL_KEY',
   'ATTEST_EVAL_KEY_FILE',
   'ATTEST_RECEIPT_KEY',

@@ -17,7 +17,7 @@ import { nextLines, nextSteps } from './core/next.mjs';
 import { writeReport } from './core/report.mjs';
 import { loadAxes, loadConfig } from './core/config.mjs';
 import { gate } from './core/gate.mjs';
-import { evalCommand } from './core/eval-run.mjs';
+import { KEY_VARS, evalCommand } from './core/eval-run.mjs';
 import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
@@ -175,9 +175,13 @@ try {
 }
 // From a subfolder the gate and eval read the nearest attest.json up to the top of the repository, else the top.
 if (root && !option('--root') && ['gate', 'eval'].includes(command)) {
+  // attest eval takes the key variables only after this, so this git never sees them.
   const top = spawnSync('git', ['rev-parse', '--show-toplevel'], {
     cwd: root,
     encoding: 'utf8',
+    env: Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !KEY_VARS.includes(k)),
+    ),
   });
   const stop =
     top.status === 0 && top.stdout.trim()
