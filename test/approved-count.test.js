@@ -284,6 +284,20 @@ describe('the gate says how many specs match an approval on file', () => {
     expect(noneJson.stdout).not.toContain('approved"');
     expect(noneJson.stdout).toBe(rawJson(none, before.cli).stdout);
     none.cleanup();
+
+    const refused = JSON.parse(
+      spawnSync(
+        'node',
+        [CLI, 'gate', '--json', '--mrege', '--root', repo.dir],
+        {
+          encoding: 'utf8',
+        },
+      ).stdout,
+    );
+    expect(refused.problems.map((p) => p.line)).toEqual([
+      'UNKNOWN OPTION --mrege for gate',
+    ]);
+    expect(Object.keys(refused)).toEqual(NO_COUNT_KEYS);
   });
 
   it('R:lines-unchanged: every other line, gate --json without approved, report --json and next --json print what they printed before', () => {
