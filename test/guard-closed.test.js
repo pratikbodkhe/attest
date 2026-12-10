@@ -51,6 +51,7 @@ const makeRoot = (attest = { protect: { paths: PROTECT } }) => {
   ])
     write(root, file, '{}\n');
   symlinkSync('vault', join(root, 'r'));
+  symlinkSync(tmpdir(), join(root, 'ext'));
   return root;
 };
 afterAll(() => {
@@ -156,6 +157,7 @@ const CONNECTED = [
   ['rm -rf `ls -d .claude`', N('.claude/')],
   ['cat attest.json | node x.js', N('attest.json')],
   ['cd vault && node ../forge.js', W('vault/')],
+  ['node x.js $(echo vault)', N('vault/')],
 ];
 const CONNECTED_PASS = PASS(
   'cat attest.json | jq .pin',
@@ -168,6 +170,8 @@ const INLINE_NAMED = [
   ["echo 'rm -rf vault' | sh", N('vault/')],
   ["node <<'EOF'\nrequire('fs').cpSync('x', 'vault/r.json')\nEOF", N('vault/')],
   ['cat << -EOF\nhi\n-EOF\nnode y.js vault/x\nEOF', N('vault/')],
+  ['cat <<-EOF\n\tEOF\nnode y.js vault/x\nEOF', N('vault/')],
+  ['node <<EOF\n\tEOF\ncat vault/x', N('vault/')],
   ['sh <<EOF\n\tEOF\ncat vault/x\nEOF', N('vault/')],
 ];
 const INLINE_WRITE = [
@@ -229,6 +233,7 @@ const NOT_ATTEST = [
     W('vault/'),
   ],
   ['node ../x/cli.mjs gate vault', N('vault/')],
+  ['node ext/../tools/attest/cli.mjs gate', N('tools/attest/')],
   ['node --require=./evil.js tools/attest/cli.mjs gate', N('tools/attest/')],
   ['node -r./evil.js tools/attest/cli.mjs gate', N('tools/attest/')],
   ['node --eval=x tools/attest/cli.mjs gate', N('tools/attest/')],
@@ -244,6 +249,10 @@ const NOT_READ_ONLY = [
   ['cat() { rm -rf "$@"; }; cat vault', N('vault/')],
   ['PATH=.:$PATH attest gate vault', N('vault/')],
   ['alias cat="rm -rf"; cat vault', N('vault/')],
+  ['cat() ( node evil.js ); cat vault', N('vault/')],
+  ['cat () ( npm x ); cat attest.json', N('attest.json')],
+  ['f() ( true ); cat vault', N('vault/')],
+  ['cat()(node x.js);cat attest.json', N('attest.json')],
   ['cp -St vault x', N('vault/')],
   ['cp --targ=vault x', N('vault/')],
   ['cp --t vault x', N('vault/')],
@@ -297,11 +306,13 @@ const FIND_WRITE = [
   ["find vault -name '*.json' -delete", W('vault/')],
   ["find . -path './.github/*' -delete", W('.github/')],
   ['find . -name x -fprint vault/list', W('vault/')],
+  ['find . -name x -exec cp {} vault \\;', W('vault/')],
 ];
 const FIND_NAMED = [
   ['find vault -exec rm {} +', N('vault/')],
   ["find spec -execdir sh -c 'echo > {}' \\;", N('spec/approvals/')],
   ['find .github -ok rm {} \\;', N('.github/')],
+  ['find vault -exec node x.js {} +', N('vault/')],
 ];
 const FIND_PASS = PASS(
   "find .github -name '*.yml' -exec grep -l on {} +",
@@ -501,7 +512,7 @@ describe('R:connected', () => {
   });
 
   test('a command that holds a substitution naming a protected path names it too', () => {
-    check([CONNECTED[1], CONNECTED[2]]);
+    check([CONNECTED[1], CONNECTED[2], CONNECTED[5]]);
   });
 
   test('a pipe or substitution made only of read-only forms passes', () => {

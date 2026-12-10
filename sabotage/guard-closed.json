@@ -1,0 +1,663 @@
+{
+  "feature": "guard-closed",
+  "requirements": [
+    {
+      "id": "G-1",
+      "requirement": "A Bash line that names a protected path is denied unless it only reads, with the exact reasons in the exact order",
+      "tier": "T3",
+      "impact": "an agent changes what the gate trusts through a shell command the guard cannot read",
+      "blastRadius": "every project that runs the guard",
+      "security": "an agent could weaken the gate, the pin, CI or a receipt",
+      "ui": "none, a hook that denies with a reason",
+      "devops": "a deny that is missing, or worded wrong, lets a change through or hides why it stopped",
+      "tests": {
+        "positive": [
+          "test/guard-closed.test.js > a command the guard does not know that names a protected path is denied with the named reason",
+          "test/guard-closed.test.js > a known write to a protected path is reported before a command that only names one"
+        ],
+        "edge": [
+          "test/guard-closed.test.js > attest pin and attest sync keep their messages when the line also names a protected path"
+        ],
+        "negative": [
+          "test/guard-closed.test.js > a line where only a read names a protected path still passes"
+        ],
+        "persistence": [
+          "test/guard-closed.test.js > a change to protect.paths applies to the very next command"
+        ],
+        "failure": [
+          "test/guard-closed.test.js > a line cut after a pipe, inside a substitution or inside a heredoc is judged as written"
+        ],
+        "database": [
+          "test/guard-closed.test.js > a broken attest.json keeps the default protected paths"
+        ]
+      }
+    },
+    {
+      "id": "G-2",
+      "requirement": "A word names a protected path however the shell spells it out",
+      "tier": "T3",
+      "impact": "an agent changes what the gate trusts through a shell command the guard cannot read",
+      "blastRadius": "every project that runs the guard",
+      "security": "an agent could weaken the gate, the pin, CI or a receipt",
+      "ui": "none, a hook that denies with a reason",
+      "devops": "a deny that is missing, or worded wrong, lets a change through or hides why it stopped",
+      "tests": {
+        "positive": [
+          "test/guard-closed.test.js > a glob or a brace that the shell spells out to a protected path counts as naming it",
+          "test/guard-closed.test.js > a folder that holds a protected folder counts as naming it"
+        ],
+        "edge": [
+          "test/guard-closed.test.js > another letter case or a link counts as naming it",
+          "test/guard-closed.test.js > a path read from the folder an earlier cd moved to counts as naming it"
+        ],
+        "negative": [
+          "test/guard-closed.test.js > a quoted glob, the project root and a message that is not a path name nothing, as today"
+        ],
+        "persistence": [
+          "test/guard-closed.test.js > a change to protect.paths applies to the very next command"
+        ],
+        "failure": [
+          "test/guard-closed.test.js > a line cut after a pipe, inside a substitution or inside a heredoc is judged as written"
+        ],
+        "database": [
+          "test/guard-closed.test.js > a broken attest.json keeps the default protected paths"
+        ]
+      }
+    },
+    {
+      "id": "G-3",
+      "requirement": "A pipe, a substitution, inline code and a heredoc carry the name of a protected path",
+      "tier": "T3",
+      "impact": "an agent changes what the gate trusts through a shell command the guard cannot read",
+      "blastRadius": "every project that runs the guard",
+      "security": "an agent could weaken the gate, the pin, CI or a receipt",
+      "ui": "none, a hook that denies with a reason",
+      "devops": "a deny that is missing, or worded wrong, lets a change through or hides why it stopped",
+      "tests": {
+        "positive": [
+          "test/guard-closed.test.js > a command fed by a pipe from a command that names a protected path names it too",
+          "test/guard-closed.test.js > code piped or fed by a heredoc into a shell or interpreter is read for protected paths"
+        ],
+        "edge": [
+          "test/guard-closed.test.js > a script after -lc or any option ending in c is judged as part of the line"
+        ],
+        "negative": [
+          "test/guard-closed.test.js > inline code that names no protected path passes"
+        ],
+        "persistence": [
+          "test/guard-closed.test.js > a change to protect.paths applies to the very next command"
+        ],
+        "failure": [
+          "test/guard-closed.test.js > a line cut after a pipe, inside a substitution or inside a heredoc is judged as written"
+        ],
+        "database": [
+          "test/guard-closed.test.js > a broken attest.json keeps the default protected paths"
+        ]
+      }
+    },
+    {
+      "id": "G-4",
+      "requirement": "cp, install, ln, find and redirects that change a protected path are denied",
+      "tier": "T3",
+      "impact": "an agent changes what the gate trusts through a shell command the guard cannot read",
+      "blastRadius": "every project that runs the guard",
+      "security": "an agent could weaken the gate, the pin, CI or a receipt",
+      "ui": "none, a hook that denies with a reason",
+      "devops": "a deny that is missing, or worded wrong, lets a change through or hides why it stopped",
+      "tests": {
+        "positive": [
+          "test/guard-closed.test.js > cp, install and ln into a protected folder through -t or --target-directory are denied in every spelling",
+          "test/guard-closed.test.js > find -delete on a protected path, or -fprint into one, is denied with the write reason"
+        ],
+        "edge": [
+          "test/guard-closed.test.js > find -exec, -execdir or -ok running a command that is not read-only is denied with the named reason"
+        ],
+        "negative": [
+          "test/guard-closed.test.js > reading from a protected path, joining outputs and dropping errors pass"
+        ],
+        "persistence": [
+          "test/guard-closed.test.js > a change to protect.paths applies to the very next command"
+        ],
+        "failure": [
+          "test/guard-closed.test.js > a line cut after a pipe, inside a substitution or inside a heredoc is judged as written"
+        ],
+        "database": [
+          "test/guard-closed.test.js > a broken attest.json keeps the default protected paths"
+        ]
+      }
+    },
+    {
+      "id": "G-5",
+      "requirement": "Only the listed forms count as read-only, and a line that sets variables or runs other commands has none",
+      "tier": "T3",
+      "impact": "an agent changes what the gate trusts through a shell command the guard cannot read",
+      "blastRadius": "every project that runs the guard",
+      "security": "an agent could weaken the gate, the pin, CI or a receipt",
+      "ui": "none, a hook that denies with a reason",
+      "devops": "a deny that is missing, or worded wrong, lets a change through or hides why it stopped",
+      "tests": {
+        "positive": [
+          "test/guard-closed.test.js > a read-only command with an option that writes or runs a program is not a read-only form",
+          "test/guard-closed.test.js > attest's own commands pass, and a cli.mjs outside a protected folder and the plugin is not attest"
+        ],
+        "edge": [
+          "test/guard-closed.test.js > sed -n passes only with line numbers and p"
+        ],
+        "negative": [
+          "test/guard-closed.test.js > each read-only form passes on a protected path"
+        ],
+        "persistence": [
+          "test/guard-closed.test.js > a change to protect.paths applies to the very next command"
+        ],
+        "failure": [
+          "test/guard-closed.test.js > a line cut after a pipe, inside a substitution or inside a heredoc is judged as written"
+        ],
+        "database": [
+          "test/guard-closed.test.js > a broken attest.json keeps the default protected paths"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "the named reason takes the last matching entry, not the first",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "const named = hit && guarded.find((p) => hit.has(p));",
+      "replace": "const named = hit && guarded.findLast((p) => hit.has(p));",
+      "test": "test/guard-closed.test.js",
+      "testName": "the named reason names the entry of the first command that does not only read",
+      "why": "a line naming two entries would give the wrong entry's reason"
+    },
+    {
+      "name": "the named reason comes before a known write",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "const deep = writeTargets(args.command, true);",
+      "replace": "const deep = writeTargets(args.command, true); if (deep.named) deny(why(deep.named));",
+      "test": "test/guard-closed.test.js",
+      "testName": "a known write to a protected path is reported before a command that only names one",
+      "why": "the person would be told a command only names a file while it also writes another"
+    },
+    {
+      "name": "the pin message is not given for attest pin",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (command === 'pin') deny(personPins(tag));",
+      "replace": "if (command === 'pin' && false) deny(personPins(tag));",
+      "test": "test/guard-closed.test.js",
+      "testName": "attest pin and attest sync keep their messages when the line also names a protected path",
+      "why": "the pin message would turn into a generic reason"
+    },
+    {
+      "name": "attest sync under the plugin is not denied with its write reason",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (command === 'sync' && process.argv.includes('--plugin'))",
+      "replace": "if (false && command === 'sync' && process.argv.includes('--plugin'))",
+      "test": "test/guard-closed.test.js",
+      "testName": "attest pin and attest sync keep their messages when the line also names a protected path",
+      "why": "sync under the plugin would be worded as a named command"
+    },
+    {
+      "name": "a script that writes is not judged by its write API",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "const [p] = WRITE_API.test(script) ? spoken(script) : [];",
+      "replace": "const [p] = spoken(script);",
+      "test": "test/guard-closed.test.js",
+      "testName": "inline code that names a protected path is denied even when it only reads",
+      "why": "a read of a protected file in inline code would be called a write"
+    },
+    {
+      "name": "the deep pass overrides the write checks of today's guard",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "const { targets, scripts } = deep.any ? deep : writeTargets(args.command);",
+      "replace": "const { targets, scripts } = writeTargets(args.command);",
+      "test": "test/guard-closed.test.js",
+      "testName": "a folder that holds a protected folder counts as naming it",
+      "why": "the deep pass would never find a write that today's pass cannot see"
+    },
+    {
+      "name": "a glob is not spelled out",
+      "requirement": "G-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "m === '\\0*' ? '.*' :",
+      "replace": "m === '\\0*' ? '' :",
+      "test": "test/guard-closed.test.js",
+      "testName": "a glob or a brace that the shell spells out to a protected path counts as naming it",
+      "why": "rm -rf vau* would pass"
+    },
+    {
+      "name": "a brace is not spelled out",
+      "requirement": "G-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "const spell = (word) => {",
+      "replace": "const spell = (word) => { if (word) return [word];",
+      "test": "test/guard-closed.test.js",
+      "testName": "a glob or a brace that the shell spells out to a protected path counts as naming it",
+      "why": "rm -rf {vault,x} would pass"
+    },
+    {
+      "name": "a folder that holds a protected folder does not count",
+      "requirement": "G-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "          : above || a.length === e.length) &&",
+      "replace": "          : a.length === e.length) &&",
+      "test": "test/guard-closed.test.js",
+      "testName": "a folder that holds a protected folder counts as naming it",
+      "why": "rm -rf spec would remove spec/approvals/"
+    },
+    {
+      "name": "letter case is not folded",
+      "requirement": "G-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "relative(base, at).split(sep).join('/').toLowerCase(),",
+      "replace": "relative(base, at).split(sep).join('/'),",
+      "test": "test/guard-closed.test.js",
+      "testName": "another letter case or a link counts as naming it",
+      "why": "Spec/Approvals would pass"
+    },
+    {
+      "name": "a link is not followed",
+      "requirement": "G-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "        [realRoot, real(full)],\n      ].map(([base, at]) =>",
+      "replace": "        [realRoot, full],\n      ].map(([base, at]) =>",
+      "test": "test/guard-closed.test.js",
+      "testName": "another letter case or a link counts as naming it",
+      "why": "a link into vault would hide it"
+    },
+    {
+      "name": "a cd does not move the folder a word is read from",
+      "requirement": "G-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (deep) inside = names((dir = resolve(dir, files[0] ?? '')), false);",
+      "replace": "if (deep) inside = names(resolve(dir, files[0] ?? ''), false);",
+      "test": "test/guard-closed.test.js",
+      "testName": "a path read from the folder an earlier cd moved to counts as naming it",
+      "why": "cd spec && rm -rf approvals would pass"
+    },
+    {
+      "name": "a joined one-letter option is not read",
+      "requirement": "G-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "/^-[A-Za-z]./.test(w) && w.slice(2),",
+      "replace": "false,",
+      "test": "test/guard-closed.test.js",
+      "testName": "an option with its value joined, such as -oattest.json, counts as naming it",
+      "why": "curl -oattest.json would pass"
+    },
+    {
+      "name": "the text after = is not read",
+      "requirement": "G-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "w.includes('=') && w.slice(w.indexOf('=') + 1),",
+      "replace": "false,",
+      "test": "test/guard-closed.test.js",
+      "testName": "an option with its value joined, such as -oattest.json, counts as naming it",
+      "why": "--out=attest.json would pass"
+    },
+    {
+      "name": "a variable set earlier is not filled in",
+      "requirement": "G-2",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "w.replace(/\\$\\{?(\\w+)\\}?/g, (m, name) => vars[name] ?? m);",
+      "replace": "w.replace(/\\$\\{?(\\w+)\\}?/g, (m) => m);",
+      "test": "test/guard-closed.test.js",
+      "testName": "a glob or a brace that the shell spells out to a protected path counts as naming it",
+      "why": "p=vault; rm -rf $p would pass"
+    },
+    {
+      "name": "a pipe does not carry the name to the next command",
+      "requirement": "G-3",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "...(flows.get(raw.from) ?? []),",
+      "replace": "...[],",
+      "test": "test/guard-closed.test.js",
+      "testName": "a command fed by a pipe from a command that names a protected path names it too",
+      "why": "ls vault | xargs rm would pass"
+    },
+    {
+      "name": "a substitution does not carry the name to its command",
+      "requirement": "G-3",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "flows.set(raw.into, new Set([...(flows.get(raw.into) ?? []), ...total]));",
+      "replace": "flows.set(raw.into, new Set([...(flows.get(raw.into) ?? [])]));",
+      "test": "test/guard-closed.test.js",
+      "testName": "a command that holds a substitution naming a protected path names it too",
+      "why": "rm -rf $(echo vault) would pass"
+    },
+    {
+      "name": "inline code after -e is not read",
+      "requirement": "G-3",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (flag !== -1 && rest[flag + 1]) scripts.push(rest[flag + 1]);",
+      "replace": "if (flag !== -1 && rest[flag + 1] && !deep) scripts.push(rest[flag + 1]);",
+      "test": "test/guard-closed.test.js",
+      "testName": "inline code that names a protected path is denied even when it only reads",
+      "why": "node -e reading a protected file would pass"
+    },
+    {
+      "name": "a heredoc body is not read",
+      "requirement": "G-3",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "[raw.heredoc, !files.length && raw.from?.join(' ')]",
+      "replace": "[undefined, !files.length && raw.from?.join(' ')]",
+      "test": "test/guard-closed.test.js",
+      "testName": "code piped or fed by a heredoc into a shell or interpreter is read for protected paths",
+      "why": "a heredoc into node would pass"
+    },
+    {
+      "name": "code piped into a shell is not read",
+      "requirement": "G-3",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "[raw.heredoc, !files.length && raw.from?.join(' ')]",
+      "replace": "[raw.heredoc, false]",
+      "test": "test/guard-closed.test.js",
+      "testName": "code piped or fed by a heredoc into a shell or interpreter is read for protected paths",
+      "why": "echo 'rm -rf vault' | sh would pass"
+    },
+    {
+      "name": "a script after -lc is not judged",
+      "requirement": "G-3",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "deep ? /^-[A-Za-z]*c$/.test(a) : a === '-c',",
+      "replace": "a === '-c',",
+      "test": "test/guard-closed.test.js",
+      "testName": "a script after -lc or any option ending in c is judged as part of the line",
+      "why": "bash -lc \"rm -rf vault\" would pass"
+    },
+    {
+      "name": "a heredoc end ignores tabs only after <<-",
+      "requirement": "G-3",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "(l) => (op.endsWith('-') ? l.replace(/^\\t+/, '') : l) === stop,",
+      "replace": "(l) => l.replace(/^\\t+/, '') === stop,",
+      "test": "test/guard-closed.test.js",
+      "testName": "code piped or fed by a heredoc into a shell or interpreter is read for protected paths",
+      "why": "a tab-indented end word would close a plain heredoc early"
+    },
+    {
+      "name": "<<- is not read as one operator",
+      "requirement": "G-3",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "(deep && line[i + 1] === '-' && /^\\d*<<$/.test(op))",
+      "replace": "false",
+      "test": "test/guard-closed.test.js",
+      "testName": "code piped or fed by a heredoc into a shell or interpreter is read for protected paths",
+      "why": "a dash heredoc would take -EOF as its end word"
+    },
+    {
+      "name": "a bundled -t is not read as the target",
+      "requirement": "G-4",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "*t|--target-directory(=|$))/.test(a),",
+      "replace": "*t|--target-directory(=|$))/.test(a) && false,",
+      "test": "test/guard-closed.test.js",
+      "testName": "cp, install and ln into a protected folder through -t or --target-directory are denied in every spelling",
+      "why": "cp -vt vault x would pass as a copy out"
+    },
+    {
+      "name": "the folder after -t is not read from the option",
+      "requirement": "G-4",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "/^(-[abcdDfHilLnPprRsuvx]*t|--target-directory=?)/,",
+      "replace": "/^(-t|--target-directory=?)/,",
+      "test": "test/guard-closed.test.js",
+      "testName": "cp, install and ln into a protected folder through -t or --target-directory are denied in every spelling",
+      "why": "a bundled -t would name the wrong folder"
+    },
+    {
+      "name": "ln counts as a read-only form",
+      "requirement": "G-4",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "return READS.has(cmd) || cmd === 'cd';",
+      "replace": "return READS.has(cmd) || cmd === 'cd' || cmd === 'ln';",
+      "test": "test/guard-closed.test.js",
+      "testName": "ln or install of a protected file to anywhere is denied, since a hard link hides it",
+      "why": "a hard link of attest.json would pass"
+    },
+    {
+      "name": "find -delete is not a write",
+      "requirement": "G-4",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "...(rest.includes('-delete') ? rest : []),",
+      "replace": "...[],",
+      "test": "test/guard-closed.test.js",
+      "testName": "find -delete on a protected path, or -fprint into one, is denied with the write reason",
+      "why": "find vault -delete would pass"
+    },
+    {
+      "name": "find -fprint is not a write",
+      "requirement": "G-4",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "...rest.filter((_, i) => /^-f(print0?|printf|ls)$/.test(rest[i - 1])),",
+      "replace": "...[],",
+      "test": "test/guard-closed.test.js",
+      "testName": "find -delete on a protected path, or -fprint into one, is denied with the write reason",
+      "why": "find -fprint vault/x would pass"
+    },
+    {
+      "name": "find -exec commands are not looked at",
+      "requirement": "G-4",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "commands.push(...execs(rest));",
+      "replace": "commands.push();",
+      "test": "test/guard-closed.test.js",
+      "testName": "find -delete on a protected path, or -fprint into one, is denied with the write reason",
+      "why": "find vault -exec rm would pass"
+    },
+    {
+      "name": "find -exec of any command is read-only",
+      "requirement": "G-4",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "execs(rest).every((run) => readOnly(run, at))",
+      "replace": "true",
+      "test": "test/guard-closed.test.js",
+      "testName": "find -exec, -execdir or -ok running a command that is not read-only is denied with the named reason",
+      "why": "find with -exec rm would count as a read"
+    },
+    {
+      "name": "every redirect reads as written or ignored by the old rules",
+      "requirement": "G-4",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (deep && /^(\\d*|&)[<>]/.test(w)) {",
+      "replace": "if (false) {",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-write, a >&file or an exec redirect to a protected path is denied with the write reason",
+      "why": "1<> and >&file would pass"
+    },
+    {
+      "name": "a read redirect counts as a write",
+      "requirement": "G-4",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "w.includes('>') &&",
+      "replace": "true &&",
+      "test": "test/guard-closed.test.js",
+      "testName": "reading from a protected path, joining outputs and dropping errors pass",
+      "why": "jq . < attest.json would be denied"
+    },
+    {
+      "name": "the variable allow list lets any variable through",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "const SAFE_VARS = /^(TMPDIR|ATTEST_PYTHON)(=|$)/;",
+      "replace": "const SAFE_VARS = /^(TMPDIR|ATTEST_PYTHON|ATTEST_HOME)(=|$)/;",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "ATTEST_HOME=/tmp/h cat attest.json would pass"
+    },
+    {
+      "name": "a variable set before a command does not void read-only forms",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "voids ||= !SAFE_VARS.test(name);",
+      "replace": "voids ||= false;",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "p=attest.json; cat $p would pass"
+    },
+    {
+      "name": "export of any variable does not void",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "!(cmd === 'export' && rest.every((a) => SAFE_VARS.test(a)))",
+      "replace": "!(cmd === 'export')",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "export LD_PRELOAD=...; cat attest.json would pass"
+    },
+    {
+      "name": "another command on the line does not void",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "!PROGRAMS.has(cmd) &&",
+      "replace": "false &&",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "timeout 5 true; cat attest.json would pass"
+    },
+    {
+      "name": "a program with a slash voids the line",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "!cmd.includes('/') &&",
+      "replace": "true &&",
+      "test": "test/guard-closed.test.js",
+      "testName": "attest's own commands pass, and a cli.mjs outside a protected folder and the plugin is not attest",
+      "why": "./scripts/build.sh && cat attest.json would be denied"
+    },
+    {
+      "name": "a program of the list voids the line",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "!PROGRAMS.has(cmd) &&",
+      "replace": "true &&",
+      "test": "test/guard-closed.test.js",
+      "testName": "attest's own commands pass, and a cli.mjs outside a protected folder and the plugin is not attest",
+      "why": "npm test && node tools/attest/cli.mjs gate would be denied"
+    },
+    {
+      "name": "the voiding is not applied",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "marks.find(([ro, total]) => total.size && (!ro || voids)) ?? [];",
+      "replace": "marks.find(([ro, total]) => total.size && !ro) ?? [];",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "a voided line would still pass its reads"
+    },
+    {
+      "name": "rg with an option is read-only",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "return !has(/^--/);",
+      "replace": "return true;",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "rg --pre ./x.sh would run a program"
+    },
+    {
+      "name": "file with an option is read-only",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "return !has(/^-/);",
+      "replace": "return true;",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "file -C would write a file"
+    },
+    {
+      "name": "git with something before the subcommand is read-only",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "['status', 'diff', 'show', 'log', 'add', 'commit'].includes(rest[0]) &&",
+      "replace": "true &&",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "git -c diff.external=./x.sh would run a program"
+    },
+    {
+      "name": "git --output is read-only",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "!has(/^--(o|ex)/)",
+      "replace": "true",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "git diff --output=attest.json would write"
+    },
+    {
+      "name": "sed with another option is read-only",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "!has(/^-(?!n$)/) &&",
+      "replace": "true &&",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "sed -n --in-pl would write"
+    },
+    {
+      "name": "sed with any script is read-only",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "sedScripts(rest).every((s) => /^[\\d$,p]+$/.test(s))",
+      "replace": "true",
+      "test": "test/guard-closed.test.js",
+      "testName": "sed -n passes only with line numbers and p",
+      "why": "sed -n 'w attest.json' would write"
+    },
+    {
+      "name": "cp with any option is read-only",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "return !has(/^-(?![rRapvt]$)/);",
+      "replace": "return true;",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "cp -St vault x would pass"
+    },
+    {
+      "name": "less is a read-only form",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "case 'less':\n      return false;",
+      "replace": "case 'less':\n      return true;",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "less attest.json would pass"
+    },
+    {
+      "name": "every command is a read-only form",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "return READS.has(cmd) || cmd === 'cd';",
+      "replace": "return true;",
+      "test": "test/guard-closed.test.js",
+      "testName": "a read-only command with an option that writes or runs a program is not a read-only form",
+      "why": "node x.js attest.json would pass"
+    },
+    {
+      "name": "a cli.mjs after an option is attest",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "const program = cmd === 'node' ? rest[0] : cmd;",
+      "replace": "const program = cmd === 'node' ? rest.find((a) => !a.startsWith('-')) : cmd;",
+      "test": "test/guard-closed.test.js",
+      "testName": "attest's own commands pass, and a cli.mjs outside a protected folder and the plugin is not attest",
+      "why": "node --require=./evil.js cli.mjs would pass"
+    },
+    {
+      "name": "a cli.mjs from another folder is attest",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "!/(^|\\/)\\.\\.\\//.test(program)",
+      "replace": "true",
+      "test": "test/guard-closed.test.js",
+      "testName": "attest's own commands pass, and a cli.mjs outside a protected folder and the plugin is not attest",
+      "why": "node ../x/cli.mjs would pass"
+    }
+  ]
+}
