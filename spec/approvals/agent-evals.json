@@ -1,10 +1,10 @@
 {
   "feature": "agent-evals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-10T13:29:35.687Z",
+  "at": "2026-12-10T13:41:28.673Z",
   "digest": {
     "v": 1,
-    "sha256": "0b3426f17e3791cec663e0599c774388a873215bc42060396912e557d76ab347",
+    "sha256": "920e1ebb2e84bd644d55ef3dd90d7445b3e497ae422aa5142148ec85ba41d58f",
     "tier": "T2",
     "items": {
       "quote Q1": "6b0102783b08",
@@ -60,7 +60,7 @@
       "rule owner-signs": "7bcde2016df9",
       "sees R:agent-env": "f125e14cacee",
       "sees R:agent-fails": "1df10f6cc817",
-      "sees R:agent-login": "b3b6663a1b89",
+      "sees R:agent-login": "af7cf58a5482",
       "sees R:architect-grade": "de735eefaf44",
       "sees R:budget": "bd8bdd42f51b",
       "sees R:case-check": "debb6724ab01",
