@@ -87,7 +87,7 @@
       ]
     },
     "R:readme-install": {
-      "sees": "the first command in the README install section is the line npx attest-cli init, after the sentence \"attest is on npm as attest-cli, and the command it installs is attest. Run this from the repository root; it writes attest.json and .claude/settings.json:\"; after it the section still holds the line npx github:pratikbodkhe/attest#v<version> sync v<version>, after the sentence \"To commit a copy of attest into the repository instead, pinned to a release tag:\"; the Claude Code plugin commands and the line \"Needs Claude Code 2.1.292 or newer.\" stay as they are",
+      "sees": "the first command in the README install section is the line npx attest-cli init, after the sentence \"attest is on npm as attest-cli, and the command it installs is attest. Run this from the repository root; it writes attest.json and .claude/settings.json:\"; right after that command block comes the sentence \"The steps below show a copy committed to `tools/attest/`. With the npm package, run `npm install --save-dev attest-cli`, then use `node_modules/attest-cli/` where a step says `tools/attest/`, and `npx attest` where it says `node tools/attest/cli.mjs`.\"; after it the section still holds the line npx github:pratikbodkhe/attest#v<version> sync v<version>, after the sentence \"To commit a copy of attest into the repository instead, pinned to a release tag:\"; the Claude Code plugin commands and the line \"Needs Claude Code 2.1.292 or newer.\" stay as they are",
       "tests": [
         "test/npm-publish.test.js > the README install section shows npx attest-cli init first, then the github pin command"
       ]
