@@ -307,6 +307,10 @@
     {
       "line": "WEAKENED sabotage agent-evals: case the merge gate gets no eval key removed",
       "why": "the line or CI key it broke no longer exists after the move to a public key; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case the run folder keeps its Claude Code files changed (find, replace)",
+      "why": "ATT-060 moved the run-folder names into the shared INSTRUCTIONS constant in core/eval-run.mjs, so the case breaks the same removal at its new place; still caught by the same test; decided for the owner by the delegated approver on 2026-12-11"
     }
   ]
 }
