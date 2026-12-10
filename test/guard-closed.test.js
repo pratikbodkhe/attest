@@ -125,6 +125,9 @@ const NAMED = [
   ['node x.js attest.json', N('attest.json')],
   ["awk '{print}' attest.json", N('attest.json')],
   ['sort -o out.txt vault/receipts.json', N('vault/')],
+  ['timeout 5 bash -c "rm -rf vault"', N('vault/')],
+  ['env -S "rm -rf vault"', N('vault/')],
+  ['watch "rm -rf vault"', N('vault/')],
   ['cat attest.json && node x.js .github', N('.github/')],
   ['node x.js .github/workflows/ci.yml vault', N('vault/')],
 ];
@@ -197,6 +200,7 @@ const READ_ONLY_PASS = PASS(
   'file attest.json',
   'diff attest.json /tmp/a.json',
   'echo attest.json',
+  'echo "see attest.json"',
   'jq .pin attest.json',
   'sha256sum attest.json',
   "find .github -name '*.yml'",
@@ -218,6 +222,8 @@ const ATTEST_PASS = PASS(
   'node tools/attest/cli.mjs gate 2>&1',
   'node tools/attest/cli.mjs sabotage --changed 2>&1 | tail -20',
   'node tools/attest/cli.mjs gate',
+  'node tools/attest/cli.mjs judge prices R:tax --verdict match --reason "reads attest.json"',
+  'npx -y github:pratikbodkhe/attest gate vault',
   'node cli.mjs gate',
   'TMPDIR=/tmp node tools/attest/cli.mjs gate',
   'ATTEST_PYTHON=python3 TMPDIR=/tmp node tools/attest/cli.mjs gate',
@@ -233,6 +239,10 @@ const NOT_ATTEST = [
     W('vault/'),
   ],
   ['node ../x/cli.mjs gate vault', N('vault/')],
+  [
+    'npx --node-options=--require=./evil.js github:pratikbodkhe/attest gate vault',
+    N('vault/'),
+  ],
   ['node ext/../tools/attest/cli.mjs gate', N('tools/attest/')],
   ['node --require=./evil.js tools/attest/cli.mjs gate', N('tools/attest/')],
   ['node -r./evil.js tools/attest/cli.mjs gate', N('tools/attest/')],
@@ -435,11 +445,11 @@ const bashEvent = (command) => ({
 
 describe('R:names-denied: a command the guard does not know that names a protected path is denied', () => {
   test('a command the guard does not know that names a protected path is denied with the named reason', () => {
-    check(NAMED.slice(0, 4));
+    check(NAMED.slice(0, 7));
   });
 
   test('the named reason names the entry of the first command that does not only read', () => {
-    check(NAMED.slice(4));
+    check(NAMED.slice(7));
   });
 
   test("a subagent's named reason names that agent", () => {
