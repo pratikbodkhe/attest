@@ -1,9 +1,0 @@
-{
-  "asked": "2026-11-29",
-  "answers": [
-    { "feature": "pinned-run", "rank": 1, "question": "When the plugin's version differs from a repository's pin, which attest runs on the person's machine?", "chosen": "The plugin's version", "recommended": "The repository's pinned version", "note": "Owner overrode the judge. Local runs the plugin engine; CI runs the pin; every command and the stop hook name both versions and how to align them (R:local-mismatch as first written)." },
-    { "feature": "pinned-run", "rank": 2, "question": "How does a project's Jest load attest with no path to attest in its config?", "chosen": "Tiny dev dependency", "recommended": "Tiny dev dependency" },
-    { "feature": "pinned-run", "rank": 4, "question": "Is changing the pinned version in a pull request a weakening that needs the label?", "chosen": "Only a downgrade", "recommended": "Only a downgrade" },
-    { "feature": "portable", "rank": 2, "question": "On an agent that cannot start a fresh agent, may the same agent write and judge the tests?", "chosen": "No, hand off but explain why it is important. If the user allows it, give a continue anyway options and allow it.", "recommended": "No, hand off", "note": "Owner added: explain why independence matters, and offer a continue-anyway choice that the person can take; record that it was taken." }
-  ]
-}

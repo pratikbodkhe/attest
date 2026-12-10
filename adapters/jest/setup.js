@@ -7,7 +7,8 @@ const { join } = require('path');
 // Tests that run at the same time cannot tell their recordings apart, so overlap voids both.
 const running = new Map();
 const projectRoot = process.env.ATTEST_ROOT ?? process.env.RECEIPTS_ROOT;
-if (!projectRoot)
+const eventsDir = process.env.ATTEST_EVENTS;
+if (!projectRoot || !eventsDir)
   throw new Error(
     'attest: add tools/attest/adapters/jest/reporter.cjs to jest reporters',
   );
@@ -66,25 +67,21 @@ globalThis[Symbol.for('EVENT_HANDLERS')].push(({ name, test }) => {
     return;
   const names = [test.name];
   for (let at = test.parent; at?.parent; at = at.parent) names.unshift(at.name);
-  const dir = join(
-    process.env.RECEIPTS_ROOT ?? projectRoot,
-    '.receipts',
-    'events',
-  );
-  mkdirSync(dir, { recursive: true });
-  appendFileSync(
-    join(dir, `${process.pid}.jsonl`),
-    `${JSON.stringify({
-      testPath: expect.getState().testPath,
-      fullName: names.join(' '),
-      names,
-      assertions: window.tainted
-        ? 0
-        : expect.getState().assertionCalls - window.baseline,
-      layers: window.tainted ? [] : [...window.layers].sort(),
-      evidence: window.tainted ? [] : window.evidence,
-    })}\n`,
-  );
+  const line = `${JSON.stringify({
+    testPath: expect.getState().testPath,
+    fullName: names.join(' '),
+    names,
+    assertions: window.tainted
+      ? 0
+      : expect.getState().assertionCalls - window.baseline,
+    layers: window.tainted ? [] : [...window.layers].sort(),
+    evidence: window.tainted ? [] : window.evidence,
+  })}\n`;
+  try {
+    appendFileSync(join(eventsDir, `${process.pid}.jsonl`), line);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
   running.delete(test);
 });
 

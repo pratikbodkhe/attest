@@ -23,7 +23,7 @@ const KEYS = [
   'requireJudge',
   'pin',
 ];
-const SABOTAGE_KEYS = ['workDir', 'ignore', 'mapsDir', 'base'];
+const SABOTAGE_KEYS = ['workDir', 'ignore', 'mapsDir', 'base', 'workers'];
 const NEEDS_KEYS = [
   'rule',
   'dependency',
@@ -148,6 +148,12 @@ function parse(root) {
   const ignore = sabotage.ignore ?? [];
   if (!Array.isArray(ignore) || ignore.some((p) => typeof p !== 'string'))
     bad('sabotage.ignore is not a list of paths');
+  const { workers = 2 } = sabotage;
+  if (
+    'workers' in sabotage &&
+    !(Number.isInteger(workers) && workers >= 1 && workers <= 8)
+  )
+    bad('sabotage.workers is not a whole number from 1 to 8');
   return {
     tree: receipts.readTree(root),
     recorders: new Set(raw.recorders ?? []),
@@ -172,6 +178,7 @@ function parse(root) {
       ignore: ignore.map((p) => p.replace(/^\.?\/+|\/+$/g, '')),
       mapsDir,
       base: text('base', 'ref') ?? 'origin/main',
+      workers,
     },
   };
 }
