@@ -592,17 +592,50 @@ describe('R:docs-limit', () => {
     ' ',
   );
 
-  test.each([
-    '/Library/Application Support/ClaudeCode/',
-    '/etc/claude-code/',
-    'managed-settings.json',
-    'managed-settings.d/',
-    'managed-mcp.json',
-    '/Library/Managed Preferences/com.anthropic.claudecode.plist',
-    '/Library/Managed Preferences/<user>/com.anthropic.claudecode.plist',
-    'EVAL REFUSED: <kind> at <path> would load into every eval agent; remove it or run elsewhere',
-  ])('docs/evals.md names %s', (text) => {
-    expect(docs.includes(text)).toBe(true);
+  test('docs/evals.md names /Library/Application Support/ClaudeCode/', () => {
+    expect(docs.includes('/Library/Application Support/ClaudeCode/')).toBe(
+      true,
+    );
+  });
+
+  test('docs/evals.md names /etc/claude-code/', () => {
+    expect(docs.includes('/etc/claude-code/')).toBe(true);
+  });
+
+  test('docs/evals.md names managed-settings.json', () => {
+    expect(docs.includes('managed-settings.json')).toBe(true);
+  });
+
+  test('docs/evals.md names managed-settings.d/', () => {
+    expect(docs.includes('managed-settings.d/')).toBe(true);
+  });
+
+  test('docs/evals.md names managed-mcp.json', () => {
+    expect(docs.includes('managed-mcp.json')).toBe(true);
+  });
+
+  test('docs/evals.md names /Library/Managed Preferences/com.anthropic.claudecode.plist', () => {
+    expect(
+      docs.includes(
+        '/Library/Managed Preferences/com.anthropic.claudecode.plist',
+      ),
+    ).toBe(true);
+  });
+
+  test('docs/evals.md names /Library/Managed Preferences/<user>/com.anthropic.claudecode.plist', () => {
+    expect(
+      docs.includes(
+        '/Library/Managed Preferences/<user>/com.anthropic.claudecode.plist',
+      ),
+    ).toBe(true);
+  });
+
+  test('docs/evals.md names EVAL REFUSED: <kind> at <path> would load into every eval agent; remove it or run elsewhere', () => {
+    expect(
+      docs.includes(
+        'EVAL REFUSED: <kind> at <path> would load into every eval agent; remove it or run elsewhere',
+      ),
+    ).toBe(true);
   });
 
   test('docs/evals.md names CLAUDE.md, CLAUDE.local.md and .claude as the names checked above the run folder', () => {
@@ -613,12 +646,28 @@ describe('R:docs-limit', () => {
     ).toBe(true);
   });
 
-  test.each([
-    'The two Managed Preferences paths are the usual location of a device profile; the Claude Code docs do not name it.',
-    'A file that appears between the check and the first start is not caught before that run, and is caught after it.',
-    'On the login route Claude Code also fetches the server-managed settings of a Team or Enterprise organization that owns the claude setup-token token, which attest cannot see, so make the token on a personal account.',
-  ])('docs/evals.md holds the sentence: %s', (sentence) => {
-    expect(docs.includes(sentence)).toBe(true);
+  test('docs/evals.md holds the sentence: The two Managed Preferences paths are the usual location of a device profile; the Claude Code docs do not name it.', () => {
+    expect(
+      docs.includes(
+        'The two Managed Preferences paths are the usual location of a device profile; the Claude Code docs do not name it.',
+      ),
+    ).toBe(true);
+  });
+
+  test('docs/evals.md holds the sentence: A file that appears between the check and the first start is not caught before that run, and is caught after it.', () => {
+    expect(
+      docs.includes(
+        'A file that appears between the check and the first start is not caught before that run, and is caught after it.',
+      ),
+    ).toBe(true);
+  });
+
+  test('docs/evals.md holds the sentence: On the login route Claude Code also fetches the server-managed settings of a Team or Enterprise organization that owns the claude setup-token token, which attest cannot see, so make the token on a personal account.', () => {
+    expect(
+      docs.includes(
+        'On the login route Claude Code also fetches the server-managed settings of a Team or Enterprise organization that owns the claude setup-token token, which attest cannot see, so make the token on a personal account.',
+      ),
+    ).toBe(true);
   });
 });
 
@@ -735,6 +784,56 @@ describe('X:hostile-input', () => {
       starts: agent.starts().length,
     }).toEqual({
       seen: cases.map(([, , how]) => ({ how, status: 1, lines: 'match' })),
+      starts: 0,
+    });
+  });
+
+  test('a managed folder nobody can search and a managed-settings.d folder nobody can read each count every name in them as present', () => {
+    const { agent, repo } = build();
+    const names = [
+      ['CLAUDE.md', 'a managed CLAUDE.md'],
+      ['managed-mcp.json', 'managed MCP servers'],
+      ['managed-settings.d', 'managed settings'],
+      ['managed-settings.json', 'managed settings'],
+    ];
+    const closedFolder = emptyRoot();
+    const folder = join(closedFolder, SUPPORT);
+    mkdirSync(join(folder, 'managed-settings.d'), { recursive: true });
+    const closedD = emptyRoot();
+    const dFolder = join(closedD, SUPPORT, 'managed-settings.d');
+    mkdirSync(dFolder, { recursive: true });
+    const outs = [];
+    try {
+      chmodSync(folder, 0o000);
+      outs.push(
+        repo.run(['eval'], {
+          env: {
+            ATTEST_EVAL_SYSTEM_ROOT: closedFolder,
+            ATTEST_PLATFORM: 'darwin',
+          },
+        }),
+      );
+      chmodSync(dFolder, 0o000);
+      outs.push(
+        repo.run(['eval'], {
+          env: { ATTEST_EVAL_SYSTEM_ROOT: closedD, ATTEST_PLATFORM: 'darwin' },
+        }),
+      );
+    } finally {
+      chmodSync(folder, 0o755);
+      chmodSync(dFolder, 0o755);
+    }
+    expect({
+      outs: outs.map((o) => ({ status: o.status, lines: o.lines })),
+      starts: agent.starts().length,
+    }).toEqual({
+      outs: [
+        {
+          status: 1,
+          lines: names.map(([n, kind]) => refusal(kind, join(folder, n))),
+        },
+        { status: 1, lines: [refusal('managed settings', dFolder)] },
+      ],
       starts: 0,
     });
   });
@@ -919,6 +1018,7 @@ describe('X:faked-proof', () => {
       repo.run(['eval'], { env: hermetic(tree.b) });
       expect(normalize(repo.results())?.suites?.[0]?.cases?.[0]?.runs).toEqual([
         failedRun(`changed a file outside its run folder: ${path}`),
+        notRunRepo,
       ]);
     },
   );

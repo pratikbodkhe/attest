@@ -522,8 +522,8 @@
       "name": "the run folder keeps its Claude Code files",
       "requirement": "A-2",
       "file": "core/eval-run.mjs",
-      "find": "for (const name of ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'])",
-      "replace": "for (const name of [])",
+      "find": "for (const name of INSTRUCTIONS)\n      rmSync(join(copy, name)",
+      "replace": "for (const name of [])\n      rmSync(join(copy, name)",
       "test": "test/agent-evals.login.test.js",
       "testName": "with ATTEST_EVAL_MODEL_KEY set every agent starts with --bare and ANTHROPIC_API_KEY equal to it, as before, with no .claude, CLAUDE.md or CLAUDE.local.md in its folder, and no key variable in its environment",
       "why": "a case repo could steer its agent through settings and hooks"

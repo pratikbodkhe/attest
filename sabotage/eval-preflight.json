@@ -1,0 +1,612 @@
+{
+  "feature": "eval-preflight",
+  "requirements": [
+    {
+      "id": "managed-files",
+      "requirement": "attest eval looks for managed settings, managed MCP servers, a managed CLAUDE.md and preferences files before the first run",
+      "tier": "T2",
+      "impact": "a prompt would be graded with a host policy nobody sees",
+      "blastRadius": "every eval result the gate signs",
+      "security": "a managed or inherited setting would run in every agent and be graded with it",
+      "ui": "none, a CLI",
+      "devops": "a signed result would come from a machine with hidden settings",
+      "tests": {
+        "positive": [
+          "test/eval-preflight.test.js > on macOS the same six paths refuse as a file, an empty file, a broken link and a file with mode 000 each"
+        ],
+        "edge": [
+          "test/eval-preflight.test.js > an empty managed-settings.d folder, a file named managed-settings.json.bak and attest eval --check with every file present refuse nothing"
+        ],
+        "negative": [
+          "test/eval-preflight.test.js > a managed folder nobody can search and a managed-settings.d folder nobody can read each count every name in them as present"
+        ]
+      }
+    },
+    {
+      "id": "instructions-above",
+      "requirement": "attest eval looks for .claude, CLAUDE.md and CLAUDE.local.md above the run folders and after each run",
+      "tier": "T2",
+      "impact": "instructions in a parent folder would be graded with the agent",
+      "blastRadius": "every eval result the gate signs",
+      "security": "a managed or inherited setting would run in every agent and be graded with it",
+      "ui": "none, a CLI",
+      "devops": "a signed result would come from a machine with hidden settings",
+      "tests": {
+        "positive": [
+          "test/eval-preflight.test.js > a CLAUDE.md, a CLAUDE.local.md or a .claude folder alone in the folder that holds the run folders or in the one above refuses with the line naming that path, starts no agent, writes no results file and exits 1"
+        ],
+        "edge": [
+          "test/eval-preflight.test.js > an AGENTS.md or a README.md above the run folder and a CLAUDE.md inside a case repo subfolder refuse nothing"
+        ],
+        "negative": [
+          "test/eval-preflight.test.js > a run that writes a CLAUDE.md above its run folder is recorded as failed with changed a file outside its run folder, the second run as not run, no second agent starts and the eval exits 1"
+        ]
+      }
+    },
+    {
+      "id": "refusal",
+      "requirement": "a refusal prints one line per path in path order, starts no agent, writes nothing and exits 1",
+      "tier": "T2",
+      "impact": "the person must know exactly what to remove",
+      "blastRadius": "every eval result the gate signs",
+      "security": "a managed or inherited setting would run in every agent and be graded with it",
+      "ui": "none, a CLI",
+      "devops": "a signed result would come from a machine with hidden settings",
+      "tests": {
+        "positive": [
+          "test/eval-preflight.test.js > with a managed settings file and a managed CLAUDE.md present attest eval prints exactly the two EVAL REFUSED lines in path order, starts no agent, leaves the results files as they were and exits 1"
+        ],
+        "edge": [
+          "test/eval-preflight.test.js > a managed-mcp.json the agent creates during the first of two cases is not looked for again, so the second case starts and no EVAL REFUSED line is printed"
+        ],
+        "negative": [
+          "test/eval-preflight.test.js > a refusal writes no results file at all, leaves no run folder behind and exits 1"
+        ]
+      }
+    },
+    {
+      "id": "fake-root",
+      "requirement": "a fake system root or platform is refused while an eval key is held and never reaches the agent",
+      "tier": "T2",
+      "impact": "a signed result could come from a faked check",
+      "blastRadius": "every eval result the gate signs",
+      "security": "a managed or inherited setting would run in every agent and be graded with it",
+      "ui": "none, a CLI",
+      "devops": "a signed result would come from a machine with hidden settings",
+      "tests": {
+        "positive": [
+          "test/eval-preflight.test.js > with an eval key and ATTEST_EVAL_SYSTEM_ROOT set attest eval prints exactly the one EVAL REFUSED line, starts no agent, leaves the results byte for byte and exits 1"
+        ],
+        "edge": [
+          "test/eval-preflight.test.js > with an eval key and both ATTEST_EVAL_SYSTEM_ROOT and ATTEST_PLATFORM set attest eval prints the root line and then the platform line, starts no agent and exits 1"
+        ],
+        "negative": [
+          "test/eval-preflight.test.js > signing while pointing the check at a fake root or a fake platform is refused with the EVAL REFUSED line for that variable, so a signed result never comes from a faked check"
+        ]
+      }
+    },
+    {
+      "id": "docs-limit",
+      "requirement": "docs/evals.md names every path checked, the refusal line and the limits",
+      "tier": "T2",
+      "impact": "the person would think the check is complete",
+      "blastRadius": "every eval result the gate signs",
+      "security": "a managed or inherited setting would run in every agent and be graded with it",
+      "ui": "none, a CLI",
+      "devops": "a signed result would come from a machine with hidden settings",
+      "tests": {
+        "positive": [
+          "test/eval-preflight.test.js > docs/evals.md names /etc/claude-code/"
+        ],
+        "edge": [
+          "test/eval-preflight.test.js > docs/evals.md names CLAUDE.md, CLAUDE.local.md and .claude as the names checked above the run folder"
+        ],
+        "negative": [
+          "test/eval-preflight.test.js > docs/evals.md holds the sentence: On the login route Claude Code also fetches the server-managed settings of a Team or Enterprise organization that owns the claude setup-token token, which attest cannot see, so make the token on a personal account."
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a CLAUDE.local.md above the run folder is not looked for",
+      "requirement": "instructions-above",
+      "file": "core/eval-run.mjs",
+      "find": "const INSTRUCTIONS = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'];",
+      "replace": "const INSTRUCTIONS = ['.claude', 'CLAUDE.md'];",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a CLAUDE.md, a CLAUDE.local.md or a .claude folder alone in the folder that holds the run folders or in the one above refuses with the line naming that path, starts no agent, writes no results file and exits 1",
+      "why": "Claude Code would load a CLAUDE.local.md above the run folder into every agent and grade it"
+    },
+    {
+      "name": "a .claude folder above the run folder is not looked for",
+      "requirement": "instructions-above",
+      "file": "core/eval-run.mjs",
+      "find": "const INSTRUCTIONS = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'];",
+      "replace": "const INSTRUCTIONS = ['CLAUDE.md', 'CLAUDE.local.md'];",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a CLAUDE.md, a CLAUDE.local.md or a .claude folder alone in the folder that holds the run folders or in the one above refuses with the line naming that path, starts no agent, writes no results file and exits 1",
+      "why": "settings and hooks above the run folder would be graded with the agent"
+    },
+    {
+      "name": "an AGENTS.md above the run folder refuses",
+      "requirement": "instructions-above",
+      "file": "core/eval-run.mjs",
+      "find": "const INSTRUCTIONS = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'];",
+      "replace": "const INSTRUCTIONS = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md'];",
+      "test": "test/eval-preflight.test.js",
+      "testName": "an AGENTS.md or a README.md above the run folder and a CLAUDE.md inside a case repo subfolder refuse nothing",
+      "why": "a harmless file would stop every eval"
+    },
+    {
+      "name": "the macOS folder is misspelled",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "darwin: 'Library/Application Support/ClaudeCode'",
+      "replace": "darwin: 'Library/Application Support/ClaudeCodes'",
+      "test": "test/eval-preflight.test.js",
+      "testName": "on macOS the same six paths refuse as a file, an empty file, a broken link and a file with mode 000 each",
+      "why": "managed files on a Mac would load into the agent unseen"
+    },
+    {
+      "name": "the Linux folder is misspelled",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "linux: 'etc/claude-code'",
+      "replace": "linux: 'etc/claude-codes'",
+      "test": "test/eval-preflight.test.js",
+      "testName": "on Linux the six macOS paths are ignored and managed-settings.json, a managed-settings.d entry, managed-mcp.json and CLAUDE.md under etc/claude-code each refuse",
+      "why": "managed files on Linux would load into the agent unseen"
+    },
+    {
+      "name": "macOS looks in the Linux folder",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "darwin: 'Library/Application Support/ClaudeCode'",
+      "replace": "darwin: 'etc/claude-code'",
+      "test": "test/eval-preflight.test.js",
+      "testName": "on macOS the Linux paths are never looked at",
+      "why": "the wrong platform's folder would refuse or miss"
+    },
+    {
+      "name": "managed-settings.d entries are not listed",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "readdirSync(settingsD)",
+      "replace": "[]",
+      "test": "test/eval-preflight.test.js",
+      "testName": "on macOS the same six paths refuse as a file, an empty file, a broken link and a file with mode 000 each",
+      "why": "a drop-in settings file would load unseen"
+    },
+    {
+      "name": "an empty managed-settings.d folder counts",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "entries = readdirSync(settingsD).map((name) => join(settingsD, name));",
+      "replace": "entries = [settingsD];",
+      "test": "test/eval-preflight.test.js",
+      "testName": "an empty managed-settings.d folder, a file named managed-settings.json.bak and attest eval --check with every file present refuse nothing",
+      "why": "an empty folder would stop every eval"
+    },
+    {
+      "name": "managed-settings.json is misspelled",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "join(dir, 'managed-settings.json'),",
+      "replace": "join(dir, 'managed-setting.json'),",
+      "test": "test/eval-preflight.test.js",
+      "testName": "on macOS the same six paths refuse as a file, an empty file, a broken link and a file with mode 000 each",
+      "why": "managed settings would load unseen"
+    },
+    {
+      "name": "a managed-settings.json.bak counts",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "join(dir, 'managed-settings.json'),",
+      "replace": "join(dir, 'managed-settings.json'), join(dir, 'managed-settings.json.bak'),",
+      "test": "test/eval-preflight.test.js",
+      "testName": "an empty managed-settings.d folder, a file named managed-settings.json.bak and attest eval --check with every file present refuse nothing",
+      "why": "a backup copy would stop every eval"
+    },
+    {
+      "name": "the per-user preferences file is not looked for",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "join(prefs, plist), join(prefs, userInfo().username, plist)",
+      "replace": "join(prefs, plist)",
+      "test": "test/eval-preflight.test.js",
+      "testName": "on macOS the same six paths refuse as a file, an empty file, a broken link and a file with mode 000 each",
+      "why": "a device profile for this user would load unseen"
+    },
+    {
+      "name": "preferences files are looked for on Linux too",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "...(platform === 'darwin'",
+      "replace": "...(true",
+      "test": "test/eval-preflight.test.js",
+      "testName": "on Linux the six macOS paths are ignored and managed-settings.json, a managed-settings.d entry, managed-mcp.json and CLAUDE.md under etc/claude-code each refuse",
+      "why": "macOS-only files would stop a Linux eval"
+    },
+    {
+      "name": "managed-mcp.json is misspelled",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "path: join(dir, 'managed-mcp.json'),",
+      "replace": "path: join(dir, 'managed-mcps.json'),",
+      "test": "test/eval-preflight.test.js",
+      "testName": "on macOS the same six paths refuse as a file, an empty file, a broken link and a file with mode 000 each",
+      "why": "managed MCP servers would load unseen"
+    },
+    {
+      "name": "the managed CLAUDE.md is misspelled",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "found.push({ path: join(dir, 'CLAUDE.md'), kind: 'a managed CLAUDE.md' });",
+      "replace": "found.push({ path: join(dir, 'CLAUDE.mdx'), kind: 'a managed CLAUDE.md' });",
+      "test": "test/eval-preflight.test.js",
+      "testName": "on macOS the same six paths refuse as a file, an empty file, a broken link and a file with mode 000 each",
+      "why": "managed instructions would load unseen"
+    },
+    {
+      "name": "a link to nothing is absent",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "lstatSync(path);",
+      "replace": "if (!existsSync(path)) return false;",
+      "test": "test/eval-preflight.test.js",
+      "testName": "on macOS the same six paths refuse as a file, an empty file, a broken link and a file with mode 000 each",
+      "why": "a broken link would hide a file from the check"
+    },
+    {
+      "name": "an unreadable entry is absent",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "return !GONE.includes(error.code);",
+      "replace": "return false;",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a managed folder nobody can search and a managed-settings.d folder nobody can read each count every name in them as present",
+      "why": "an entry attest cannot read would hide a file from the check"
+    },
+    {
+      "name": "an unreadable managed-settings.d folder is absent",
+      "requirement": "managed-files",
+      "file": "core/eval-run.mjs",
+      "find": "if (!GONE.includes(error.code)) entries = [settingsD];",
+      "replace": "if (false) entries = [settingsD];",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a managed folder nobody can search and a managed-settings.d folder nobody can read each count every name in them as present",
+      "why": "drop-in settings nobody can list would load unseen"
+    },
+    {
+      "name": "the search starts above the run folders",
+      "requirement": "instructions-above",
+      "file": "core/eval-run.mjs",
+      "find": "for (let dir = tmp; dir !== dirname(dir); dir = dirname(dir))",
+      "replace": "for (let dir = dirname(tmp); dir !== dirname(dir); dir = dirname(dir))",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a CLAUDE.md, a CLAUDE.local.md or a .claude folder alone in the folder that holds the run folders or in the one above refuses with the line naming that path, starts no agent, writes no results file and exits 1",
+      "why": "a file in the run folders' own folder would load unseen"
+    },
+    {
+      "name": "the search stops at the run folders' folder",
+      "requirement": "instructions-above",
+      "file": "core/eval-run.mjs",
+      "find": "for (let dir = tmp; dir !== dirname(dir); dir = dirname(dir))",
+      "replace": "for (let dir = tmp; dir === tmp; dir = dirname(dir))",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a CLAUDE.md, a CLAUDE.local.md or a .claude folder alone in the folder that holds the run folders or in the one above refuses with the line naming that path, starts no agent, writes no results file and exits 1",
+      "why": "files in higher folders would load unseen"
+    },
+    {
+      "name": "refusal lines are not in path order",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": ".sort(byName('path'))",
+      "replace": ".sort(() => 0)",
+      "test": "test/eval-preflight.test.js",
+      "testName": "with a managed settings file and a managed CLAUDE.md present attest eval prints exactly the two EVAL REFUSED lines in path order, starts no agent, leaves the results files as they were and exits 1",
+      "why": "the refusal order would change from run to run"
+    },
+    {
+      "name": "the refusal line loses its prefix",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "`EVAL REFUSED: ${f.kind} at ${f.path}",
+      "replace": "`REFUSED: ${f.kind} at ${f.path}",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a managed-mcp.json prints the managed MCP servers line alone",
+      "why": "the person would not see the line scripts look for"
+    },
+    {
+      "name": "a refusal exits 0",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "if (refused.length) return { lines: refused, code: 1 };",
+      "replace": "if (refused.length) return { lines: refused, code: 0 };",
+      "test": "test/eval-preflight.test.js",
+      "testName": "with a managed settings file and a managed CLAUDE.md present attest eval prints exactly the two EVAL REFUSED lines in path order, starts no agent, leaves the results files as they were and exits 1",
+      "why": "CI would go green on a refused eval"
+    },
+    {
+      "name": "the managed settings kind is misnamed",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "found.push({ path, kind: 'managed settings' });",
+      "replace": "found.push({ path, kind: 'settings' });",
+      "test": "test/eval-preflight.test.js",
+      "testName": "with a managed settings file and a managed CLAUDE.md present attest eval prints exactly the two EVAL REFUSED lines in path order, starts no agent, leaves the results files as they were and exits 1",
+      "why": "the person would be told the wrong thing to remove"
+    },
+    {
+      "name": "the managed CLAUDE.md kind is misnamed",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "kind: 'a managed CLAUDE.md'",
+      "replace": "kind: 'managed CLAUDE.md'",
+      "test": "test/eval-preflight.test.js",
+      "testName": "with a managed settings file and a managed CLAUDE.md present attest eval prints exactly the two EVAL REFUSED lines in path order, starts no agent, leaves the results files as they were and exits 1",
+      "why": "the person would be told the wrong thing to remove"
+    },
+    {
+      "name": "the managed MCP kind is misnamed",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "kind: 'managed MCP servers',",
+      "replace": "kind: 'MCP servers',",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a managed-mcp.json prints the managed MCP servers line alone",
+      "why": "the person would be told the wrong thing to remove"
+    },
+    {
+      "name": "the instructions kind is misnamed",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "kind: 'instructions above the run folder',",
+      "replace": "kind: 'instructions',",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a CLAUDE.md, a CLAUDE.local.md or a .claude folder alone in the folder that holds the run folders or in the one above refuses with the line naming that path, starts no agent, writes no results file and exits 1",
+      "why": "the person would be told the wrong thing to remove"
+    },
+    {
+      "name": "every name counts as present",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "...found.filter((f) => present(f.path)),",
+      "replace": "...found,",
+      "test": "test/eval-preflight.test.js",
+      "testName": "on macOS an empty system folder lets attest eval start its agents as before, on the token route and on the model key route",
+      "why": "an eval on a clean machine would refuse"
+    },
+    {
+      "name": "a clean missing root still refuses",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "...found.filter((f) => present(f.path)),",
+      "replace": "...found,",
+      "test": "test/eval-preflight.test.js",
+      "testName": "ATTEST_EVAL_SYSTEM_ROOT naming a missing folder finds nothing there and starts agents as before when no key is held",
+      "why": "an eval on a clean machine would refuse"
+    },
+    {
+      "name": "the managed folders are looked for again after a run",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "return instructionsAbove(tmp)[0];",
+      "replace": "return preflight(false, tmp).length ? 'managed' : instructionsAbove(tmp)[0];",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a managed-mcp.json the agent creates during the first of two cases is not looked for again, so the second case starts and no EVAL REFUSED line is printed",
+      "why": "a file only an administrator can write would stop a later case"
+    },
+    {
+      "name": "the after-run check ignores instructions above",
+      "requirement": "instructions-above",
+      "file": "core/eval-run.mjs",
+      "find": "return instructionsAbove(tmp)[0];",
+      "replace": "return undefined;",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a run that writes a CLAUDE.md above its run folder is recorded as failed with changed a file outside its run folder, the second run as not run, no second agent starts and the eval exits 1",
+      "why": "an agent could plant instructions for the next run"
+    },
+    {
+      "name": "--check refuses",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "if (problems.length) return { lines: problems, code: 1 };",
+      "replace": "if (problems.length) return { lines: problems, code: 1 };\n  if (opts.check && preflight(key, tmp).length) return { lines: preflight(key, tmp), code: 1 };",
+      "test": "test/eval-preflight.test.js",
+      "testName": "an empty managed-settings.d folder, a file named managed-settings.json.bak and attest eval --check with every file present refuse nothing",
+      "why": "a check that starts nothing would refuse"
+    },
+    {
+      "name": "--changed with nothing to run refuses",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "if (plans.some((p) => p.todo.length)) {",
+      "replace": "if (plans.length) {",
+      "test": "test/eval-preflight.test.js",
+      "testName": "attest eval --changed with every result current starts nothing and refuses nothing even once a managed settings file is there, and the next plain attest eval refuses",
+      "why": "a current result would be refused for no run"
+    },
+    {
+      "name": "a stopped run counts as done under --changed",
+      "requirement": "instructions-above",
+      "file": "core/eval-run.mjs",
+      "find": "!e.runs.some((r) => r.reason === REPO_CHANGED),",
+      "replace": "true,",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a .claude that appears above the run folder mid eval stops the eval like a changed repository file, keeps the finished entries and records the rest as not run, and running attest eval --changed once it is removed runs only what has no current result",
+      "why": "the stopped part of an eval would never run again"
+    },
+    {
+      "name": "a signed run may use a fake root",
+      "requirement": "fake-root",
+      "file": "core/eval-run.mjs",
+      "find": "if (key && set.length)",
+      "replace": "if (false && set.length)",
+      "test": "test/eval-preflight.test.js",
+      "testName": "with an eval key and ATTEST_EVAL_SYSTEM_ROOT set attest eval prints exactly the one EVAL REFUSED line, starts no agent, leaves the results byte for byte and exits 1",
+      "why": "a signed result could come from a faked check"
+    },
+    {
+      "name": "the fake-root lines come in the wrong order",
+      "requirement": "fake-root",
+      "file": "core/eval-run.mjs",
+      "find": "['ATTEST_EVAL_SYSTEM_ROOT', 'ATTEST_PLATFORM'].filter(",
+      "replace": "['ATTEST_PLATFORM', 'ATTEST_EVAL_SYSTEM_ROOT'].filter(",
+      "test": "test/eval-preflight.test.js",
+      "testName": "with an eval key and both ATTEST_EVAL_SYSTEM_ROOT and ATTEST_PLATFORM set attest eval prints the root line and then the platform line, starts no agent and exits 1",
+      "why": "the lines would change order"
+    },
+    {
+      "name": "the fake root reaches the agent",
+      "requirement": "fake-root",
+      "file": "core/eval-run.mjs",
+      "find": "for (const name of ['LANG', 'LC_ALL', 'TMPDIR'])",
+      "replace": "for (const name of ['LANG', 'LC_ALL', 'TMPDIR', 'ATTEST_EVAL_SYSTEM_ROOT', 'ATTEST_PLATFORM'])",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a fake agent records that neither ATTEST_EVAL_SYSTEM_ROOT nor ATTEST_PLATFORM is in its environment",
+      "why": "an agent could learn or steer the check"
+    },
+    {
+      "name": "the fake root reaches the claude agent",
+      "requirement": "fake-root",
+      "file": "core/eval-run.mjs",
+      "find": "for (const name of ['LANG', 'LC_ALL', 'TMPDIR'])",
+      "replace": "for (const name of ['LANG', 'LC_ALL', 'TMPDIR', 'ATTEST_EVAL_SYSTEM_ROOT', 'ATTEST_PLATFORM'])",
+      "test": "test/eval-preflight.test.js",
+      "testName": "neither ATTEST_EVAL_SYSTEM_ROOT nor ATTEST_PLATFORM reaches the claude agent on the token route or on the model key route",
+      "why": "an agent could learn or steer the check"
+    },
+    {
+      "name": "the managed preferences path is dropped from the docs",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "`/Library/Managed Preferences/com.anthropic.claudecode.plist` and",
+      "replace": "`/Library/Managed Preferences/com.anthropic.claudecode.plis` and",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md names /Library/Managed Preferences/com.anthropic.claudecode.plist",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "the per-user preferences path is dropped from the docs",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "`/Library/Managed Preferences/<user>/com.anthropic.claudecode.plist`",
+      "replace": "`/Library/Managed Preferences/<user>/com.anthropic.claudecode.plis`",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md names /Library/Managed Preferences/<user>/com.anthropic.claudecode.plist",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "the refusal line is dropped from the docs",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "EVAL REFUSED: <kind> at <path> would load into every eval agent",
+      "replace": "REFUSED: <kind> at <path> would load into every eval agent",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md names EVAL REFUSED: <kind> at <path> would load into every eval agent; remove it or run elsewhere",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "the names above the run folder are dropped from the docs",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "a .claude folder, CLAUDE.md or CLAUDE.local.md above the run folder",
+      "replace": "a .claude folder or CLAUDE.md above the run folder",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md names CLAUDE.md, CLAUDE.local.md and .claude as the names checked above the run folder",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "the device profile sentence is dropped",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "The two Managed Preferences paths are the usual location of a device profile; the Claude Code docs do not name it.",
+      "replace": "",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md holds the sentence: The two Managed Preferences paths are the usual location of a device profile; the Claude Code docs do not name it.",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "the late-file sentence is dropped",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "A file that appears between the check and the first start is not caught before that run, and is caught after it.",
+      "replace": "",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md holds the sentence: A file that appears between the check and the first start is not caught before that run, and is caught after it.",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "the server-managed settings sentence is dropped",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "On the login route Claude Code also fetches the server-managed settings of a Team or Enterprise organization that owns the claude setup-token token, which attest cannot see, so make the token on a personal account.",
+      "replace": "",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md holds the sentence: On the login route Claude Code also fetches the server-managed settings of a Team or Enterprise organization that owns the claude setup-token token, which attest cannot see, so make the token on a personal account.",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "managed-settings.json is dropped from the docs",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "`managed-settings.json`, every entry",
+      "replace": "`managed-setting.json`, every entry",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md names managed-settings.json",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "managed-settings.d is dropped from the docs",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "every entry of `managed-settings.d/`",
+      "replace": "every entry of `managed-setting.d/`",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md names managed-settings.d/",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "managed-mcp.json is dropped from the docs",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "`managed-mcp.json` and `CLAUDE.md` in",
+      "replace": "`managed-mcps.json` and `CLAUDE.md` in",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md names managed-mcp.json",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "the macOS folder is dropped from the docs",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "`/Library/Application Support/ClaudeCode/` on macOS",
+      "replace": "`/Library/Application Support/ClaudeCodes/` on macOS",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md names /Library/Application Support/ClaudeCode/",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "the Linux folder is dropped from the docs",
+      "requirement": "docs-limit",
+      "file": "docs/evals.md",
+      "find": "in `/etc/claude-code/` on Linux",
+      "replace": "in `/etc/claude-codes/` on Linux",
+      "test": "test/eval-preflight.test.js",
+      "testName": "docs/evals.md names /etc/claude-code/",
+      "why": "the person would not learn what the check misses"
+    },
+    {
+      "name": "--check refuses when instructions sit above the run folder",
+      "requirement": "refusal",
+      "file": "core/eval-run.mjs",
+      "find": "if (problems.length) return { lines: problems, code: 1 };",
+      "replace": "if (problems.length) return { lines: problems, code: 1 };\n  if (opts.check && preflight(key, tmp).length) return { lines: preflight(key, tmp), code: 1 };",
+      "test": "test/eval-preflight.test.js",
+      "testName": "attest eval --check never refuses, with managed files and instructions above the run folder all present",
+      "why": "a check that starts nothing would refuse"
+    }
+  ]
+}

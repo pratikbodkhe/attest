@@ -1,7 +1,7 @@
 {
   "feature": "eval-preflight",
   "tier": "T2",
-  "status": "grilling",
+  "status": "done",
   "intent": {
     "sources": ["intent/eval-preflight/request.md"],
     "quotes": [
@@ -130,6 +130,7 @@
       "sees": "a managed-settings.json that is not JSON, an empty one, a broken link named managed-mcp.json, a folder named CLAUDE.md or a file named .claude above the run folder and a managed-settings.d/ entry with mode 000 each count as present and print their EVAL REFUSED line; ATTEST_EVAL_SYSTEM_ROOT naming a missing folder finds nothing there and starts agents as before when no key is held",
       "tests": [
         "test/eval-preflight.test.js > X:hostile-input > a managed-settings.json that is not JSON, an empty one, a broken link named managed-mcp.json, a folder named CLAUDE.md and a managed-settings.d entry with mode 000 each count as present and print their EVAL REFUSED line",
+        "test/eval-preflight.test.js > X:hostile-input > a managed folder nobody can search and a managed-settings.d folder nobody can read each count every name in them as present",
         "test/eval-preflight.test.js > X:hostile-input > a folder named CLAUDE.md and a file named .claude above the run folder each count as present and print their EVAL REFUSED line",
         "test/eval-preflight.test.js > X:hostile-input > ATTEST_EVAL_SYSTEM_ROOT naming a missing folder finds nothing there and starts agents as before when no key is held"
       ]

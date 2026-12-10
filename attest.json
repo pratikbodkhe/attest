@@ -19,7 +19,8 @@
     "cli",
     "pytest",
     "lean-approval",
-    "agent-evals"
+    "agent-evals",
+    "eval-preflight"
   ],
   "signedReceipts": true,
   "drafts": [
