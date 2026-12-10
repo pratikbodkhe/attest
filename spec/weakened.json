@@ -275,6 +275,38 @@
     {
       "line": "WEAKENED agent-evals X:local-proof: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the eval key and not the receipt key",
       "why": "the owner chose local signed runs as the eval proof on 2026-12-10; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case forged results kept changed (find, replace, testName)",
+      "why": "re-pointed to the key-pair code or the renamed test after the 2026-12-10 security rework; still caught by the gate test that voids an unsigned, other-key or HMAC-signed evals/results.json"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a key file left on disk changed (testName)",
+      "why": "re-pointed to the key-pair code or the renamed test after the 2026-12-10 security rework; still caught by the test that the eval key file is deleted before any agent starts"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case results signed with the wrong key changed (find, replace)",
+      "why": "re-pointed to the key-pair code or the renamed test after the 2026-12-10 security rework; still caught by the results-file test that the sig verifies with the Ed25519 public key"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a missing eval key runs unsigned without a word changed (testName)",
+      "why": "re-pointed to the key-pair code or the renamed test after the 2026-12-10 security rework; still caught by the test that a missing, empty or HMAC-secret key file prints NO EVAL KEY"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case the agent always runs bare changed (testName)",
+      "why": "re-pointed to the key-pair code or the renamed test after the 2026-12-10 security rework; still caught by the login test that the setup-token route starts without --bare"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case the gate without a key says nothing about CI removed",
+      "why": "the line or CI key it broke no longer exists after the move to a public key; approved by the delegated approver"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case the owner command loses its Mac rule changed (testName)",
+      "why": "re-pointed to the key-pair code or the renamed test after the 2026-12-10 security rework; still caught by the docs test that holds the owner command and its sentences exactly"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case the merge gate gets no eval key removed",
+      "why": "the line or CI key it broke no longer exists after the move to a public key; approved by the delegated approver"
     }
   ]
 }
