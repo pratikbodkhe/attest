@@ -443,7 +443,7 @@ export function writeTargets(line, deep = false) {
     const code = [
       ...scripts.slice(before),
       ...(INTERPRETERS.has(name) || SHELLS.has(name)
-        ? [raw.heredoc, !files.length && raw.from?.join(' ')]
+        ? [raw.heredoc, ...(files.length ? [] : fed(raw.from))]
         : []),
       ...(name === 'sed' ? sedScripts(rest) : []),
     ].filter(Boolean);
@@ -473,6 +473,9 @@ const execs = (rest) =>
       ? [rest.slice(i + 1, end === -1 ? rest.length : end)]
       : [];
   });
+/** The words and heredocs of a command and of every command upstream of it in its pipeline. */
+const fed = (raw) =>
+  raw ? [raw.join(' '), raw.heredoc, ...fed(raw.from)] : [];
 const sedScripts = (rest) =>
   rest.includes('-e')
     ? rest.filter((_, i) => rest[i - 1] === '-e')
