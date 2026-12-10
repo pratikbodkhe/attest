@@ -108,7 +108,7 @@ const build = () => {
 };
 
 describe('the eval agent logs in with a setup token, never with the owner Claude Code', () => {
-  test('with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, empty setting sources, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment', () => {
+  test('with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment', () => {
     const { claude, run } = build();
     run({ CLAUDE_CODE_OAUTH_TOKEN: LOGIN });
     const starts = claude.starts();
@@ -136,7 +136,7 @@ describe('the eval agent logs in with a setup token, never with the owner Claude
         token: LOGIN,
         apiKey: null,
         homeIsOwnEmptyFolder: true,
-        settingSources: '',
+        settingSources: 'user',
         strictMcp: true,
         noEditClaude: true,
         found: [],
