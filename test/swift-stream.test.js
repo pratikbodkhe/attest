@@ -1546,6 +1546,55 @@ exec "${real}" "$@"
     });
   });
 
+  test('a git that a signal kills every time after swift test ended leaves receipts.json as it was and prints the could not write line with git ls-files was stopped by SIGINT, exit 1', async () => {
+    const before = seedReceipts(dir);
+    const bin = scratch('attest-killed-git-');
+    const calls = join(bin, 'calls');
+    const real = execFileSync('sh', ['-c', 'command -v git'], {
+      encoding: 'utf8',
+    }).trim();
+    writeFileSync(
+      join(bin, 'git'),
+      `#!/bin/sh
+case " $* " in
+  *" ls-files "*)
+    if [ -e "$FAKE_SWIFT_LOG.count" ]; then
+      echo x >> "$GIT_CALLS"
+      kill -INT $$
+    fi
+    ;;
+esac
+exec "${real}" "$@"
+`,
+    );
+    chmodSync(join(bin, 'git'), 0o755);
+    try {
+      const { done } = attestRunAsync(dir, ['swift', 'test'], {
+        env: {
+          ...fake.env,
+          PATH: `${bin}:${fake.env.PATH}`,
+          GIT_CALLS: calls,
+        },
+      });
+      const out = await done;
+      expect({
+        status: out.status,
+        lines: out.lines,
+        kept: receiptsBytes(dir).equals(before),
+        calls: existsSync(calls)
+          ? readFileSync(calls, 'utf8').split('\n').filter(Boolean).length
+          : 0,
+      }).toEqual({
+        status: 1,
+        lines: [`${COULD_NOT_WRITE}git ls-files was stopped by SIGINT`],
+        kept: true,
+        calls: 3,
+      });
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
+  });
+
   // Loaded into attest (NODE_OPTIONS --require): presses Ctrl-C for attest's process group, as a terminal
   // does, at one exact moment, and leaves a mark saying it did. At "stream" the moment is when attest
   // looks for the event stream file after swift test ended; at "print" it is when attest is about to

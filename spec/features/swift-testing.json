@@ -311,7 +311,8 @@
         "test/swift-stream.test.js > Ctrl-C while attest waits for a lock another command holds leaves that lock in place and receipts as they were",
         "test/swift-stream.test.js > the Jest reporter and attest collect, finding the lock held for 10 seconds, print the could not write line with attest, exit 1, and no stack trace",
         "test/swift-stream.test.js > when two commands find the same lock older than 60 seconds, exactly one takes it over: both results land in receipts.json and no lock is left",
-        "test/swift-stream.test.js > a takeover claim a killed command left next to a lock older than 60 seconds is abandoned after 10 seconds: the run takes the lock over or prints the could not write line, and never waits 25 seconds"
+        "test/swift-stream.test.js > a takeover claim a killed command left next to a lock older than 60 seconds is abandoned after 10 seconds: the run takes the lock over or prints the could not write line, and never waits 25 seconds",
+        "test/swift-stream.test.js > a git that a signal kills every time after swift test ended leaves receipts.json as it was and prints the could not write line with git ls-files was stopped by SIGINT, exit 1"
       ]
     },
     "R:stopped": {
