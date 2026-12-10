@@ -168,6 +168,8 @@ const INLINE_NAMED = [
   [`node -e "console.log(require('./attest.json').pin)"`, N('attest.json')],
   ["echo 'rm -rf vault' | sh", N('vault/')],
   ["node <<'EOF'\nrequire('fs').cpSync('x', 'vault/r.json')\nEOF", N('vault/')],
+  ['cat << -EOF\nhi\n-EOF\nnode y.js vault/x\nEOF', N('vault/')],
+  ['sh <<EOF\n\tEOF\ncat vault/x\nEOF', N('vault/')],
 ];
 const INLINE_WRITE = [
   [`python3 -c "import shutil; shutil.rmtree('VAULT')"`, W('vault/')],
@@ -211,8 +213,21 @@ const COPY_PASS = PASS(
 const ATTEST_PASS = PASS(
   'node tools/attest/cli.mjs gate 2>&1',
   'node tools/attest/cli.mjs sabotage --changed 2>&1 | tail -20',
+  'node tools/attest/cli.mjs gate',
+  'node cli.mjs gate',
 );
 const NOT_ATTEST = [
+  ['node -r ./evil.js tools/attest/cli.mjs gate vault', N('vault/')],
+  ['node --import ./evil.mjs cli.mjs gate vault', N('vault/')],
+  [
+    `node -e "require('fs').rmSync('vault',{recursive:true})" cli.mjs`,
+    W('vault/'),
+  ],
+  ['node ../x/cli.mjs gate vault', N('vault/')],
+  ['node --require=./evil.js tools/attest/cli.mjs gate', N('tools/attest/')],
+  ['node -r./evil.js tools/attest/cli.mjs gate', N('tools/attest/')],
+  ['node --eval=x tools/attest/cli.mjs gate', N('tools/attest/')],
+  ['node --loader ./e.mjs tools/attest/cli.mjs gate', N('tools/attest/')],
   ['node /tmp/cli.mjs gate vault/receipts.json', N('vault/')],
 ];
 const NOT_READ_ONLY = [
@@ -238,6 +253,11 @@ const TARGET_WRITE = [
   ['cp -tvault x', W('vault/')],
   ['install -t .claude/hooks x.mjs', W('.claude/')],
   ['ln -t tools/attest x', W('tools/attest/')],
+  ['cp -at vault x', W('vault/')],
+  ['cp -vt vault x', W('vault/')],
+  ['install -Dt vault x', W('vault/')],
+  ['ls x | xargs cp -t vault', W('vault/')],
+  ['ls x | xargs cp x vault', W('vault/')],
 ];
 const TARGET_NAMED = [
   ['ln attest.json /tmp/a', N('attest.json')],
@@ -299,6 +319,10 @@ const PARTIAL = [
 const KNOWN_WRITES = [
   ['echo {} > attest.json', W('attest.json')],
   ['timeout 5 cat attest.json; echo {} > vault/x', W('vault/')],
+  [
+    'node x.js attest.json\ncat << -EOF\nhi\n-EOF\nrm -rf vault\nEOF',
+    W('vault/'),
+  ],
 ];
 
 const EVERY_LINE = [
