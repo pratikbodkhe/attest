@@ -1,8 +1,7 @@
 {
-  "name": "attest",
+  "name": "attest-cli",
   "version": "0.5.0",
   "description": "Specs and runtime proof that AI-written code does what the person asked: intent, approval, receipts, sabotage and a test judge.",
-  "private": true,
   "license": "MIT",
   "author": "Pratik Bodkhe",
   "repository": {
@@ -33,9 +32,10 @@
     "adapters/",
     "defaults/",
     "claude/",
-    "docs/*.md",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "!**/__pycache__/**",
+    "!**/*.pyc"
   ],
   "engines": {
     "node": ">=22"

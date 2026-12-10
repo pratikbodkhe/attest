@@ -67,7 +67,15 @@ The plugin gives Claude Code the attest agents, the spec-grill skill and the gua
 
 You need Node 22 or newer and git. Your project can use any language.
 
-1. Add attest to your repository. Run this command from the repository root:
+1. Add attest to your repository.
+
+   attest is on npm as attest-cli, and the command it installs is attest. Run this from the repository root; it writes attest.json and .claude/settings.json:
+
+   ```bash
+   npx attest-cli init
+   ```
+
+   To commit a copy of attest into the repository instead, pinned to a release tag:
 
    ```bash
    npx github:pratikbodkhe/attest#v0.5.0 sync v0.5.0
