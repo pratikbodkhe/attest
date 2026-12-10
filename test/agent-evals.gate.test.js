@@ -4,7 +4,7 @@ const {
   JUDGE_PROMPT,
   EVAL_KEY,
   JUDGE_PROMPT_TEXT,
-  KEY,
+  OTHER_KEY,
   RULE1,
   RULE2,
   attestLines,
@@ -19,6 +19,7 @@ const {
   otherLines,
   passedRun,
   scratch,
+  hmacSign,
   sign,
   times,
 } = require('./support/evals');
@@ -81,13 +82,24 @@ const SETUP = {
   eval: { status: 0, lines: [] },
   sabotage: { status: 0, lines: [] },
 };
-const both = (repo) => {
+// A gate holds no secret: setting any key variable changes nothing it says.
+const KEY_ENV = {
+  env: {
+    ATTEST_EVAL_KEY: EVAL_KEY.privateKey,
+    ATTEST_EVAL_KEY_FILE: '/nonexistent',
+    ATTEST_RECEIPT_KEY: 'receipt-key',
+  },
+};
+const both = (repo, opts) => {
   const split = (out) => ({
     status: out.status,
     eval: attestLines(out.lines),
     other: otherLines(out.lines),
   });
-  return { plain: split(repo.gate([])), merge: split(repo.gate(['--merge'])) };
+  return {
+    plain: split(repo.gate([], opts)),
+    merge: split(repo.gate(['--merge'], opts)),
+  };
 };
 // The gate prints the eval lines in both modes and fails only a merge on them.
 const expectBoth = (evalLines) => ({
@@ -98,9 +110,9 @@ const expectBoth = (evalLines) => ({
     other: fixture.baseline.merge,
   },
 });
-const signedWith = (suites, key = EVAL_KEY) => ({
+const signedWith = (suites, pair = EVAL_KEY) => ({
   suites,
-  sig: sign(suites, key),
+  sig: sign(suites, pair),
 });
 // The pristine signed result with its single suite entry changed, signed again.
 const edited = (change) => {
@@ -121,19 +133,22 @@ describe('the gate reads the signed eval results for every suite requireEvals li
     });
   });
 
-  test('NOT EVALUATED s when evals/results.json is missing, not JSON, unsigned, signed with another key or with the receipt key, holds no list of suites or a misshapen entry', () => {
+  test('NOT EVALUATED s when evals/results.json is missing, not JSON, unsigned, signed with another Ed25519 key or with an HMAC made with the receipt key, holds no list of suites or a misshapen entry', () => {
     const rows = [
       ['missing', (r) => r.remove('evals/results.json')],
       ['not JSON', (r) => r.writeResults('not json')],
       ['unsigned', (r) => r.writeResults({ suites: fixture.pristine?.suites })],
       [
         'another key',
-        (r) =>
-          r.writeResults(signedWith(fixture.pristine?.suites, 'another-key')),
+        (r) => r.writeResults(signedWith(fixture.pristine?.suites, OTHER_KEY)),
       ],
       [
-        'receipt key',
-        (r) => r.writeResults(signedWith(fixture.pristine?.suites, KEY)),
+        'receipt key HMAC',
+        (r) =>
+          r.writeResults({
+            suites: fixture.pristine?.suites,
+            sig: hmacSign(fixture.pristine?.suites),
+          }),
       ],
       ['no list', (r) => r.writeResults(signedWith({}))],
       [
@@ -151,9 +166,15 @@ describe('the gate reads the signed eval results for every suite requireEvals li
       change(repo);
       return [name, both(repo)];
     });
-    expect({ setup: fixture.setup, seen }).toEqual({
+    const keyed = rows.map(([name, change]) => {
+      const repo = copyRepo(fixture.repo);
+      change(repo);
+      return [name, both(repo, KEY_ENV)];
+    });
+    expect({ setup: fixture.setup, seen, keyed }).toEqual({
       setup: SETUP,
       seen: rows.map(([name]) => [name, expectBoth([NE])]),
+      keyed: rows.map(([name]) => [name, expectBoth([NE])]),
     });
   });
 
@@ -338,43 +359,28 @@ describe('the gate reads the signed eval results for every suite requireEvals li
     });
   });
 
-  test('with ATTEST_EVAL_KEY unset or empty gate --merge prints the no-key line, never a pass, for a correctly signed file, an unsigned one and none, and a plain gate prints it without failing', () => {
-    const NO_KEY =
-      'NOT EVALUATED s: this gate holds no eval key, so it cannot check evals/results.json; CI checks it';
+  test('with no evals.publicKey in attest.json gate --merge prints NOT EVALUATED naming the missing key, never a pass, for a correctly signed file, an unsigned one and none, and a plain gate prints it without failing', () => {
+    const NO_KEY = 'NOT EVALUATED s: attest.json names no evals.publicKey';
     const rows = [
       ['signed', (r) => r.writeResults(signedWith(fixture.pristine?.suites))],
       ['unsigned', (r) => r.writeResults({ suites: fixture.pristine?.suites })],
       ['none', (r) => r.remove('evals/results.json')],
     ];
-    const seen = rows.flatMap(([name, change]) =>
-      [undefined, ''].map((value) => {
-        const repo = copyRepo(fixture.repo);
-        change(repo);
-        const env = { env: { ATTEST_EVAL_KEY: value } };
-        const split = (out) => ({
-          status: out.status,
-          eval: attestLines(out.lines),
-          other: otherLines(out.lines),
-        });
-        return [
-          name,
-          value,
-          {
-            plain: split(repo.gate([], env)),
-            merge: split(repo.gate(['--merge'], env)),
-          },
-        ];
-      }),
-    );
+    const seen = rows.map(([name, change]) => {
+      const repo = copyRepo(fixture.repo);
+      change(repo);
+      const config = JSON.parse(repo.read('attest.json'));
+      delete config.evals.publicKey;
+      repo.put('attest.json', JSON.stringify(config));
+      return [name, both(repo)];
+    });
     expect({ setup: fixture.setup, seen }).toEqual({
       setup: SETUP,
-      seen: rows.flatMap(([name]) =>
-        [undefined, ''].map((value) => [name, value, expectBoth([NO_KEY])]),
-      ),
+      seen: rows.map(([name]) => [name, expectBoth([NO_KEY])]),
     });
   });
 
-  test('a result signed at the owner Mac passes the merge gate with the eval key, one verdict edited by hand voids it with NOT EVALUATED, a changed prompt makes it STALE EVAL, and an unsigned file never passes', () => {
+  test('a result signed at the owner Mac passes the merge gate holding only evals.publicKey, one verdict edited by hand voids it with NOT EVALUATED, a changed prompt makes it STALE EVAL, and an unsigned file never passes', () => {
     const handEdited = edited((s) => {
       Object.assign(caseAt(s, 'c'), {
         verdict: 'failed',
@@ -436,7 +442,6 @@ describe('the gate reads the signed eval results for every suite requireEvals li
       }),
       rootFirst: repo.run(['--root', repo.dir, 'gate', '--merge'], {
         cwd: elsewhere,
-        env: { ATTEST_EVAL_KEY: EVAL_KEY },
       }),
     };
     const split = (out) => ({
@@ -662,6 +667,73 @@ describe('gate --base names every eval weakening', () => {
     expect(seen).toEqual(
       rows.map(([, weakened, rest]) => ({ status: 1, weakened, rest })),
     );
+  });
+
+  test('gate --base prints WEAKENED attest.json: evals.publicKey changed when the key is added, removed or different, never for the same key or another change in attest.json, and merge fails on it until a person accepts it and the owner label is on', () => {
+    const LINE = 'WEAKENED attest.json: evals.publicKey changed';
+    const { agent, config, repo } = base();
+    const sha = repo.git('rev-parse', 'HEAD');
+    const keyLines = (out) => out.lines.filter((l) => l.includes('publicKey'));
+    const reset = () => {
+      repo.git('checkout', '-q', '--', '.');
+      repo.git('clean', '-fdq');
+    };
+    const head = (evals) =>
+      repo.put('attest.json', JSON.stringify({ ...config, evals }));
+    const rows = {
+      another: () =>
+        head({ agent: agent.command, publicKey: OTHER_KEY.publicKey }),
+      dropped: () => head({ agent: agent.command }),
+      same: () => head({ agent: agent.command, publicKey: EVAL_KEY.publicKey }),
+      elsewhere: () =>
+        repo.put(
+          'attest.json',
+          JSON.stringify({
+            ...config,
+            evals: { ...config.evals, publicKey: EVAL_KEY.publicKey },
+            recorders: ['test/x.test.js'],
+          }),
+        ),
+    };
+    const seen = Object.fromEntries(
+      Object.entries(rows).map(([name, change]) => {
+        reset();
+        change();
+        return [name, keyLines(repo.gate(['--base', sha]))];
+      }),
+    );
+    reset();
+    head({ agent: agent.command });
+    const noKeyBase = repo.commit('no key at the base');
+    head({ agent: agent.command, publicKey: EVAL_KEY.publicKey });
+    const added = keyLines(repo.gate(['--base', noKeyBase]));
+    reset();
+    rows.another();
+    const merge = repo.gate(['--merge', '--base', sha]);
+    repo.put(
+      'spec/weakened.json',
+      JSON.stringify({ accepted: [{ line: LINE, why: 'a new signing key' }] }),
+    );
+    const listed = repo.gate(['--merge', '--base', sha]);
+    const labelled = repo.gate(['--merge', '--base', sha, '--accept-new']);
+    expect({
+      seen,
+      added,
+      mergeFails: [merge.status, merge.lines.includes(LINE)],
+      listedHeldBack: [
+        listed.status,
+        listed.lines.some((l) => l.startsWith(`NEW ACCEPTANCE ${LINE}`)),
+      ],
+      labelled: labelled.lines.filter(
+        (l) => l.includes('publicKey') && /^(WEAKENED|NEW ACCEPTANCE)/.test(l),
+      ),
+    }).toEqual({
+      seen: { another: [LINE], dropped: [LINE], same: [], elsewhere: [] },
+      added: [LINE],
+      mergeFails: [1, true],
+      listedHeldBack: [1, true],
+      labelled: [],
+    });
   });
 
   test('raising runs and pass together, changing maxCostUsd or timeoutSeconds, or editing a file inside a case repo prints no WEAKENED line', () => {

@@ -1,5 +1,13 @@
 const { spawn, spawnSync } = require('child_process');
-const { createHash, createHmac } = require('crypto');
+const {
+  createHash,
+  createHmac,
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  sign: edSign,
+  verify: edVerify,
+} = require('crypto');
 const {
   cpSync,
   existsSync,
@@ -20,7 +28,20 @@ const { CLI, REPO, git, write } = require('./repo');
 const FIXTURES = join(__dirname, '..', 'fixtures', 'agent-evals');
 const AGENT = join(FIXTURES, 'agent.js');
 const KEY = 'agent-evals-test-key';
-const EVAL_KEY = 'agent-evals-eval-key';
+// An Ed25519 key pair as the eval takes it: the private half as base64 PKCS#8 DER, the public half as base64 SPKI DER.
+const keyPair = () => {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  return {
+    privateKey: privateKey
+      .export({ type: 'pkcs8', format: 'der' })
+      .toString('base64'),
+    publicKey: publicKey
+      .export({ type: 'spki', format: 'der' })
+      .toString('base64'),
+  };
+};
+const EVAL_KEY = keyPair();
+const OTHER_KEY = keyPair();
 const LOGIN = 'agent-evals-login-token';
 
 // Every temp folder sits under the system temporary folder, never inside this repository,
@@ -39,10 +60,36 @@ if (typeof afterAll === 'function')
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // A missing file has no suites; its signature then matches no sig, never throws.
-const sign = (suites, key = EVAL_KEY) =>
+const sign = (suites, pair = EVAL_KEY) =>
+  edSign(
+    null,
+    Buffer.from(JSON.stringify(suites) ?? ''),
+    createPrivateKey({
+      key: Buffer.from(pair.privateKey, 'base64'),
+      format: 'der',
+      type: 'pkcs8',
+    }),
+  ).toString('base64');
+const hmacSign = (suites, key = KEY) =>
   createHmac('sha256', key)
     .update(JSON.stringify(suites) ?? '')
     .digest('hex');
+const verifies = (file, pair = EVAL_KEY) => {
+  try {
+    return edVerify(
+      null,
+      Buffer.from(JSON.stringify(file?.suites) ?? ''),
+      createPublicKey({
+        key: Buffer.from(pair.publicKey, 'base64'),
+        format: 'der',
+        type: 'spki',
+      }),
+      Buffer.from(file.sig, 'base64'),
+    );
+  } catch {
+    return false;
+  }
+};
 
 const LABELS = { 'R:x': 'match', 'R:y': 'mismatch' };
 const USAGE_LINE = {
@@ -266,6 +313,15 @@ const envFor = (tmp, extra) => {
   return env;
 };
 
+// The gate holds only the public half: an evals object without a publicKey gets the test pair's.
+const withKey = (cfg) =>
+  cfg.evals &&
+  typeof cfg.evals === 'object' &&
+  !Array.isArray(cfg.evals) &&
+  cfg.evals.publicKey === undefined
+    ? { ...cfg, evals: { ...cfg.evals, publicKey: EVAL_KEY.publicKey } }
+    : cfg;
+
 // attest's own files, for a repo that runs its own copy of attest.
 const ATTEST_OWN = [
   'cli.mjs',
@@ -289,7 +345,7 @@ const evalRepo = ({
     for (const name of ATTEST_OWN)
       cpSync(join(REPO, name), join(dir, name), { recursive: true });
   const writeConfig = (cfg) =>
-    write(dir, 'attest.json', `${JSON.stringify(cfg, null, 2)}\n`);
+    write(dir, 'attest.json', `${JSON.stringify(withKey(cfg), null, 2)}\n`);
   writeConfig(
     agent && config.evals === undefined
       ? { ...config, evals: { agent: agent.command } }
@@ -309,15 +365,15 @@ const evalRepo = ({
 const wrapRepo = (dir, cli = CLI) => {
   const tmp = scratch('eval-tmp-');
   const writeConfig = (cfg) =>
-    write(dir, 'attest.json', `${JSON.stringify(cfg, null, 2)}\n`);
+    write(dir, 'attest.json', `${JSON.stringify(withKey(cfg), null, 2)}\n`);
   const signedFile = join(dir, 'evals', 'results.json');
   const unsignedFile = join(dir, '.receipts', 'evals.json');
   const read = (file) =>
     existsSync(file) ? readFileSync(file, 'utf8') : undefined;
   const resultsText = () => read(signedFile);
-  const keyFile = (key = EVAL_KEY) => {
+  const keyFile = (pair = EVAL_KEY) => {
     const file = join(scratch('eval-key-'), 'eval.key');
-    writeFileSync(file, `${key}\n`);
+    writeFileSync(file, `${pair.privateKey ?? pair}\n`);
     return file;
   };
   const run = (
@@ -349,11 +405,7 @@ const wrapRepo = (dir, cli = CLI) => {
       const out = run(['eval', ...args], opts);
       return { status: out.status, lines: attestLines(out.lines) };
     },
-    gate: (args = [], { env = {}, ...opts } = {}) =>
-      run(['gate', ...args], {
-        ...opts,
-        env: { ATTEST_EVAL_KEY: EVAL_KEY, ...env },
-      }),
+    gate: (args = [], opts) => run(['gate', ...args], opts),
     spawnEval: (args = [], { env = {}, signed = false } = {}) =>
       spawn('node', [cli, 'eval', ...args], {
         cwd: dir,
@@ -564,6 +616,7 @@ module.exports = {
   JUDGE_PROMPT,
   JUDGE_PROMPT_TEXT,
   EVAL_KEY,
+  OTHER_KEY,
   KEY,
   LABELS,
   LOGIN,
@@ -596,7 +649,9 @@ module.exports = {
   runFoldersLeft,
   scratch,
   sha256,
+  hmacSign,
   sign,
+  verifies,
   taskOf,
   times,
   until,

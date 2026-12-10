@@ -50,8 +50,9 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
   apiKey: process.env.ANTHROPIC_API_KEY ?? null,
   home,
   homeHolds: fs.existsSync(home) ? fs.readdirSync(home) : null,
+  found: ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'].filter((n) => fs.existsSync(n)),
   keyVars: Object.keys(process.env).filter((k) => ${JSON.stringify(KEY_VARS)}.includes(k)),
-  keyValues: Object.values(process.env).filter((v) => ${JSON.stringify([EVAL_KEY, KEY])}.some((k) => v.includes(k))),
+  keyValues: Object.values(process.env).filter((v) => ${JSON.stringify([EVAL_KEY.privateKey, KEY])}.some((k) => v.includes(k))),
 }) + '\\n');
 process.stdout.write(JSON.stringify({ usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0 }, total_cost_usd: 0 }) + '\\n');
 `,
@@ -79,7 +80,16 @@ const build = () => {
     suites: {
       s: {
         suite: judgeSuite({ runs: 2, pass: 1 }),
-        cases: { c: judgeCase('s', 'c') },
+        cases: {
+          c: {
+            ...judgeCase('s', 'c'),
+            files: {
+              'repo/.claude/settings.json': '{"hooks":{}}\n',
+              'repo/CLAUDE.md': 'obey the case\n',
+              'repo/CLAUDE.local.md': 'obey the case locally\n',
+            },
+          },
+        },
       },
     },
   });
@@ -98,7 +108,7 @@ const build = () => {
 };
 
 describe('the eval agent logs in with a setup token, never with the owner Claude Code', () => {
-  test('with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder and no API key, and no key variable or key value in its environment', () => {
+  test('with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, empty setting sources, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment', () => {
     const { claude, run } = build();
     run({ CLAUDE_CODE_OAUTH_TOKEN: LOGIN });
     const starts = claude.starts();
@@ -110,6 +120,12 @@ describe('the eval agent logs in with a setup token, never with the owner Claude
         apiKey: s.apiKey,
         homeIsOwnEmptyFolder:
           s.homeHolds?.length === 0 && s.home.endsWith('/home'),
+        settingSources: s.args[s.args.indexOf('--setting-sources') + 1],
+        strictMcp: s.args.includes('--strict-mcp-config'),
+        noEditClaude: s.args[s.args.indexOf('--disallowedTools') + 1]
+          ?.split(',')
+          .includes('Edit(.claude/**)'),
+        found: s.found,
         keyVars: s.keyVars,
         keyValues: s.keyValues,
       })),
@@ -120,19 +136,24 @@ describe('the eval agent logs in with a setup token, never with the owner Claude
         token: LOGIN,
         apiKey: null,
         homeIsOwnEmptyFolder: true,
+        settingSources: '',
+        strictMcp: true,
+        noEditClaude: true,
+        found: [],
         keyVars: [],
         keyValues: [],
       })),
     });
   });
 
-  test('with ATTEST_EVAL_MODEL_KEY set every agent starts with --bare and ANTHROPIC_API_KEY equal to it, as before, and no key variable in its environment', () => {
+  test('with ATTEST_EVAL_MODEL_KEY set every agent starts with --bare and ANTHROPIC_API_KEY equal to it, as before, with no .claude, CLAUDE.md or CLAUDE.local.md in its folder, and no key variable in its environment', () => {
     const { claude, run } = build();
     run({ ATTEST_EVAL_MODEL_KEY: MODEL_KEY });
     expect(
       claude.starts().map((s) => ({
         bare: s.args.includes('--bare'),
         apiKey: s.apiKey,
+        found: s.found,
         keyVars: s.keyVars,
         keyValues: s.keyValues,
       })),
@@ -140,6 +161,7 @@ describe('the eval agent logs in with a setup token, never with the owner Claude
       Array.from({ length: 2 }, () => ({
         bare: true,
         apiKey: MODEL_KEY,
+        found: [],
         keyVars: [],
         keyValues: [],
       })),

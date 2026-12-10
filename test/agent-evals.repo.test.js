@@ -108,7 +108,7 @@ describe('this repository proves its three agent prompts with eval suites', () =
     });
   });
 
-  test('CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and every gate --merge step gets ATTEST_EVAL_KEY from the secret beside its receipt key with no download before it', () => {
+  test('CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and no step names an eval key and every gate --merge step reads the checkout with no download before it', () => {
     const yaml = require('js-yaml');
     const dir = join(REPO, '.github', 'workflows');
     const BANNED = [
@@ -122,6 +122,7 @@ describe('this repository proves its three agent prompts with eval suites', () =
     ];
     const text = (step) =>
       JSON.stringify({ run: step.run, uses: step.uses, with: step.with });
+    const names = (step) => JSON.stringify(step);
     const seen = Object.fromEntries(
       readdirSync(dir)
         .filter((f) => /\.ya?ml$/.test(f))
@@ -143,6 +144,7 @@ describe('this repository proves its three agent prompts with eval suites', () =
                 .filter(
                   ({ step }) =>
                     BANNED.some((word) => text(step).includes(word)) ||
+                    names(step).includes('ATTEST_EVAL_KEY') ||
                     ((step.uses ?? '').startsWith('actions/cache') &&
                       JSON.stringify(step.with?.path ?? '').includes('evals')),
                 )
@@ -159,8 +161,6 @@ describe('this repository proves its three agent prompts with eval suites', () =
                   )
                   .map(({ step, at }) => ({
                     id,
-                    evalKey: step.env?.ATTEST_EVAL_KEY,
-                    receiptKey: step.env?.ATTEST_RECEIPT_KEY,
                     downloadBefore: list
                       .slice(0, at)
                       .some((s) =>
@@ -181,12 +181,7 @@ describe('this repository proves its three agent prompts with eval suites', () =
             evalsJob: w.evalsJob,
             needsEvals: w.needsEvals,
             badSteps: w.badSteps,
-            mergeStepsReady: w.mergeSteps.every(
-              (m) =>
-                m.evalKey === '${{ secrets.ATTEST_EVAL_KEY }}' &&
-                m.receiptKey === '${{ secrets.ATTEST_RECEIPT_KEY }}' &&
-                !m.downloadBefore,
-            ),
+            mergeStepsReady: w.mergeSteps.every((m) => !m.downloadBefore),
           },
         ]),
       ),
@@ -271,10 +266,12 @@ describe('this repository proves its three agent prompts with eval suites', () =
     });
   });
 
-  test('docs/evals.md gives the one owner command in one code block line, then Then commit evals/results.json., the Mac, re-run, one-time setup and token exposure sentences exactly, and never says the receipt key signs the results or that an actions cache holds them', () => {
+  test('docs/evals.md gives the one owner command with the key read from the Keychain through process substitution, then the setup line and its password prompt sentences, the Mac, re-run and token exposure sentences exactly, and never says the receipt key signs the results or that an actions cache holds them', () => {
     const doc = readFileSync(join(REPO, 'docs', 'evals.md'), 'utf8');
     const COMMAND =
-      'security find-generic-password -s attest-eval-key -w > "$TMPDIR/attest-eval.key" && CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE="$TMPDIR/attest-eval.key" node cli.mjs eval --changed && security find-generic-password -s attest-eval-key -w > "$TMPDIR/attest-eval.key" && CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE="$TMPDIR/attest-eval.key" node cli.mjs eval --sabotage --changed';
+      'CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE=<(security find-generic-password -s attest-eval-key -w) node cli.mjs eval --changed && CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE=<(security find-generic-password -s attest-eval-key -w) node cli.mjs eval --sabotage --changed';
+    const SETUP =
+      'node -e \'const {generateKeyPairSync:g}=require("crypto");console.log("add-generic-password -a attest -s attest-eval-key -T \\"\\" -w "+g("ed25519").privateKey.export({type:"pkcs8",format:"der"}).toString("base64"))\' | security -q -i; security find-generic-password -s attest-eval-key -w | node -e \'const c=require("crypto");let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(c.createPublicKey(c.createPrivateKey({key:Buffer.from(s.trim(),"base64"),format:"der",type:"pkcs8"})).export({type:"spki",format:"der"}).toString("base64")))\'';
     const lines = doc.split('\n');
     const blocks = [];
     for (let i = 0; i < lines.length; i += 1) {
@@ -282,30 +279,47 @@ describe('this repository proves its three agent prompts with eval suites', () =
       const end = lines.findIndex((l, j) => j > i && l.startsWith('```'));
       blocks.push({
         body: lines.slice(i + 1, end).filter((l) => l.trim()),
+        before: lines
+          .slice(0, i)
+          .reverse()
+          .find((l) => l.trim()),
         after: lines.slice(end + 1).find((l) => l.trim()),
       });
       i = end;
     }
     const block = blocks.find((b) => b.body.includes(COMMAND));
+    const setup = blocks.find((b) => b.body.includes(SETUP));
     const sentences = doc
       .replace(/\s+/g, ' ')
       .split(/(?<=\.) /)
       .map((x) => x.trim());
+    const SETUP_SENTENCE =
+      "One-time setup, yours only: create the Keychain item with `-T ''` so no program may read it without asking, and when macOS asks, enter your password and choose Allow, never Always Allow.";
     const SENTENCES = [
       'Run it at your Mac, not over Remote Control.',
       "Every change to a prompt, a file under evals/<suite>/, evals in attest.json or attest's eval code needs this command again.",
-      'One-time setup, yours only: a Keychain item with service attest-eval-key, and the same value as the repository secret ATTEST_EVAL_KEY; run claude setup-token once and save its token as a Keychain item with service attest-eval-agent.',
+      SETUP_SENTENCE,
+      'macOS asks for your password before the key is printed.',
+      'If it does not ask, stop: the item is readable without you, so delete it and run the line again.',
+      'Put the printed line in attest.json as evals.publicKey.',
+      'Run claude setup-token once and save its token as a Keychain item with service attest-eval-agent.',
       'The agent under eval can read CLAUDE_CODE_OAUTH_TOKEN in its own environment, the same exposure ATTEST_EVAL_MODEL_KEY has today.',
     ];
     expect({
       body: block?.body,
       after: block?.after?.startsWith('Then commit evals/results.json.'),
+      setupBody: setup?.body,
+      setupAfterSentence: setup?.before?.includes(SETUP_SENTENCE),
+      humanCheck: /human check, not a gate/i.test(doc),
       missing: SENTENCES.filter((x) => !sentences.includes(x)),
       receiptSigns: /ATTEST_RECEIPT_KEY signs the results/i.test(doc),
       actionsCache: /actions cache/i.test(doc),
     }).toEqual({
       body: [COMMAND],
       after: true,
+      setupBody: [SETUP],
+      setupAfterSentence: true,
+      humanCheck: true,
       missing: [],
       receiptSigns: false,
       actionsCache: false,

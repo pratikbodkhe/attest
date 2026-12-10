@@ -1,4 +1,4 @@
-const { spawnSync } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const {
   appendFileSync,
   cpSync,
@@ -20,6 +20,7 @@ const {
   JUDGE_PROMPT,
   JUDGE_PROMPT_TEXT,
   EVAL_KEY,
+  OTHER_KEY,
   KEY,
   RULE1,
   RULE2,
@@ -53,7 +54,8 @@ const {
   runFoldersLeft,
   scratch,
   sha256,
-  sign,
+  verifies,
+  hmacSign,
   taskOf,
   times,
   until,
@@ -100,6 +102,7 @@ const suiteEntry = (
   cases,
   removals,
 });
+const hmacVerifies = (file) => file?.sig === hmacSign(file?.suites);
 const signedBytes = (repo) =>
   existsSync(repo.signedFile) ? readFileSync(repo.signedFile, 'utf8') : null;
 const JUDGE_FILES = filesUnder(FIXTURES, 'judge-repo')
@@ -1792,7 +1795,6 @@ process.exit(out.status ?? 1);
         plan: { otherwise: promptAware() },
         suites: { a: oneCase('a'), b: oneCase('b') },
       });
-    const verifies = (file, key) => file?.sig === sign(file?.suites, key);
     const casesPassed = caseEntry('c', 'passed', 2, times(2, passedRun()));
     const removalCaught = removalEntry(
       'r1',
@@ -1815,7 +1817,7 @@ process.exit(out.status ?? 1);
         cases: normalize(afterCases)?.suites,
         sabotage,
         signedRemovals: verifies(afterRemovals, EVAL_KEY),
-        signedWithReceiptKey: verifies(afterRemovals, KEY),
+        signedWithReceiptKey: hmacVerifies(afterRemovals),
         removals: normalize(afterRemovals)?.suites,
         receiptsFile: existsSync(repo.unsignedFile),
       }).toEqual({
@@ -2520,11 +2522,11 @@ process.exit(out.status ?? 1);
       });
     });
 
-    test('attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the eval key and not the receipt key', () => {
+    test('attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the Ed25519 key and no other', () => {
       const keys = scratch('eval-key-');
       const evalFile = join(keys, 'eval.key');
       const receiptFile = join(keys, 'receipt.key');
-      writeFileSync(evalFile, 'file-eval-key\n');
+      writeFileSync(evalFile, `${EVAL_KEY.privateKey}\n`);
       writeFileSync(receiptFile, 'file-receipt-key\n');
       const { agent, repo } = build({
         plan: { otherwise: good(), keyFile: evalFile },
@@ -2540,7 +2542,7 @@ process.exit(out.status ?? 1);
       });
       const file = repo.signedResults();
       const values = [
-        'file-eval-key',
+        EVAL_KEY.privateKey,
         'env-eval-key',
         'file-receipt-key',
         'env-receipt-key',
@@ -2549,9 +2551,14 @@ process.exit(out.status ?? 1);
         out,
         evalKeyFileLeft: existsSync(evalFile),
         receiptKeyFileLeft: existsSync(receiptFile),
-        signedWith: values.filter(
-          (k) => file?.sig !== undefined && file.sig === sign(file.suites, k),
-        ),
+        base64: /^[A-Za-z0-9+/]{86}==$/.test(file?.sig ?? ''),
+        signedWith: [
+          ['eval', EVAL_KEY],
+          ['other', OTHER_KEY],
+        ]
+          .filter(([, pair]) => verifies(file, pair))
+          .map(([name]) => name),
+        hmac: hmacVerifies(file),
         agentSaw: agent.starts().map((s) => ({
           keyVars: s.env.filter(
             (k) =>
@@ -2567,12 +2574,36 @@ process.exit(out.status ?? 1);
         out: { status: 0, lines: [] },
         evalKeyFileLeft: false,
         receiptKeyFileLeft: false,
-        signedWith: ['file-eval-key'],
+        base64: true,
+        signedWith: ['eval'],
+        hmac: false,
         agentSaw: times(2, {
           keyVars: [],
           keyValues: [],
           keyFileExists: false,
         }),
+      });
+    });
+
+    test('with ATTEST_EVAL_KEY_FILE naming a pipe the eval reads the key through it, deletes nothing and signs the results', () => {
+      const keys = scratch('eval-key-');
+      const pipe = join(keys, 'eval.pipe');
+      spawnSync('mkfifo', [pipe]);
+      const writer = spawn('sh', ['-c', 'printf "%s" "$KEY" > "$PIPE"'], {
+        env: { ...process.env, KEY: EVAL_KEY.privateKey, PIPE: pipe },
+        stdio: 'ignore',
+      });
+      const { repo } = build({ suites: { s: oneCase('s') } });
+      const out = repo.eval([], { env: { ATTEST_EVAL_KEY_FILE: pipe } });
+      writer.kill();
+      expect({
+        out,
+        pipeLeft: existsSync(pipe),
+        signed: verifies(repo.signedResults(), EVAL_KEY),
+      }).toEqual({
+        out: { status: 0, lines: [] },
+        pipeLeft: true,
+        signed: true,
       });
     });
 
@@ -2602,7 +2633,7 @@ process.exit(out.status ?? 1);
       });
     });
 
-    test('with ATTEST_EVAL_KEY_FILE naming a missing file or an empty one attest eval prints NO EVAL KEY, starts no agent, leaves evals/results.json byte for byte and exits 1, while --check prints its ready lines and exits 0', () => {
+    test('with ATTEST_EVAL_KEY_FILE naming a missing file, an empty one or one holding an HMAC secret attest eval prints NO EVAL KEY, starts no agent, leaves evals/results.json byte for byte and exits 1, while --check prints its ready lines and exits 0', () => {
       const { agent, repo } = build({ suites: { s: oneCase('s') } });
       repo.eval([], { signed: true });
       const bytes = signedBytes(repo);
@@ -2612,20 +2643,26 @@ process.exit(out.status ?? 1);
       const blank = join(keys, 'blank.key');
       writeFileSync(empty, '');
       writeFileSync(blank, '\n');
+      const secret = join(keys, 'secret.key');
+      writeFileSync(secret, 'agent-evals-eval-key\n');
       const NO_KEY = 'NO EVAL KEY: ATTEST_EVAL_KEY_FILE names no readable key';
-      const seen = [join(keys, 'missing.key'), empty, blank].map((file) => ({
-        eval: repo.eval([], { env: { ATTEST_EVAL_KEY_FILE: file } }),
-        sabotage: repo.eval(['--sabotage'], {
-          env: { ATTEST_EVAL_KEY_FILE: file },
+      const seen = [join(keys, 'missing.key'), empty, blank, secret].map(
+        (file) => ({
+          eval: repo.eval([], { env: { ATTEST_EVAL_KEY_FILE: file } }),
+          sabotage: repo.eval(['--sabotage'], {
+            env: { ATTEST_EVAL_KEY_FILE: file },
+          }),
+          check: repo.eval(['--check'], {
+            env: { ATTEST_EVAL_KEY_FILE: file },
+          }),
         }),
-        check: repo.eval(['--check'], { env: { ATTEST_EVAL_KEY_FILE: file } }),
-      }));
+      );
       expect({
         seen,
         started: agent.starts().length - startsBefore,
         bytesKept: bytes !== null && signedBytes(repo) === bytes,
       }).toEqual({
-        seen: times(3, {
+        seen: times(4, {
           eval: { status: 1, lines: [NO_KEY] },
           sabotage: { status: 1, lines: [NO_KEY] },
           check: { status: 0, lines: ['s: ready, cases 1, removals 1'] },
