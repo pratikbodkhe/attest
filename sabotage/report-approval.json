@@ -1,0 +1,117 @@
+{
+  "feature": "report-approval",
+  "requirements": [
+    {
+      "id": "R-1",
+      "requirement": "The report never calls a spec approved after it changed since its approval, and every other report stays byte for byte as before",
+      "tier": "T2",
+      "impact": "a person reads that the current spec is approved when it is not",
+      "blastRadius": "every repository that shares its proof report",
+      "security": "an agent could loosen an approved promise and the shared report would still say approved",
+      "ui": "the Spec line of the page and the approval keys of report --json",
+      "devops": "none, a CLI",
+      "tests": {
+        "positive": [
+          "test/report-approval.test.js > shows approved by Sam on the saved date while nothing approved has changed, with no changedSince key",
+          "test/report-approval.test.js > says changed since Sam approved it, never approved by, once an approved rule is reworded",
+          "test/report-approval.test.js > says changed since Sam approved it on a spec still grilling, where the gate checks no approval"
+        ],
+        "edge": [
+          "test/report-approval.test.js > agrees with the gate: reordered rules and a renamed test stay approved, a reworded sees turns both to changed",
+          "test/report-approval.test.js > turns to changed since for an edited quote, rule, sees, sources or tier, and back to approved when the edit is undone",
+          "test/report-approval.test.js > reads a full copy approval an earlier attest saved the same way: approved while it matches, changed since after a rule edit",
+          "test/report-approval.test.js > gives the same approval JSON from another folder with --root and with --json before the spec"
+        ],
+        "negative": [
+          "test/report-approval.test.js > shows not approved and approval null with no changedSince key when no one approved the spec",
+          "test/report-approval.test.js > still writes the page and shows not approved for an approval file that is not JSON",
+          "test/report-approval.test.js > shows not approved for an approval file cut off halfway or with no items",
+          "test/report-approval.test.js > shows changed since, never approved by, for a fingerprint edited by hand or copied from another feature",
+          "test/report-approval.test.js > escapes a name with markup in the changed since line"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "changed still shown as approved",
+      "requirement": "R-1",
+      "file": "core/report.mjs",
+      "find": "changedSince = { by: approval.by, at: approval.at };\n      approval = null;",
+      "replace": "changedSince = { by: approval.by, at: approval.at };",
+      "test": "test/report-approval.test.js",
+      "testName": "says changed since Sam approved it, never approved by, once an approved rule is reworded",
+      "why": "a changed spec would still be called approved on the page and in the json"
+    },
+    {
+      "name": "changed decided without the gate's check",
+      "requirement": "R-1",
+      "file": "core/report.mjs",
+      "find": "approvalProblems(root, spec).length",
+      "replace": "false",
+      "test": "test/report-approval.test.js",
+      "testName": "says changed since Sam approved it, never approved by, once an approved rule is reworded",
+      "why": "a spec changed since its approval would be reported as approved"
+    },
+    {
+      "name": "changedSince key missing",
+      "requirement": "R-1",
+      "file": "core/report.mjs",
+      "find": "    ...(changedSince && { changedSince }),\n",
+      "replace": "",
+      "test": "test/report-approval.test.js",
+      "testName": "says changed since Sam approved it, never approved by, once an approved rule is reworded",
+      "why": "the json would not say who approved the spec before it changed"
+    },
+    {
+      "name": "changedSince before approval",
+      "requirement": "R-1",
+      "file": "core/report.mjs",
+      "find": "    approval: approval ? { by: approval.by, at: approval.at } : null,\n    ...(changedSince && { changedSince }),",
+      "replace": "    ...(changedSince && { changedSince }),\n    approval: approval ? { by: approval.by, at: approval.at } : null,",
+      "test": "test/report-approval.test.js",
+      "testName": "says changed since Sam approved it, never approved by, once an approved rule is reworded",
+      "why": "a reader of the json would find the keys in a different order than the contract says"
+    },
+    {
+      "name": "changed since name not escaped",
+      "requirement": "R-1",
+      "file": "core/report.mjs",
+      "find": "esc(data.changedSince.by)",
+      "replace": "data.changedSince.by",
+      "test": "test/report-approval.test.js",
+      "testName": "escapes a name with markup in the changed since line",
+      "why": "a name with markup would show as bold text on the page"
+    },
+    {
+      "name": "changed page line says not approved",
+      "requirement": "R-1",
+      "file": "core/report.mjs",
+      "find": "data.changedSince ? `, <strong>changed since ${esc(data.changedSince.by)} approved it on ${esc(data.changedSince.at.slice(0, 10))}</strong>` :",
+      "replace": "data.changedSince ? ', <strong>not approved</strong>' :",
+      "test": "test/report-approval.test.js",
+      "testName": "says changed since Sam approved it, never approved by, once an approved rule is reworded",
+      "why": "the page would not tell the person the approval went stale"
+    },
+    {
+      "name": "changed date from local time",
+      "requirement": "R-1",
+      "file": "core/report.mjs",
+      "find": "esc(data.changedSince.at.slice(0, 10))",
+      "replace": "esc(new Date(data.changedSince.at).toLocaleDateString('sv'))",
+      "test": "test/report-approval.test.js",
+      "testName": "says changed since Sam approved it, never approved by, once an approved rule is reworded",
+      "why": "the page would show a different day than the saved one near midnight"
+    },
+    {
+      "name": "contract json line without changedSince",
+      "requirement": "R-1",
+      "file": "docs/design/contract-v0.1.md",
+      "find": "changedSince?: {by, at}, ",
+      "replace": "",
+      "test": "test/report-approval.test.js",
+      "testName": "documents changedSince in the report json contract",
+      "why": "the contract would not tell readers of the json about changedSince"
+    }
+  ]
+}

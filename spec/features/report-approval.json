@@ -1,7 +1,7 @@
 {
   "feature": "report-approval",
   "tier": "T2",
-  "status": "grilling",
+  "status": "done",
   "intent": {
     "sources": [
       "intent/report-approval/request.md"

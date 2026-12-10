@@ -32,6 +32,7 @@ const NOT_JSON_JSON =
 
 const BRIEF = 'Add tax to every price.\n';
 const AT = '2026-03-04T23:30:00.000Z';
+const WROTE = `wrote ${join('.receipts', 'report', 'prices.html')}\n`;
 const FILE = 'spec/features/prices.json';
 const APPROVAL = 'spec/approvals/prices.json';
 const SOURCE_LINE = ' · asked for in <code>intent/prices/brief.md</code></p>';
@@ -92,6 +93,7 @@ const cli = (dir, ...args) => {
     cwd: dir,
     encoding: 'utf8',
     timeout: 60000,
+    env: { ...process.env, TZ: 'Pacific/Kiritimati' },
   });
   return { status: out.status, stdout: out.stdout, stderr: out.stderr };
 };
@@ -136,7 +138,7 @@ describe('the report shows an approval only while it still matches the spec', ()
   it('says changed since Sam approved it, never approved by, once an approved rule is reworded', () => {
     approve();
     put(reworded());
-    expect(wrote().stdout).toBe('wrote .receipts/report/prices.html\n');
+    expect(wrote().stdout).toBe(WROTE);
     const html = page();
     expect(line(html)).toBe(asChanged);
     expect(html).not.toContain('approved by');
@@ -232,7 +234,7 @@ describe('the report shows an approval only while it still matches the spec', ()
 
   it('shows approved by Sam on the saved date while nothing approved has changed, with no changedSince key', () => {
     approve();
-    expect(wrote().stdout).toBe('wrote .receipts/report/prices.html\n');
+    expect(wrote().stdout).toBe(WROTE);
     expect(page()).toBe(PAGE_HEAD + APPROVED_BODY);
     expect(line(page())).toBe(asApproved);
     const raw = json();
@@ -242,7 +244,7 @@ describe('the report shows an approval only while it still matches the spec', ()
 
   it('shows not approved and approval null with no changedSince key when no one approved the spec', () => {
     expect(existsSync(approvalFile())).toBe(false);
-    expect(wrote().stdout).toBe('wrote .receipts/report/prices.html\n');
+    expect(wrote().stdout).toBe(WROTE);
     expect(page()).toBe(PAGE_HEAD + MISSING_BODY);
     const raw = json();
     expect(raw).toBe(MISSING_JSON);
@@ -254,7 +256,7 @@ describe('the report shows an approval only while it still matches the spec', ()
     const out = wrote();
     expect(out).toEqual({
       status: 0,
-      stdout: 'wrote .receipts/report/prices.html\n',
+      stdout: WROTE,
       stderr: '',
     });
     expect(page()).toBe(PAGE_HEAD + NO_DATE_BODY);
@@ -268,7 +270,7 @@ describe('the report shows an approval only while it still matches the spec', ()
     write(dir, APPROVAL, 'not json {');
     expect(wrote()).toEqual({
       status: 0,
-      stdout: 'wrote .receipts/report/prices.html\n',
+      stdout: WROTE,
       stderr: '',
     });
     expect(page()).toBe(PAGE_HEAD + NOT_JSON_BODY);
@@ -347,7 +349,7 @@ describe('the report shows an approval only while it still matches the spec', ()
       JSON.stringify({ ...real, digest: { ...real.digest, v: 2 } }),
     ]) {
       write(dir, APPROVAL, file);
-      expect(wrote().stdout).toBe('wrote .receipts/report/prices.html\n');
+      expect(wrote().stdout).toBe(WROTE);
       notApprovedPage(page());
       const raw = json();
       expect(JSON.parse(raw).approval).toBeNull();
@@ -364,7 +366,7 @@ describe('the report shows an approval only while it still matches the spec', ()
       JSON.stringify({ ...real, digest: { ...real.digest, items: {} } }),
     ]) {
       write(dir, APPROVAL, file);
-      expect(wrote().stdout).toBe('wrote .receipts/report/prices.html\n');
+      expect(wrote().stdout).toBe(WROTE);
       const html = page();
       notApprovedPage(html);
       expect(html).not.toContain('approved by');
