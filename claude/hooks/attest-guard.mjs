@@ -87,6 +87,26 @@ const INTERPRETERS = new Set([
   'php',
 ]);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash']);
+// The variables a line may set, and the programs it may run, without voiding its read-only forms.
+const SAFE_VARS = /^(TMPDIR|ATTEST_PYTHON)(=|$)/;
+const PROGRAMS = new Set([
+  'npm',
+  'npx',
+  'pnpm',
+  'yarn',
+  'node',
+  'git',
+  'python',
+  'python3',
+  'pytest',
+  'uv',
+  'make',
+  'swift',
+  'xcodebuild',
+  'cargo',
+  'go',
+  'attest',
+]);
 // Code that writes files, in the scripts an interpreter is handed.
 const WRITE_API =
   /writeFile|appendFile|createWriteStream|copyFile|rename|unlink|rmSync|rmdir|truncate|symlink|open\([^)]*['"][wax+]|\.write_text|\.write_bytes|shutil\.|os\.remove|os\.replace|File\.write|IO\.write|file_put_contents/;
@@ -165,15 +185,13 @@ export function parse(line, deep = false) {
   };
   const open = (tick) => {
     end();
-    stack.push({ words, into, tick, count: commands.length });
+    stack.push({ words, into, tick });
     into = words;
     words = Object.assign([], { into });
   };
   const shut = () => {
     close();
-    const frame = stack.pop();
-    if (frame.count === commands.length) commands.defines = true;
-    ({ words, into } = frame);
+    ({ words, into } = stack.pop());
   };
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
@@ -257,8 +275,8 @@ export function parse(line, deep = false) {
 /**
  * The paths a command line writes to (as written, variables resolved where they were set). In
  * deep mode the paths are read from the folder each command runs in, and it also says whether the
- * line names a protected path (any) and the entry named by the first command that is not a
- * read-only form (named).
+ * line names a protected path (any), each command as [read-only, entries it names] (marks), and
+ * whether the line voids every read-only form (voids).
  */
 export function writeTargets(line, deep = false) {
   const targets = [];
@@ -268,23 +286,18 @@ export function writeTargets(line, deep = false) {
   let dir = cwd;
   let inside = [];
   const flows = new Map();
+  const marks = [];
   let any = false;
-  let named;
+  let voids = false;
   const expand = (w) =>
     w.replace(/\$\{?(\w+)\}?/g, (m, name) => vars[name] ?? m);
   const commands = parse(line, deep);
-  const defines =
-    commands.defines ||
-    commands.some(
-      (ws) =>
-        ['alias', 'function'].includes(ws[0]) ||
-        ws.some((w) => w.startsWith('PATH=')),
-    );
   for (const raw of commands) {
     let words = raw.map(expand);
     // Leading assignments: p=attest echo ... or p=attest; ...
     while (words.length && /^\w+=/.test(words[0])) {
       const [name, ...value] = words[0].split('=');
+      voids ||= !SAFE_VARS.test(name);
       vars[name] = value.join('=');
       words = words.slice(1);
     }
@@ -338,13 +351,19 @@ export function writeTargets(line, deep = false) {
       if (deep) inside = names((dir = resolve(dir, files[0] ?? '')), false);
       continue;
     }
-    const ro = deep && !defines && readOnly(args, dir);
+    const ro = deep && readOnly(args, dir);
+    voids ||=
+      deep &&
+      !ro &&
+      !cmd.includes('/') &&
+      !PROGRAMS.has(cmd) &&
+      !(cmd === 'export' && rest.every((a) => SAFE_VARS.test(a)));
     const first = targets.length;
     const before = scripts.length;
     if (deep ? inside.length && !ro : cdInto.length && !READS.has(name))
       targets.push(...(deep ? [dir] : cdInto.map((d) => `${d}/`)));
     const t = rest.findIndex((a) =>
-      /^(-[A-Za-su-z]*t|--target-directory(=|$))/.test(a),
+      /^(-[abcdDfHilLnPprRsuvx]*t|--target-directory(=|$))/.test(a),
     );
     if (WRITES_ALL.has(name)) targets.push(...files);
     else if (name === 'mv') targets.push(...files);
@@ -352,7 +371,10 @@ export function writeTargets(line, deep = false) {
       targets.push(
         ...(deep && t !== -1 && ['cp', 'install', 'ln'].includes(name)
           ? [
-              rest[t].replace(/^(-[A-Za-su-z]*t|--target-directory=?)/, '') ||
+              rest[t].replace(
+                /^(-[abcdDfHilLnPprRsuvx]*t|--target-directory=?)/,
+                '',
+              ) ||
                 (rest[t + 1] ?? ''),
             ]
           : files.slice(-1)),
@@ -407,7 +429,8 @@ export function writeTargets(line, deep = false) {
         targets.push(...inner.targets);
         scripts.push(...inner.scripts);
         any ||= inner.any;
-        named ??= inner.named;
+        voids ||= inner.voids;
+        marks.push(...inner.marks);
       }
     }
     if (!deep) continue;
@@ -430,9 +453,12 @@ export function writeTargets(line, deep = false) {
     if (raw.into)
       flows.set(raw.into, new Set([...(flows.get(raw.into) ?? []), ...total]));
     any ||= total.size > 0;
-    if (!ro && total.size) named ??= guarded.find((p) => total.has(p));
+    marks.push([ro, total]);
   }
-  return { targets, scripts, any, named };
+  const [, hit] =
+    marks.find(([ro, total]) => total.size && (!ro || voids)) ?? [];
+  const named = hit && guarded.find((p) => hit.has(p));
+  return { targets, scripts, any, marks, voids, named };
 }
 
 /** The commands find runs with -exec, -execdir, -ok and -okdir, each up to its ; or +. */
@@ -459,36 +485,31 @@ function readOnly([cmd = '', ...rest], at) {
       (home !== undefined && !relative(home, full).startsWith('..'))
     );
   }
-  const sub = rest.findIndex((a) => !a.startsWith('-'));
-  const has = (re, from = 0, to = rest.length) =>
-    rest.slice(from, to).some((a) => re.test(a));
+  const has = (re) => rest.some((a) => re.test(a));
   switch (cmd) {
     case 'attest':
       return true;
     case 'npx':
-      return /^github:pratikbodkhe\/attest\b/.test(rest[sub] ?? '');
+      return /^github:pratikbodkhe\/attest\b/.test(
+        rest.find((a) => !a.startsWith('-')) ?? '',
+      );
     case 'rg':
-      return !has(/^--pre(=|$)/);
+      return !has(/^--/);
     case 'file':
-      return !has(/^(-[a-zA-Z]*C|--compile)/);
-    case 'git': {
-      const verb = rest.findIndex(
-        (a, i) => !a.startsWith('-') && rest[i - 1] !== '-C',
-      );
+      return !has(/^-/);
+    case 'git':
       return (
-        ['status', 'diff', 'show', 'log', 'add', 'commit'].includes(
-          rest[verb],
-        ) &&
-        !has(/^(-c|--config-env|--exec-path)/, 0, verb) &&
-        !has(/^--(output|ext-diff)/, verb)
+        ['status', 'diff', 'show', 'log', 'add', 'commit'].includes(rest[0]) &&
+        !has(/^--(o|ex)/)
       );
-    }
     case 'sed':
       return (
         rest.includes('-n') &&
-        rest.every((a) => !a.startsWith('-') || a === '-n' || a === '-e') &&
+        !has(/^-(?!n$)/) &&
         sedScripts(rest).every((s) => /^[\d$,p]+$/.test(s))
       );
+    case 'cp':
+      return !has(/^-(?![rRapvt]$)/);
     case 'find':
       return (
         !rest.includes('-delete') &&
@@ -497,7 +518,7 @@ function readOnly([cmd = '', ...rest], at) {
     case 'less':
       return false;
   }
-  return READS.has(cmd) || cmd === 'cd' || cmd === 'cp';
+  return READS.has(cmd) || cmd === 'cd';
 }
 
 const input = read();
