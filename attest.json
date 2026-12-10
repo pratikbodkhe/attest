@@ -16,7 +16,7 @@
     "cli",
     "pytest",
     "lean-approval",
-    "sabotage-workers"
+    "sabotage-workers",
     "lean-grill"
   ],
   "signedReceipts": true,
