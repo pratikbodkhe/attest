@@ -16,16 +16,18 @@ Every suite runs on Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest model. A
 
 ## Commands
 
-| Command                  | What it does                                                                                                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `attest eval --check`    | Checks every suite and case in code and prints `<suite>: ready, cases <n>, removals <r>`. Starts no agent and needs no key.                                               |
-| `attest eval`            | Runs every case of every suite `runs` times. With the eval key it writes `evals/results.json`, signed; without it, `.receipts/evals.json`, unsigned, which no gate reads. |
-| `attest eval --sabotage` | Runs each removal instead: its case with the removal text cut from the prompt.                                                                                            |
-| `attest eval --changed`  | Runs only cases (or removals, with `--sabotage`) that have no result for the current inputs in the file the run writes. A recorded failure is never run again.            |
-| `--suite <name>`         | Only this suite. Give it more than once for more suites.                                                                                                                  |
-| `--case <name>`          | Only this case. Needs exactly one `--suite`.                                                                                                                              |
+| Command                  | What it does                                                                                                                                                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `attest eval --check`    | Checks every suite and case in code and prints `<suite>: ready, cases <n>, removals <r>`. Starts no agent and needs no key.                                                                                 |
+| `attest eval`            | Runs every case of every suite `runs` times. With the eval key it writes `evals/results.json`, signed; without it, `.receipts/evals.json`, unsigned, which no gate reads.                                   |
+| `attest eval --sabotage` | Runs each removal instead: its case with the removal text cut from the prompt.                                                                                                                              |
+| `attest eval --changed`  | Runs only cases (or removals, with `--sabotage`) that have no result for the current inputs in the file the run writes. A recorded failure is never run again, unless the eval stopped before all its runs. |
+| `--suite <name>`         | Only this suite. Give it more than once for more suites.                                                                                                                                                    |
+| `--case <name>`          | Only this case. Needs exactly one `--suite`.                                                                                                                                                                |
 
 The command exits 0 only when every selected case passed and every selected removal was caught.
+
+A run that changes a file outside its run folder on purpose stops the eval with exit 1, and its case gets another attempt on the next `--changed`. Until then its entry still shows the failed run.
 
 ## A suite
 
@@ -88,6 +90,24 @@ The agent gets only the file tools and Bash, with `--permission-mode dontAsk`: a
 
 Each run starts in a new folder under the system temporary folder, with only these variables: `PATH`, `HOME` (an empty folder of the run), `LANG`, `LC_ALL` and `TMPDIR` when set, `ATTEST_EVAL_PROMPT`, `ATTEST_EVAL_TASK`, `ATTEST_EVAL_MODEL` and the names in `evals.env`. The agent must print a usage line last: one JSON object with `usage.input_tokens`, `usage.output_tokens`, `usage.cache_read_input_tokens` and `total_cost_usd`. `claude -p --output-format json` prints one. attest records the tokens, the cost and the seconds of every run.
 
+## Before the first run
+
+On both routes Claude Code loads some files whatever the agent's flags say. Before the first run of a command, `attest eval` looks for each of them:
+
+- `managed-settings.json`, every entry of `managed-settings.d/`, `managed-mcp.json` and `CLAUDE.md` in `/Library/Application Support/ClaudeCode/` on macOS or in `/etc/claude-code/` on Linux.
+- On macOS, `/Library/Managed Preferences/com.anthropic.claudecode.plist` and `/Library/Managed Preferences/<user>/com.anthropic.claudecode.plist`, with `<user>` the user running the eval.
+- On both, a .claude folder, CLAUDE.md or CLAUDE.local.md above the run folder: in the system temporary folder that holds the run folders (links resolved) and in every folder above it, short of `/`. These are the names attest removes from every case copy.
+
+A link, a broken one included, and an entry attest cannot read count as there. For each one found it prints, in path order, `EVAL REFUSED: <kind> at <path> would load into every eval agent; remove it or run elsewhere`, with `<kind>` one of `managed settings`, `managed MCP servers`, `a managed CLAUDE.md` and `instructions above the run folder`. Then it starts no agent, writes no results file and exits 1. `attest eval --check`, and an `attest eval --changed` with nothing to run, look for nothing.
+
+The two Managed Preferences paths are the usual location of a device profile; the Claude Code docs do not name it.
+
+attest looks once, before the first run. Only an administrator can write the managed folders, so they are not checked again. After each run, a .claude, CLAUDE.md or CLAUDE.local.md that appeared above the run folder fails the run with `changed a file outside its run folder: <path>` and stops the eval, like a changed file in the repository. A file that appears between the check and the first start is not caught before that run, and is caught after it.
+
+Tests set `ATTEST_EVAL_SYSTEM_ROOT` to a folder to look under instead of `/`, and `ATTEST_PLATFORM` to `darwin` or `linux`. Neither reaches the agent. With the eval key held, each one set prints `EVAL REFUSED: <name> is set; signed results check the real system folders` and nothing starts, so a signed result always comes from a check of the real folders.
+
+On the login route Claude Code also fetches the server-managed settings of a Team or Enterprise organization that owns the claude setup-token token, which attest cannot see, so make the token on a personal account.
+
 ## What a run cannot do
 
 - The agent works in a git copy of the case repo. It never sees `case.json`, the labels, the sabotage or the reference files.
@@ -125,7 +145,7 @@ The owner's first signed run is the proof that the real Claude Code honours the 
 
 An agent can run attest eval unsigned to iterate, read results, commit the file the owner signed and name stale suites. It cannot sign, cannot edit a result without the gate printing NOT EVALUATED, and cannot make a changed prompt count. `attest.json` lists `evals/results.json` under `protect.paths`, so the guard hook denies an agent's edit of it, while `attest eval`, `git add` and `git commit` pass.
 
-The agent under eval can read CLAUDE_CODE_OAUTH_TOKEN in its own environment, the same exposure ATTEST_EVAL_MODEL_KEY has today. On the login route, Claude Code still loads managed settings and a managed CLAUDE.md. Keep none on this Mac, or the eval grades that file too.
+The agent under eval can read CLAUDE_CODE_OAUTH_TOKEN in its own environment, the same exposure ATTEST_EVAL_MODEL_KEY has today. What Claude Code loads whatever the flags say is covered in [Before the first run](#before-the-first-run).
 
 ## The gate
 

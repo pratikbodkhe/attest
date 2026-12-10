@@ -522,8 +522,8 @@
       "name": "the run folder keeps its Claude Code files",
       "requirement": "A-2",
       "file": "core/eval-run.mjs",
-      "find": "for (const name of ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'])",
-      "replace": "for (const name of [])",
+      "find": "for (const name of INSTRUCTIONS)\n      rmSync(join(copy, name)",
+      "replace": "for (const name of [])\n      rmSync(join(copy, name)",
       "test": "test/agent-evals.login.test.js",
       "testName": "with ATTEST_EVAL_MODEL_KEY set every agent starts with --bare and ANTHROPIC_API_KEY equal to it, as before, with no .claude, CLAUDE.md or CLAUDE.local.md in its folder, and no key variable in its environment",
       "why": "a case repo could steer its agent through settings and hooks"
@@ -587,6 +587,16 @@
       "test": "test/agent-evals.runs.test.js",
       "testName": "with the receipt key, the eval key and both key files set, a recording git first on PATH records none of them in any git call attest eval starts",
       "why": "the first git call attest eval starts would inherit the eval key"
+    },
+    {
+      "name": "a stopped run counts as done under --changed",
+      "requirement": "A-4",
+      "file": "core/eval-run.mjs",
+      "find": "!e.runs.some((r) => r.reason === REPO_CHANGED),",
+      "replace": "true,",
+      "test": "test/eval-preflight.test.js",
+      "testName": "a .claude that appears above the run folder mid eval stops the eval like a changed repository file, keeps the finished entries and records the rest as not run, and running attest eval --changed once it is removed runs only what has no current result",
+      "why": "the stopped part of an eval would never run again"
     }
   ]
 }

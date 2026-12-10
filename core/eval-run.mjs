@@ -17,8 +17,8 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'fs';
-import { tmpdir } from 'os';
-import { delimiter, join, resolve } from 'path';
+import { tmpdir, userInfo } from 'os';
+import { delimiter, dirname, join, resolve } from 'path';
 import { loadAxes, loadConfig } from './config.mjs';
 import {
   HERE,
@@ -57,6 +57,84 @@ export const KEY_VARS = [
   'ATTEST_RECEIPT_KEY_FILE',
 ];
 const REPO_CHANGED = 'not run: the repository changed during the eval';
+// Claude Code reads these from its working folder and from every folder above it.
+const INSTRUCTIONS = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'];
+const GONE = ['ENOENT', 'ENOTDIR'];
+
+// A link, a broken one included, and an entry that cannot be read count as there.
+const present = (path) => {
+  try {
+    lstatSync(path);
+    return true;
+  } catch (error) {
+    return !GONE.includes(error.code);
+  }
+};
+
+// The listed names in the folder that holds the run folders and in every folder above it, short of /.
+const instructionsAbove = (tmp) => {
+  const found = [];
+  for (let dir = tmp; dir !== dirname(dir); dir = dirname(dir))
+    for (const name of INSTRUCTIONS)
+      if (present(join(dir, name))) found.push(join(dir, name));
+  return found.sort();
+};
+
+/** Before the first run: the EVAL REFUSED lines for what would load into every agent whatever its flags say. */
+function preflight(key, tmp) {
+  const set = ['ATTEST_EVAL_SYSTEM_ROOT', 'ATTEST_PLATFORM'].filter(
+    (name) => process.env[name] !== undefined,
+  );
+  if (key && set.length)
+    return set.map(
+      (name) =>
+        `EVAL REFUSED: ${name} is set; signed results check the real system folders`,
+    );
+  const system = process.env.ATTEST_EVAL_SYSTEM_ROOT ?? '/';
+  const platform = process.env.ATTEST_PLATFORM ?? process.platform;
+  const folder = {
+    darwin: 'Library/Application Support/ClaudeCode',
+    linux: 'etc/claude-code',
+  }[platform];
+  const found = [];
+  if (folder) {
+    const dir = join(system, folder);
+    const settingsD = join(dir, 'managed-settings.d');
+    let entries = [];
+    try {
+      entries = readdirSync(settingsD).map((name) => join(settingsD, name));
+    } catch (error) {
+      if (!GONE.includes(error.code)) entries = [settingsD];
+    }
+    const prefs = join(system, 'Library/Managed Preferences');
+    const plist = 'com.anthropic.claudecode.plist';
+    for (const path of [
+      join(dir, 'managed-settings.json'),
+      ...entries,
+      ...(platform === 'darwin'
+        ? [join(prefs, plist), join(prefs, userInfo().username, plist)]
+        : []),
+    ])
+      found.push({ path, kind: 'managed settings' });
+    found.push({
+      path: join(dir, 'managed-mcp.json'),
+      kind: 'managed MCP servers',
+    });
+    found.push({ path: join(dir, 'CLAUDE.md'), kind: 'a managed CLAUDE.md' });
+  }
+  return [
+    ...found.filter((f) => present(f.path)),
+    ...instructionsAbove(tmp).map((path) => ({
+      path,
+      kind: 'instructions above the run folder',
+    })),
+  ]
+    .sort(byName('path'))
+    .map(
+      (f) =>
+        `EVAL REFUSED: ${f.kind} at ${f.path} would load into every eval agent; remove it or run elsewhere`,
+    );
+}
 
 // Failed runs the grader never judged: they never count toward a caught removal.
 const unjudged = new WeakSet();
@@ -280,7 +358,7 @@ function toolchainChange(state) {
   return path;
 }
 
-function outsideChange(root, state) {
+function outsideChange(root, tmp, state) {
   const inRepo = [
     firstChange(root, state.repoFiles, repoSkip),
     resultsBytes(root) !== state.results && RESULTS,
@@ -292,6 +370,7 @@ function outsideChange(root, state) {
     const path = firstChange(o.dir, o.files, o.skip);
     if (path) return join(o.dir, path);
   }
+  return instructionsAbove(tmp)[0];
 }
 
 // The toolchain: node_modules of the repository and attest's own files, outside the repository.
@@ -749,9 +828,14 @@ async function evalRun(root, opts, key, config, tmp) {
       entry && JSON.stringify(entry.stamp) === JSON.stringify(p.stamp)
         ? entry
         : undefined;
+    // An entry the eval stopped before all its runs is not done.
     const done = (list, field) =>
       (p.current?.[list] ?? [])
-        .filter((e) => list !== 'removals' || e.verdict !== 'not run')
+        .filter(
+          (e) =>
+            (list !== 'removals' || e.verdict !== 'not run') &&
+            !e.runs.some((r) => r.reason === REPO_CHANGED),
+        )
         .map((e) => e[field]);
     p.todo = opts.sabotage
       ? p.removals.filter(
@@ -761,6 +845,11 @@ async function evalRun(root, opts, key, config, tmp) {
       : p.cases.filter(
           (c) => !(opts.changed && done('cases', 'case').includes(c.name)),
         );
+  }
+
+  if (plans.some((p) => p.todo.length)) {
+    const refused = preflight(key, tmp);
+    if (refused.length) return { lines: refused, code: 1 };
   }
 
   const state = {
@@ -870,7 +959,7 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
     const home = join(run, 'home');
     copyTree(c.repo, copy);
     // Claude Code reads these from its working folder; a case repo may not steer its agent through them.
-    for (const name of ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'])
+    for (const name of INSTRUCTIONS)
       rmSync(join(copy, name), { recursive: true, force: true });
     mkdirSync(home);
     gitInCopy(root, copy, home, ['init', '-q']);
@@ -927,7 +1016,7 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
       return run;
     };
 
-    const outside = outsideChange(root, state);
+    const outside = outsideChange(root, tmp, state);
     if (outside) {
       state.repoChanged = true;
       return unjudgedRun(`changed a file outside its run folder: ${outside}`);
@@ -978,7 +1067,7 @@ async function oneRun(root, tmp, config, p, c, removal, state) {
       return unjudgedRun(`grader error: ${error.message}`);
     }
     // The agent's test runs inside the grader, so the repository and the toolchain are checked again after it.
-    const late = outsideChange(root, state);
+    const late = outsideChange(root, tmp, state);
     if (late) {
       state.repoChanged = true;
       return unjudgedRun(`changed a file outside its run folder: ${late}`);
