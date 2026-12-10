@@ -36,7 +36,7 @@
     {
       "id": "last-readable",
       "from": ["Q1", "Q2", "Q3", "Q4", "Q5"],
-      "ears": "WHEN the gate runs with --base and attest.json at the base exists but is not JSON or not a JSON object THE gate SHALL print, before any WEAKENED line, base attest.json at <ref> is <why>; compared with attest.json at <commit>, the last commit where it was readable, with <ref> as given, <why> either not JSON or not an object, and <commit> the first 12 characters of the newest commit reachable from the base, in git log order, whose attest.json is a JSON object, and SHALL compare every attest.json setting, and find the base's sabotage maps folder, from attest.json at that commit, never from an empty config"
+      "ears": "WHEN the gate runs with --base and attest.json at the base exists but is not JSON or not a JSON object THE gate SHALL print, before any WEAKENED line, base attest.json at <ref> is <why>; compared with attest.json at <commit>, the last commit where it was readable, with <ref> as given, <why> either not JSON or not an object, and <commit> the first 12 characters of the nearest commit to the base on the base's own line of history (the first parent of each commit, never a branch that was merged in) whose attest.json is a JSON object, and SHALL compare every attest.json setting, and find the base's sabotage maps folder, from attest.json at that commit, never from an empty config"
     },
     {
       "id": "none-readable",
@@ -78,11 +78,11 @@
       ]
     },
     "X:stale-proof": {
-      "sees": "main at A readable, B readable with recorders [\"test/a.test.js\"], C and D both broken: the note names the first 12 characters of B, never A; after main gets a readable attest.json at E, the same branch prints no line naming an unreadable base and compares against E",
+      "sees": "main at A readable, B readable with recorders [\"test/a.test.js\"], C and D both broken: the note names the first 12 characters of B, never A; after main gets a readable attest.json at E, the same branch prints no line naming an unreadable base and compares against E; main has A with a readable attest.json; a side branch has X, readable, with recorders adding test/x.test.js and a commit date newer than every commit on main; the merge M of that branch into main writes a broken attest.json: the note names the first 12 characters of A, never X, and a branch that restores X's file prints the note, then WEAKENED attest.json: recorders adds test/x.test.js, exit 1; an entry for that exact line in spec/weakened.json turns it into the accepted line",
       "tests": [
         "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > the newest readable commit is used when several commits in a row are broken",
         "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > once the base is readable again the gate compares against the base itself",
-        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a base broken by a merge commit compares with the newest readable commit by commit date"
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a base broken by a merge commit compares with the last readable attest.json on main's own line, not with a newer merged-in branch"
       ]
     },
     "X:hostile-input": {

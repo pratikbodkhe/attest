@@ -1,10 +1,10 @@
 {
   "feature": "unreadable-base",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-10T10:28:56.434Z",
+  "at": "2026-12-10T10:47:38.500Z",
   "digest": {
     "v": 1,
-    "sha256": "07ae553c5a618e46bf86ce597c6075163f74041832651fcbffc31afa1c53b8f8",
+    "sha256": "85848602a3e0f692d4e369308f3d698a1ccfe9015173308d21fd47f6755e5b00",
     "tier": "T3",
     "items": {
       "quote Q1": "d4eed9a86561",
@@ -13,7 +13,7 @@
       "quote Q4": "16aea517cb36",
       "quote Q5": "4c30ed205e14",
       "sources": "697e29bc9aad",
-      "rule last-readable": "ef1de4d582e4",
+      "rule last-readable": "d04137881927",
       "rule none-readable": "60e52ffed736",
       "rule same-otherwise": "31cfe025bcf8",
       "sees R:last-readable": "1e88498ac0f6",
@@ -23,7 +23,7 @@
       "sees X:faked-proof": "2cf3372b2ee1",
       "sees X:hostile-input": "5bd85bfafa29",
       "sees X:partial-run": "ce0dc8e261dc",
-      "sees X:stale-proof": "acb0f77d2d38"
+      "sees X:stale-proof": "6af081f6d95b"
     }
   }
 }
