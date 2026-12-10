@@ -6,6 +6,7 @@
     "test/guard.test.js",
     "test/probe.test.js",
     "test/reporter.test.js",
+    "test/runs.test.js",
     "test/signing.test.js",
     "test/support/repo.js",
     "test/sync.test.js"
@@ -15,7 +16,8 @@
     "cli",
     "pytest",
     "lean-approval",
-    "sabotage-workers"
+    "sabotage-workers",
+    "lean-grill"
   ],
   "signedReceipts": true,
   "drafts": [
