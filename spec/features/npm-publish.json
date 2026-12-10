@@ -1,0 +1,127 @@
+{
+  "feature": "npm-publish",
+  "tier": "T2",
+  "status": "grilling",
+  "intent": {
+    "sources": ["intent/npm-publish/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/npm-publish/request.md",
+        "text": "npx github:pratikbodkhe/attest is a credibility barrier",
+        "out": "Publishing to the npm registry is the owner's own step with his npm login. No test publishes: the tests pack the package locally and install that tarball."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/npm-publish/request.md",
+        "text": "package.json private flag removed; files list reviewed so only the intended surface publishes"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/npm-publish/request.md",
+        "text": "published package installs via npx attest and runs a full gate with no repo-local checkout"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/npm-publish/request.md",
+        "text": "version scheme aligned with the plugin marketplace pin (ATT-003 contract still holds)"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/npm-publish/request.md",
+        "text": "README's install section lists npm first, github pin still documented (extends ATT-015)"
+      },
+      {
+        "id": "Q6",
+        "source": "intent/npm-publish/request.md",
+        "text": "ours is indeed a cli, so attest-cli makes sense"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "package-surface",
+      "from": ["Q2", "Q6"],
+      "ears": "THE package SHALL be named attest-cli, carry no private flag, install one command named attest that runs cli.mjs and list its files, and the tarball npm pack makes SHALL hold exactly package.json, README.md, LICENSE, cli.mjs and every tracked file under core/, adapters/, claude/ and defaults/, which includes every file the command line loads when it runs, and nothing else"
+    },
+    {
+      "id": "runs-installed",
+      "from": ["Q1", "Q3", "Q6"],
+      "ears": "WHEN the tarball npm pack makes is installed into an empty project outside the attest repository THE installed attest SHALL print its version and run a full attest gate on a small project with no copy of the attest repository and no network, passing a proven case and failing a test that checks nothing, as the gate does in the repository"
+    },
+    {
+      "id": "version-agrees",
+      "from": ["Q4"],
+      "ears": "THE version in package.json SHALL equal the version in .claude-plugin/plugin.json and any version that .claude-plugin/marketplace.json carries, the installed attest SHALL print that version for --version and pin the release tag v<that version> on init, and the github pin lines in README.md and docs/getting-started.md SHALL name that same tag, so a version on npm, in the plugin and in a pin always names one release"
+    },
+    {
+      "id": "readme-install",
+      "from": ["Q5", "Q6"],
+      "ears": "THE README install section SHALL show npx attest-cli init as its first command and SHALL still show the github pin command npx github:pratikbodkhe/attest#v<version> sync v<version> after it"
+    }
+  ],
+  "cases": {
+    "R:package-surface": {
+      "sees": "package.json holds \"name\": \"attest-cli\", \"bin\": {\"attest\": \"cli.mjs\"}, a \"files\" list and no \"private\" key; npm pack --dry-run --json lists exactly package.json, README.md, LICENSE, cli.mjs and the files git tracks under core/, adapters/, claude/ and defaults/, written out one by one in the test (34 when this was written), because a sabotage copy has no git to ask; no __pycache__ folder and no .pyc file is in it; every module cli.mjs imports, directly or through core/, is in that list; nothing from docs/, test/, spec/, intent/, sabotage/, .receipts/, examples/, hooks/, skills/ or .claude-plugin/ is in it",
+      "tests": [
+        "test/npm-publish.test.js > package.json names attest-cli, installs the command attest, lists its files and is not private",
+        "test/npm-publish.test.js > npm pack puts in exactly package.json, README, LICENSE, cli.mjs and the tracked files under core, adapters, claude and defaults",
+        "test/npm-publish.test.js > every module the command line imports is in the tarball"
+      ]
+    },
+    "R:runs-installed": {
+      "sees": "<version> is the \"version\" in the repository's package.json when the test runs (0.5.0 when this was written); npm pack writes attest-cli-<version>.tgz; npm install --offline of that file into an empty folder under the system temp folder adds attest-cli and no other package; there npx attest --version prints attest <version> and exits 0, and npx -y --offline ./attest-cli-<version>.tgz --version prints the same line; in a small git project with attest.json, one spec with one rule and its Jest test, and Jest set up with node_modules/attest-cli/adapters/jest/setup.js and node_modules/attest-cli/adapters/jest/reporter.cjs, Jest started from the attest repository's own node_modules by its file path, then npx attest gate --json prints an object with \"ok\": true and exits 0; the same project with the test's only expect removed prints NO ASSERTION <feature> R:<rule> <test ref> and exits 1",
+      "tests": [
+        "test/npm-publish.test.js > the packed tarball installs offline into an empty folder and npx attest --version prints attest and the package version",
+        "test/npm-publish.test.js > npx run on the tarball itself prints the same version line, as npx attest-cli will",
+        "test/npm-publish.test.js > the installed attest passes the gate on a small project whose one case is proven",
+        "test/npm-publish.test.js > the installed attest fails the gate with NO ASSERTION when the test checks nothing"
+      ]
+    },
+    "R:version-agrees": {
+      "sees": "package.json \"version\": \"<version>\" and .claude-plugin/plugin.json \"version\": \"<version>\", and a \"version\" in .claude-plugin/marketplace.json, at its top, in metadata or in the attest plugin entry, is <version> whenever it is there; the installed attest prints attest <version>; the installed attest init, against a git repository the test makes that holds the tag v<version>, writes \"pin\": {\"tag\": \"v<version>\", \"commit\": the 40-character commit that tag points at}; README.md and docs/getting-started.md each hold the line npx github:pratikbodkhe/attest#v<version> sync v<version>; with package.json at 0.5.1 and .claude-plugin/plugin.json at <version> the check fails and names package.json 0.5.1 and .claude-plugin/plugin.json <version>",
+      "tests": [
+        "test/npm-publish.test.js > package.json, the plugin manifest and any marketplace version carry one version, and a difference names each file and version",
+        "test/npm-publish.test.js > the installed attest init pins the release tag of its own version and that tag's commit",
+        "test/npm-publish.test.js > the github pin lines in the README and getting started name the tag of the package version"
+      ]
+    },
+    "R:readme-install": {
+      "sees": "the first command in the README install section is the line npx attest-cli init, after the sentence \"attest is on npm as attest-cli, and the command it installs is attest. Run this from the repository root; it writes attest.json and .claude/settings.json:\"; after it the section still holds the line npx github:pratikbodkhe/attest#v<version> sync v<version>, after the sentence \"To commit a copy of attest into the repository instead, pinned to a release tag:\"; the Claude Code plugin commands and the line \"Needs Claude Code 2.1.292 or newer.\" stay as they are",
+      "tests": [
+        "test/npm-publish.test.js > the README install section shows npx attest-cli init first, then the github pin command"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "the version line comes from the installed package: a tarball packed with version 0.5.1 prints attest 0.5.1 in its project, even with another attest that prints attest 0.0.1 earlier on PATH",
+      "tests": [
+        "test/npm-publish.test.js > the installed attest prints the version of its own tarball, not another attest on PATH"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a files list that lets in more, for example \"files\": [\"*\"], fails the surface check with each extra path named, among them spec/features/cli.json and test/cli.test.js; a package.json with \"private\": true fails it with \"private\" named",
+      "tests": [
+        "test/npm-publish.test.js > a files list that lets in spec, test or receipts fails with each extra path named",
+        "test/npm-publish.test.js > package.json names attest-cli, installs the command attest, lists its files and is not private"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a tarball packed without defaults/ fails the surface check with defaults/hostile-axes.json named as missing, and its installed attest gate on the small project exits 1, so a tarball missing a file the command line loads cannot pass",
+      "tests": [
+        "test/npm-publish.test.js > a tarball without defaults fails the surface check and the installed gate"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "node_modules/.bin/attest in the temp project resolves to <temp project>/node_modules/attest-cli/cli.mjs, the run sets no NODE_PATH, and the temp project is outside the attest repository, so the repository's own cli.mjs cannot be what passed the gate",
+      "tests": [
+        "test/npm-publish.test.js > the attest that runs is the installed one inside the temp project, never the repository's cli.mjs"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "npx attest gate run from a subfolder of the small project gives the same verdict and exit code as from its top level",
+      "tests": [
+        "test/npm-publish.test.js > the installed attest judges the same from a subfolder of the small project"
+      ]
+    }
+  }
+}
