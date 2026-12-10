@@ -70,7 +70,7 @@
       ]
     },
     "R:same-otherwise": {
-      "sees": "with a readable attest.json at the base, gate --base main prints exactly the lines it printed before this change and none starting base attest.json at or BASE UNREADABLE; with no attest.json at the base, a branch adding drafts [\"x\"] prints WEAKENED attest.json: drafts adds x and no line naming an unreadable base; a base attest.json with requireSabotage \"T3\" as a string prints no line naming an unreadable base and compares as before this change, and docs/commands.md states this limit: only a base attest.json that is not JSON or not an object counts as unreadable",
+      "sees": "with a readable attest.json at the base, gate --base main prints exactly the lines it printed before this change and none starting base attest.json at or BASE UNREADABLE; with no attest.json at the base, a branch adding drafts [\"x\"] prints WEAKENED attest.json: drafts adds x and no line naming an unreadable base; a base attest.json with requireSabotage \"T3\" as a string prints no line naming an unreadable base and compares as before this change, and docs/commands.md holds this whole line: \"- Only a base `attest.json` that is not JSON or not an object counts as unreadable. A setting with the wrong type at the base is compared as before.\"",
       "tests": [
         "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a readable base attest.json prints no line about an unreadable base",
         "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a base with no attest.json compares against no settings, as before",

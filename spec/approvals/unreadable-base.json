@@ -1,10 +1,10 @@
 {
   "feature": "unreadable-base",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-10T10:25:41.197Z",
+  "at": "2026-12-10T10:28:56.434Z",
   "digest": {
     "v": 1,
-    "sha256": "794e4f91f846c36d4316d01b13c5fa7e4e03df36e883c2ad97163771fed1dc37",
+    "sha256": "07ae553c5a618e46bf86ce597c6075163f74041832651fcbffc31afa1c53b8f8",
     "tier": "T3",
     "items": {
       "quote Q1": "d4eed9a86561",
@@ -18,7 +18,7 @@
       "rule same-otherwise": "31cfe025bcf8",
       "sees R:last-readable": "1e88498ac0f6",
       "sees R:none-readable": "d56e58473f05",
-      "sees R:same-otherwise": "66daf2b42ae1",
+      "sees R:same-otherwise": "394f3cbeacf6",
       "sees X:elsewhere": "f5283aee08e0",
       "sees X:faked-proof": "2cf3372b2ee1",
       "sees X:hostile-input": "5bd85bfafa29",
