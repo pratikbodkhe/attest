@@ -111,6 +111,16 @@
       "why": "npm refuses to publish and the surface is wrong"
     },
     {
+      "name": "the command is installed under another name",
+      "requirement": "N-1",
+      "file": "package.json",
+      "find": "\"attest\": \"cli.mjs\"",
+      "replace": "\"attest-cli\": \"cli.mjs\"",
+      "test": "test/npm-publish.test.js",
+      "testName": "package.json names attest-cli, installs the command attest, lists its files and is not private",
+      "why": "npx attest finds no command after install"
+    },
+    {
       "name": "docs ship in the tarball again",
       "requirement": "N-1",
       "file": "package.json",

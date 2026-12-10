@@ -196,8 +196,8 @@ const PROVEN =
   "test('says hello', () => { expect('hello').toBe('hello'); });\n";
 const EMPTY = "test('says hello', () => {});\n";
 
-const smallProject = (dir) => {
-  put(dir, 'attest.json', {});
+const smallProject = (dir, { written = false } = {}) => {
+  if (!written) put(dir, 'attest.json', {});
   const cases = { 'R:hello': { sees: 'hello', tests: [REF] } };
   for (const axis of AXES) cases[`X:${axis}`] = { sees: 'hello', tests: [REF] };
   put(dir, 'spec/features/greet.json', {
@@ -330,8 +330,15 @@ test('npx run on the tarball itself prints the same version line, as npx attest-
 });
 
 test('the installed attest passes the gate on a small project whose one case is proven', () => {
+  const tag = `v${VERSION}`;
+  const up = upstream([tag]);
+  made.push(up.dir);
   const dir = consumer(tarball());
-  smallProject(dir);
+  expect(npxAttest(dir, ['init'], { extra: up.env }).status).toBe(0);
+  expect(JSON.parse(readFileSync(join(dir, 'attest.json'), 'utf8'))).toEqual({
+    pin: { tag, commit: up.commits[tag] },
+  });
+  smallProject(dir, { written: true });
   runJest(dir);
   const out = gate(dir);
   expect(out.body).toEqual({
@@ -468,6 +475,12 @@ test('the README install section shows npx attest-cli init first, then the githu
   expect(before(second.at)).toBe(
     'To commit a copy of attest into the repository instead, pinned to a release tag:',
   );
+  const steps =
+    'The steps below show a copy committed to `tools/attest/`. With the npm package, run `npm install --save-dev attest-cli`, then use `node_modules/attest-cli/` where a step says `tools/attest/`, and `npx attest` where it says `node tools/attest/cli.mjs`.';
+  const close = lines.indexOf('```', first.at);
+  let after = close + 1;
+  while (lines[after] === '') after++;
+  expect(lines[after].replace(/^(\d+\.\s+)/, '')).toBe(steps);
   expect(lines).toContain('/plugin marketplace add pratikbodkhe/attest');
   expect(lines).toContain('/plugin install attest@attest');
   expect(lines).toContain('Needs Claude Code 2.1.292 or newer.');
