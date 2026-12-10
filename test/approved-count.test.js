@@ -10,11 +10,11 @@ const UNIT = `home.test.ts > ${TITLE}`;
 const SOURCE = `test('${TITLE}', () => {\n  expect(render()).toBe('One line from last week');\n});\n`;
 const BRIEF = 'Show me one line from last week.\n';
 const BASE_COMMIT = '39f49145c9a840d960ef025ea8f96e81196c681c';
+const NO_COUNT_KEYS = ['ok', 'problems', 'specs'];
 const ONE = 'verified against 1 human-approved spec';
 const TWO = 'verified against 2 human-approved specs';
-const ZERO = 'verified against 0 human-approved specs';
 const DOC_LINE =
-  'verified against <N> human-approved specs: how many specs match an approval on file. attest records the name given to attest approve and cannot tell who typed it.';
+  'verified against <N> human-approved specs: how many specs match an approval on file, shown when at least one does. attest records the name given to attest approve and cannot tell who typed it.';
 const A_FINGERPRINT = {
   v: 1,
   tier: 'T2',
@@ -158,7 +158,7 @@ describe('the gate says how many specs match an approval on file', () => {
     );
     expect(gate(done)).toEqual({
       status: 0,
-      lines: ['plain: 11 cases covered, 0 waived', ZERO],
+      lines: ['plain: 11 cases covered, 0 waived'],
     });
     done.cleanup();
 
@@ -166,7 +166,7 @@ describe('the gate says how many specs match an approval on file', () => {
     rmSync(join(empty.dir, 'spec', 'features'), { recursive: true });
     expect(gate(empty)).toEqual({
       status: 0,
-      lines: ['no specs in spec/features', ZERO],
+      lines: ['no specs in spec/features'],
     });
     empty.cleanup();
 
@@ -277,6 +277,13 @@ describe('the gate says how many specs match an approval on file', () => {
     ]);
     expect(body.body.approved).toBe(1);
     unapproved.cleanup();
+
+    const none = repoWith(['alpha'], { approved: [] });
+    const noneJson = json(none);
+    expect(Object.keys(noneJson.body)).toEqual(NO_COUNT_KEYS);
+    expect(noneJson.stdout).not.toContain('approved"');
+    expect(noneJson.stdout).toBe(rawJson(none, before.cli).stdout);
+    none.cleanup();
   });
 
   it('R:lines-unchanged: every other line, gate --json without approved, report --json and next --json print what they printed before', () => {
@@ -351,9 +358,9 @@ describe('the gate says how many specs match an approval on file', () => {
     );
     expect(gate(orphan)).toEqual({
       status: 0,
-      lines: ['no specs in spec/features', ZERO],
+      lines: ['no specs in spec/features'],
     });
-    expect(json(orphan).body.approved).toBe(0);
+    expect(Object.keys(json(orphan).body)).toEqual(NO_COUNT_KEYS);
     orphan.cleanup();
   });
 
@@ -380,7 +387,7 @@ describe('the gate says how many specs match an approval on file', () => {
       ),
     ).toHaveLength(1);
     expect(counts(cut.lines)).toEqual([]);
-    expect(json(repo).body.approved).toBe(0);
+    expect(Object.keys(json(repo).body)).toEqual(NO_COUNT_KEYS);
   });
 
   it('X:faked-proof: a hand-edited fingerprint and a hand-written approval on a spec with no intent are not counted', () => {
@@ -419,9 +426,9 @@ describe('the gate says how many specs match an approval on file', () => {
     );
     expect(gate(plain)).toEqual({
       status: 0,
-      lines: ['plain: 11 cases covered, 0 waived', ZERO],
+      lines: ['plain: 11 cases covered, 0 waived'],
     });
-    expect(json(plain).body.approved).toBe(0);
+    expect(Object.keys(json(plain).body)).toEqual(NO_COUNT_KEYS);
     plain.cleanup();
   });
 
