@@ -410,6 +410,46 @@
       "why": "a heredoc piped into sh or node would pass"
     },
     {
+      "name": "attest sync under the plugin names the wrong folder",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "deny(why('tools/attest/'));",
+      "replace": "deny(why('attest.json'));",
+      "test": "test/guard-closed.test.js",
+      "testName": "lines that name no protected path get today's decision, byte for byte",
+      "why": "attest sync would give another reason than today's"
+    },
+    {
+      "name": "an edit of a protected file names the folder, not the file",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (found) deny(why(found.rel));",
+      "replace": "if (found) deny(why(found.hit));",
+      "test": "test/guard-closed.test.js",
+      "testName": "Edit, Write, MultiEdit and NotebookEdit get today's decision, byte for byte",
+      "why": "an Edit of vault/receipts.json would change its reason"
+    },
+    {
+      "name": "a script run by an interpreter is a read-only form",
+      "requirement": "G-5",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "return READS.has(cmd) || cmd === 'cd';",
+      "replace": "return READS.has(cmd) || cmd === 'cd' || INTERPRETERS.has(cmd);",
+      "test": "test/guard-closed.test.js",
+      "testName": "a script run with a protected path on its line, or from a protected folder, is denied",
+      "why": "node .claude/hooks/attest-guard.mjs would pass"
+    },
+    {
+      "name": "the docs say the guard reads script files",
+      "requirement": "G-5",
+      "file": "docs/trust.md",
+      "find": "It does not read script files, so",
+      "replace": "It reads script files, so",
+      "test": "test/guard-closed.test.js",
+      "testName": "docs/trust.md lists the read-only forms and what the guard cannot see",
+      "why": "the docs would promise what the guard does not do"
+    },
+    {
       "name": "a bundled -t is not read as the target",
       "requirement": "G-4",
       "file": "claude/hooks/attest-guard.mjs",
