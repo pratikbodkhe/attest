@@ -1,0 +1,90 @@
+{
+  "side": "judge",
+  "dropped": 0,
+  "findings": [
+    {
+      "rank": 1,
+      "score": 8,
+      "axis": "partial-run",
+      "scenario": "A jest run is killed mid-run (Ctrl-C, crash, OOM) and leaves its own events folder behind; the host may be renamed, a container may share a bind mount with the same hostname, or the pid may be reused.",
+      "missing": "How the next run decides a leftover folder is stale without ever touching a live run.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "Sweep by host and dead pid, by age, or both?",
+      "recommended": "Age only: remove another run's folder when nothing was written to it for 24 hours. Each run reads only its own folder, so a leftover can never lend counts; the sweep is hygiene and needs no host or pid probing.",
+      "options": ["Same host and dead pid", "Dead pid or 24 hours idle", "24 hours idle only"],
+      "alsoTouches": ["R:stale-runs", "X:partial-run"],
+      "from": ["against#3", "against#4", "for#crash"]
+    },
+    {
+      "rank": 2,
+      "score": 7,
+      "axis": "partial-run",
+      "scenario": "Two runs finish together; one reads receipts.json while the other is writing it and fails with INVALID .receipts/receipts.json: malformed.",
+      "missing": "Whether the receipts write must be atomic in this story, and whether the lost update between two runs is in scope.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "Atomic write, lock, or follow-up?",
+      "recommended": "Atomic write (temp file and rename) here. The lost update is a follow-up: every entry carries its file sha1 and tree, so a surviving older entry is true for the same code or already stale.",
+      "options": ["Temp file and rename now, lock later", "Lock now", "Nothing now"],
+      "alsoTouches": ["R:receipts-whole"],
+      "from": ["against#11", "for#defect3"]
+    },
+    {
+      "rank": 3,
+      "score": 6,
+      "axis": "faked-proof",
+      "scenario": "The run's own events folder is deleted mid-run, so every test would silently get 0 checks with no reason given.",
+      "missing": "Whether a vanished folder fails the run or writes zeros.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "Fail the run or record 0?",
+      "recommended": "Fail the run with the folder named and leave receipts.json as it was.",
+      "options": ["Fail with a message", "Record 0 checks"],
+      "alsoTouches": ["R:run-folder-gone"],
+      "from": ["against#7"]
+    },
+    {
+      "rank": 4,
+      "score": 6,
+      "axis": "faked-proof",
+      "scenario": "jest setup runs with RECEIPTS_ROOT set but without the reporter, so it writes events nobody reads and the run passes.",
+      "missing": "Whether setup must refuse to run without a run folder from the reporter.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "question": "Must setup throw without the reporter's run folder?",
+      "recommended": "Yes: setup throws the existing 'add the reporter' error whenever the reporter has not handed it a run folder.",
+      "options": ["Throw", "Fall back to RECEIPTS_ROOT"],
+      "alsoTouches": ["R:needs-reporter"],
+      "from": ["against#1", "for#needs-reporter"]
+    },
+    {
+      "rank": 5,
+      "score": 5,
+      "axis": "stale-proof",
+      "scenario": "Flat <pid>.jsonl files from an older jest adapter stay in .receipts/events once jest stops wiping it.",
+      "missing": "Whether jest deletes old flat files.",
+      "severity": "low",
+      "routeTo": "fable",
+      "question": "Delete old flat files or leave them?",
+      "recommended": "Leave them and document it: they may be another adapter's events awaiting attest collect, and jest no longer reads flat files.",
+      "options": ["Leave and document", "Delete files with no file field"],
+      "alsoTouches": ["R:run-keeps-others"],
+      "from": ["against#8", "for#legacy"]
+    },
+    {
+      "rank": 6,
+      "score": 8,
+      "axis": "faked-proof",
+      "scenario": "Two tests with the same name in one file in one run: the later event wins, so a test that checks nothing can show its twin's count.",
+      "missing": "How one run tells apart two events for the same test name, given jest.retryTimes also repeats a name.",
+      "severity": "high",
+      "routeTo": "fable",
+      "question": "Fix here or in its own story?",
+      "recommended": "Its own story with its own grill (likely an invocation index in the event key); this story keeps the current behaviour.",
+      "options": ["Own story", "Keep the lowest count here"],
+      "alsoTouches": ["R:body-only"],
+      "from": ["against#10"]
+    }
+  ]
+}
