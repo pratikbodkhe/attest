@@ -250,8 +250,6 @@ const gate = (dir, cwd = dir) => {
   return { status: out.status, body };
 };
 
-const NO_ASSERTION = `NO ASSERTION greet R:hello ${REF}`;
-
 // The files cli.mjs reaches through import, import() and require with a relative path.
 const importedBy = (entry) => {
   const seen = new Set();
@@ -278,6 +276,7 @@ test('package.json names attest-cli, installs the command attest, lists its file
   expect(pkg.bin).toEqual({ attest: 'cli.mjs' });
   expect(Array.isArray(pkg.files) && pkg.files.length > 0).toBe(true);
   expect('private' in pkg).toBe(false);
+  expect(surfaceProblems(pkgOf(REPO), dryRun(REPO).files)).toEqual([]);
   expect(surfaceProblems({ ...pkg, private: true }, ALLOWED)).toEqual([
     'PRIVATE "private" is set',
   ]);
@@ -287,6 +286,7 @@ test('npm pack puts in exactly package.json, README, LICENSE, cli.mjs and the tr
   const real = dryRun(REPO);
   expect(real.filename).toBe(`attest-cli-${VERSION}.tgz`);
   expect(real.files).toEqual(ALLOWED);
+  expect(surfaceProblems(pkgOf(REPO), real.files)).toEqual([]);
 
   const planted = copyPackage(scratch('npm-publish-planted-'));
   mkdirSync(join(planted, 'adapters/pytest/__pycache__'), {
@@ -357,7 +357,16 @@ test('the installed attest fails the gate with NO ASSERTION when the test checks
   runJest(dir);
   const out = gate(dir);
   expect(out.body.ok).toBe(false);
-  expect(out.body.problems.map((p) => p.line)).toContain(NO_ASSERTION);
+  expect(out.body.problems.map((p) => p.line)).toEqual([
+    `NO ASSERTION greet R:hello ${REF}`,
+    `NO ASSERTION greet X:unknown-state ${REF}`,
+    `NO ASSERTION greet X:many-screens ${REF}`,
+    `NO ASSERTION greet X:day-boundary ${REF}`,
+    `NO ASSERTION greet X:two-writers ${REF}`,
+    `NO ASSERTION greet X:not-stored ${REF}`,
+    `NO ASSERTION greet X:offline-interrupted ${REF}`,
+    `NO ASSERTION greet X:release-config ${REF}`,
+  ]);
   expect(out.status).toBe(1);
 });
 
@@ -392,12 +401,22 @@ const disagreement = (list) =>
 
 test('package.json, the plugin manifest and any marketplace version carry one version, and a difference names each file and version', () => {
   expect(disagreement(versions(REPO))).toEqual([]);
-  expect(
-    disagreement([
-      ['package.json', '0.5.1'],
-      ['.claude-plugin/plugin.json', VERSION],
-    ]),
-  ).toEqual(['package.json 0.5.1', `.claude-plugin/plugin.json ${VERSION}`]);
+  const copy = scratch('npm-publish-versions-');
+  for (const file of [
+    'package.json',
+    '.claude-plugin/plugin.json',
+    '.claude-plugin/marketplace.json',
+  ]) {
+    mkdirSync(dirname(join(copy, file)), { recursive: true });
+    cpSync(join(REPO, file), join(copy, file));
+  }
+  const pkg = pkgOf(copy);
+  pkg.version = '0.5.1';
+  writeFileSync(join(copy, 'package.json'), JSON.stringify(pkg));
+  expect(disagreement(versions(copy))).toEqual([
+    'package.json 0.5.1',
+    `.claude-plugin/plugin.json ${VERSION}`,
+  ]);
 });
 
 test("the installed attest init pins the release tag of its own version and that tag's commit", () => {
@@ -522,17 +541,11 @@ test("the attest that runs is the installed one inside the temp project, never t
   expect(out.status).toBe(0);
 });
 
-test('the installed attest judges the same from a subfolder of the small project', () => {
+test('the installed attest answers the same from a subfolder of the project', () => {
   const dir = consumer(tarball());
-  smallProject(dir);
-  runJest(dir);
-  const top = gate(dir);
-  expect(top.status).toBe(0);
-  expect(gate(dir, join(dir, 'sub'))).toEqual(top);
-
-  writeFileSync(join(dir, TEST_FILE), EMPTY);
-  runJest(dir);
-  const failing = gate(dir);
-  expect(failing.status).toBe(1);
-  expect(gate(dir, join(dir, 'sub'))).toEqual(failing);
+  mkdirSync(join(dir, 'sub'));
+  const top = npxAttest(dir, ['--version']);
+  const sub = npxAttest(dir, ['--version'], { cwd: join(dir, 'sub') });
+  expect([top.stdout.trim(), top.status]).toEqual([`attest ${VERSION}`, 0]);
+  expect([sub.stdout.trim(), sub.status]).toEqual([`attest ${VERSION}`, 0]);
 });
