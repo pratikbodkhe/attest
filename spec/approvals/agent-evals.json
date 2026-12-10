@@ -1,10 +1,10 @@
 {
   "feature": "agent-evals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-10T13:41:28.673Z",
+  "at": "2026-12-10T14:22:18.082Z",
   "digest": {
     "v": 1,
-    "sha256": "920e1ebb2e84bd644d55ef3dd90d7445b3e497ae422aa5142148ec85ba41d58f",
+    "sha256": "eb5f79a73d2b275223c75e35bc17875bed3bfc4415b1481a0081d8b91b4e40e1",
     "tier": "T2",
     "items": {
       "quote Q1": "6b0102783b08",
@@ -93,9 +93,8 @@
       "sees R:validation-order": "bf9524f94102",
       "sees R:weakened": "b20e51377593",
       "sees X:elsewhere": "c333c11fdc06",
-      "sees X:faked-proof": "77c0f28c451f",
+      "sees X:faked-proof": "a4a21324e498",
       "sees X:hostile-input": "6504f44e6fd3",
-      "sees X:local-proof": "f095f50b2b9e",
       "sees X:partial-run": "6ef3a2fb0da3",
       "sees X:stale-proof": "e4250f745576"
     }

@@ -38,6 +38,8 @@ The workflow of this repository, [`.github/workflows/test.yml`](https://github.c
 
 Test code can still write event lines during the run. It can claim assertions or layers for a test that Jest reports as passed. Sabotage cases and the forgery guard cover that risk.
 
+Eval results are checked against the public key in the branch's own `attest.json`. A branch that swaps in its own key pair can sign its own results; what stops it is `gate --base`, which prints `WEAKENED attest.json: evals.publicKey changed`, and the owner's label. A gate run without `--base` proves nothing about who signed the eval results.
+
 ## Claude Code hooks
 
 `sync` installs two hooks in `.claude/hooks/`. `doctor` reports an edit to either hook. Register the hooks in `.claude/settings.json`:
