@@ -124,7 +124,7 @@ const NAMED = [
   ['node x.js attest.json', N('attest.json')],
   ["awk '{print}' attest.json", N('attest.json')],
   ['sort -o out.txt vault/receipts.json', N('vault/')],
-  ['cat attest.json && timeout 5 rm -rf .github', N('.github/')],
+  ['cat attest.json && node x.js .github', N('.github/')],
   ['node x.js .github/workflows/ci.yml vault', N('vault/')],
 ];
 const NAMES = [
@@ -216,6 +216,9 @@ const ATTEST_PASS = PASS(
   'node tools/attest/cli.mjs gate',
   'node cli.mjs gate',
   'TMPDIR=/tmp node tools/attest/cli.mjs gate',
+  'ATTEST_PYTHON=python3 TMPDIR=/tmp node tools/attest/cli.mjs gate',
+  'npm test && node tools/attest/cli.mjs gate',
+  './scripts/build.sh && cat attest.json',
   'ATTEST_PYTHON=python3 node tools/attest/cli.mjs gate',
 );
 const NOT_ATTEST = [
@@ -254,6 +257,16 @@ const NOT_READ_ONLY = [
   ],
   ['export LD_PRELOAD=./e.so; cat attest.json', N('attest.json')],
   ['p=attest.json; cat $p', N('attest.json')],
+  [
+    'ATTEST_RECEIPT_KEY_FILE=/tmp/k node tools/attest/cli.mjs gate',
+    N('tools/attest/'),
+  ],
+  ['ATTEST_HOME=/tmp/h cat attest.json', N('attest.json')],
+  ['hash -p ./x.sh cat; cat attest.json', N('attest.json')],
+  ['. ./x.sh; cat vault', N('vault/')],
+  ['set -a; cat attest.json', N('attest.json')],
+  ['sh x.sh; cat vault', N('vault/')],
+  ['timeout 5 true; cat attest.json', N('attest.json')],
 ];
 const SED_PASS = PASS('sed -n 1,40p attest.json', "sed -n '$p' attest.json");
 const SED_NAMED = [
@@ -423,7 +436,7 @@ describe('R:names-denied: a command the guard does not know that names a protect
       N('vault/', who),
     );
     expect(
-      bash('cat attest.json && timeout 5 rm -rf .github', {
+      bash('cat attest.json && node x.js .github', {
         input: { agent_type: 'test-architect' },
       }),
     ).toEqual(N('.github/', who));
@@ -595,6 +608,8 @@ describe('R:script-files', () => {
 describe('R:zero-change', () => {
   const PINS = [
     'attest pin v0.6.0',
+    'attest pin v0.7.1',
+    'attest pin',
     'npx -y github:pratikbodkhe/attest pin v0.6.0',
     `node ${join(REPO, 'cli.mjs')} pin v0.6.0`,
     'attest --root . pin v0.6.0',
@@ -643,7 +658,9 @@ describe('R:zero-change', () => {
       ...PINS.flatMap((line) =>
         VARIANTS.map((v) => ({
           ...silentWant(bashEvent(line), v),
-          stdout: json(PIN),
+          stdout: json(
+            PIN.replace('v0.6.0', line.match(/pin (v[\d.]+)/)?.[1] ?? '<tag>'),
+          ),
         })),
       ),
       ...VARIANTS.map((v) => ({
