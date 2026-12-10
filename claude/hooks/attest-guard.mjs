@@ -185,13 +185,16 @@ export function parse(line, deep = false) {
   };
   const open = (tick) => {
     end();
-    stack.push({ words, into, tick });
+    stack.push({ words, into, tick, count: commands.length });
     into = words;
     words = Object.assign([], { into });
   };
   const shut = () => {
     close();
-    ({ words, into } = stack.pop());
+    const frame = stack.pop();
+    // An empty () is the head of a shell function: name() body.
+    commands.defines ||= frame.count === commands.length;
+    ({ words, into } = frame);
   };
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
@@ -288,10 +291,10 @@ export function writeTargets(line, deep = false) {
   const flows = new Map();
   const marks = [];
   let any = false;
-  let voids = false;
   const expand = (w) =>
     w.replace(/\$\{?(\w+)\}?/g, (m, name) => vars[name] ?? m);
   const commands = parse(line, deep);
+  let voids = commands.defines === true;
   for (const raw of commands) {
     let words = raw.map(expand);
     // Leading assignments: p=attest echo ... or p=attest; ...
