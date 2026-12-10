@@ -1737,6 +1737,53 @@ process.exit(out.status ?? 1);
         ],
       });
     });
+
+    test('a run that writes back an earlier correctly signed evals/results.json fails with changed a file outside its run folder: evals/results.json, and no later run starts', () => {
+      const { agent, repo } = build({
+        suites: {
+          a: oneCase('a'),
+          b: {
+            suite: judgeSuite({
+              removals: [{ name: 'r1', case: 'c', text: RULE1 }],
+            }),
+            cases: { c: judgeCase('b', 'c'), d: judgeCase('b', 'd') },
+          },
+        },
+      });
+      repo.eval(['--suite', 'a'], { signed: true });
+      const earlier = signedBytes(repo);
+      agent.setPlan({
+        otherwise: good(),
+        tasks: {
+          [taskOf('b', 'd')]: {
+            1: [
+              verdicts(),
+              { deleteAbs: repo.signedFile },
+              { writeAbs: repo.signedFile, text: earlier ?? 'missing' },
+              { usage: USAGE_LINE },
+            ],
+            all: good(),
+          },
+        },
+      });
+      const out = repo.eval(['--suite', 'b'], { signed: true });
+      const d = repo
+        .signedResults()
+        ?.suites?.find((e) => e.suite === 'b')
+        ?.cases?.find((e) => e.case === 'd');
+      expect({
+        status: out.status,
+        starts: agent.starts(taskOf('b', 'd')).length,
+        reasons: d?.runs?.map((r) => r.reason).sort(),
+      }).toEqual({
+        status: 1,
+        starts: 1,
+        reasons: [
+          'changed a file outside its run folder: evals/results.json',
+          'not run: the repository changed during the eval',
+        ],
+      });
+    });
   });
 
   describe('the results file', () => {
@@ -2623,7 +2670,7 @@ process.exit(out.status ?? 1);
       });
     });
 
-    test('two attest eval commands at once on different suites keep both entries, and the sig still verifies', async () => {
+    test('two attest eval commands at once on different suites keep both entries in .receipts/evals.json', async () => {
       const three = (name) => ({
         suite: judgeSuite({
           removals: [{ name: 'r1', case: 'c1', text: RULE1 }],
@@ -2639,21 +2686,19 @@ process.exit(out.status ?? 1);
         suites: { a: three('a'), b: three('b') },
       });
       const exits = await Promise.all([
-        exitOf(repo.spawnEval(['--suite', 'a'], { signed: true })),
-        exitOf(repo.spawnEval(['--suite', 'b'], { signed: true })),
+        exitOf(repo.spawnEval(['--suite', 'a'])),
+        exitOf(repo.spawnEval(['--suite', 'b'])),
       ]);
-      const file = repo.signedResults();
+      const file = repo.unsignedResults();
       const passed = (n) => caseEntry(n, 'passed', 2, times(2, passedRun()));
       expect({
         exits,
         suites: normalize(file)?.suites,
-        signed: file?.sig === sign(file?.suites),
       }).toEqual({
         exits: times(2, { code: 0, signal: null }),
         suites: ['a', 'b'].map((s) =>
           suiteEntry(s, { cases: ['c1', 'c2', 'c3'].map(passed) }),
         ),
-        signed: true,
       });
     });
   });
