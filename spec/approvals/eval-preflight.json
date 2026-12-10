@@ -1,10 +1,10 @@
 {
   "feature": "eval-preflight",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-10T15:05:24.529Z",
+  "at": "2026-12-10T15:18:35.780Z",
   "digest": {
     "v": 1,
-    "sha256": "201a01670420655f1853450a3d4cccf4c086a17ef05ed78661e993634182a949",
+    "sha256": "12e24e6dbe3cfe5df1a10f2ccbb3d04f23d62a27d0b81999355c295b5323d332",
     "tier": "T2",
     "items": {
       "quote Q1": "a83137982a24",
@@ -20,7 +20,7 @@
       "rule fake-root": "689726e1f140",
       "rule docs-limit": "7302549ab6e7",
       "sees R:docs-limit": "b57f3f7d6f3e",
-      "sees R:fake-root": "d746dd3e1b8e",
+      "sees R:fake-root": "64800ed4734c",
       "sees R:instructions-above": "e20ab12c6ec2",
       "sees R:managed-files": "c5525325842f",
       "sees R:refusal": "807edfdcb8f1",

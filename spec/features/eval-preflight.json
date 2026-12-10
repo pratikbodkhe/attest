@@ -93,7 +93,7 @@
       ]
     },
     "R:fake-root": {
-      "sees": "with an eval key file given and ATTEST_EVAL_SYSTEM_ROOT set, attest eval prints exactly EVAL REFUSED: ATTEST_EVAL_SYSTEM_ROOT is set; signed results check the real system folders; with ATTEST_PLATFORM also set it prints that line and then EVAL REFUSED: ATTEST_PLATFORM is set; signed results check the real system folders; in both a fake agent logs no start, evals/results.json stays absent or byte for byte and it exits 1; with neither set and no key, the check reads the real / (a fake fs root is never used by default); a fake agent records that neither variable is in its environment",
+      "sees": "with an eval key file given and ATTEST_EVAL_SYSTEM_ROOT set, attest eval prints exactly EVAL REFUSED: ATTEST_EVAL_SYSTEM_ROOT is set; signed results check the real system folders; with ATTEST_PLATFORM also set it prints that line and then EVAL REFUSED: ATTEST_PLATFORM is set; signed results check the real system folders; in both a fake agent logs no start, evals/results.json stays absent or byte for byte and it exits 1; with neither set the check looks under the real system folders; no test can place a file there, so the owner's first signed run is the proof; a fake agent records that neither variable is in its environment",
       "tests": [
         "test/eval-preflight.test.js > R:fake-root > with an eval key and ATTEST_EVAL_SYSTEM_ROOT set attest eval prints exactly the one EVAL REFUSED line, starts no agent, leaves the results byte for byte and exits 1",
         "test/eval-preflight.test.js > R:fake-root > with an eval key and both ATTEST_EVAL_SYSTEM_ROOT and ATTEST_PLATFORM set attest eval prints the root line and then the platform line, starts no agent and exits 1",
