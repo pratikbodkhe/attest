@@ -125,7 +125,7 @@ The owner's first signed run is the proof that the real Claude Code honours the 
 
 An agent can run attest eval unsigned to iterate, read results, commit the file the owner signed and name stale suites. It cannot sign, cannot edit a result without the gate printing NOT EVALUATED, and cannot make a changed prompt count. `attest.json` lists `evals/results.json` under `protect.paths`, so the guard hook denies an agent's edit of it, while `attest eval`, `git add` and `git commit` pass.
 
-The agent under eval can read CLAUDE_CODE_OAUTH_TOKEN in its own environment, the same exposure ATTEST_EVAL_MODEL_KEY has today. On the login route, Claude Code still loads managed settings and a managed CLAUDE.md. Keep none on this Mac, or the eval grades that file too.
+The agent under eval can read CLAUDE_CODE_OAUTH_TOKEN in its own environment, the same exposure ATTEST_EVAL_MODEL_KEY has today. On both routes Claude Code still loads, whatever the flags say, managed settings (`managed-settings.json`, `managed-settings.d/` and `managed-mcp.json` in `/Library/Application Support/ClaudeCode/` on macOS or `/etc/claude-code/` on Linux, or a `com.anthropic.claudecode` configuration profile). On the login route it also loads a managed `CLAUDE.md` in the same folder and fetches the server-managed settings of a Team or Enterprise organization that owns the `claude setup-token` token. Keep none of them on this Mac and make the token on a personal account, or the eval grades them too.
 
 ## The gate
 

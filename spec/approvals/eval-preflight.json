@@ -1,0 +1,34 @@
+{
+  "feature": "eval-preflight",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-10T15:05:24.529Z",
+  "digest": {
+    "v": 1,
+    "sha256": "201a01670420655f1853450a3d4cccf4c086a17ef05ed78661e993634182a949",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "a83137982a24",
+      "quote Q2": "7351823fe7fb",
+      "quote Q3": "49cf0b3b2f39",
+      "quote Q4": "df6cd63633f2",
+      "quote Q5": "1b49a155c004",
+      "quote Q6": "bacae5239744",
+      "sources": "3e298b93debf",
+      "rule managed-files": "a4d2edc393f0",
+      "rule instructions-above": "450e1c194289",
+      "rule refusal": "f6c4fb74cd2a",
+      "rule fake-root": "689726e1f140",
+      "rule docs-limit": "7302549ab6e7",
+      "sees R:docs-limit": "b57f3f7d6f3e",
+      "sees R:fake-root": "d746dd3e1b8e",
+      "sees R:instructions-above": "e20ab12c6ec2",
+      "sees R:managed-files": "c5525325842f",
+      "sees R:refusal": "807edfdcb8f1",
+      "sees X:elsewhere": "8edec8fcd43b",
+      "sees X:faked-proof": "76b903db6ee3",
+      "sees X:hostile-input": "0eb81e36fba5",
+      "sees X:partial-run": "c6520533eb7e",
+      "sees X:stale-proof": "415614bb694f"
+    }
+  }
+}

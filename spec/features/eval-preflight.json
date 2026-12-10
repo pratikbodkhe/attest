@@ -1,0 +1,99 @@
+{
+  "feature": "eval-preflight",
+  "tier": "T2",
+  "status": "grilling",
+  "intent": {
+    "sources": ["intent/eval-preflight/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/eval-preflight/request.md",
+        "text": "before attest eval starts any agent, refuse to run when something outside attest's control would load into the agent and be graded with it."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/eval-preflight/request.md",
+        "text": "exiting before any agent starts, with no partial results written."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/eval-preflight/request.md",
+        "text": "Keep it the leanest that closes the gap"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/eval-preflight/request.md",
+        "text": "managed settings file, loads from the host."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/eval-preflight/request.md",
+        "text": "`managed-settings.json`, an optional `managed-settings.d/` directory, and `managed-mcp.json` in the system directory"
+      },
+      {
+        "id": "Q6",
+        "source": "intent/eval-preflight/request.md",
+        "text": "files in the directory hierarchy above the working directory are loaded at launch"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "managed-files",
+      "from": ["Q1", "Q4", "Q5"],
+      "ears": "WHEN the eval command is about to start an agent run, on either login route, THE command SHALL look for managed-settings.json, any entry of managed-settings.d/, managed-mcp.json and CLAUDE.md in /Library/Application Support/ClaudeCode/ on macOS and in /etc/claude-code/ on Linux, and on macOS also for /Library/Managed Preferences/com.anthropic.claudecode.plist and /Library/Managed Preferences/<user>/com.anthropic.claudecode.plist with <user> the name of the user running it, counting a link (a broken one included) and an entry it cannot read as present"
+    },
+    {
+      "id": "instructions-above",
+      "from": ["Q1", "Q6"],
+      "ears": "WHEN the eval command is about to start an agent run THE command SHALL look for .claude, CLAUDE.md and CLAUDE.local.md, the names it removes from every case copy, in every folder from the resolved system temporary folder that holds the run folders up to, not including, the filesystem root, counting a link and an entry it cannot read as present, and after each run THE command SHALL treat one of these that appeared since the first check as a file changed outside the run folder, with the reason and the stop repo-untouched gives"
+    },
+    {
+      "id": "refusal",
+      "from": ["Q1", "Q2"],
+      "ears": "IF anything managed-files or instructions-above looks for is present THE command SHALL print one line per path, in path order, EVAL REFUSED: <kind> at <path> would load into every eval agent; remove it or run elsewhere, with <kind> managed settings for managed-settings.json, a managed-settings.d/ entry or a managed preferences file, managed MCP servers for managed-mcp.json, a managed CLAUDE.md for CLAUDE.md in the managed folder, and instructions above the run folder for the rest; it SHALL make this check once, before the first run, and then start no agent, write no results file and exit 1; the managed folders are not checked again, since only an administrator can write them"
+    },
+    {
+      "id": "fake-root",
+      "from": ["Q1", "Q3"],
+      "ears": "WHERE ATTEST_EVAL_SYSTEM_ROOT is set THE eval command SHALL look for every absolute path managed-files names under that folder instead of under /, and WHERE ATTEST_PLATFORM is set, the existing switch tests use to reach the Linux paths, it SHALL take that value as the platform; and IF either is set while the command holds an eval key THE command SHALL print EVAL REFUSED: <name> is set; signed results check the real system folders, for each set name in the order ATTEST_EVAL_SYSTEM_ROOT, ATTEST_PLATFORM, start no agent, write no results file and exit 1, so a signed result always comes from a check of the real folders"
+    },
+    {
+      "id": "docs-limit",
+      "from": ["Q1", "Q4"],
+      "ears": "THE docs/evals.md SHALL name every path managed-files and instructions-above look for and the EVAL REFUSED line; SHALL say of the two managed preferences paths that they are the usual location of a device profile; the Claude Code docs do not name it; SHALL state that a file that appears between the check and the first start is not caught before that run, and is caught after it; and SHALL state the limit attest cannot check: on the login route Claude Code fetches the server-managed settings of a Team or Enterprise organization that owns the claude setup-token token, so the token must come from a personal account"
+    }
+  ],
+  "cases": {
+    "R:managed-files": {
+      "sees": "with ATTEST_EVAL_SYSTEM_ROOT set to an empty temp folder and ATTEST_PLATFORM darwin, attest eval starts its agents as before; with each of <root>/Library/Application Support/ClaudeCode/managed-settings.json, <root>/Library/Application Support/ClaudeCode/managed-settings.d/10-team.json, <root>/Library/Application Support/ClaudeCode/managed-mcp.json, <root>/Library/Application Support/ClaudeCode/CLAUDE.md, <root>/Library/Managed Preferences/com.anthropic.claudecode.plist and <root>/Library/Managed Preferences/<user>/com.anthropic.claudecode.plist made alone (one an empty file, one a broken link, one with mode 000), attest eval refuses naming that path and a fake agent logs no start, on the token route and on the model key route alike; with ATTEST_PLATFORM linux the same six macOS paths are ignored and <root>/etc/claude-code/managed-settings.json, managed-settings.d/a.json, managed-mcp.json and CLAUDE.md each refuse; an empty managed-settings.d/ folder, a file named managed-settings.json.bak and attest eval --check with every file present refuse nothing"
+    },
+    "R:instructions-above": {
+      "sees": "with TMPDIR set to <t>/a/b, a CLAUDE.md, a CLAUDE.local.md or a .claude folder placed alone in <t>/a/b or in <t>/a makes attest eval print EVAL REFUSED: instructions above the run folder at <that path> would load into every eval agent; remove it or run elsewhere, a fake agent logs no start, no results file is written, and it exits 1; an AGENTS.md or a README.md in <t>/a, or a CLAUDE.md inside a case repo's own subfolder, refuses nothing; a CLAUDE.md in <t>/a/b reached through a TMPDIR that is a link to <t>/a/b is found by its resolved path; a fake agent that writes <t>/a/CLAUDE.md during the first of two runs records that run failed with reason changed a file outside its run folder: <t>/a/CLAUDE.md, the second run recorded as failed with reason not run: the repository changed during the eval, no second start in the log, and attest eval exits 1"
+    },
+    "R:refusal": {
+      "sees": "with <root>/Library/Application Support/ClaudeCode/managed-settings.json and <root>/Library/Application Support/ClaudeCode/CLAUDE.md present, attest eval prints exactly, in this order and nothing else after validation, EVAL REFUSED: a managed CLAUDE.md at <root>/Library/Application Support/ClaudeCode/CLAUDE.md would load into every eval agent; remove it or run elsewhere and EVAL REFUSED: managed settings at <root>/Library/Application Support/ClaudeCode/managed-settings.json would load into every eval agent; remove it or run elsewhere, starts no agent, leaves evals/results.json and .receipts/evals.json absent or byte for byte, and exits 1; managed-mcp.json prints EVAL REFUSED: managed MCP servers at <path> would load into every eval agent; remove it or run elsewhere; a managed-mcp.json created by the fake agent during the first case of two is not looked for again: the second case starts and no EVAL REFUSED line is printed"
+    },
+    "R:fake-root": {
+      "sees": "with an eval key file given and ATTEST_EVAL_SYSTEM_ROOT set, attest eval prints exactly EVAL REFUSED: ATTEST_EVAL_SYSTEM_ROOT is set; signed results check the real system folders; with ATTEST_PLATFORM also set it prints that line and then EVAL REFUSED: ATTEST_PLATFORM is set; signed results check the real system folders; in both a fake agent logs no start, evals/results.json stays absent or byte for byte and it exits 1; with neither set and no key, the check reads the real / (a fake fs root is never used by default); a fake agent records that neither variable is in its environment"
+    },
+    "R:docs-limit": {
+      "sees": "docs/evals.md names /Library/Application Support/ClaudeCode/, /etc/claude-code/, managed-settings.json, managed-settings.d/, managed-mcp.json, CLAUDE.md, /Library/Managed Preferences/com.anthropic.claudecode.plist, /Library/Managed Preferences/<user>/com.anthropic.claudecode.plist, the names .claude, CLAUDE.md and CLAUDE.local.md checked above the run folder and the line EVAL REFUSED: <kind> at <path> would load into every eval agent; remove it or run elsewhere, and holds the sentences The two Managed Preferences paths are the usual location of a device profile; the Claude Code docs do not name it., A file that appears between the check and the first start is not caught before that run, and is caught after it. and On the login route Claude Code also fetches the server-managed settings of a Team or Enterprise organization that owns the claude setup-token token, which attest cannot see, so make the token on a personal account."
+    },
+    "X:stale-proof": {
+      "sees": "a current signed evals/results.json made before a managed settings file appeared still counts on the gate, since the gate checks results and not the machine; the next attest eval that would start a run refuses, and attest eval --changed with every result current starts nothing and refuses nothing; at the time boundary, a CLAUDE.md that appears above the run folder after the check and before the first start is not caught before that run, and that run then fails with changed a file outside its run folder: <path>"
+    },
+    "X:hostile-input": {
+      "sees": "a managed-settings.json that is not JSON, an empty one, a broken link named managed-mcp.json, a folder named CLAUDE.md or a file named .claude above the run folder and a managed-settings.d/ entry with mode 000 each count as present and print their EVAL REFUSED line; ATTEST_EVAL_SYSTEM_ROOT naming a missing folder finds nothing there and starts agents as before when no key is held"
+    },
+    "X:partial-run": {
+      "sees": "a refusal writes no results file at all, leaves no run folder behind and exits 1; a .claude, CLAUDE.md or CLAUDE.local.md that appears above the run folder mid eval stops the eval the way a changed repository file does, keeping finished entries and recording the rest as not run: the repository changed during the eval; running attest eval again after removing the file runs only what has no current result under --changed"
+    },
+    "X:faked-proof": {
+      "sees": "signing while pointing the check at a fake root or a fake platform is refused with the EVAL REFUSED <name> is set line, so a signed result never comes from a faked check; neither ATTEST_EVAL_SYSTEM_ROOT nor ATTEST_PLATFORM reaches the agent's environment, so an agent cannot learn or steer them; a .claude, CLAUDE.md or CLAUDE.local.md the agent writes above its run folder fails that run with changed a file outside its run folder: <path>"
+    },
+    "X:elsewhere": {
+      "sees": "attest eval run from a subfolder of the repository, from another folder with --root, or with its options in any order prints the same EVAL REFUSED lines with the same exit status; attest eval --check never refuses; on Linux the macOS paths are never looked at and on macOS the Linux paths are never looked at"
+    }
+  }
+}
