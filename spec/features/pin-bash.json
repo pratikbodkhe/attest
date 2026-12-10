@@ -1,7 +1,7 @@
 {
   "feature": "pin-bash",
   "tier": "T3",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/pin-bash/request.md"],
     "quotes": [
