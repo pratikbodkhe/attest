@@ -9,6 +9,7 @@ const TITLE = 'last week shows';
 const UNIT = `home.test.ts > ${TITLE}`;
 const SOURCE = `test('${TITLE}', () => {\n  expect(render()).toBe('One line from last week');\n});\n`;
 const BRIEF = 'Show me one line from last week.\n';
+const BASE_COMMIT = '39f49145c9a840d960ef025ea8f96e81196c681c';
 const ONE = 'verified against 1 human-approved spec';
 const TWO = 'verified against 2 human-approved specs';
 const ZERO = 'verified against 0 human-approved specs';
@@ -27,11 +28,20 @@ beforeAll(() => {
   const dir = mkdtempSync(
     join(process.env.TMPDIR ?? tmpdir(), 'attest-before-'),
   );
+  const found = spawnSync(
+    'git',
+    ['cat-file', '-e', `${BASE_COMMIT}^{commit}`],
+    {
+      cwd: REPO,
+    },
+  );
+  if (found.status !== 0)
+    throw new Error(`the attest of commit ${BASE_COMMIT} is missing`);
   const archive = spawnSync(
     'git',
     [
       'archive',
-      'origin/main',
+      BASE_COMMIT,
       'cli.mjs',
       'core',
       'adapters',
@@ -130,6 +140,11 @@ describe('the gate says how many specs match an approval on file', () => {
     repo = repoWith(['alpha', 'beta']);
     expectCounted(repo, TWO);
     expect(json(repo).body.approved).toBe(2);
+    edit(repo, 'alpha', (s) => {
+      s.status = 'done';
+    });
+    expectCounted(repo, TWO);
+    expect(json(repo).body.approved).toBe(2);
 
     const one = repoWith(['alpha']);
     expectCounted(one, ONE);
@@ -172,10 +187,13 @@ describe('the gate says how many specs match an approval on file', () => {
     expect(json(grilling).body.approved).toBe(1);
     grilling.cleanup();
 
-    const docs = readFileSync(join(REPO, 'docs', 'commands.md'), 'utf8').split(
-      '\n',
-    );
-    expect(docs.filter((l) => l.includes(DOC_LINE))).toHaveLength(1);
+    const all = readFileSync(join(REPO, 'docs', 'commands.md'), 'utf8');
+    const from = all.indexOf('\n## Gate lines');
+    expect(from).toBeGreaterThan(-1);
+    const rest = all.slice(from + 1);
+    const next = rest.indexOf('\n## ', 3);
+    const section = (next === -1 ? rest : rest.slice(0, next)).split('\n');
+    expect(section.filter((l) => l.includes(DOC_LINE))).toHaveLength(1);
   });
 
   it('R:no-line-on-fail: a gate with a problem prints no verified against line, whatever else it counts', () => {
@@ -237,6 +255,28 @@ describe('the gate says how many specs match an approval on file', () => {
     expect(fail.body.approved).toBe(1);
     expect(counts(fail.body.problems.map((p) => p.line))).toEqual([]);
     expect(fail.stdout).not.toContain('verified against');
+
+    const unapproved = repoWith(['alpha', 'beta'], { approved: ['alpha'] });
+    const now = gate(unapproved);
+    expect(now.status).toBe(1);
+    expect(
+      now.lines.filter(
+        (l) =>
+          l ===
+          'NOT APPROVED beta: a person approves the spec before it is built; show it with attest approve spec/features/beta.json',
+      ),
+    ).toHaveLength(1);
+    expect(counts(now.lines)).toEqual([]);
+    expect(now).toEqual(gateBefore(unapproved));
+    const body = json(unapproved);
+    expect(Object.keys(body.body)).toEqual([
+      'ok',
+      'problems',
+      'specs',
+      'approved',
+    ]);
+    expect(body.body.approved).toBe(1);
+    unapproved.cleanup();
   });
 
   it('R:lines-unchanged: every other line, gate --json without approved, report --json and next --json print what they printed before', () => {
@@ -257,9 +297,9 @@ describe('the gate says how many specs match an approval on file', () => {
       const now = gate(repo);
       const old = gateBefore(repo);
       expect(now.status).toBe(old.status);
-      expect(
-        now.lines.filter((l) => !l.startsWith('verified against')),
-      ).toEqual(old.lines);
+      expect(now.lines).toEqual(
+        old.status === 0 ? [...old.lines, TWO] : old.lines,
+      );
       const rest = JSON.parse(rawJson(repo, CLI).stdout);
       delete rest.approved;
       expect(`${JSON.stringify(rest)}\n`).toBe(
