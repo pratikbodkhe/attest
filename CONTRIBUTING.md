@@ -33,13 +33,23 @@ Name tests by what a person sees, not by the function they call. A test that can
 
 `test/gate.mobile.test.js` runs the gate with the configuration of the mobile app that attest came from (`MOBILE_CONFIG` in `test/support/repo.js`). attest must print the same lines as the original gate of that app. The one difference: `--merge` fails a `grilling` spec that `drafts` does not list.
 
-## 4. Prove the tests catch breakage
-
-If you touched code covered by a sabotage map (`sabotage/*.json`), run:
+While you work, run only the test file you changed. The whole suite takes about 7 minutes, half of it the Swift tests:
 
 ```bash
-node cli.mjs sabotage
+npx jest test/gate.test.js
 ```
+
+Run `npm test` once before you push. A partial run refreshes the receipts of the files it ran only, and any code change makes the others stale, so the gate prints `NOT RUN` until the whole suite runs again.
+
+## 4. Prove the tests catch breakage
+
+If you touched code covered by a sabotage map (`sabotage/*.json`), run the cases your change touched:
+
+```bash
+node cli.mjs sabotage --changed
+```
+
+`--changed` runs the cases your change can affect ([Sabotage](docs/sabotage.md) lists exactly which). CI runs every case.
 
 Each case breaks the code on purpose in a throwaway copy and checks that the named test fails. A `SURVIVED` line means a test did not notice: strengthen the test, do not delete the case.
 
