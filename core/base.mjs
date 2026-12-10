@@ -330,7 +330,12 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
   const broken = unreadable(baseConfig);
   const lead = [];
   if (broken) {
-    const history = git(root, ['log', '--first-parent', '--format=%H', sha]).stdout.split('\n');
+    const history = git(root, [
+      'log',
+      '--first-parent',
+      '--format=%H',
+      sha,
+    ]).stdout.split('\n');
     const last = history.find((c) => c && parse(show('attest.json', c)));
     configBefore = last ? parse(show('attest.json', last)) : configAfter;
     lead.push(
