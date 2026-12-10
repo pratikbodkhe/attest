@@ -20,6 +20,8 @@ const { CLI, REPO, git, write } = require('./repo');
 const FIXTURES = join(__dirname, '..', 'fixtures', 'agent-evals');
 const AGENT = join(FIXTURES, 'agent.js');
 const KEY = 'agent-evals-test-key';
+const EVAL_KEY = 'agent-evals-eval-key';
+const LOGIN = 'agent-evals-login-token';
 
 // Every temp folder sits under the system temporary folder, never inside this repository,
 // and goes when the test file ends.
@@ -37,7 +39,7 @@ if (typeof afterAll === 'function')
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // A missing file has no suites; its signature then matches no sig, never throws.
-const sign = (suites, key = KEY) =>
+const sign = (suites, key = EVAL_KEY) =>
   createHmac('sha256', key)
     .update(JSON.stringify(suites) ?? '')
     .digest('hex');
@@ -247,7 +249,7 @@ const putSuite = (dir, name, { suite, cases = {} }) => {
 
 // attest prints these lines itself; whatever else an eval engine prints is not contract.
 const CONTRACT =
-  /^(INVALID |BROKEN CASE |ANCHOR MISSING |NO AGENT: |NO RECEIPT KEY: |EVAL FAILED |PROMPT SABOTAGE (SURVIVED|NOT RUN) |NOT EVALUATED |STALE EVAL |MISSING VALUE |UNKNOWN OPTION |UNEXPECTED ARGUMENT |[a-z0-9][a-z0-9-]*: (ready, cases \d+, removals \d+|result current, not run)$)/;
+  /^(INVALID |BROKEN CASE |ANCHOR MISSING |NO AGENT: |NO EVAL KEY: |NO EVAL LOGIN: |EVAL FAILED |PROMPT SABOTAGE (SURVIVED|NOT RUN) |NOT EVALUATED |STALE EVAL |MISSING VALUE |UNKNOWN OPTION |UNEXPECTED ARGUMENT |[a-z0-9][a-z0-9-]*: (ready, cases \d+, removals \d+|result current, not run)$)/;
 const attestLines = (lines) => lines.filter((l) => CONTRACT.test(l));
 const otherLines = (lines) => lines.filter((l) => !CONTRACT.test(l));
 
@@ -257,6 +259,7 @@ const envFor = (tmp, extra) => {
     HOME: process.env.HOME,
     TMPDIR: tmp,
     ATTEST_RECEIPT_KEY: KEY,
+    CLAUDE_CODE_OAUTH_TOKEN: LOGIN,
     ...extra,
   };
   for (const k of Object.keys(env)) if (env[k] === undefined) delete env[k];
@@ -307,13 +310,29 @@ const wrapRepo = (dir, cli = CLI) => {
   const tmp = scratch('eval-tmp-');
   const writeConfig = (cfg) =>
     write(dir, 'attest.json', `${JSON.stringify(cfg, null, 2)}\n`);
-  const resultsFile = join(dir, '.receipts', 'evals.json');
-  const run = (args, { cwd = dir, env = {}, timeout = 600000 } = {}) => {
+  const signedFile = join(dir, 'evals', 'results.json');
+  const unsignedFile = join(dir, '.receipts', 'evals.json');
+  const read = (file) =>
+    existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+  // What a run of attest eval wrote: the signed file when there is one, else the unsigned one.
+  const resultsText = () => read(signedFile) ?? read(unsignedFile);
+  const keyFile = (key = EVAL_KEY) => {
+    const file = join(scratch('eval-key-'), 'eval.key');
+    writeFileSync(file, `${key}\n`);
+    return file;
+  };
+  const run = (
+    args,
+    { cwd = dir, env = {}, timeout = 600000, signed = false } = {},
+  ) => {
     const out = spawnSync('node', [cli, ...args], {
       cwd,
       encoding: 'utf8',
       timeout,
-      env: envFor(tmp, env),
+      env: envFor(tmp, {
+        ...(signed ? { ATTEST_EVAL_KEY_FILE: keyFile() } : {}),
+        ...env,
+      }),
     });
     return {
       status: out.status,
@@ -323,17 +342,26 @@ const wrapRepo = (dir, cli = CLI) => {
   return {
     dir,
     tmp,
-    resultsFile,
+    signedFile,
+    unsignedFile,
+    keyFile,
     run,
     eval: (args = [], opts) => {
       const out = run(['eval', ...args], opts);
       return { status: out.status, lines: attestLines(out.lines) };
     },
-    gate: (args = [], opts) => run(['gate', ...args], opts),
-    spawnEval: (args = [], { env = {} } = {}) =>
+    gate: (args = [], { env = {}, ...opts } = {}) =>
+      run(['gate', ...args], {
+        ...opts,
+        env: { ATTEST_EVAL_KEY: EVAL_KEY, ...env },
+      }),
+    spawnEval: (args = [], { env = {}, signed = false } = {}) =>
       spawn('node', [cli, 'eval', ...args], {
         cwd: dir,
-        env: envFor(tmp, env),
+        env: envFor(tmp, {
+          ...(signed ? { ATTEST_EVAL_KEY_FILE: keyFile() } : {}),
+          ...env,
+        }),
         stdio: 'ignore',
       }),
     put: (rel, text) => write(dir, rel, text),
@@ -347,16 +375,25 @@ const wrapRepo = (dir, cli = CLI) => {
       return git(dir, 'rev-parse', 'HEAD');
     },
     git: (...args) => git(dir, ...args),
-    results: () =>
-      existsSync(resultsFile)
-        ? JSON.parse(readFileSync(resultsFile, 'utf8'))
-        : undefined,
-    resultsText: () =>
-      existsSync(resultsFile) ? readFileSync(resultsFile, 'utf8') : undefined,
+    written: () => existsSync(signedFile) || existsSync(unsignedFile),
+    results: () => {
+      const text = resultsText();
+      return text === undefined ? undefined : JSON.parse(text);
+    },
+    resultsText,
+    unsignedResults: () => {
+      const text = read(unsignedFile);
+      return text === undefined ? undefined : JSON.parse(text);
+    },
+    signedResults: () => {
+      const text = read(signedFile);
+      return text === undefined ? undefined : JSON.parse(text);
+    },
+    // A file the gate reads: evals/results.json, as a person committed it.
     writeResults: (body) => {
-      mkdirSync(join(dir, '.receipts'), { recursive: true });
+      mkdirSync(join(dir, 'evals'), { recursive: true });
       writeFileSync(
-        resultsFile,
+        signedFile,
         typeof body === 'string' ? body : JSON.stringify(body),
       );
     },
@@ -526,8 +563,10 @@ module.exports = {
   testSource,
   JUDGE_PROMPT,
   JUDGE_PROMPT_TEXT,
+  EVAL_KEY,
   KEY,
   LABELS,
+  LOGIN,
   RULE1,
   RULE2,
   USAGE,

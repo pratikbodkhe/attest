@@ -2,6 +2,7 @@ const { join } = require('path');
 const { baseSpec } = require('./support/gateRepo');
 const {
   JUDGE_PROMPT,
+  EVAL_KEY,
   JUDGE_PROMPT_TEXT,
   KEY,
   RULE1,
@@ -62,8 +63,11 @@ beforeAll(() => {
   });
   fixture.agent = agent;
   fixture.repo = repo;
-  fixture.setup = { eval: repo.eval([]), sabotage: repo.eval(['--sabotage']) };
-  fixture.pristine = repo.results();
+  fixture.setup = {
+    eval: repo.eval([], { signed: true }),
+    sabotage: repo.eval(['--sabotage'], { signed: true }),
+  };
+  fixture.pristine = repo.signedResults();
   // What this gate prints for the same repo with no eval suites required: the lines eval adds to.
   const plain = copyRepo(repo);
   plain.config({ drafts: ['daily-recap'] });
@@ -94,7 +98,10 @@ const expectBoth = (evalLines) => ({
     other: fixture.baseline.merge,
   },
 });
-const signedWith = (suites, key = KEY) => ({ suites, sig: sign(suites, key) });
+const signedWith = (suites, key = EVAL_KEY) => ({
+  suites,
+  sig: sign(suites, key),
+});
 // The pristine signed result with its single suite entry changed, signed again.
 const edited = (change) => {
   const suites = JSON.parse(JSON.stringify(fixture.pristine?.suites ?? []));
@@ -114,15 +121,19 @@ describe('the gate reads the signed eval results for every suite requireEvals li
     });
   });
 
-  test('NOT EVALUATED s when the results file is missing, not JSON, unsigned, signed with another key, holds no list of suites or a misshapen entry', () => {
+  test('NOT EVALUATED s when evals/results.json is missing, not JSON, unsigned, signed with another key or with the receipt key, holds no list of suites or a misshapen entry', () => {
     const rows = [
-      ['missing', (r) => r.remove('.receipts/evals.json')],
+      ['missing', (r) => r.remove('evals/results.json')],
       ['not JSON', (r) => r.writeResults('not json')],
       ['unsigned', (r) => r.writeResults({ suites: fixture.pristine?.suites })],
       [
         'another key',
         (r) =>
           r.writeResults(signedWith(fixture.pristine?.suites, 'another-key')),
+      ],
+      [
+        'receipt key',
+        (r) => r.writeResults(signedWith(fixture.pristine?.suites, KEY)),
       ],
       ['no list', (r) => r.writeResults(signedWith({}))],
       [
@@ -327,7 +338,83 @@ describe('the gate reads the signed eval results for every suite requireEvals li
     });
   });
 
-  test('gate run from a subfolder or from another folder with --root, with options in any order, reads the same results and prints the same lines with the same exit status', () => {
+  test('with ATTEST_EVAL_KEY unset or empty gate --merge prints the no-key line, never a pass, for a correctly signed file, an unsigned one and none, and a plain gate prints it without failing', () => {
+    const NO_KEY =
+      'NOT EVALUATED s: this gate holds no eval key, so it cannot check evals/results.json; CI checks it';
+    const rows = [
+      ['signed', (r) => r.writeResults(signedWith(fixture.pristine?.suites))],
+      ['unsigned', (r) => r.writeResults({ suites: fixture.pristine?.suites })],
+      ['none', (r) => r.remove('evals/results.json')],
+    ];
+    const seen = rows.flatMap(([name, change]) =>
+      [undefined, ''].map((value) => {
+        const repo = copyRepo(fixture.repo);
+        change(repo);
+        const env = { env: { ATTEST_EVAL_KEY: value } };
+        const split = (out) => ({
+          status: out.status,
+          eval: attestLines(out.lines),
+          other: otherLines(out.lines),
+        });
+        return [
+          name,
+          value,
+          {
+            plain: split(repo.gate([], env)),
+            merge: split(repo.gate(['--merge'], env)),
+          },
+        ];
+      }),
+    );
+    expect({ setup: fixture.setup, seen }).toEqual({
+      setup: SETUP,
+      seen: rows.flatMap(([name]) =>
+        [undefined, ''].map((value) => [name, value, expectBoth([NO_KEY])]),
+      ),
+    });
+  });
+
+  test('a result signed at the owner Mac passes the merge gate with the eval key, one verdict edited by hand voids it with NOT EVALUATED, a changed prompt makes it STALE EVAL, and an unsigned file never passes', () => {
+    const handEdited = edited((s) => {
+      Object.assign(caseAt(s, 'c'), {
+        verdict: 'failed',
+        passed: 0,
+        runs: times(5, failedRun(BAD_REASON)),
+      });
+    });
+    const flipped = JSON.parse(JSON.stringify(handEdited));
+    if (flipped.suites?.[0])
+      caseAt(flipped.suites[0], 'c').runs[0] = passedRun();
+    const rows = [
+      ['signed and current', () => {}, []],
+      [
+        'one verdict changed by hand',
+        (r) => r.writeResults({ suites: flipped.suites, sig: handEdited.sig }),
+        [NE],
+      ],
+      [
+        'prompt edited after signing',
+        (r) => r.put(JUDGE_PROMPT, `${JUDGE_PROMPT_TEXT}More.\n`),
+        [stale(JUDGE_PROMPT)],
+      ],
+      [
+        'unsigned with current stamps',
+        (r) => r.writeResults({ suites: fixture.pristine?.suites }),
+        [NE],
+      ],
+    ];
+    const seen = rows.map(([name, change]) => {
+      const repo = copyRepo(fixture.repo);
+      change(repo);
+      return [name, both(repo)];
+    });
+    expect({ setup: fixture.setup, seen }).toEqual({
+      setup: SETUP,
+      seen: rows.map(([name, , lines]) => [name, expectBoth(lines)]),
+    });
+  });
+
+  test('gate run from a subfolder or from another folder with --root, with options in any order, reads the same evals/results.json and prints the same lines with the same exit status', () => {
     const repo = copyRepo(fixture.repo);
     repo.writeResults(
       edited((s) => {
@@ -349,6 +436,7 @@ describe('the gate reads the signed eval results for every suite requireEvals li
       }),
       rootFirst: repo.run(['--root', repo.dir, 'gate', '--merge'], {
         cwd: elsewhere,
+        env: { ATTEST_EVAL_KEY: EVAL_KEY },
       }),
     };
     const split = (out) => ({
@@ -408,6 +496,14 @@ describe('attest.json eval settings on the gate', () => {
       [
         { evals: { agent: agent.command, env: ['ATTEST_RECEIPT_KEY_FILE'] } },
         'evals.env may not name the receipt key',
+      ],
+      [
+        { evals: { agent: agent.command, env: ['ATTEST_EVAL_KEY'] } },
+        'evals.env may not name the eval key',
+      ],
+      [
+        { evals: { agent: agent.command, env: ['ATTEST_EVAL_KEY_FILE'] } },
+        'evals.env may not name the eval key',
       ],
     ];
     const seen = rows.map(([config]) => {

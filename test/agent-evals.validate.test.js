@@ -69,7 +69,7 @@ const build = ({
   const outcome = (args, opts) => ({
     ...repo.eval(args, opts),
     starts: agent.starts().length,
-    results: existsSync(repo.resultsFile),
+    results: repo.written(),
   });
   return { agent, repo, outcome };
 };
@@ -152,6 +152,14 @@ describe('attest eval checks its inputs before any agent starts', () => {
           evals: { agent: agent.command, env: ['ATTEST_RECEIPT_KEY_FILE'] },
         },
         'evals.env may not name the receipt key',
+      ],
+      [
+        { evals: { agent: agent.command, env: ['ATTEST_EVAL_KEY'] } },
+        'evals.env may not name the eval key',
+      ],
+      [
+        { evals: { agent: agent.command, env: ['ATTEST_EVAL_KEY_FILE'] } },
+        'evals.env may not name the eval key',
       ],
     ];
     const seen = rows.map(([config]) => {
@@ -757,58 +765,39 @@ describe('attest eval checks its inputs before any agent starts', () => {
     ]).toEqual([refused(lines), refused(lines), refused(lines)]);
   });
 
-  test('with signedReceipts true and no receipt key attest eval prints NO RECEIPT KEY and starts nothing, while --check needs no key', () => {
-    const { agent, repo, outcome } = build();
-    repo.config({ signedReceipts: true, evals: { agent: agent.command } });
-    const noKey = { env: { ATTEST_RECEIPT_KEY: undefined } };
-    const line =
-      'NO RECEIPT KEY: attest eval signs its results; set ATTEST_RECEIPT_KEY_FILE';
-    expect({
-      eval: outcome([], noKey),
-      sabotage: outcome(['--sabotage'], noKey),
-      changed: outcome(['--changed'], noKey),
-      check: outcome(['--check'], noKey),
-    }).toEqual({
-      eval: refused([line]),
-      sabotage: refused([line]),
-      changed: refused([line]),
-      check: { status: 0, lines: [READY], starts: 0, results: false },
-    });
-  });
-
-  test('attest eval deletes the key file it was given, in --check and when validation stops it', () => {
+  test('attest eval deletes the eval key file and the receipt key file it was given, in --check and when validation stops it', () => {
     const { repo, outcome } = build();
     const keys = scratch('eval-key-');
-    const keyFile = (name) => {
-      const file = join(keys, name);
-      writeFileSync(file, 'file-key\n');
-      return file;
+    const keyFiles = (name) => {
+      const files = {
+        ATTEST_EVAL_KEY_FILE: join(keys, `${name}.eval.key`),
+        ATTEST_RECEIPT_KEY_FILE: join(keys, `${name}.receipt.key`),
+      };
+      for (const file of Object.values(files))
+        writeFileSync(file, 'file-key\n');
+      return files;
     };
-    const checkKey = keyFile('check.key');
+    const left = (files) =>
+      Object.values(files).filter((file) => existsSync(file));
+    const checkKeys = keyFiles('check');
     const check = outcome(['--check'], {
-      env: {
-        ATTEST_RECEIPT_KEY: undefined,
-        ATTEST_RECEIPT_KEY_FILE: checkKey,
-      },
+      env: { ATTEST_RECEIPT_KEY: undefined, ...checkKeys },
     });
     repo.put('evals/s/suite.json', '{"prompt": ');
-    const stoppedKey = keyFile('stopped.key');
+    const stoppedKeys = keyFiles('stopped');
     const stopped = outcome([], {
-      env: {
-        ATTEST_RECEIPT_KEY: undefined,
-        ATTEST_RECEIPT_KEY_FILE: stoppedKey,
-      },
+      env: { ATTEST_RECEIPT_KEY: undefined, ...stoppedKeys },
     });
     expect({
       check,
-      checkKeyLeft: existsSync(checkKey),
+      checkKeysLeft: left(checkKeys),
       stopped,
-      stoppedKeyLeft: existsSync(stoppedKey),
+      stoppedKeysLeft: left(stoppedKeys),
     }).toEqual({
       check: { status: 0, lines: [READY], starts: 0, results: false },
-      checkKeyLeft: false,
+      checkKeysLeft: [],
       stopped: refused(['INVALID evals/s/suite.json: not JSON']),
-      stoppedKeyLeft: false,
+      stoppedKeysLeft: [],
     });
   });
 
