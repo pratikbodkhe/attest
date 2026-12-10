@@ -1,6 +1,7 @@
 // The Python environments pythonWith keeps must keep working after the checkout copy that first built one is
 // deleted (a sabotage run builds in a copy), and an environment whose scripts point at a missing python is rebuilt.
 const {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -11,7 +12,7 @@ const {
   writeFileSync,
 } = require('fs');
 const { tmpdir } = require('os');
-const { dirname, join } = require('path');
+const { basename, dirname, join } = require('path');
 const { spawnSync } = require('child_process');
 const { pythonWith, pyEnv } = require('./support/pytest');
 
@@ -43,11 +44,19 @@ describe('a kept Python environment', () => {
     process.env.ATTEST_PY_ENVS = join(copy, 'envs');
     const built = pythonWith({ packages: PACKAGES });
     expect(built.problem).toBeUndefined();
+    const marker = join(
+      shared,
+      'envs',
+      basename(dirname(dirname(built.python))),
+      'kept',
+    );
+    writeFileSync(marker, '');
     unlinkSync(copy);
 
     process.env.ATTEST_PY_ENVS = join(shared, 'envs');
     const { python, problem } = pythonWith({ packages: PACKAGES });
     expect(problem).toBeUndefined();
+    expect(existsSync(marker)).toBe(true);
     const out = pytestVersion(python);
     expect(out.status).toBe(0);
     expect(`${out.stdout}${out.stderr}`).toMatch(/^pytest \d+\.\d+/);
