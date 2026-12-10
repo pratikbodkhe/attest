@@ -3,7 +3,9 @@
   "tier": "T3",
   "status": "grilling",
   "intent": {
-    "sources": ["intent/guard-closed/request.md"],
+    "sources": [
+      "intent/guard-closed/request.md"
+    ],
     "quotes": [
       {
         "id": "Q1",
@@ -40,62 +42,94 @@
   "rules": [
     {
       "id": "names-denied",
-      "from": ["Q1", "Q6"],
+      "from": [
+        "Q1",
+        "Q6"
+      ],
       "ears": "WHEN the agent runs a Bash command line in which a command names a protected path and that command is not a read-only form THE guard SHALL deny the whole line with the named reason for the first protected entry, in the order attest.json lists them, that the first such command names"
     },
     {
       "id": "message-order",
-      "from": ["Q6", "Q7"],
+      "from": [
+        "Q6",
+        "Q7"
+      ],
       "ears": "WHEN one line holds more than one reason to deny THE guard SHALL give, in this order, the pin message for attest pin, the write reason for attest sync under the plugin, the write reason for the first write to a protected path the guard knows, and the named reason last, and SHALL word the pin message and the write reason exactly as it does today"
     },
     {
       "id": "what-names",
-      "from": ["Q1", "Q6"],
+      "from": [
+        "Q1",
+        "Q6"
+      ],
       "ears": "THE guard SHALL count a word of a command as naming a protected path when, after the variables set earlier on the line are filled in, each brace alternative is spelled out, and the word is read from the folder the command runs in after the cd commands before it, the word, the text after its first =, or the text after the letter of a one-letter option resolves, in any letter case or through a link, to a protected path, a path inside a protected folder, or a folder between the project root and a protected path, SHALL count a glob that is not quoted when it could match one of those paths, and SHALL NOT count the project root or a folder above it, nor a variable assignment before a command except where the variable is used"
     },
     {
       "id": "connected",
-      "from": ["Q1", "Q6"],
+      "from": [
+        "Q1",
+        "Q6"
+      ],
       "ears": "WHEN a command that names a protected path writes into a pipe or runs inside $( ) or backticks THE guard SHALL count every command its output feeds, each later command of that pipeline and the command that holds the substitution, as naming that path, and after a cd into a protected folder every later command of the line SHALL name that folder"
     },
     {
       "id": "inline-code",
-      "from": ["Q1", "Q4", "Q6"],
+      "from": [
+        "Q1",
+        "Q4",
+        "Q6"
+      ],
       "ears": "WHEN code is given to an interpreter on the line, after -e, -c, -p, -E, --eval or --print, in a heredoc, or through a pipe into a shell or interpreter that reads code from standard input, THE guard SHALL count that code as naming each protected entry whose text without its trailing / appears in it in any letter case, SHALL never count that interpreter as a read-only form, and SHALL judge a script given to bash, sh, zsh or dash after any option ending in c (such as -c or -lc), or to eval, as commands of the same line"
     },
     {
       "id": "read-only-forms",
-      "from": ["Q6"],
+      "from": [
+        "Q6"
+      ],
       "ears": "THE guard SHALL count as read-only forms only cd, cat, head, tail, grep, ls, wc, stat, diff, pwd, echo, jq, sha256sum, sha1sum and md5sum; rg without --pre; file without -C or --compile; find without -delete, whose -fprint, -fprint0, -fprintf and -fls files name no protected path and whose -exec, -execdir, -ok and -okdir commands are each read-only forms; sed -n whose scripts hold only line numbers, $, commas and p; git status, diff, show, log, add and commit with no -c, --config-env or --exec-path before the subcommand and no --output or --ext-diff; cp whose protected words are all sources; and attest's own commands other than pin, where the program is attest, npx github:pratikbodkhe/attest, or a cli.mjs inside a protected folder or the plugin's install folder; each only when all its redirects pass the redirect rule; and no command is a read-only form on a line that defines a shell function or an alias or sets PATH"
     },
     {
       "id": "target-dir",
-      "from": ["Q2"],
+      "from": [
+        "Q2"
+      ],
       "ears": "WHEN cp, install or ln is given -t DIR, -tDIR, --target-directory DIR or --target-directory=DIR, in any position, THE guard SHALL read DIR as the destination and every other file argument as a source, SHALL deny with the write reason when DIR names a protected path, and SHALL never count ln or install as a read-only form, since a hard link hides its target from the link check"
     },
     {
       "id": "find-acts",
-      "from": ["Q3"],
+      "from": [
+        "Q3"
+      ],
       "ears": "WHEN find names a protected path THE guard SHALL deny with the write reason when it has -delete, and with the named reason when it has an -exec, -execdir, -ok or -okdir command that is not a read-only form, and WHEN a -fprint, -fprint0, -fprintf or -fls file of find names a protected path THE guard SHALL deny with the write reason"
     },
     {
       "id": "redirects",
-      "from": ["Q6"],
+      "from": [
+        "Q6"
+      ],
       "ears": "THE guard SHALL let a redirect pass only when it reads (<, << or <<<), copies a numbered output such as 2>&1, or writes to /dev/null or to a path that names no protected path, and SHALL treat the target of every other redirect, including <>, >&word, &>, &>> and the redirects of exec, as written and deny with the write reason when that target names a protected path"
     },
     {
       "id": "script-files",
-      "from": ["Q4", "Q7"],
+      "from": [
+        "Q4",
+        "Q7"
+      ],
       "ears": "THE guard SHALL never open a script file, SHALL never count a command that runs one (sh, bash, zsh, dash, source, ., node, deno, bun, python, python3, perl, ruby, php, or a program given by path) as a read-only form, so it is denied when it names a protected path or the script lies in a protected folder, and SHALL let it through as today when its line names no protected path, whatever the script holds"
     },
     {
       "id": "zero-change",
-      "from": ["Q7"],
+      "from": [
+        "Q7"
+      ],
       "ears": "WHEN a Bash command line names no protected path, and for every Edit, Write, MultiEdit and NotebookEdit call, THE guard SHALL print byte for byte what the guard of git blob 9801a6a2e49520545d0522183f22f422f7927281 prints for the same input, with the same exit code"
     },
     {
       "id": "limits-documented",
-      "from": ["Q4", "Q6"],
+      "from": [
+        "Q4",
+        "Q6"
+      ],
       "ears": "THE docs/trust.md section on attest-guard.mjs SHALL list the read-only forms, SHALL say that the guard does not read script files, cannot see a path a program builds while it runs, an environment variable, git or tool settings, or a command aimed at the whole project from its root, and SHALL keep the line that the gate and CI make the decision"
     }
   ],
@@ -187,7 +221,7 @@
       ]
     },
     "R:zero-change": {
-      "sees": "for each of these lines, and for 500 lines generated from shell words, operators, redirects and file names that hold no protected entry, no glob and no brace, the guard prints exactly what the guard of git blob 9801a6a2e49520545d0522183f22f422f7927281 prints, with the same exit code, from the root and from src/, as the main session and as the test-architect agent, with the vendored hook and with --plugin: `npm test`, `git add .`, `git add -A`, `rm -rf build/`, `npx prettier --write .`, `sh evil.sh`, `bash -lc \"npm test\"`, `find . -name '*.tmp' -delete`, `rm -rf .`, `git commit -m \"fix attest.json pin\"`, and every line in test/guard.test.js and test/pinned-run.test.js that names no protected path; the same holds for an Edit, Write, MultiEdit and NotebookEdit of src/a.js, attest.json, vault/receipts.json and the pin",
+      "sees": "for each of these lines, and for 500 lines generated from shell words, operators, redirects and file names that hold no protected entry, no glob and no brace, the guard prints nothing and exits 0, exactly as the guard of git blob 9801a6a2e49520545d0522183f22f422f7927281 does, from the root and from src/, as the main session and as the test-architect agent, with the vendored hook and with --plugin: `npm test`, `git add .`, `git add -A`, `rm -rf build/`, `npx prettier --write .`, `sh evil.sh`, `bash -lc \"npm test\"`, `find . -name '*.tmp' -delete`, `rm -rf .`, `git commit -m \"fix attest.json pin\"`, and every line in test/guard.test.js and test/pinned-run.test.js that names no protected path; the same holds for an Edit, Write, MultiEdit and NotebookEdit of src/a.js, attest.json, vault/receipts.json and the pin",
       "tests": [
         "test/guard-closed.test.js > lines that name no protected path get today's decision, byte for byte",
         "test/guard-closed.test.js > generated lines that name no protected path get today's decision, byte for byte",
@@ -223,7 +257,7 @@
       ]
     },
     "X:faked-proof": {
-      "sees": "every case runs the hook file as Claude Code does, the event as JSON on standard input, and compares the whole JSON it prints; the zero-change comparison reads today's guard from git by blob 9801a6a2e49520545d0522183f22f422f7927281, never from a copy in the test folder, and fails when that blob is missing; a sabotage case breaks each decisive branch (the -t value, a folder that holds a protected folder, a glob, find -delete, find -exec, an unknown redirect, inline code, a pipe, the read-only list, the order of messages) and is caught",
+      "sees": "every case runs the hook file as Claude Code does, the event as JSON on standard input, and compares the whole JSON it prints; the zero-change expectations are written out in the test as exact output, recorded once from the guard of git blob 9801a6a2e49520545d0522183f22f422f7927281, so no run needs git history; a sabotage case breaks each decisive branch (the -t value, a folder that holds a protected folder, a glob, find -delete, find -exec, an unknown redirect, inline code, a pipe, the read-only list, the order of messages) and is caught",
       "tests": [
         "test/guard-closed.test.js > the zero-change check reads today's guard from git and fails when it is missing"
       ]

@@ -1,10 +1,10 @@
 {
   "feature": "guard-closed",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-09T23:51:55.886Z",
+  "at": "2026-12-10T01:08:48.334Z",
   "digest": {
     "v": 1,
-    "sha256": "09fb6b75770d6de087844dda03712c7697761295d3366f455bbabd149daa6a8a",
+    "sha256": "4967a7fe6b6d9ff97d60bffb42cad540b7b7a6f8c36f39a9b69e89873ee72c16",
     "tier": "T3",
     "items": {
       "quote Q1": "115745fc0e34",
@@ -37,9 +37,9 @@
       "sees R:script-files": "21a39bab31d1",
       "sees R:target-dir": "c622d71857c3",
       "sees R:what-names": "0420ab3b942d",
-      "sees R:zero-change": "9c57b71e396e",
+      "sees R:zero-change": "3bc40943867e",
       "sees X:elsewhere": "dd6b639a27a1",
-      "sees X:faked-proof": "d49ee509946e",
+      "sees X:faked-proof": "35eb03b1cd13",
       "sees X:hostile-input": "ef3219f0aed0",
       "sees X:partial-run": "ee668e94d807",
       "sees X:stale-proof": "1bc78d358e20"
