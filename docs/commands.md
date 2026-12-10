@@ -150,4 +150,6 @@ Each problem is one line. The line starts with a code in capital letters.
 | `WEAKENED`, `NEW ACCEPTANCE` | Read [Weakenings](#weakenings). | Undo the change, or have a person accept it. |
 | `TAMPERED` | The vendored copy is different from its tag. | Run `sync` again. Do not edit `tools/attest/`. |
 
+verified against <N> human-approved specs: how many specs match an approval on file, shown when at least one does. attest records the name given to attest approve and cannot tell who typed it.
+
 [Sabotage](sabotage.md#sabotage-lines) lists the lines that `sabotage` prints.
