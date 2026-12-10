@@ -2362,14 +2362,14 @@ process.exit(out.status ?? 1);
         suites: { s: oneCase('s', { runs: 5, pass: 4 }) },
       });
       const first = repo.eval([]);
-      const bytes = repo.resultsText();
+      const bytes = repo.unsignedText();
       const startsBefore = agent.starts().length;
       const changed = repo.eval(['--changed']);
       expect({
         first,
         changed,
         newStarts: agent.starts().length - startsBefore,
-        same: repo.resultsText() === bytes && bytes !== undefined,
+        same: repo.unsignedText() === bytes && bytes !== undefined,
       }).toEqual({
         first: { status: 1, lines: [failedLine('s', 'c', 3, 5, 4)] },
         changed: {

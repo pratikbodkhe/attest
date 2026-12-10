@@ -314,8 +314,7 @@ const wrapRepo = (dir, cli = CLI) => {
   const unsignedFile = join(dir, '.receipts', 'evals.json');
   const read = (file) =>
     existsSync(file) ? readFileSync(file, 'utf8') : undefined;
-  // What a run of attest eval wrote: the signed file when there is one, else the unsigned one.
-  const resultsText = () => read(signedFile) ?? read(unsignedFile);
+  const resultsText = () => read(signedFile);
   const keyFile = (key = EVAL_KEY) => {
     const file = join(scratch('eval-key-'), 'eval.key');
     writeFileSync(file, `${key}\n`);
@@ -377,10 +376,11 @@ const wrapRepo = (dir, cli = CLI) => {
     git: (...args) => git(dir, ...args),
     written: () => existsSync(signedFile) || existsSync(unsignedFile),
     results: () => {
-      const text = resultsText();
+      const text = read(unsignedFile);
       return text === undefined ? undefined : JSON.parse(text);
     },
     resultsText,
+    unsignedText: () => read(unsignedFile),
     unsignedResults: () => {
       const text = read(unsignedFile);
       return text === undefined ? undefined : JSON.parse(text);

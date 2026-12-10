@@ -341,7 +341,8 @@
         "test/agent-evals.login.test.js > the eval agent logs in with a setup token, never with the owner Claude Code > with ATTEST_EVAL_MODEL_KEY set every agent starts with --bare and ANTHROPIC_API_KEY equal to it, as before, and no key variable in its environment",
         "test/agent-evals.login.test.js > the eval agent logs in with a setup token, never with the owner Claude Code > with neither a setup token nor a model key attest eval prints NO EVAL LOGIN, starts no agent, writes no results file and exits 1",
         "test/agent-evals.architect.test.js > sabotage-proof: a test that passes on the real code and fails under a known sabotage > no eval key, receipt key or key file reaches the reference test or a test the agent wrote: none of the four variables is set and the eval key file is gone when they run",
-        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the eval key and not the receipt key"
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > options and the eval key > attest eval takes the eval key file before anything starts: neither key file is left, no agent sees a key variable, a key value or a key file, and the results are signed with the eval key and not the receipt key",
+        "test/agent-evals.login.test.js > the eval agent logs in with a setup token, never with the owner Claude Code > with evals.env empty or absent attest eval starts the agent as before and prints no NO EVAL LOGIN line"
       ]
     },
     "R:agent-env": {

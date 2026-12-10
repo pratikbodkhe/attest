@@ -14,6 +14,8 @@ const {
   KEY,
   LOGIN,
   evalRepo,
+  fakeAgent,
+  good,
   judgeCase,
   judgeSuite,
   scratch,
@@ -22,7 +24,7 @@ const {
 jest.setTimeout(600000);
 
 const NO_LOGIN =
-  'NO EVAL LOGIN: set CLAUDE_CODE_OAUTH_TOKEN (from claude setup-token) or ATTEST_EVAL_MODEL_KEY';
+  'NO EVAL LOGIN: set one of ATTEST_EVAL_MODEL_KEY, CLAUDE_CODE_OAUTH_TOKEN';
 const MODEL_KEY = 'agent-evals-model-key';
 const KEY_VARS = [
   'ATTEST_EVAL_KEY',
@@ -149,14 +151,38 @@ describe('the eval agent logs in with a setup token, never with the owner Claude
     const out = run({});
     expect({
       status: out.status,
-      printed: out.lines.filter((l) => l.startsWith('NO ')),
+      lines: out.lines,
       starts: claude.starts().length,
       written: repo.written(),
     }).toEqual({
       status: 1,
-      printed: [NO_LOGIN],
+      lines: [NO_LOGIN],
       starts: 0,
       written: false,
     });
+  });
+
+  test('with evals.env empty or absent attest eval starts the agent as before and prints no NO EVAL LOGIN line', () => {
+    const agent = fakeAgent({ otherwise: good() });
+    const repo = evalRepo({
+      agent,
+      files: { [JUDGE_PROMPT]: JUDGE_PROMPT_TEXT },
+      suites: {
+        s: {
+          suite: judgeSuite({ runs: 2, pass: 1 }),
+          cases: { c: judgeCase('s', 'c') },
+        },
+      },
+    });
+    const env = { CLAUDE_CODE_OAUTH_TOKEN: undefined };
+    const absent = repo.run(['eval'], { env });
+    repo.config({ evals: { agent: agent.command, env: [] } });
+    const empty = repo.run(['eval'], { env });
+    expect({
+      absent: absent.lines.filter((l) => l.startsWith('NO EVAL LOGIN')),
+      empty: empty.lines.filter((l) => l.startsWith('NO EVAL LOGIN')),
+      statuses: [absent.status, empty.status],
+      starts: agent.starts().length,
+    }).toEqual({ absent: [], empty: [], statuses: [0, 0], starts: 4 });
   });
 });
