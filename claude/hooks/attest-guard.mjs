@@ -152,8 +152,8 @@ export function parse(line, deep = false) {
   const stack = [];
   const end = () => {
     if (word !== null) words.push(word);
-    if (word !== null && delim) heredocs.push([word.replace(/^-/, ''), words]);
-    delim &&= word === null;
+    if (word !== null && delim) heredocs.push([word, words, delim]);
+    if (word !== null) delim = false;
     word = null;
   };
   const close = (op) => {
@@ -206,11 +206,13 @@ export function parse(line, deep = false) {
         continue;
       }
       end();
-      for (const [stop, owner] of deep && c === '\n'
+      for (const [stop, owner, op] of deep && c === '\n'
         ? heredocs.splice(0)
         : []) {
         const lines = line.slice(i + 1).split('\n');
-        const n = lines.findIndex((l) => l.replace(/^\t+/, '') === stop);
+        const n = lines.findIndex(
+          (l) => (op.endsWith('-') ? l.replace(/^\t+/, '') : l) === stop,
+        );
         owner.heredoc = `${owner.heredoc ?? ''}${lines.slice(0, n === -1 ? lines.length : n).join('\n')}\n`;
         i += lines.slice(0, n + 1 || lines.length).join('\n').length + 1;
       }
@@ -225,11 +227,12 @@ export function parse(line, deep = false) {
         line[i + 1] === '>' ||
         line[i + 1] === '&' ||
         line[i + 1] === '|' ||
-        (deep && line[i + 1] === '<')
+        (deep && line[i + 1] === '<') ||
+        (deep && line[i + 1] === '-' && /^\d*<<$/.test(op))
       )
         op += line[++i];
       words.push(op);
-      delim = deep && /^\d*<<$/.test(op);
+      delim = deep && /^\d*<<-?$/.test(op) && op;
     } else if (deep && (c === '(' || c === '`') && !stack.at(-1)?.tick) {
       open(c === '`');
     } else if (
@@ -340,14 +343,16 @@ export function writeTargets(line, deep = false) {
     const before = scripts.length;
     if (deep ? inside.length && !ro : cdInto.length && !READS.has(name))
       targets.push(...(deep ? [dir] : cdInto.map((d) => `${d}/`)));
-    const t = rest.findIndex((a) => /^(-t|--target-directory(=|$))/.test(a));
+    const t = rest.findIndex((a) =>
+      /^(-[A-Za-su-z]*t|--target-directory(=|$))/.test(a),
+    );
     if (WRITES_ALL.has(name)) targets.push(...files);
     else if (name === 'mv') targets.push(...files);
     else if (WRITES_LAST.has(name))
       targets.push(
-        ...(deep && t !== -1
+        ...(deep && t !== -1 && ['cp', 'install', 'ln'].includes(name)
           ? [
-              rest[t].replace(/^(-t|--target-directory)=?/, '') ||
+              rest[t].replace(/^(-[A-Za-su-z]*t|--target-directory=?)/, '') ||
                 (rest[t + 1] ?? ''),
             ]
           : files.slice(-1)),
@@ -445,8 +450,9 @@ const sedScripts = (rest) =>
 
 /** Whether a command, as [program, ...arguments], is a read-only form that may name a protected path. */
 function readOnly([cmd = '', ...rest], at) {
-  const program = cmd === 'node' ? rest.find((a) => !a.startsWith('-')) : cmd;
-  if (/(^|\/)cli\.mjs$/.test(program ?? '')) {
+  // An option before the script could load or run other code first.
+  const program = cmd === 'node' ? rest[0] : cmd;
+  if (/(^|\/)cli\.mjs$/.test(program ?? '') && !/(^|\/)\.\.\//.test(program)) {
     const full = resolve(at, program);
     return (
       names(full, false).length > 0 ||
