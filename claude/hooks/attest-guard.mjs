@@ -142,10 +142,10 @@ const read = () => {
 
 const settings = (root) => {
   try {
-    const { protect } = JSON.parse(
-      readFileSync(join(root, 'attest.json'), 'utf8'),
-    );
+    const json = JSON.parse(readFileSync(join(root, 'attest.json'), 'utf8'));
+    const { protect } = json;
     return {
+      pinned: Object.hasOwn(json, 'pin'),
       paths: Array.isArray(protect?.paths) ? protect.paths : DEFAULT_PATHS,
       allow:
         protect?.allow && typeof protect.allow === 'object'
@@ -534,17 +534,34 @@ const root = resolve(
   process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),
 );
 const cwd = resolve(input.cwd || root);
-const { paths, allow } = settings(root);
+const { paths, allow, pinned } = settings(root);
 const allowed = new Set(
   input.agent_type ? (allow[input.agent_type] ?? []) : (allow.main ?? []),
 );
 const guarded = paths.filter((p) => !allowed.has(p));
+// Edit and Write keep the pin, but a shell command could move it, so while attest.json holds a
+// pin a Bash line may not change it whatever protect says.
+const freed =
+  input.tool_name === 'Bash' && pinned && !guarded.includes('attest.json');
+if (freed)
+  guarded.splice(
+    Math.max(
+      paths
+        .filter((p) => p === 'attest.json' || !allowed.has(p))
+        .indexOf('attest.json'),
+      0,
+    ),
+    0,
+    'attest.json',
+  );
 // A VERSION in tools/attest/ switches the plugin's hooks off, so the plugin guards that folder
 // whatever attest.json says.
 if (process.argv.includes('--plugin')) guarded.push('tools/attest/');
 const who = input.agent_type ? `the ${input.agent_type} agent` : 'this session';
 const why = (path) =>
-  `attest guard: ${path} is protected, so ${who} may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.`;
+  freed && path === 'attest.json'
+    ? `attest guard: attest.json holds the attest pin, so ${who} may change it only with Edit or Write, which keep the pin as it is; a shell command could move the pin.`
+    : `attest guard: ${path} is protected, so ${who} may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.`;
 
 // The real path of a file, or of its nearest folder that exists, so a link cannot hide a target.
 const real = (full) => {
