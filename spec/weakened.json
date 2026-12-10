@@ -15,6 +15,10 @@
     {
       "line": "WEAKENED attest.json: drafts adds portable",
       "why": "the portable spec is new and still grilling; a draft lets the spec merge for review before any test or code exists, and the gate still fails it if its status moves to building without tests"
+    },
+    {
+      "line": "WEAKENED attest.json: recorders adds test/unreadable.test.js",
+      "why": "ATT-021: these tests lock the receipts folder to prove the INVALID cannot be read message; approved by Pratik on 2026-12-10"
     }
   ]
 }
