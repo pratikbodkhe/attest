@@ -172,6 +172,13 @@ const INLINE_NAMED = [
   [`node -e "console.log(require('./attest.json').pin)"`, N('attest.json')],
   ["echo 'rm -rf vault' | sh", N('vault/')],
   ['echo xvaultx | sh', N('vault/')],
+  [
+    'cat <<EOF | node\nrequire("fs").rmSync("vault",{recursive:true})\nEOF',
+    N('vault/'),
+  ],
+  ['cat <<EOF | sh\nrm -rf vault\nEOF', N('vault/')],
+  ['cat <<EOF | cat | sh\nrm -rf vault\nEOF', N('vault/')],
+  ["cat <<< 'rm -rf vault' | sh", N('vault/')],
   ["node <<'EOF'\nrequire('fs').cpSync('x', 'vault/r.json')\nEOF", N('vault/')],
   ['cat << -EOF\nhi\n-EOF\nnode y.js vault/x\nEOF', N('vault/')],
   ['cat <<-EOF\n\tEOF\nnode y.js vault/x\nEOF', N('vault/')],
@@ -188,6 +195,8 @@ const INLINE_PASS = PASS(
   'node -e "console.log(1)"',
   `python3 -c "print(open('README.md').read())"`,
   'bash -lc "npm test"',
+  'cat <<EOF | grep vault\nvault\nEOF',
+  'cat <<EOF | node\nconsole.log(1)\nEOF',
 );
 const READ_ONLY_PASS = PASS(
   'cat attest.json',
