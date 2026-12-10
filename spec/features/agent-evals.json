@@ -484,7 +484,7 @@
       ]
     },
     "R:ci-gates": {
-      "sees": "every workflow under .github/workflows holds no job evals, no needs: evals, and no step whose run or uses names cli.mjs eval, attest eval, bubblewrap, socat, apparmor_restrict_unprivileged_userns, actions/cache with evals in its path, ATTEST_EVAL_KEY_FILE or eval-results; every step that runs gate --merge has ATTEST_EVAL_KEY set to ${{ secrets.ATTEST_EVAL_KEY }} in its env and no download step before it; attest.json lists requireEvals [\"spec-grill\", \"test-architect\", \"test-judge\"] and evals.env [\"ATTEST_EVAL_MODEL_KEY\"]",
+      "sees": "every workflow under .github/workflows holds no job evals, no needs: evals, and no step whose run or uses names cli.mjs eval, attest eval, bubblewrap, socat, apparmor_restrict_unprivileged_userns, actions/cache with evals in its path, ATTEST_EVAL_KEY_FILE or eval-results; every step that runs gate --merge has ATTEST_EVAL_KEY set to ${{ secrets.ATTEST_EVAL_KEY }} in its env and no download step before it; attest.json lists requireEvals [\"spec-grill\", \"test-architect\", \"test-judge\"] and evals.env [\"ATTEST_EVAL_MODEL_KEY\", \"CLAUDE_CODE_OAUTH_TOKEN\"]",
       "tests": [
         "test/agent-evals.repo.test.js > this repository proves its three agent prompts with eval suites > CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and every gate --merge step gets ATTEST_EVAL_KEY from the secret beside its receipt key with no download before it"
       ]

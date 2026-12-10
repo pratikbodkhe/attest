@@ -1,10 +1,10 @@
 {
   "feature": "agent-evals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-10T11:03:33.376Z",
+  "at": "2026-12-10T11:33:10.562Z",
   "digest": {
     "v": 1,
-    "sha256": "f2d6e0ded40b035192c080386c987e6754606aa6929a0c8ff9cdc7fc5a629bc0",
+    "sha256": "02149ddfb3c793571c443feafa287ebdeb1ca5ee0bf5791d11fe0c7667d5a6b7",
     "tier": "T2",
     "items": {
       "quote Q1": "6b0102783b08",
@@ -66,7 +66,7 @@
       "sees R:case-file": "2ee7ba781eea",
       "sees R:case-repo": "6df572d1a445",
       "sees R:changed-only": "3babd612f5f1",
-      "sees R:ci-gates": "086cf3b7962c",
+      "sees R:ci-gates": "63d5f8d7fc57",
       "sees R:config-evals": "41b8092a1c58",
       "sees R:eval-exit": "1c704e35701b",
       "sees R:eval-key": "2450c9104397",
