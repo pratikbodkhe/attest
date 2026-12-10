@@ -1,7 +1,7 @@
 {
   "feature": "unreadable-base",
   "tier": "T3",
-  "status": "grilling",
+  "status": "done",
   "intent": {
     "sources": ["intent/unreadable-base/request.md"],
     "quotes": [

@@ -148,7 +148,7 @@ describe("gate --base compares with the last readable attest.json when the base'
   const UNREADABLE =
     'BASE UNREADABLE attest.json at main: not JSON, and no earlier commit has a readable one. In a shallow clone, fetch the full history and run the gate again.';
 
-  it('with no readable attest.json anywhere in the base history the gate prints BASE UNREADABLE and fails', () => {
+  it("with no readable attest.json anywhere in the base's history the gate prints BASE UNREADABLE and fails", () => {
     repo();
     commit('broken from the start', { 'attest.json': '{"drafts":' });
     put('attest.json', {});
