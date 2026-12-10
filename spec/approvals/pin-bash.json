@@ -1,0 +1,30 @@
+{
+  "feature": "pin-bash",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-10T05:02:12.066Z",
+  "digest": {
+    "v": 1,
+    "sha256": "92e9da720d239f839e926c49daa2548ccf46f5681a3732c67493476e45f3f0ab",
+    "tier": "T3",
+    "items": {
+      "quote Q1": "15e8e30bcf05",
+      "quote Q2": "8d51dc284a22",
+      "quote Q3": "4dee913c092b",
+      "quote Q4": "6ccef64573b3",
+      "quote Q5": "62e5c3fa0ed2",
+      "quote Q6": "ecb4076b934b",
+      "sources": "21a9dd32198f",
+      "rule pin-as-protected": "b70f1b60dca5",
+      "rule zero-change": "681ebe9a5f68",
+      "rule pin-documented": "e1ce01bb4c5c",
+      "sees R:pin-as-protected": "35b70e71f983",
+      "sees R:pin-documented": "f490f25bcc38",
+      "sees R:zero-change": "79e78be66173",
+      "sees X:elsewhere": "ec7b775d3d98",
+      "sees X:faked-proof": "2f1ebfca7e92",
+      "sees X:hostile-input": "e0e2744abed6",
+      "sees X:partial-run": "3458984fdef8",
+      "sees X:stale-proof": "87cee5bfd74a"
+    }
+  }
+}
