@@ -75,6 +75,8 @@ You need Node 22 or newer and git. Your project can use any language.
    npx attest-cli init
    ```
 
+   The steps below show a copy committed to `tools/attest/`. With the npm package, run `npm install --save-dev attest-cli`, then use `node_modules/attest-cli/` where a step says `tools/attest/`, and `npx attest` where it says `node tools/attest/cli.mjs`.
+
    To commit a copy of attest into the repository instead, pinned to a release tag:
 
    ```bash
