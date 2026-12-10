@@ -1,0 +1,71 @@
+{
+  "feature": "approved-count",
+  "tier": "T2",
+  "status": "grilling",
+  "intent": {
+    "sources": ["intent/approved-count/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/approved-count/request.md",
+        "text": "receipts attribute the approval layer: \"verified against N human-approved specs\" so invisible judgment becomes a countable artifact"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/approved-count/request.md",
+        "text": "receipts and reports expose human-approved spec counts"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "count-line",
+      "from": ["Q1"],
+      "ears": "WHEN the gate finds no problem THE gate SHALL print, as the last line of its text output, verified against <N> human-approved specs (spec instead of specs when N is 1, and 0 when no spec counts or spec/features holds no spec), where N is the number of specs in spec/features that have status building or done, have intent, and for which the gate's own approval check gives no INVALID, no NOT APPROVED and no CHANGED SINCE APPROVAL line"
+    },
+    {
+      "id": "no-line-on-fail",
+      "from": ["Q1"],
+      "ears": "IF the gate prints any problem line THE gate SHALL NOT print the verified against line"
+    },
+    {
+      "id": "json-field",
+      "from": ["Q2"],
+      "ears": "WHEN the gate runs with --json THE cli SHALL add approved, the same count as the text line, as the last key of the one JSON object, on a failing run too, and SHALL NOT put the verified against line in problems or anywhere else on stdout"
+    },
+    {
+      "id": "lines-unchanged",
+      "from": ["Q1"],
+      "ears": "THE gate SHALL keep every other line of its text output, and the ok, problems and specs of gate --json, byte for byte as before this change, and THE report and next commands SHALL print what they printed before"
+    }
+  ],
+  "cases": {
+    "R:count-line": {
+      "sees": "a repo with two building specs that have intent, both approved with attest approve --by \"Sam\" and unchanged since, whose tests pass: attest gate prints every line it printed before this change, then verified against 2 human-approved specs as its last line, and exits 0; with only one such spec the last line is verified against 1 human-approved spec; a passing repo whose only spec is done and has no intent prints <feature>: <n> cases covered, 0 waived then verified against 0 human-approved specs, and exits 0; a repo with no spec/features folder prints no specs in spec/features then verified against 0 human-approved specs, and exits 0; one approved building spec and one approved spec set back to grilling (its approval still matches, because status is not approved content): attest gate prints <draft>: grilling, <n> cases, <m> without a test and ends with verified against 1 human-approved spec; attest gate --json gives approved 1; docs/commands.md under gate holds \"verified against <N> human-approved specs: how many specs match an approval on file. attest records the name given to attest approve and cannot tell who typed it.\""
+    },
+    "R:no-line-on-fail": {
+      "sees": "a repo with one approved spec and one case with no test prints UNCOVERED <feature> <case> and no line starting with verified against, and exits 1; under --merge, a repo whose only problem is DRAFT <feature> also prints no verified against line"
+    },
+    "R:json-field": {
+      "sees": "attest gate --json on the repo with two approved building specs prints one JSON object whose keys are ok, problems, specs, approved in that order, with ok true and approved 2; on the repo with one of them edited it gives ok false and approved 1; stdout holds only the JSON and no problem line starts with verified against"
+    },
+    "R:lines-unchanged": {
+      "sees": "on each repo above, attest gate output with its last verified against line taken off is byte for byte the output of the attest before this change, gate --json without the approved key is byte for byte the same, and attest report --json and attest next --json print the same bytes as before"
+    },
+    "X:stale-proof": {
+      "sees": "after an approved spec has one rule edited, attest gate --json gives approved one less than before and the text output has no verified against line; putting the rule text back exactly gives the earlier count and the verified against line again"
+    },
+    "X:hostile-input": {
+      "sees": "an approval file that holds only null gives INVALID spec/approvals/<feature>.json: malformed, no verified against line, exit 1, and gate --json does not count that spec; an approval file for a feature with no spec in spec/features is never counted: a passing repo with only that file prints verified against 0 human-approved specs"
+    },
+    "X:partial-run": {
+      "sees": "an approved building spec with Jest tests and no test run yet gives NO RECEIPTS: run npm test first, no verified against line, and gate --json gives approved 1; an approval file cut off to no items gives INVALID spec/approvals/<feature>.json: malformed and is not counted"
+    },
+    "X:faked-proof": {
+      "sees": "an approval whose whole fingerprint was edited by hand gives CHANGED SINCE APPROVAL <feature>: the approved spec changed; Sam approved it on <date> and is not counted; a done spec with no intent and a hand-written approval file beside it is not counted: the passing repo prints verified against 0 human-approved specs"
+    },
+    "X:elsewhere": {
+      "sees": "attest gate --root <repo> run from another folder, and attest gate --json --root <repo> with the options in either order, give the same verified against 2 human-approved specs line and approved 2 as running inside the repo"
+    }
+  }
+}

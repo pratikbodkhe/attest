@@ -1,0 +1,28 @@
+{
+  "feature": "approved-count",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-10T00:12:06.659Z",
+  "digest": {
+    "v": 1,
+    "sha256": "3560656c73ba6f7946a6e65252309ff0c7234042b95d7204830813fa93981b3a",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "aded2ec121e3",
+      "quote Q2": "b0ee60f8eb5a",
+      "sources": "6912ea02e8f4",
+      "rule count-line": "6b261067efde",
+      "rule no-line-on-fail": "c3b4e6177751",
+      "rule json-field": "0a78f2cbe087",
+      "rule lines-unchanged": "ea2636043052",
+      "sees R:count-line": "c07a801679ef",
+      "sees R:json-field": "f29089893eb7",
+      "sees R:lines-unchanged": "450b2b984c43",
+      "sees R:no-line-on-fail": "a97e493d4d9b",
+      "sees X:elsewhere": "24721abd8c6a",
+      "sees X:faked-proof": "0547995e6e0d",
+      "sees X:hostile-input": "dbd3d663dd12",
+      "sees X:partial-run": "34948f7f6926",
+      "sees X:stale-proof": "cb4014c88805"
+    }
+  }
+}
