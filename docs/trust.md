@@ -34,6 +34,8 @@ The reporter reads the key when it starts. Code that Jest runs before the report
 
 The workflow of this repository, [`.github/workflows/test.yml`](https://github.com/pratikbodkhe/attest/blob/main/.github/workflows/test.yml), shows the steps.
 
+On a pull request that workflow runs sabotage again only for the cases whose map, code or test changed since the latest run on main, and every push to main runs every case. This is safe because each verdict carries a stamp of its case, code and test, and the gate counts a kept verdict only while the stamp matches the files as they are now, so a verdict for changed code never counts. A stamp does not cover the other files a test may use, so a pull request that changes a file under `test/` that no case names as its test, `adapters/`, `core/receipts.cjs`, the jest config, `package.json`, `package-lock.json` or the workflow itself runs every case.
+
 ### What signatures do not stop
 
 Test code can still write event lines during the run. It can claim assertions or layers for a test that Jest reports as passed. Sabotage cases and the forgery guard cover that risk.
