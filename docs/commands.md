@@ -121,6 +121,7 @@ Some weakenings are correct, for example a renamed test. To accept one, add its 
 
 - An accepted line passes as `accepted`.
 - An entry that is new since `<ref>` fails as `NEW ACCEPTANCE`, unless the gate runs with `--accept-new`.
+- Each approval file in `spec/approvals/` that is new or changed since `<ref>` fails as `NEW APPROVAL`, unless the gate runs with `--accept-new`. A change only in spacing or key order is not a change, and a removed approval file prints nothing.
 - In CI, use `--accept-new` only while a person's `attest-weakening-approved` label is on the push.
 - An unknown ref prints `BASE FAILED`.
 - Only a base `attest.json` that is not JSON or not an object counts as unreadable. A setting with the wrong type at the base is compared as before.
@@ -149,7 +150,7 @@ Each problem is one line. The line starts with a code in capital letters.
 | `NOT JUDGED`, `JUDGED PARTIAL`, `JUDGED MISMATCH` | Read [Judge](how-it-works.md#judge). | Run the judge, or make the test stronger. |
 | `NOT SABOTAGED <feature> R:<rule>` | `requireSabotage` names the spec, and no caught sabotage case covers the rule. | Add a sabotage case. |
 | `UNSIGNED RECEIPTS`, `NO RECEIPT KEY` | Read [Signed receipts](trust.md#signed-receipts). | Run the tests with the key. |
-| `WEAKENED`, `NEW ACCEPTANCE` | Read [Weakenings](#weakenings). | Undo the change, or have a person accept it. |
+| `WEAKENED`, `NEW ACCEPTANCE`, `NEW APPROVAL` | Read [Weakenings](#weakenings). | Undo the change, or have a person accept it. |
 | `BASE UNREADABLE attest.json at <ref>` | The base's `attest.json` is broken and no earlier commit on the base's own history has a readable one. | In a shallow clone, fetch the full history and run the gate again. |
 | `TAMPERED` | The vendored copy is different from its tag. | Run `sync` again. Do not edit `tools/attest/`. |
 

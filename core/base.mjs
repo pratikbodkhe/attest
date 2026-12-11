@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { isDeepStrictEqual } from 'util';
 import { generateIds } from './spec.mjs';
 import { filled, invalid, note, problem } from './util.mjs';
 
@@ -435,5 +436,30 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
           `NEW ACCEPTANCE ${a.line}: ${a.why}; a person approves this by adding the attest-weakening-approved label`,
         ),
       );
+  // Anyone can write an approval file, so a new or changed one passes only under the same label.
+  if (!acceptNew)
+    for (const name of listNow('spec/approvals').sort()) {
+      const path = `spec/approvals/${name}`;
+      const was = show(path);
+      const now = readNow(path);
+      if (was === now) continue;
+      try {
+        if (
+          was !== undefined &&
+          isDeepStrictEqual(JSON.parse(was), JSON.parse(now))
+        )
+          continue;
+      } catch {
+        // Text that differs on a side that is not JSON is a change.
+      }
+      const file = name.slice(0, -'.json'.length);
+      out.push(
+        problem(
+          'NEW APPROVAL',
+          `NEW APPROVAL ${file}: ${path} ${was === undefined ? 'added' : 'changed'}; a person approves this by adding the attest-weakening-approved label`,
+          file,
+        ),
+      );
+    }
   return out;
 }
