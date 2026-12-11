@@ -19,6 +19,7 @@ const {
   symlinkSync,
   utimesSync,
   writeFileSync,
+  writeSync,
 } = require('fs');
 const { tmpdir } = require('os');
 const { dirname, join } = require('path');
@@ -74,33 +75,40 @@ const run = (args, env = {}) =>
   attestRun(dir, ['swift', 'test', ...args], { env: { ...fake.env, ...env } });
 const scratch = (prefix) => realpathSync(mkdtempSync(join(tmpdir(), prefix)));
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-// A FIFO opens for writing only once attest opens it for reading, however long a busy machine takes. If attest
-// ends first, a reader of our own releases the pending open. An attest still running a minute later is
-// killed and reads as hung, so the run can never wait for ever.
-const feedPipe = async (file, child, done) => {
+// receipts.json is a pipe the test holds open for writing from before attest starts, so attest's open of it never
+// waits (a Ctrl-C that reaches a reader still waiting in its open makes the system back the open out and start it
+// again, and a feed in that gap is lost) and attest stays in its read, holding its lock, until it is fed. A write
+// to a pipe nobody reads fails, so the feed lands only once attest has the pipe open. An attest still running a
+// minute later is killed and reads as hung, so the run can never wait for ever.
+const heldPipe = (file) => {
+  mkdirSync(dirname(file), { recursive: true });
+  execFileSync('mkfifo', [file]);
+  const both = openSync(file, constants.O_RDWR);
+  const pipe = openSync(file, constants.O_WRONLY);
+  closeSync(both);
+  return pipe;
+};
+const feedPipe = async (pipe, child, done) => {
   let hung;
+  let ended = false;
   let timer;
   const limit = new Promise((r) => (timer = setTimeout(r, 60000))).then(() => {
     hung = 'hung';
     process.kill(-child.pid, 'SIGKILL');
     return done;
   });
-  const opening = require('fs').promises.open(file, 'w');
-  const first = await Promise.race([
-    opening.then((handle) => ({ handle })),
-    done.then(() => ({})),
-    limit.then(() => ({})),
-  ]);
+  done.then(() => (ended = true));
   let fed = false;
-  if (first.handle) {
-    await first.handle.write(JSON.stringify({ files: {} }));
-    await first.handle.close();
-    fed = true;
-  } else {
-    const reader = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK);
-    await (await opening).close();
-    closeSync(reader);
+  while (!fed && !ended) {
+    try {
+      writeSync(pipe, JSON.stringify({ files: {} }));
+      fed = true;
+    } catch (error) {
+      if (error.code !== 'EPIPE') throw error;
+      await pause(20);
+    }
   }
+  closeSync(pipe);
   const out = await Promise.race([done, limit]);
   clearTimeout(timer);
   return { fed, out: { ...out, status: hung ?? out.status } };
@@ -1069,34 +1077,38 @@ describe('writing the receipts file', () => {
   });
 
   test('Ctrl-C while attest writes the receipts leaves no lock and no temporary file', async () => {
-    // receipts.json is a pipe, so attest stays inside its write, holding its lock, until the test feeds it.
-    mkdirSync(join(dir, '.receipts'), { recursive: true });
-    execFileSync('mkfifo', [receiptsFile(dir)]);
+    const pipe = heldPipe(receiptsFile(dir));
     const { child, done } = attestRunAsync(dir, ['swift', 'test'], {
       env: fake.env,
     });
-    expect(await until(() => existsSync(lockFile()), 15000)).toBe(true);
+    const locked = await until(() => existsSync(lockFile()), 60000);
     process.kill(-child.pid, 'SIGINT');
-    const { out } = await feedPipe(receiptsFile(dir), child, done);
+    const { fed, out } = await feedPipe(pipe, child, done);
     expect({
+      locked,
+      fed,
       hung: out.status === 'hung',
       lock: existsSync(lockFile()),
       others: readdirSync(join(dir, '.receipts')).filter(
         (name) => name !== 'receipts.json',
       ),
-    }).toEqual({ hung: false, lock: false, others: [] });
-  });
+    }).toEqual({
+      locked: true,
+      fed: true,
+      hung: false,
+      lock: false,
+      others: [],
+    });
+  }, 150000);
 
   test('Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results', async () => {
-    // receipts.json is a pipe, so attest stays inside its write, holding its lock, until the test feeds it.
-    mkdirSync(join(dir, '.receipts'), { recursive: true });
-    execFileSync('mkfifo', [receiptsFile(dir)]);
+    const pipe = heldPipe(receiptsFile(dir));
     const { child, done } = attestRunAsync(dir, ['swift', 'test'], {
       env: fake.env,
     });
-    const locked = await until(() => existsSync(lockFile()), 15000);
+    const locked = await until(() => existsSync(lockFile()), 60000);
     process.kill(-child.pid, 'SIGINT');
-    const { fed, out } = await feedPipe(receiptsFile(dir), child, done);
+    const { fed, out } = await feedPipe(pipe, child, done);
     expect({
       locked,
       fed,
@@ -1118,7 +1130,7 @@ describe('writing the receipts file', () => {
       lock: false,
       others: [],
     });
-  });
+  }, 150000);
 
   // Loaded into each attest command (NODE_OPTIONS --require): the moment a command finds the receipts lock older
   // than 60 seconds, it waits for the other command to find the same; the first then goes on, and the second
