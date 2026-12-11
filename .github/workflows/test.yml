@@ -143,8 +143,9 @@ jobs:
           # A release that still cuts a long test at 120 lines hashes less of it than the attest that recorded the
           # verdict, so it reads that verdict as stale. The merge gate above already judged it on the whole test.
           stale='^NOT JUDGED [^ ]+ [^ ]+: the case or its test changed since the verdict; run the test-judge agent$'
-          grep -q 'more lines in' "$RUNNER_TEMP/released/core/judge.mjs" || stale='^$'
-          cut=$(echo "$out" | grep -cE "$stale" || true)
+          cut=0
+          grep -q 'more lines in' "$RUNNER_TEMP/released/core/judge.mjs" && cut=$(echo "$out" | grep -cE "$stale" || true)
+          [ "$cut" -gt 0 ] || stale='a^'
           if { [ -n "$names" ] || [ "$cut" -gt 0 ]; } && ! echo "$out" | grep -E '^[A-Z]{2,}' | grep -vE "$approvals|$stale|^UNKNOWN NAME (requireSabotage|requireJudge) (${names:-^}):" | grep -q .; then
             [ -n "$names" ] && echo "::notice::attest $tag cannot read an approval saved by a newer attest; it cannot judge those specs"
             [ "$cut" -gt 0 ] && echo "::notice::attest $tag cuts long tests before it compares a verdict; it cannot judge those cases"
