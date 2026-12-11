@@ -106,21 +106,36 @@ const pytestReady = (python = PYTHON) => {
     : `the pytest fixture needs pytest 8.0 or newer, found ${out.stdout.trim()}`;
 };
 
+// False when the env's pytest script (an env without one has nothing to check) names a python that no longer exists.
+const scriptsRun = (dir) => {
+  try {
+    const first = readFileSync(join(dir, 'bin', 'pytest'), 'utf8').split(
+      '\n',
+    )[0];
+    return !first.startsWith('#!') || existsSync(first.slice(2).trim());
+  } catch {
+    return true;
+  }
+};
+
 // A python with exactly these packages, built once per set and kept under ATTEST_PY_ENVS. Returns
 // { python } or { problem } naming what could not be set up.
 const pythonWith = ({ python: version = null, packages }) => {
   // Kept in this checkout's node_modules/.cache, never a shared temp folder another user could plant.
-  const root =
+  const configured =
     process.env.ATTEST_PY_ENVS ||
     join(__dirname, '..', '..', 'node_modules', '.cache', 'attest-py-envs');
+  mkdirSync(configured, { recursive: true });
+  // Real path: a sabotage copy links node_modules, and a venv built through the link names the copy in its shebangs.
+  const root = realpathSync(configured);
   const dir = join(
     root,
     sha1(JSON.stringify({ version, packages })).slice(0, 12),
   );
   const bin = join(dir, 'bin', 'python');
-  if (existsSync(join(dir, '.ready'))) return { python: bin };
+  if (existsSync(join(dir, '.ready')) && scriptsRun(dir))
+    return { python: bin };
   rmSync(dir, { recursive: true, force: true });
-  mkdirSync(root, { recursive: true });
   const uv = spawnSync('uv', ['--version']).status === 0;
   if (!uv && version)
     return { problem: `uv is needed to get Python ${version}` };
