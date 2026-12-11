@@ -1,5 +1,5 @@
 const { spawnSync } = require('child_process');
-const { mkdtempSync, readFileSync, rmSync } = require('fs');
+const { existsSync, mkdtempSync, readFileSync, rmSync } = require('fs');
 const { tmpdir } = require('os');
 const { join } = require('path');
 const yaml = require('js-yaml');
@@ -694,6 +694,88 @@ describe('gate --base names every new or changed approval file until a person la
         added('prices'),
       ],
     });
+  });
+
+  it('a feature named x/y with its approval in a subfolder fails as INVALID under every gate run', () => {
+    main();
+    const approval = JSON.parse(read('spec/approvals/prices.json'));
+    put('spec/features/prices.json', { ...prices(), feature: 'x/y' });
+    put('spec/approvals/x/y.json', { ...approval, feature: 'x/y' });
+    const invalid =
+      'INVALID spec/features/prices.json: x/y is not a plain name (letters, digits and dashes)';
+    expect([
+      seen('--merge'),
+      seen('--base', 'main'),
+      seen('--base', 'main', '--accept-new'),
+    ]).toEqual([
+      { status: 1, lines: [invalid] },
+      { status: 1, lines: [invalid, 'WEAKENED prices: spec removed'] },
+      { status: 1, lines: [invalid, 'WEAKENED prices: spec removed'] },
+    ]);
+  });
+
+  it('a feature named ../prices fails as INVALID', () => {
+    main();
+    const approval = JSON.parse(read('spec/approvals/prices.json'));
+    put('spec/features/prices.json', { ...prices(), feature: '../prices' });
+    put('spec/prices.json', { ...approval, feature: '../prices' });
+    const invalid =
+      'INVALID spec/features/prices.json: ../prices is not a plain name (letters, digits and dashes)';
+    expect([seen('--merge'), seen('--base', 'main')]).toEqual([
+      { status: 1, lines: [invalid] },
+      { status: 1, lines: [invalid, 'WEAKENED prices: spec removed'] },
+    ]);
+  });
+
+  it('attest approve refuses a feature that is not a plain name and writes nothing', () => {
+    main();
+    const refuse = () =>
+      runCli(['approve', 'spec/features/prices.json', '--by', 'Sam'], {
+        cwd: dir,
+      });
+    put('spec/features/prices.json', { ...prices(), feature: 'x/y' });
+    expect(refuse()).toEqual({
+      status: 1,
+      lines: [
+        'INVALID spec/features/prices.json: x/y is not a plain name (letters, digits and dashes)',
+      ],
+    });
+    expect(existsSync(join(dir, 'spec', 'approvals', 'x', 'y.json'))).toBe(
+      false,
+    );
+    put('spec/features/prices.json', { ...prices(), feature: '../prices' });
+    expect(refuse()).toEqual({
+      status: 1,
+      lines: [
+        'INVALID spec/features/prices.json: ../prices is not a plain name (letters, digits and dashes)',
+      ],
+    });
+    expect(existsSync(join(dir, 'spec', 'prices.json'))).toBe(false);
+  });
+
+  it.each(['a.b', 'a_b', 'a b'])(
+    'a feature named %s fails as INVALID',
+    (name) => {
+      main();
+      put('spec/features/prices.json', { ...prices(), feature: name });
+      expect(seen('--merge')).toEqual({
+        status: 1,
+        lines: [
+          `INVALID spec/features/prices.json: ${name} is not a plain name (letters, digits and dashes)`,
+        ],
+      });
+    },
+  );
+
+  it('a feature named Prices-2 is a plain name and its new approval asks for the label', () => {
+    main();
+    const approval = JSON.parse(read('spec/approvals/prices.json'));
+    put('spec/features/prices.json', { ...prices(), feature: 'Prices-2' });
+    put('spec/approvals/Prices-2.json', { ...approval, feature: 'Prices-2' });
+    const out = seen('--base', 'main');
+    expect(out.status).toBe(1);
+    expect(out.lines.some((l) => l.startsWith('INVALID'))).toBe(false);
+    expect(out.lines).toContain(added('Prices-2'));
   });
 
   it('run with --root from another folder, the base as a full commit id or --accept-new before --base prints the same NEW APPROVAL lines', () => {

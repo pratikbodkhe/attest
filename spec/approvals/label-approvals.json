@@ -1,10 +1,10 @@
 {
   "feature": "label-approvals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-11T06:44:48.145Z",
+  "at": "2026-12-11T10:10:46.151Z",
   "digest": {
     "v": 1,
-    "sha256": "f40a9bf56c283c51a65fd88374d817e482cf745216d86bc768ebce1a61bc8722",
+    "sha256": "408b41f0a1b3f362d401bcf7b70478a9ae2f48b74cbc78d2143aa56f7cef9764",
     "tier": "T3",
     "items": {
       "quote Q1": "baf4ae3f0657",
@@ -14,6 +14,7 @@
       "quote Q5": "4c6a13f5b278",
       "sources": "4ecb88756fdf",
       "rule new-or-changed": "6650f0065e85",
+      "rule plain-feature": "1b00c71c61a1",
       "rule label-approves": "b691b124792e",
       "rule formatting-only": "bf517105e184",
       "rule deleted": "4b2e9e4061a0",
@@ -26,9 +27,10 @@
       "sees R:guard-and-docs": "988e662a5c2d",
       "sees R:label-approves": "537447ffddcc",
       "sees R:new-or-changed": "860ac20b3d36",
+      "sees R:plain-feature": "79e7075b1acc",
       "sees R:with-spec": "85ac559b5b7e",
       "sees X:elsewhere": "fcde23ebbece",
-      "sees X:faked-proof": "31801693339e",
+      "sees X:faked-proof": "a4e74e4f4147",
       "sees X:hostile-input": "842108041cfc",
       "sees X:partial-run": "cf28af141cb6",
       "sees X:stale-proof": "5d4123f24746"

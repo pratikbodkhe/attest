@@ -39,6 +39,11 @@
       "ears": "WHEN the gate runs with --base and without --accept-new, and a file spec/approvals/<name>.json in the working tree is missing at the base or differs from it THE gate SHALL print NEW APPROVAL <name>: spec/approvals/<name>.json added; a person approves this by adding the attest-weakening-approved label, or the same line with changed in place of added, one line per file, with <name> the file name without .json and never the feature written inside the file, after every WEAKENED, accepted and NEW ACCEPTANCE line, in file name order, SHALL exit 1, and SHALL never turn a NEW APPROVAL line into an accepted line because spec/weakened.json lists it"
     },
     {
+      "id": "plain-feature",
+      "from": ["Q1", "Q2", "Q3"],
+      "ears": "WHEN a spec's feature is not a plain name of letters, digits and dashes THE gate and attest approve SHALL print INVALID spec/features/<file>.json: <feature> is not a plain name (letters, digits and dashes), SHALL exit 1, SHALL read no approval file for that spec, and attest approve SHALL write no file, so every approval the gate reads is a file directly in spec/approvals/, which the NEW APPROVAL check lists"
+    },
+    {
       "id": "label-approves",
       "from": ["Q3", "Q4", "Q5"],
       "ears": "WHEN the gate runs with --base and --accept-new THE gate SHALL print no NEW APPROVAL line and leave every other line as it is, and CI SHALL pass --accept-new with the expression it uses today, the attest-weakening-approved label on the pull request and an event that is not a new push, so one label a person adds on that push approves every NEW ACCEPTANCE and NEW APPROVAL line its run printed, with no second label, flag or workflow"
@@ -79,6 +84,18 @@
         "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > listing a NEW APPROVAL line in spec/weakened.json leaves it failing and adds its own NEW ACCEPTANCE line",
         "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > a branch that changes no approval file prints exactly the lines it printed before, and adding one adds only its line",
         "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > under --json the new approval file is a NEW APPROVAL problem named by its file, with no id or ref"
+      ]
+    },
+    "R:plain-feature": {
+      "sees": "main holds prices (building, with intent) approved by Sam; a branch that sets the feature in spec/features/prices.json to x/y and adds spec/approvals/x/y.json with the digest attest approve would write prints, under gate --merge and under gate --base main, INVALID spec/features/prices.json: x/y is not a plain name (letters, digits and dashes), exit 1, and no NOT APPROVED line for it; with --accept-new the same line, exit 1; a feature of ../prices prints INVALID spec/features/prices.json: ../prices is not a plain name (letters, digits and dashes), exit 1; attest approve spec/features/prices.json --by \"Sam\" on either prints the same INVALID line, exit 1, and writes no file inside or outside spec/approvals/; a feature of a.b, a_b or a b prints the same line with that name; a feature of Prices-2 prints no INVALID line",
+      "tests": [
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > a feature named x/y with its approval in a subfolder fails as INVALID under every gate run",
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > a feature named ../prices fails as INVALID",
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > attest approve refuses a feature that is not a plain name and writes nothing",
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > a feature named a.b fails as INVALID",
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > a feature named a_b fails as INVALID",
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > a feature named a b fails as INVALID",
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > a feature named Prices-2 is a plain name and its new approval asks for the label"
       ]
     },
     "R:label-approves": {
@@ -144,9 +161,10 @@
       ]
     },
     "X:faked-proof": {
-      "sees": "an agent writes spec/approvals/prices.json by hand with by \"Sam\" and the digest attest approve would write: gate --merge prints no NOT APPROVED line, and gate --base main prints NEW APPROVAL prices: spec/approvals/prices.json added; a person approves this by adding the attest-weakening-approved label, exit 1; an agent that runs attest approve spec/features/prices.json --by \"Sam\" gets the same line; listing that line in spec/weakened.json leaves it failing and adds its NEW ACCEPTANCE line; no attest.json setting turns the NEW APPROVAL line off",
+      "sees": "an agent writes spec/approvals/prices.json by hand with by \"Sam\" and the digest attest approve would write: gate --merge prints no NOT APPROVED line, and gate --base main prints NEW APPROVAL prices: spec/approvals/prices.json added; a person approves this by adding the attest-weakening-approved label, exit 1; an agent that runs attest approve spec/features/prices.json --by \"Sam\" gets the same line; listing that line in spec/weakened.json leaves it failing and adds its NEW ACCEPTANCE line; no attest.json setting turns the NEW APPROVAL line off; an agent that names the feature x/y and writes spec/approvals/x/y.json gets INVALID spec/features/prices.json: x/y is not a plain name (letters, digits and dashes), exit 1, with or without --accept-new, never a pass with no NEW APPROVAL line",
       "tests": [
         "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > an approval written by hand with the digest attest approve writes passes the merge gate but still fails gate --base as NEW APPROVAL",
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > a feature named x/y with its approval in a subfolder fails as INVALID under every gate run",
         "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > listing a NEW APPROVAL line in spec/weakened.json leaves it failing and adds its own NEW ACCEPTANCE line"
       ]
     },

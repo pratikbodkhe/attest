@@ -31,14 +31,15 @@ export function loadSpec(root, rel) {
     if (waiver?.test !== undefined && typeof waiver.test !== 'string')
       bad(`case ${id} waiver test must be text`);
   }
-  if (!filled(spec.feature)) bad('feature is missing');
-  if (!TIERS.includes(spec.tier)) bad('tier must be T1, T2, T3 or T4');
-  if (!['grilling', 'building', 'done'].includes(spec.status))
-    bad('status must be grilling, building or done');
   const plain = (value) => {
     if (typeof value !== 'string' || !NAME.test(value))
       bad(`${value} is not a plain name (letters, digits and dashes)`);
   };
+  if (!filled(spec.feature)) bad('feature is missing');
+  plain(spec.feature);
+  if (!TIERS.includes(spec.tier)) bad('tier must be T1, T2, T3 or T4');
+  if (!['grilling', 'building', 'done'].includes(spec.status))
+    bad('status must be grilling, building or done');
   const states = ({ id, states }) => {
     if (!Array.isArray(states) || states.length < 2)
       bad(`${id} needs at least two states`);
