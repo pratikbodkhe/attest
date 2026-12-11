@@ -21,7 +21,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `cases <spec>` | Lists each case id that the spec must answer. |
 | `gate` | Judges each spec in `spec/features/`. |
 | `gate --merge` | Also fails a spec that is `building`, a `grilling` spec that `drafts` does not list, a red test, or a repository with no specs. |
-| `gate --base <ref> [--accept-new]` | Also prints a `WEAKENED` line for each check that is weaker than at `<ref>`. Read [Weakenings](#weakenings). |
+| `gate --base <ref> [--accept-new]` | Also prints a `WEAKENED` line for each check that is weaker than at `<ref>`, and a `NEW APPROVAL` line for each approval file added or changed since `<ref>`. Read [Weakenings](#weakenings). |
 | `gate --json` | Prints one JSON object. The exit code does not change. |
 | `trace <spec>` | Maps each quote to the parts of the spec that answer it. |
 | `approve <spec> [--by name]` | Shows the spec as the person reads it. With `--by`, records the approval. |

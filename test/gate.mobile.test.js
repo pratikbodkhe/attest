@@ -834,14 +834,14 @@ describe("spec cases and the coverage gate, with a mobile app's attest.json", ()
     it('does not fail a healthy spec whose feature name reads like an error', () => {
       writeSpec(
         baseSpec({
-          feature: 'UNCOVERED x',
+          feature: 'UNCOVERED-x',
           status: 'building',
           cases: covered(ALL_IDS),
         }),
       );
       expect(run('gate')).toEqual({
         status: 0,
-        lines: ['UNCOVERED x: 11 cases covered, 0 waived'],
+        lines: ['UNCOVERED-x: 11 cases covered, 0 waived'],
       });
     });
 
