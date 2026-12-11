@@ -99,8 +99,8 @@
       "name": "the gate compares with the base's newest commit again",
       "requirement": "M-1",
       "file": "core/base.mjs",
-      "find": "const sha = points[0];",
-      "replace": "const sha = tip;",
+      "find": "const [sha] = points;",
+      "replace": "const sha = commit.stdout.trim();",
       "test": "test/merge-base.test.js",
       "testName": "a branch behind main that changes only README.txt prints no WEAKENED line for the spec, map, setting or approval main gained since it left",
       "why": "every branch behind main would fail for work main gained after it left"
@@ -110,7 +110,7 @@
       "requirement": "M-1",
       "file": "core/base.mjs",
       "find": "'--format=%H', sha,",
-      "replace": "'--format=%H', tip,",
+      "replace": "'--format=%H', commit.stdout.trim(),",
       "test": "test/merge-base.test.js",
       "testName": "a branch that left a broken main walks back for a readable attest.json from where it left, not from the fixed newest commit",
       "why": "a branch from a broken main would be compared with settings it never saw"
@@ -120,7 +120,7 @@
       "requirement": "M-1",
       "file": "core/base.mjs",
       "find": "acceptedFrom(show(ACCEPTED_PATH))",
-      "replace": "acceptedFrom(show(ACCEPTED_PATH, tip))",
+      "replace": "acceptedFrom(show(ACCEPTED_PATH, commit.stdout.trim()))",
       "test": "test/merge-base.test.js",
       "testName": "an entry main removed from spec/weakened.json after the branch left is not a NEW ACCEPTANCE on the branch that keeps it",
       "why": "an entry main dropped later would fail the branch as a new acceptance"
@@ -129,8 +129,8 @@
       "name": "the merge point is looked up outside the --root folder",
       "requirement": "M-1",
       "file": "core/base.mjs",
-      "find": "git(root, ['merge-base',",
-      "replace": "git(process.cwd(), ['merge-base',",
+      "find": "const points = git(root, [ 'merge-base',",
+      "replace": "const points = git(process.cwd(), [ 'merge-base',",
       "test": "test/merge-base.test.js",
       "testName": "run with --root from another folder and the base as a full commit id, a branch behind main prints the same lines",
       "why": "CI or a person running the gate for another folder would get the wrong verdict"
@@ -139,8 +139,8 @@
       "name": "no merge point compares with nothing and passes",
       "requirement": "M-2",
       "file": "core/base.mjs",
-      "find": "if (points.length === 0)",
-      "replace": "if (false)",
+      "find": "if (points.length !== 1)",
+      "replace": "if (points.length > 1)",
       "test": "test/merge-base.test.js",
       "testName": "a branch made with git checkout --orphan, before and after its first commit, prints the no-common-commit BASE FAILED line, compares nothing and fails",
       "why": "a branch with no shared history would pass every loosening"
@@ -159,8 +159,8 @@
       "name": "more than one merge point picks one of them",
       "requirement": "M-2",
       "file": "core/base.mjs",
-      "find": "if (points.length > 1)",
-      "replace": "if (false)",
+      "find": "if (points.length !== 1)",
+      "replace": "if (points.length === 0)",
       "test": "test/merge-base.test.js",
       "testName": "a criss-cross history with two merge points prints the more-than-one BASE FAILED line, compares nothing and fails, then passes once main is merged in",
       "why": "a crafted history could choose the comparison commit that hides a loosening"
