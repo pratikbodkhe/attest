@@ -19,7 +19,8 @@
     "report-approval",
     "sabotage-workers",
     "lean-grill",
-    "unreadable-base"
+    "unreadable-base",
+    "label-approvals"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"]
