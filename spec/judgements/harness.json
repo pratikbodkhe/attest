@@ -15,9 +15,9 @@
     },
     "R:built-after-approval": {
       "verdict": "match",
-      "reason": "Tests assert NOT APPROVED as the only failure for building and done specs, and each rule, fact, write, quote and sees add, change or remove alone failing with only CHANGED SINCE APPROVAL lines.",
-      "hash": "0002310252c0638ae939815d432809823d0ff572",
-      "at": "2026-12-11T12:41:13.999Z"
+      "reason": "All 19 tests assert status 1 with the exact NOT APPROVED or CHANGED SINCE APPROVAL prefix and change phrase for every rule, fact, write, quote and sees in each of added, changed and removed direction, plus approval needed before any of it and exit 0 once approved.",
+      "hash": "9f28aa6b6416916166fe1ca84e98d73693055007",
+      "at": "2026-12-11T13:50:00.547Z"
     },
     "R:evidence": {
       "verdict": "match",
@@ -33,33 +33,33 @@
     },
     "R:judge-gate": {
       "verdict": "match",
-      "reason": "Tests assert each of missing, partial, mismatch and stale verdicts alone failing a done-spec merge with its line as the only failure, exit 0 when all match, and plain gate passing in every case.",
-      "hash": "86ad2527c446d6fe4ddd77e6963178e29fadac5f",
-      "at": "2026-12-11T12:41:14.342Z"
+      "reason": "Under --merge on a done spec, isolation and judge tests assert toEqual status 1 with only NOT JUDGED (missing and stale), JUDGED PARTIAL or JUDGED MISMATCH as failure lines, status 0 once all match, and plain gate status 0 in all four states.",
+      "hash": "c43e83ff2082278d87658c081a84b9c45dff0e24",
+      "at": "2026-12-11T13:50:01.696Z"
     },
     "R:judge-subagent": {
       "verdict": "match",
-      "reason": "The test asserts claude/agents/test-judge.md is named test-judge with exactly the Read, Grep, Glob and Bash tool list, and that exact equality proves Write and Edit are absent.",
-      "hash": "f5b70f22d36fb92a6cc3c685d20a7bbbbb563f2b",
-      "at": "2026-12-11T12:41:14.410Z"
+      "reason": "ships a test-judge subagent reads claude/agents/test-judge.md and asserts name test-judge, tools exactly ['Read','Grep','Glob','Bash'] so no Write or Edit, and the attest judge verdict record command.",
+      "hash": "4156c661cc476abed65bc3fd7b05498cc298f2af",
+      "at": "2026-12-11T13:50:02.094Z"
     },
     "R:judge-tasks": {
       "verdict": "match",
-      "reason": "one task per test-naming case with the person's words, sees and each test's source; a case with no tests, a waived case with no tests, and a waived case that still names tests are each left out",
-      "hash": "fcd92ec90fc91aed41d393f7de985c83192a6488",
-      "at": "2026-12-11T12:41:14.205Z"
+      "reason": "tasks() JSON and judge block tests assert one entry per non-waived case with the case, the person's own quote words, the sees and the full source of every test it names, table rows and shared-title pick included, no-test and waived cases left out.",
+      "hash": "c5ebd31213af65dfa3f9e64b7b202b675b47e4be",
+      "at": "2026-12-11T13:50:00.953Z"
     },
     "R:judge-verdicts": {
       "verdict": "match",
-      "reason": "Tests assert the exact recorded line, staleness after test, helper, sees or quote changes, no staleness after rewrapping or other-test changes, and refused verdicts recording nothing.",
-      "hash": "b257e7551d21ba0205fbd49f75f1692b7e667db5",
-      "at": "2026-12-11T12:41:14.272Z"
+      "reason": "records a verdict asserts the exact recorded partial line, hash, at and reason, state stale after the test, a shared helper, the sees or a quote changes, keeps it after a re-wrap or another test change, and both refusals leave state missing (nothing recorded).",
+      "hash": "eda6b81a6b6b0352c850c1a2cfa32afafb5f4aed",
+      "at": "2026-12-11T13:50:01.343Z"
     },
     "R:next-step": {
       "verdict": "match",
-      "reason": "Tests assert the exact one-line instruction at each stage from saved request through approval, building on failing tests and the judge to set status to done, with ASK THE PERSON wording and one step per feature.",
-      "hash": "d24f1aa1b131983be8f67b509b0e0ef7e4eec892",
-      "at": "2026-12-11T12:41:14.069Z"
+      "reason": "walks, exactly-one-step, asks-the-person-again and the two judge.test next tests assert exact one-line next() output covering saved request, ASK THE PERSON approval, building while tests still fail, run the judge, fix findings, and set status to done.",
+      "hash": "90c62e757baff29eb1d2c20d3320ff1f07aa7791",
+      "at": "2026-12-11T13:50:00.787Z"
     },
     "R:quotes-real": {
       "verdict": "match",
@@ -99,9 +99,9 @@
     },
     "X:hostile-input": {
       "verdict": "match",
-      "reason": "Tests assert exact INVALID lines naming the spec, approval and judgement files for malformed or wrongly typed input, MISSING SOURCE for outside-repo and unsaved sources, and a malformed approval read as approved by nothing.",
-      "hash": "0e9d8e4683e3b868fcbec0c45d005b023f00a468",
-      "at": "2026-12-11T12:41:14.679Z"
+      "reason": "Tests assert exact INVALID lines naming the file for bad quote links, wrong types and malformed approval and judgement files, exact MISSING SOURCE for an unsaved and an escaping source, and a malformed approval read only as INVALID, as the only line.",
+      "hash": "6e267999e62cc841fd671d3fb2fa4b485183b76c",
+      "at": "2026-12-11T13:50:02.488Z"
     },
     "X:partial-run": {
       "verdict": "match",
