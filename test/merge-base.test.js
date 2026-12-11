@@ -1,6 +1,7 @@
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('fs');
 const { tmpdir } = require('os');
 const { join } = require('path');
+const yaml = require('js-yaml');
 const { REPO, git, gitRepo, holds, runCli, write } = require('./support/repo');
 
 const NOSPECS = 'no specs in spec/features';
@@ -296,26 +297,24 @@ describe('gate --base compares with the commit where the branch left the base', 
   });
 
   it('the CI job that runs gate --merge --base checks out the full history', () => {
-    const text = readFileSync(
-      join(REPO, '.github', 'workflows', 'test.yml'),
-      'utf8',
+    const workflow = yaml.safeLoad(
+      readFileSync(join(REPO, '.github', 'workflows', 'test.yml'), 'utf8'),
     );
-    const jobs = text
-      .split(/^jobs:\n/m)[1]
-      .split(/^ {2}(?=[\w-]+:\s*$)/m)
-      .filter((job) => /gate --merge --base/.test(job))
-      .map((job) => {
-        const checkout = job
-          .split(/^ {6}- /m)
-          .find((step) => /uses: actions\/checkout@/.test(step));
-        return {
-          job: job.match(/^([\w-]+):/)[1],
-          fetchDepth: checkout?.match(/^\s+fetch-depth:\s*(\S+)\s*$/m)?.[1],
-        };
-      });
+    const jobs = Object.entries(workflow.jobs)
+      .filter(([, job]) =>
+        (job.steps ?? []).some((step) =>
+          String(step.run ?? '').includes('gate --merge --base'),
+        ),
+      )
+      .map(([name, job]) => ({
+        job: name,
+        fetchDepth: job.steps.find((step) =>
+          String(step.uses ?? '').startsWith('actions/checkout@'),
+        )?.with?.['fetch-depth'],
+      }));
     expect({
       found: jobs.length > 0,
-      shallow: jobs.filter((j) => j.fetchDepth !== '0'),
+      shallow: jobs.filter((j) => j.fetchDepth !== 0),
     }).toEqual({ found: true, shallow: [] });
   });
 });
