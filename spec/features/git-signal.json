@@ -1,7 +1,7 @@
 {
   "feature": "git-signal",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/git-signal/request.md"],
     "quotes": [
