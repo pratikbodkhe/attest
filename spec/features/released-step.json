@@ -1,7 +1,7 @@
 {
   "feature": "released-step",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/released-step/request.md"],
     "quotes": [
