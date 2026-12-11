@@ -45,9 +45,9 @@
     },
     "R:judge-tasks": {
       "verdict": "match",
-      "reason": "Every clause is asserted exactly: the first block in full, all case ids and no other, a second case's asks, quotes and table rows, shared titles, and the waived and no-test exclusions; all blocks come from one map keyed by case id.",
-      "hash": "1d7197449c38d6400003fd5aa8cee4ec225df47a",
-      "at": "2026-12-11T17:02:14.872Z"
+      "reason": "All 11 tasks are checked by [id, sees, test refs] toEqual, the first block in full, a second case's asks, quotes and table rows, shared titles, and the waived and no-test exclusions.",
+      "hash": "20c963e0a2985e1df646fbe59a58f409f6804ba1",
+      "at": "2026-12-11T18:50:03.450Z"
     },
     "R:judge-verdicts": {
       "verdict": "match",
@@ -75,9 +75,9 @@
     },
     "R:report": {
       "verdict": "match",
-      "reason": "One case's full page is asserted exactly (quotes, promise, result, embedded screenshot, verdict and reason), and the three-case test proves the per-case verdict lookup through the exact doubts-about-N headings.",
-      "hash": "269c8652c06a21fd2231c0b21b3b9ed3f5e0ab3f",
-      "at": "2026-12-11T17:02:14.941Z"
+      "reason": "Page tests assert each case's quotes, promised text (the sees under You were promised, for all three cases), test result, embedded evidence, the judge's verdict and reason, the three headings with exact doubt counts, the gate's reasons and --out; the rule text in the card header is not part of the sees.",
+      "hash": "b70794ebd171b0571873306bcafdbe30f9c302b4",
+      "at": "2026-12-11T18:50:12.156Z"
     },
     "R:stop-asks-person": {
       "verdict": "match",
