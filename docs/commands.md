@@ -113,6 +113,8 @@ A vendored `gate` runs the `doctor` check first. If a file in `tools/attest/` or
 - a sabotage case that is removed, changed or newly excused
 - a proof that changed to pending
 
+`--base <ref>` compares with the commit where your branch left `<ref>`, so what `<ref>` gained later is never counted against you.
+
 Some weakenings are correct, for example a renamed test. To accept one, add its exact line to `spec/weakened.json`, with a reason:
 
 ```json

@@ -304,7 +304,25 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
         `BASE FAILED ${base}: git does not know it; fetch it, never skip the check`,
       ),
     ];
-  const sha = commit.stdout.trim();
+  // Compared with where the branch left the base, so what the base gained later is not counted.
+  const points = git(root, [
+    'merge-base',
+    '--all',
+    commit.stdout.trim(),
+    'HEAD',
+  ])
+    .stdout.split('\n')
+    .filter(Boolean);
+  if (points.length !== 1)
+    return [
+      problem(
+        'BASE FAILED',
+        points.length
+          ? `BASE FAILED ${base}: this branch left it at more than one commit; merge ${base} into the branch, never skip the check`
+          : `BASE FAILED ${base}: git finds no commit where this branch left it; fetch the full history, never skip the check`,
+      ),
+    ];
+  const [sha] = points;
   const show = (path, at = sha) => {
     const out = git(root, ['show', `${at}:${path}`]);
     return out.status === 0 ? out.stdout : undefined;
