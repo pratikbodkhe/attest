@@ -1,0 +1,217 @@
+{
+  "feature": "gate-root",
+  "requirements": [
+    {
+      "id": "G-1",
+      "requirement": "Inside a git repository every command takes the top folder as the project and reads file arguments from it; --work and --from stay with the working folder",
+      "tier": "T2",
+      "impact": "a person or agent below the top folder sees a pass with nothing checked, or a command reads the wrong files",
+      "blastRadius": "every command run from a subfolder of any repository that uses attest",
+      "security": "an agent could run the gate from a subfolder, or plant an attest.json there, to get a pass",
+      "ui": "none, a CLI: the lines and exit code a person reads",
+      "devops": "CI or a hook that runs attest below the top folder goes green with nothing judged",
+      "tests": {
+        "positive": [
+          "test/gate-root.test.js > every command run from a subfolder prints exactly what it prints from the top folder",
+          "test/gate-root.test.js > report from a subfolder writes its page under the top folder, and --out is a path from the top folder",
+          "test/gate-root.test.js > sync from a subfolder writes tools/attest in the top folder, reading --from from the working folder",
+          "test/gate-root.test.js > sabotage --work from a subfolder makes its copies under that subfolder",
+          "test/gate-root.test.js > docs/commands.md says the git top folder is the project and how file paths are read",
+          "test/gate-root.test.js > the README runs the split-bill example with --root . and that command answers every sentence"
+        ],
+        "edge": [
+          "test/gate-root.test.js > a proven spec stays proven from a subfolder, goes stale there the same way, and ignores receipts planted there",
+          "test/gate-root.test.js > a partly set up top folder gets the same verdict from a subfolder: no specs yet, or specs with no attest.json",
+          "test/gate-root.test.js > gate prints the same from the top folder, a subfolder, a link to it, and with options before or after the command",
+          "test/gate-root.test.js > the synced copy run as ../../tools/attest/cli.mjs from a subfolder judges the top folder",
+          "test/gate-root.test.js > a git worktree in another folder uses its own top folder, attest.json and specs",
+          "test/gate-root.test.js > a submodule uses its own top folder, so gate inside it judges only the submodule's specs"
+        ],
+        "negative": [
+          "test/gate-root.test.js > from a subfolder a spec path is read from the top folder, and a path that leaves the top folder is refused",
+          "test/gate-root.test.js > a broken attest.json in the top folder is named from a subfolder, and --help and --version print the same",
+          "test/gate-root.test.js > an attest.json and specs planted in a subfolder are ignored unless --root names that subfolder"
+        ]
+      }
+    },
+    {
+      "id": "G-2",
+      "requirement": "gate from below the top folder prints the same lines and exit code as from the top folder",
+      "tier": "T2",
+      "impact": "a person or agent below the top folder sees a pass with nothing checked, or a command reads the wrong files",
+      "blastRadius": "every command run from a subfolder of any repository that uses attest",
+      "security": "an agent could run the gate from a subfolder, or plant an attest.json there, to get a pass",
+      "ui": "none, a CLI: the lines and exit code a person reads",
+      "devops": "CI or a hook that runs attest below the top folder goes green with nothing judged",
+      "tests": {
+        "positive": [
+          "test/gate-root.test.js > gate from a subfolder prints the top folder's UNCOVERED lines and fails, never no specs"
+        ],
+        "edge": [
+          "test/gate-root.test.js > gate --json from a subfolder prints the top folder's object byte for byte, never ok true",
+          "test/gate-root.test.js > gate --merge from a subfolder fails with the top folder's lines, never NO SPECS",
+          "test/gate-root.test.js > gate --base from a subfolder names the removed case as the top folder does"
+        ],
+        "negative": [
+          "test/gate-root.test.js > an attest.json and specs planted in a subfolder are ignored unless --root names that subfolder"
+        ]
+      }
+    },
+    {
+      "id": "G-3",
+      "requirement": "--root names the project itself, and a missing folder prints NO FOLDER and the usage",
+      "tier": "T2",
+      "impact": "a person or agent below the top folder sees a pass with nothing checked, or a command reads the wrong files",
+      "blastRadius": "every command run from a subfolder of any repository that uses attest",
+      "security": "an agent could run the gate from a subfolder, or plant an attest.json there, to get a pass",
+      "ui": "none, a CLI: the lines and exit code a person reads",
+      "devops": "CI or a hook that runs attest below the top folder goes green with nothing judged",
+      "tests": {
+        "positive": [
+          "test/gate-root.test.js > --root names the project itself, from the top folder or from inside the package"
+        ],
+        "edge": [
+          "test/gate-root.test.js > an attest.json and specs planted in a subfolder are ignored unless --root names that subfolder"
+        ],
+        "negative": [
+          "test/gate-root.test.js > --root naming a folder that does not exist prints NO FOLDER and the usage"
+        ]
+      }
+    },
+    {
+      "id": "G-4",
+      "requirement": "Outside a git repository, or when git cannot run, the working folder is the project and no parent is read",
+      "tier": "T2",
+      "impact": "a person or agent below the top folder sees a pass with nothing checked, or a command reads the wrong files",
+      "blastRadius": "every command run from a subfolder of any repository that uses attest",
+      "security": "an agent could run the gate from a subfolder, or plant an attest.json there, to get a pass",
+      "ui": "none, a CLI: the lines and exit code a person reads",
+      "devops": "CI or a hook that runs attest below the top folder goes green with nothing judged",
+      "tests": {
+        "positive": [
+          "test/gate-root.test.js > outside a git repository the current folder is the project, as today"
+        ],
+        "edge": [
+          "test/gate-root.test.js > with git not on PATH, gate from a subfolder judges only that subfolder, as outside a repository"
+        ],
+        "negative": [
+          "test/gate-root.test.js > a subfolder of a folder with no git never reads the parent's attest.json or specs"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "the top folder is never looked up",
+      "requirement": "G-1",
+      "file": "cli.mjs",
+      "find": "topFolder(process.cwd())",
+      "replace": "process.cwd()",
+      "test": "test/gate-root.test.js",
+      "testName": "every command run from a subfolder prints exactly what it prints from the top folder",
+      "why": "every command below the top folder would read the subfolder again"
+    },
+    {
+      "name": "gate keeps the working folder",
+      "requirement": "G-2",
+      "file": "cli.mjs",
+      "find": "topFolder(process.cwd())",
+      "replace": "process.cwd()",
+      "test": "test/gate-root.test.js",
+      "testName": "gate from a subfolder prints the top folder's UNCOVERED lines and fails, never no specs",
+      "why": "gate from a subfolder would pass with no specs judged"
+    },
+    {
+      "name": "--root is ignored inside a repository",
+      "requirement": "G-3",
+      "file": "cli.mjs",
+      "find": "option('--root') ?? topFolder(process.cwd())",
+      "replace": "topFolder(process.cwd())",
+      "test": "test/gate-root.test.js",
+      "testName": "--root names the project itself, from the top folder or from inside the package",
+      "why": "a package with its own attest.json could no longer be judged"
+    },
+    {
+      "name": "a missing --root folder is not refused",
+      "requirement": "G-3",
+      "file": "cli.mjs",
+      "find": "parsed.wrong ??= `NO FOLDER ${option('--root')}`;",
+      "replace": "parsed.wrong ??= undefined;",
+      "test": "test/gate-root.test.js",
+      "testName": "--root naming a folder that does not exist prints NO FOLDER and the usage",
+      "why": "a typo in --root would run on the wrong folder or fail without saying why"
+    },
+    {
+      "name": "no git looks in the parent folder",
+      "requirement": "G-4",
+      "file": "core/util.mjs",
+      "near": "export const topFolder",
+      "find": ": dir",
+      "replace": ": resolve(dir, '..')",
+      "test": "test/gate-root.test.js",
+      "testName": "a subfolder of a folder with no git never reads the parent's attest.json or specs",
+      "why": "a folder outside git would be judged by a parent it does not belong to"
+    },
+    {
+      "name": "git that cannot run breaks the command",
+      "requirement": "G-4",
+      "file": "core/util.mjs",
+      "near": "export const topFolder",
+      "find": ": dir",
+      "replace": ": undefined",
+      "test": "test/gate-root.test.js",
+      "testName": "with git not on PATH, gate from a subfolder judges only that subfolder, as outside a repository",
+      "why": "a machine without git could not run attest at all"
+    },
+    {
+      "name": "--out is written from the working folder",
+      "requirement": "G-1",
+      "file": "cli.mjs",
+      "find": "resolve(root, option('--out'))",
+      "replace": "resolve(option('--out'))",
+      "test": "test/gate-root.test.js",
+      "testName": "report from a subfolder writes its page under the top folder, and --out is a path from the top folder",
+      "why": "the report would land in the subfolder, not where the docs say"
+    },
+    {
+      "name": "--work is read from the top folder",
+      "requirement": "G-1",
+      "file": "core/sabotage.mjs",
+      "find": "work: resolve(opts.work ?? config.sabotage.workDir),",
+      "replace": "work: resolve(root, opts.work ?? config.sabotage.workDir),",
+      "test": "test/gate-root.test.js",
+      "testName": "sabotage --work from a subfolder makes its copies under that subfolder",
+      "why": "sabotage copies would land where the person did not ask"
+    },
+    {
+      "name": "--from is read from the top folder",
+      "requirement": "G-1",
+      "file": "core/vendor.mjs",
+      "find": "'--', from, src]",
+      "replace": "'--', resolve(root, from), src]",
+      "test": "test/gate-root.test.js",
+      "testName": "sync from a subfolder writes tools/attest in the top folder, reading --from from the working folder",
+      "why": "a relative source path given from a subfolder would clone the wrong repository or fail"
+    },
+    {
+      "name": "the docs lose the top folder line",
+      "requirement": "G-1",
+      "file": "docs/commands.md",
+      "find": "- attest treats the top folder of the git repository as the project, from any folder inside it.",
+      "replace": "- attest treats the current folder as the project.",
+      "test": "test/gate-root.test.js",
+      "testName": "docs/commands.md says the git top folder is the project and how file paths are read",
+      "why": "people would not know a subfolder run judges the whole repository"
+    },
+    {
+      "name": "the README loses --root for the example",
+      "requirement": "G-1",
+      "file": "README.md",
+      "find": "Run its commands from `examples/split-bill` with `--root .`,",
+      "replace": "Run its commands from `examples/split-bill`,",
+      "test": "test/gate-root.test.js",
+      "testName": "the README runs the split-bill example with --root . and that command answers every sentence",
+      "why": "people running the example would judge the attest repository instead"
+    }
+  ]
+}
