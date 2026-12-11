@@ -14,8 +14,17 @@ Without `attest.json`, the gate checks only the specs: case ids, receipts, stale
   "guardRoots": ["test"],
   "pathLayers": { "test/release/": ["config"] },
   "fileProofs": [
-    { "kind": "maestro", "match": "^\\.maestro/.+\\.ya?ml$", "exclude": "^\\.maestro/(manual|subflows)/", "layers": ["journey", "screen"] },
-    { "kind": "pgtap", "match": "^supabase/tests/.+\\.sql$", "layers": ["database"] }
+    {
+      "kind": "maestro",
+      "match": "^\\.maestro/.+\\.ya?ml$",
+      "exclude": "^\\.maestro/(manual|subflows)/",
+      "layers": ["journey", "screen"]
+    },
+    {
+      "kind": "pgtap",
+      "match": "^supabase/tests/.+\\.sql$",
+      "layers": ["database"]
+    }
   ],
   "proofs": {
     "screen": { "layers": ["screen"], "text": "a screen test" },
@@ -28,9 +37,21 @@ Without `attest.json`, the gate checks only the specs: case ids, receipts, stale
     "write": { "default": ["screen"], "server": ["database"] },
     "axis": { "unknown-state": ["screen"], "not-stored": ["screen"] },
     "axisServer": { "not-stored": ["database"] },
-    "top": [{ "layer": "journey", "code": "NO JOURNEY", "text": "a Maestro journey (.maestro)" }, "database"]
+    "top": [
+      {
+        "layer": "journey",
+        "code": "NO JOURNEY",
+        "text": "a Maestro journey (.maestro)"
+      },
+      "database"
+    ]
   },
-  "sabotage": { "mapsDir": "sabotage", "base": "origin/main", "workDir": "/tmp/attest-sabotage", "ignore": ["website/node_modules"] }
+  "sabotage": {
+    "mapsDir": "sabotage",
+    "base": "origin/main",
+    "workDir": "/tmp/attest-sabotage",
+    "ignore": ["website/node_modules"]
+  }
 }
 ```
 
@@ -38,41 +59,41 @@ Without `attest.json`, the gate checks only the specs: case ids, receipts, stale
 
 ### Proof and staleness
 
-| Key | Meaning | Default |
-|---|---|---|
-| `tree` | The files whose hash makes proof stale. Read [The tree](#the-tree). | each tracked file, minus `spec/ docs/ .receipts/ *.md` |
-| `recorders` | Files that can call the recorder or write receipts. The gate reports any other file under a guard root that does this as `FORGED RECEIPT <path>`. | none |
-| `guardRoots` | The folders that the forgery guard reads. The guard never reads `tools/attest/`. | `["test"]` |
-| `collectLayers` | Regular expressions for test file paths. `collect` keeps the layers from an event only for files that match. The events must have the `sha1` of the test file. | none |
+| Key             | Meaning                                                                                                                                                        | Default                                                |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `tree`          | The files whose hash makes proof stale. Read [The tree](#the-tree).                                                                                            | each tracked file, minus `spec/ docs/ .receipts/ *.md` |
+| `recorders`     | Files that can call the recorder or write receipts. The gate reports any other file under a guard root that does this as `FORGED RECEIPT <path>`.              | none                                                   |
+| `guardRoots`    | The folders that the forgery guard reads. The guard never reads `tools/attest/`.                                                                               | `["test"]`                                             |
+| `collectLayers` | Regular expressions for test file paths. `collect` keeps the layers from an event only for files that match. The events must have the `sha1` of the test file. | none                                                   |
 
 ### Layers
 
 A layer is the level that a test reaches, for example `screen` or `database`.
 
-| Key | Meaning | Default |
-|---|---|---|
-| `pathLayers` | Layers that a test gets from the folder of its file. | none |
-| `fileProofs` | Proofs that are files, not runner tests. Read [File proofs](#file-proofs). | none |
-| `proofs` | Named layer requirements. One of the `layers` is sufficient. `text` is what a failing line says. | none |
-| `needs` | The proofs that each case kind needs. Read [needs](#needs). | none |
+| Key          | Meaning                                                                                          | Default |
+| ------------ | ------------------------------------------------------------------------------------------------ | ------- |
+| `pathLayers` | Layers that a test gets from the folder of its file.                                             | none    |
+| `fileProofs` | Proofs that are files, not runner tests. Read [File proofs](#file-proofs).                       | none    |
+| `proofs`     | Named layer requirements. One of the `layers` is sufficient. `text` is what a failing line says. | none    |
+| `needs`      | The proofs that each case kind needs. Read [needs](#needs).                                      | none    |
 
 ### Merge rules
 
-| Key | Meaning | Default |
-|---|---|---|
-| `drafts` | Features whose spec can be `grilling` when `gate --merge` runs. Another `grilling` spec fails the merge with `DRAFT <feature>`. | none |
-| `requireSabotage` | Tiers (`T1` to `T4`) or feature names. Under `--merge`, each rule of a matching spec needs a caught sabotage case. The case must name a test of the rule and run on the current tree. If not, the gate prints `NOT SABOTAGED <feature> R:<rule>`. | none |
-| `requireJudge` | Tiers or feature names. Under `--merge`, each case of a matching spec that names tests needs a current `match` verdict. | none |
-| `signedReceipts` | `true` makes `gate --merge` fail with `NO RECEIPT KEY` when no receipt key is set. | `false` |
+| Key               | Meaning                                                                                                                                                                                                                                           | Default |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `drafts`          | Features whose spec can be `grilling` when `gate --merge` runs. Another `grilling` spec fails the merge with `DRAFT <feature>`.                                                                                                                   | none    |
+| `requireSabotage` | Tiers (`T1` to `T4`) or feature names. Under `--merge`, each rule of a matching spec needs a caught sabotage case. The case must name a test of the rule and run on the current tree. If not, the gate prints `NOT SABOTAGED <feature> R:<rule>`. | none    |
+| `requireJudge`    | Tiers or feature names. Under `--merge`, each case of a matching spec that names tests needs a current `match` verdict.                                                                                                                           | none    |
+| `signedReceipts`  | `true` makes `gate --merge` fail with `NO RECEIPT KEY` when no receipt key is set.                                                                                                                                                                | `false` |
 
 With `requireSabotage`, run the full test suite, then `sabotage`, then `gate --merge`.
 
 ### Agents and sabotage
 
-| Key | Meaning | Default |
-|---|---|---|
-| `protect` | Settings for the Claude Code guard hook. `paths`: path prefixes (that end in `/`) or exact files that no agent can change. `allow`: maps an agent name, or `main` for the main session, to paths that it can change. | `paths`: `attest.json tools/attest/ .receipts/ .github/ .claude/`. `allow`: none. |
-| `sabotage` | `mapsDir`: the folder of sabotage maps, in the repository. `base`: the git ref for `--changed`. `workDir`: the folder for the copy of each run. A relative path starts at the repository root. Use a disk with free space, because each run copies the repository. `ignore`: paths from the repository root that the copy does not include, in addition to `.git` and `node_modules`. | `mapsDir`: `sabotage`. `base`: `origin/main`. `workDir`: `attest-sabotage` in the system temporary folder. `ignore`: none. |
+| Key        | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Default                                                                                                                                  |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `protect`  | Settings for the Claude Code guard hook. `paths`: path prefixes (that end in `/`) or exact files that no agent can change. `allow`: maps an agent name, or `main` for the main session, to paths that it can change.                                                                                                                                                                                                                                                                | `paths`: `attest.json tools/attest/ .receipts/ .github/ .claude/`. `allow`: none.                                                        |
+| `sabotage` | `mapsDir`: the folder of sabotage maps, in the repository. `base`: the git ref for `--changed`. `workDir`: the folder for the copy of each run. A relative path starts at the repository root. Use a disk with free space, because each run copies the repository. `ignore`: paths from the repository root that the copy does not include, in addition to `.git` and `node_modules`. `workers`: how many cases run at once, each in a copy of its own, a whole number from 1 to 8. | `mapsDir`: `sabotage`. `base`: `origin/main`. `workDir`: `attest-sabotage` in the system temporary folder. `ignore`: none. `workers`: 2. |
 
 ## The tree
 

@@ -19,6 +19,14 @@
     {
       "line": "WEAKENED attest.json: recorders adds test/unreadable.test.js",
       "why": "ATT-021: these tests lock the receipts folder to prove the INVALID cannot be read message; approved by Pratik on 2026-12-10"
+    },
+    {
+      "line": "WEAKENED attest.json: recorders adds test/runs.test.js",
+      "why": "test/runs.test.js starts real jest runs in throwaway repos and reads and writes their .receipts files to prove each run keeps its own counts; it never writes this repository's receipts, and the forged-receipt check still covers every other test file"
+    },
+    {
+      "line": "WEAKENED jest-adapter X:partial-run: what the person sees changed",
+      "why": "the old words said a new run starts with no events left, which stopped being true once each run keeps its own folder for up to 24 hours; the promise is now exact: a new run's receipts hold no counts from any earlier run, and a run that never started says so and leaves receipts as they were"
     }
   ]
 }

@@ -1,0 +1,224 @@
+{
+  "feature": "unreadable-base",
+  "requirements": [
+    {
+      "id": "U-1",
+      "requirement": "A broken base attest.json is compared through the last readable one on main's own line, and says so",
+      "tier": "T3",
+      "impact": "a loosening passes unnoticed, or a fix cannot merge",
+      "blastRadius": "every pull request checked against a base",
+      "security": "a model could break the base config to hide a loosening",
+      "ui": "none, a CLI",
+      "devops": "CI goes green or red wrongly while main is broken",
+      "tests": {
+        "positive": [
+          "test/unreadable-base.test.js > a branch that fixes the base attest.json prints the note naming the last readable commit and passes",
+          "test/unreadable-base.test.js > a branch that also drops a requireSabotage entry is named WEAKENED and fails",
+          "test/unreadable-base.test.js > a branch that also adds a recorder is named WEAKENED and fails"
+        ],
+        "edge": [
+          "test/unreadable-base.test.js > the newest readable commit is used when several commits in a row are broken",
+          "test/unreadable-base.test.js > a commit with no attest.json between the readable and the broken one is skipped",
+          "test/unreadable-base.test.js > an empty base attest.json says not JSON and null or a list says not an object"
+        ],
+        "negative": [
+          "test/unreadable-base.test.js > a base attest.json that is JSON but not an object says not an object",
+          "test/unreadable-base.test.js > a loosening made by the commit that broke the base is still named, with or without --accept-new"
+        ],
+        "persistence": [
+          "test/unreadable-base.test.js > under --json the fix branch is ok with no problems and the note is not among them"
+        ],
+        "failure": [
+          "test/unreadable-base.test.js > run from another folder with the base as a commit id prints the same lines",
+          "test/unreadable-base.test.js > a head attest.json that is not JSON prints only INVALID attest.json"
+        ],
+        "database": [
+          "test/unreadable-base.test.js > a base broken by a merge commit compares with the last readable attest.json on main's own line, not with a newer merged-in branch",
+          "test/unreadable-base.test.js > the base's sabotage maps are read from the folder the last readable attest.json names"
+        ]
+      }
+    },
+    {
+      "id": "U-2",
+      "requirement": "With no readable attest.json in the base history the gate fails with BASE UNREADABLE",
+      "tier": "T3",
+      "impact": "a loosening passes unnoticed, or a fix cannot merge",
+      "blastRadius": "every pull request checked against a base",
+      "security": "a model could break the base config to hide a loosening",
+      "ui": "none, a CLI",
+      "devops": "CI goes green or red wrongly while main is broken",
+      "tests": {
+        "positive": [
+          "test/unreadable-base.test.js > with no readable attest.json anywhere in the base's history the gate prints BASE UNREADABLE and fails"
+        ],
+        "edge": [
+          "test/unreadable-base.test.js > a shallow clone fails with BASE UNREADABLE until its history is fetched"
+        ],
+        "negative": [
+          "test/unreadable-base.test.js > with no readable attest.json the gate still names a removed spec case"
+        ],
+        "persistence": [
+          "test/unreadable-base.test.js > a shallow clone fails with BASE UNREADABLE until its history is fetched"
+        ],
+        "failure": [
+          "test/unreadable-base.test.js > with no readable attest.json anywhere in the base's history the gate prints BASE UNREADABLE and fails"
+        ],
+        "database": [
+          "test/unreadable-base.test.js > with no readable attest.json the gate still names a removed spec case"
+        ]
+      }
+    },
+    {
+      "id": "U-3",
+      "requirement": "A readable or missing base attest.json behaves exactly as before",
+      "tier": "T3",
+      "impact": "a loosening passes unnoticed, or a fix cannot merge",
+      "blastRadius": "every pull request checked against a base",
+      "security": "a model could break the base config to hide a loosening",
+      "ui": "none, a CLI",
+      "devops": "CI goes green or red wrongly while main is broken",
+      "tests": {
+        "positive": [
+          "test/unreadable-base.test.js > a readable base attest.json prints no line about an unreadable base"
+        ],
+        "edge": [
+          "test/unreadable-base.test.js > a base with no attest.json compares against no settings, as before"
+        ],
+        "negative": [
+          "test/unreadable-base.test.js > a base requireSabotage given as a string is not named unreadable and compares as before"
+        ],
+        "persistence": [
+          "test/unreadable-base.test.js > once the base is readable again the gate compares against the base itself"
+        ],
+        "failure": [
+          "test/unreadable-base.test.js > a head attest.json that is not JSON prints only INVALID attest.json"
+        ],
+        "database": [
+          "test/unreadable-base.test.js > a readable base attest.json prints no line about an unreadable base"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a base that is not JSON is read as readable",
+      "requirement": "U-1",
+      "file": "core/base.mjs",
+      "find": "    return 'not JSON';",
+      "replace": "    return undefined;",
+      "test": "test/unreadable-base.test.js",
+      "testName": "a branch that fixes the base attest.json prints the note naming the last readable commit and passes",
+      "why": "a broken base would be compared with an empty config again"
+    },
+    {
+      "name": "a base that is not an object is read as readable",
+      "requirement": "U-1",
+      "file": "core/base.mjs",
+      "find": "return parse(text) ? undefined : 'not an object';",
+      "replace": "return undefined;",
+      "test": "test/unreadable-base.test.js",
+      "testName": "a base attest.json that is JSON but not an object says not an object",
+      "why": "a list or null base would be compared with an empty config"
+    },
+    {
+      "name": "the walk follows merged-in branches",
+      "requirement": "U-1",
+      "file": "core/base.mjs",
+      "find": "'--first-parent', ",
+      "replace": "",
+      "test": "test/unreadable-base.test.js",
+      "testName": "a base broken by a merge commit compares with the last readable attest.json on main's own line, not with a newer merged-in branch",
+      "why": "a branch merged into main could pick which config the gate trusts"
+    },
+    {
+      "name": "the walk takes the oldest readable commit",
+      "requirement": "U-1",
+      "file": "core/base.mjs",
+      "find": "history.find((c) => c &&",
+      "replace": "history.findLast((c) => c &&",
+      "test": "test/unreadable-base.test.js",
+      "testName": "the newest readable commit is used when several commits in a row are broken",
+      "why": "a stale config from long ago would be the comparison"
+    },
+    {
+      "name": "the note names a short commit id",
+      "requirement": "U-1",
+      "file": "core/base.mjs",
+      "find": "${last.slice(0, 12)}",
+      "replace": "${last.slice(0, 7)}",
+      "test": "test/unreadable-base.test.js",
+      "testName": "a branch that fixes the base attest.json prints the note naming the last readable commit and passes",
+      "why": "the person could not find the commit the gate compared with"
+    },
+    {
+      "name": "the maps folder is read from an empty config",
+      "requirement": "U-1",
+      "file": "core/base.mjs",
+      "find": "configBefore = last ? parse(show('attest.json', last)) : configAfter;",
+      "replace": "configBefore = last ? {} : configAfter;",
+      "test": "test/unreadable-base.test.js",
+      "testName": "the base's sabotage maps are read from the folder the last readable attest.json names",
+      "why": "a removed sabotage case would pass unnoticed"
+    },
+    {
+      "name": "the base's settings are ignored when it is broken",
+      "requirement": "U-1",
+      "file": "core/base.mjs",
+      "find": "configBefore = last ? parse(show('attest.json', last)) : configAfter;",
+      "replace": "configBefore = configAfter;",
+      "test": "test/unreadable-base.test.js",
+      "testName": "a branch that also drops a requireSabotage entry is named WEAKENED and fails",
+      "why": "a loosening would pass unnoticed"
+    },
+    {
+      "name": "no readable commit says something else",
+      "requirement": "U-2",
+      "file": "core/base.mjs",
+      "find": "and no earlier commit has a readable one.",
+      "replace": "and nothing earlier is readable.",
+      "test": "test/unreadable-base.test.js",
+      "testName": "with no readable attest.json anywhere in the base's history the gate prints BASE UNREADABLE and fails",
+      "why": "the shallow clone advice would be lost"
+    },
+    {
+      "name": "no readable commit does not fail the gate",
+      "requirement": "U-2",
+      "file": "core/base.mjs",
+      "find": ": problem(\n            'BASE UNREADABLE',",
+      "replace": ": note(\n            'BASE UNREADABLE',",
+      "test": "test/unreadable-base.test.js",
+      "testName": "with no readable attest.json anywhere in the base's history the gate prints BASE UNREADABLE and fails",
+      "why": "a broken base with no history would pass"
+    },
+    {
+      "name": "a readable base is called unreadable",
+      "requirement": "U-3",
+      "file": "core/base.mjs",
+      "find": "if (broken) {",
+      "replace": "if (broken || true) {",
+      "test": "test/unreadable-base.test.js",
+      "testName": "a readable base attest.json prints no line about an unreadable base",
+      "why": "every pull request would show a false note"
+    },
+    {
+      "name": "a missing base file is called not JSON",
+      "requirement": "U-3",
+      "file": "core/base.mjs",
+      "find": "show('attest.json') ?? '{}'",
+      "replace": "show('attest.json') ?? ''",
+      "test": "test/unreadable-base.test.js",
+      "testName": "a base with no attest.json compares against no settings, as before",
+      "why": "a base with no config would show a false note"
+    },
+    {
+      "name": "the docs lose the limit line",
+      "requirement": "U-3",
+      "file": "docs/commands.md",
+      "find": "counts as unreadable.",
+      "replace": "counts as broken.",
+      "test": "test/unreadable-base.test.js",
+      "testName": "a base requireSabotage given as a string is not named unreadable and compares as before",
+      "why": "people would not know a wrong-typed setting is still compared as before"
+    }
+  ]
+}

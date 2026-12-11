@@ -22,6 +22,8 @@ Give both agents the spec, the case list from `node tools/attest/cli.mjs cases`,
 
 Both files must pass `node tools/attest/cli.mjs findings <file>`. A finding has `axis`, `scenario`, `missing` (the decision nobody made), `severity`, `routeTo`.
 
+Grill notes stay on the machine that ran the grill. The first `findings` check makes git ignore `spec/grill/`, so the notes never reach a PR. If it prints that a file is in git or not ignored, follow the command it gives.
+
 ## Round 2: judge
 
 A separate judge agent reads both files and the spec, and keeps a finding only when its scenario is reachable and the spec gives two or more readings of it. It merges duplicates and writes `spec/grill/<feature>.judge.findings.json` with the kept findings sorted by impact x uncertainty, each turned into one question with a recommended answer.
@@ -41,7 +43,7 @@ Write every answer back into the spec as a rule (EARS) or a `cases` entry with `
 - Every generated case has `sees`, or a waiver naming the selector whose type makes it impossible, or the test proving it unreachable.
 - Hand the spec to the `test-architect` agent (`.claude/agents/test-architect.md`): it writes the tests from the cases (each `tests` entry is `"path > exact test title"`) before any code, sets `status` to `building` and gets `node tools/attest/cli.mjs gate` passing; the implementer sets `done` once no named test is still `.failing`. Implementers never write those tests.
 - The project's test run passes, then `node tools/attest/cli.mjs gate`, which reads what each test recorded while it ran.
-- Log in the plan or PR: findings per side, kept by the judge, questions asked, how many went to the owner.
+- Put one counts line in the PR description: findings per side, kept by the judge, questions asked, how many went to the owner. The notes themselves stay out of the repository.
 
 ## Kill check
 

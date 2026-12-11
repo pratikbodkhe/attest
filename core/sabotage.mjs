@@ -294,6 +294,10 @@ function runProcess(
 ) {
   return new Promise((resolveRun) => {
     const done = (result) => run.stopping || resolveRun(result);
+    // Stopping, or another worker failed: no new test starts.
+    if (run.stopping) return;
+    if (run.halted)
+      return resolveRun({ code: null, text: '', timedOut: false });
     const child = spawn(command, commandArgs, {
       cwd,
       detached: true,
@@ -598,17 +602,20 @@ function changedFiles(root, base) {
 
 // Copies a folder the way rsync -a did, with no rsync: links stay links, modes and times are kept,
 // and skipped paths (relative, with / separators) are left out, even when the copy lies inside them.
+// With no skip (a copy made from the first copy, where every file is readable) any error throws, so a
+// full disk never leaves a worker with a partial copy.
 function copyTree(from, to, skip, rel = '') {
   mkdirSync(to, { recursive: true });
   let names;
   try {
     names = readdirSync(from);
-  } catch {
+  } catch (error) {
+    if (!skip) throw error;
     return false;
   }
   for (const name of names) {
     const path = rel ? `${rel}/${name}` : name;
-    if (skip(path)) continue;
+    if (skip?.(path)) continue;
     const source = join(from, name);
     const target = join(to, name);
     const stat = lstatSync(source);
@@ -618,7 +625,8 @@ function copyTree(from, to, skip, rel = '') {
     } else if (stat.isFile()) {
       try {
         copyFileSync(source, target);
-      } catch {
+      } catch (error) {
+        if (!skip) throw error;
         continue;
       }
     } else continue;
@@ -630,8 +638,9 @@ function copyTree(from, to, skip, rel = '') {
   return true;
 }
 
-// A fresh folder per run, so two runs at once never share a copy or a report.
-function makeCopy(run) {
+// A fresh run folder per worker, so two runs or two workers never share a copy, a git folder or a
+// report. A copy after the first is made from the first, so every worker tests the same files.
+function makeCopy(run, from) {
   const { root, work, config } = run;
   // Compared by real path: on macOS the temp folder is reached through a link (/var is
   // /private/var), and a work folder inside the repo must never be copied into itself.
@@ -643,20 +652,28 @@ function makeCopy(run) {
       ? [inRepo]
       : []),
   ];
-  const copy = join(mkdtempSync(join(work, 'run-')), 'copy');
+  let copy;
   try {
-    copyTree(
-      root,
-      copy,
-      (rel) =>
-        /(^|\/)\.(build|swiftpm)$/.test(rel) ||
-        /(^|\/)(__pycache__|\.pytest_cache|\.tox|\.nox)$/.test(rel) ||
-        existsSync(join(root, rel, 'pyvenv.cfg')) ||
-        skipped.some((s) => rel === s || rel.startsWith(`${s}/`)),
-    );
+    copy = join(mkdtempSync(join(work, 'run-')), 'copy');
+    if (from) copyTree(from, copy, null);
+    else
+      copyTree(
+        root,
+        copy,
+        (rel) =>
+          /(^|\/)\.(build|swiftpm)$/.test(rel) ||
+          /(^|\/)(__pycache__|\.pytest_cache|\.tox|\.nox)$/.test(rel) ||
+          existsSync(join(root, rel, 'pyvenv.cfg')) ||
+          skipped.some((s) => rel === s || rel.startsWith(`${s}/`)),
+      );
   } catch (error) {
+    if (copy) rmSync(dirname(copy), { recursive: true, force: true });
     throw new Error(`could not copy the repo: ${error.message}`);
   }
+  return copy;
+}
+
+function startGit(root, copy) {
   // Attest receipts list files through git. The copy gets its own empty history through a .git
   // file, never the repo's, and no GIT_DIR in the environment, so a test that makes a repo of its
   // own elsewhere still talks to that repo.
@@ -673,7 +690,6 @@ function makeCopy(run) {
   if (existsSync(modules) && !existsSync(join(copy, 'node_modules'))) {
     symlinkSync(realpathSync(modules), join(copy, 'node_modules'));
   }
-  return copy;
 }
 
 function loadFeatures(root, config, wanted) {
@@ -952,19 +968,39 @@ export async function sabotage(root, config, opts = {}) {
         invalid: `a file of the proof cannot be read: ${unreadable}`,
       };
   }
-  const copy = makeCopy(run);
+  const workers = [];
+  run.outcomes = [];
+  run.runnable = new Map();
+  const removeCopies = () => {
+    for (const w of workers)
+      rmSync(dirname(w.copy), { recursive: true, force: true, maxRetries: 3 });
+  };
   const stop = async () => {
     run.stopping = true;
-    if (run.active) await terminate(run.active);
+    await Promise.all(
+      [run, ...workers].map((w) => w.active && terminate(w.active)),
+    );
     const failed = run.restore?.();
+    out.push(...finished(run.outcomes));
     if (failed) out.push(failed);
-    rmSync(dirname(copy), { recursive: true, force: true, maxRetries: 3 });
+    removeCopies();
     if (out.length) writeSync(1, `${out.join('\n')}\n`);
     process.exit(1);
   };
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
   for (const signal of signals) process.on(signal, stop);
   try {
+    const groups = new Set(
+      selected.filter((c) => c.inPlace !== true).map(groupOf),
+    ).size;
+    const count = Math.max(1, Math.min(run.config.workers, groups));
+    for (let i = 0; i < count; i++) {
+      // A signal that came while a copy was made is handled here, before the next one starts.
+      if (i) await new Promise((next) => setImmediate(next));
+      const copy = makeCopy(run, workers[0]?.copy);
+      workers.push(Object.assign(Object.create(run), { active: null, copy }));
+    }
+    for (const w of workers) startGit(root, w.copy);
     // Outside git there is no tree, and the results can then never satisfy requireSabotage.
     try {
       run.tree = receipts.treeOf(root);
@@ -972,13 +1008,33 @@ export async function sabotage(root, config, opts = {}) {
       run.tree = null;
     }
     run.python = pythonOf(root);
-    const code = await runCases(run, selected, copy, say);
+    const code = await runCases(run, selected, workers, say);
     writeResults(run);
     return done(code);
   } finally {
     for (const signal of signals) process.off(signal, stop);
-    rmSync(dirname(copy), { recursive: true, force: true });
+    removeCopies();
   }
+}
+
+// Cases that share a baseline, and Swift cases of one package, run on one worker: the baseline runs
+// once and the package builds in one copy.
+const groupOf = (c) =>
+  JSON.stringify(
+    isSwift(c) && c.pkg?.dir !== undefined
+      ? ['swift', c.pkg.dir]
+      : [c.cmd, c.test, c.testName, c.runAll, c.inPlace === true],
+  );
+
+// The lines of the finished cases before the first unfinished one, in case order.
+function finished(outcomes) {
+  const lines = [];
+  for (const o of outcomes) {
+    if (!o) break;
+    lines.push(o.line);
+    if (o.stop) break;
+  }
+  return lines;
 }
 
 // What each case ended as, for the gate: requireSabotage asks for a caught case per spec rule.
@@ -1084,159 +1140,187 @@ const sameBytes = (path, bytes) => {
   }
 };
 
-async function runCases(run, selected, copy, say) {
+// One case on one worker (ctx), or alone in the repository for an in-place case. It returns what the
+// case printed and counted, so the lines come out in case order whichever worker ends first.
+async function runCase(ctx, c, baselines) {
+  const run = ctx;
+  const one = (line, verdict, more = {}) => ({
+    line,
+    verdict,
+    counted: 1,
+    caught: 0,
+    excused: 0,
+    ...more,
+  });
+  let why = refusal(run.root, c, run.testFiles, run.guardRoots);
+  why ??= c.pkg?.refused;
+  if (why) return one(`REFUSED: ${c.name} (${why})`, 'refused');
+  if (c.pkg?.invalid)
+    return one(`INVALID: ${c.name} (${c.pkg.invalid})`, 'invalid');
+  if (isPytest(c)) {
+    if (!run.runnable.has(run.python))
+      run.runnable.set(run.python, canRunPytest(run.python));
+    if (!run.runnable.get(run.python))
+      return one(
+        `INVALID: ${c.name} (${run.python} cannot run pytest)`,
+        'invalid',
+      );
+  }
+  const inPlace = c.inPlace === true;
+  if (inPlace) {
+    const dirty = gitRefusal(run.root, c.file);
+    if (dirty) return one(`INVALID: ${c.name} (${dirty})`);
+  }
+  const base = inPlace ? run.root : ctx.copy;
+  const path = join(base, c.file);
+  // Bytes are searched as latin1 so offsets are byte offsets and nothing is re-encoded.
+  const enc = inPlace ? 'latin1' : 'utf8';
+  const as = (text) => Buffer.from(text).toString(enc);
+  const bytes = existsSync(path) ? readFileSync(path) : null;
+  const mode = inPlace && bytes ? statSync(path).mode & 0o7777 : 0;
+  const original = bytes === null ? null : bytes.toString(enc);
+  const found =
+    original === null
+      ? { missing: true }
+      : locate(
+          original,
+          { ...c, find: as(c.find), near: c.near && as(c.near) },
+          inPlace,
+        );
+  const missing = anchorLine(c, found);
+  if (missing) return one(missing, 'anchor');
+  if (inPlace && statSync(path).nlink > 1)
+    return one(`INVALID: ${c.name} (${c.file} has other hard links)`);
+  const key = JSON.stringify([c.cmd, c.test, c.testName, c.runAll, inPlace]);
+  // One limit for the baseline and both broken runs of a Swift case together, from when this case starts.
+  ctx.deadline = Date.now() + limitOf(c);
+  let baseline = baselines.get(key);
+  if (!baseline) {
+    baseline = await runTest(ctx, c, base);
+    if (!((isSwift(c) || isPytest(c)) && baseline.timedOut))
+      baselines.set(key, baseline);
+  }
+  if (!baseline.passed) {
+    const [word, line] = baselineLine(c, baseline);
+    return one(line, word);
+  }
+  if (
+    inPlace &&
+    (!sameBytes(path, bytes) || (statSync(path).mode & 0o7777) !== mode)
+  )
+    return one(`INVALID: ${c.name} (${c.file} changed while the baseline ran)`);
+  const broken = Buffer.from(
+    original.slice(0, found.start) + as(c.replace) + original.slice(found.end),
+    enc,
+  );
+  const restore = () =>
+    changedSince(path, broken)
+      ? `INVALID: ${c.name} (${c.file} changed while the case ran${
+          readFileSync(path).toString(enc).includes(as(c.replace))
+            ? ` and still holds the break; compare with git diff -- ${c.file}`
+            : ''
+        })`
+      : restoreFile(path, bytes, mode)
+        ? null
+        : `RESTORE FAILED: ${c.name} (${c.file} differs from the original)`;
+  let result;
+  let failure = null;
+  try {
+    writeFileSync(path, broken);
+    if (inPlace) run.restore = restore;
+    if (c.settleMs) await new Promise((r) => setTimeout(r, c.settleMs));
+    result = verdict(c, await runTest(ctx, c, base));
+    // A flaky test fails at random; a real catch fails again on the same broken code.
+    if (result === 'caught') {
+      const again = verdict(c, await runTest(ctx, c, base));
+      if (again !== 'caught')
+        result =
+          isSwift(c) && again !== null
+            ? again
+            : `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
+    }
+  } finally {
+    if (inPlace) failure = restore();
+    else writeFileSync(path, bytes);
+    if (inPlace) run.restore = null;
+  }
+  if (failure) return one(failure, undefined, { stop: true });
+  if (result === null && c.equivalent)
+    return one(`equivalent: ${c.name} (${c.equivalent})`, 'equivalent', {
+      counted: 0,
+      excused: 1,
+    });
+  if (result === 'caught')
+    return one(`caught: ${c.name}`, 'caught', { caught: 1 });
+  return one(
+    result ?? `SURVIVED: ${c.name}`,
+    result === null ? 'survived' : result.split(':')[0].toLowerCase(),
+  );
+}
+
+// Copy cases between in-place cases run on the workers, a group at a time per worker, groups handed
+// out in order of their first case. An in-place case runs alone: after every case before it, and
+// before any case after it.
+async function runCases(run, selected, workers, say) {
   const baselines = new Map();
+  const outcomes = run.outcomes;
+  let i = 0;
+  while (i < selected.length && !outcomes.some((o) => o?.stop)) {
+    if (selected[i].inPlace === true) {
+      outcomes[i] = await runCase(run, selected[i], baselines);
+      i++;
+      continue;
+    }
+    let end = i;
+    while (end < selected.length && selected[end].inPlace !== true) end++;
+    const groups = new Map();
+    for (let k = i; k < end; k++) {
+      const g = groupOf(selected[k]);
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(k);
+    }
+    const queue = [...groups.values()];
+    // An error ends the run with the error of the first failing case in case order, as one worker would:
+    // cases before it still run, and the cases after it are stopped.
+    let error = null;
+    let at = Infinity;
+    await Promise.all(
+      workers.map(async (w) => {
+        while (queue.length)
+          for (const k of queue.shift()) {
+            if (k > at) break;
+            w.current = k;
+            w.halted = false;
+            try {
+              outcomes[k] = await runCase(w, selected[k], baselines);
+            } catch (thrown) {
+              if (k < at) [at, error] = [k, thrown];
+              await Promise.all(
+                workers
+                  .filter((o) => o !== w && o.current > at)
+                  .map((o) => {
+                    o.halted = true;
+                    return o.active && terminate(o.active);
+                  }),
+              );
+            }
+          }
+      }),
+    );
+    if (error) throw error;
+    i = end;
+  }
   let caught = 0;
   let counted = 0;
   let excused = 0;
-  for (const c of selected) {
-    let why = refusal(run.root, c, run.testFiles, run.guardRoots);
-    why ??= c.pkg?.refused;
-    if (why) {
-      counted++;
-      record(run, c, 'refused');
-      say(`REFUSED: ${c.name} (${why})`);
-      continue;
-    }
-    if (c.pkg?.invalid) {
-      counted++;
-      record(run, c, 'invalid');
-      say(`INVALID: ${c.name} (${c.pkg.invalid})`);
-      continue;
-    }
-    if (isPytest(c)) {
-      run.runnable ??= new Map();
-      if (!run.runnable.has(run.python))
-        run.runnable.set(run.python, canRunPytest(run.python));
-      if (!run.runnable.get(run.python)) {
-        counted++;
-        record(run, c, 'invalid');
-        say(`INVALID: ${c.name} (${run.python} cannot run pytest)`);
-        continue;
-      }
-    }
-    const inPlace = c.inPlace === true;
-    if (inPlace) {
-      const dirty = gitRefusal(run.root, c.file);
-      if (dirty) {
-        counted++;
-        say(`INVALID: ${c.name} (${dirty})`);
-        continue;
-      }
-    }
-    const base = inPlace ? run.root : copy;
-    const path = join(base, c.file);
-    // Bytes are searched as latin1 so offsets are byte offsets and nothing is re-encoded.
-    const enc = inPlace ? 'latin1' : 'utf8';
-    const as = (text) => Buffer.from(text).toString(enc);
-    const bytes = existsSync(path) ? readFileSync(path) : null;
-    const mode = inPlace && bytes ? statSync(path).mode & 0o7777 : 0;
-    const original = bytes === null ? null : bytes.toString(enc);
-    const found =
-      original === null
-        ? { missing: true }
-        : locate(
-            original,
-            { ...c, find: as(c.find), near: c.near && as(c.near) },
-            inPlace,
-          );
-    const missing = anchorLine(c, found);
-    if (missing) {
-      counted++;
-      record(run, c, 'anchor');
-      say(missing);
-      continue;
-    }
-    if (inPlace && statSync(path).nlink > 1) {
-      counted++;
-      say(`INVALID: ${c.name} (${c.file} has other hard links)`);
-      continue;
-    }
-    const key = JSON.stringify([c.cmd, c.test, c.testName, c.runAll, inPlace]);
-    // One limit for the baseline and both broken runs of a Swift case together.
-    run.deadline = Date.now() + limitOf(c);
-    let baseline = baselines.get(key);
-    if (!baseline) {
-      baseline = await runTest(run, c, base);
-      if (!((isSwift(c) || isPytest(c)) && baseline.timedOut))
-        baselines.set(key, baseline);
-    }
-    if (!baseline.passed) {
-      counted++;
-      const [word, line] = baselineLine(c, baseline);
-      record(run, c, word);
-      say(line);
-      continue;
-    }
-    if (
-      inPlace &&
-      (!sameBytes(path, bytes) || (statSync(path).mode & 0o7777) !== mode)
-    ) {
-      counted++;
-      say(`INVALID: ${c.name} (${c.file} changed while the baseline ran)`);
-      continue;
-    }
-    const broken = Buffer.from(
-      original.slice(0, found.start) +
-        as(c.replace) +
-        original.slice(found.end),
-      enc,
-    );
-    const restore = () =>
-      changedSince(path, broken)
-        ? `INVALID: ${c.name} (${c.file} changed while the case ran${
-            readFileSync(path).toString(enc).includes(as(c.replace))
-              ? ` and still holds the break; compare with git diff -- ${c.file}`
-              : ''
-          })`
-        : restoreFile(path, bytes, mode)
-          ? null
-          : `RESTORE FAILED: ${c.name} (${c.file} differs from the original)`;
-    let result;
-    let failure = null;
-    try {
-      writeFileSync(path, broken);
-      if (inPlace) run.restore = restore;
-      if (c.settleMs) await new Promise((r) => setTimeout(r, c.settleMs));
-      result = verdict(c, await runTest(run, c, base));
-      // A flaky test fails at random; a real catch fails again on the same broken code.
-      if (result === 'caught') {
-        const again = verdict(c, await runTest(run, c, base));
-        if (again !== 'caught')
-          result =
-            isSwift(c) && again !== null
-              ? again
-              : `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
-      }
-    } finally {
-      if (inPlace) failure = restore();
-      else writeFileSync(path, bytes);
-      run.restore = null;
-    }
-    if (failure) {
-      counted++;
-      say(failure);
-      break;
-    }
-    if (result === null && c.equivalent) {
-      excused++;
-      record(run, c, 'equivalent');
-      say(`equivalent: ${c.name} (${c.equivalent})`);
-      continue;
-    }
-    counted++;
-    if (result === 'caught') {
-      caught++;
-      record(run, c, 'caught');
-      say(`caught: ${c.name}`);
-    } else {
-      record(
-        run,
-        c,
-        result === null ? 'survived' : result.split(':')[0].toLowerCase(),
-      );
-      say(result ?? `SURVIVED: ${c.name}`);
-    }
+  for (const [k, o] of outcomes.entries()) {
+    if (!o) break;
+    if (o.verdict) record(run, selected[k], o.verdict);
+    say(o.line);
+    caught += o.caught;
+    counted += o.counted;
+    excused += o.excused;
+    if (o.stop) break;
   }
   say(`${caught} of ${counted} caught`);
   const tooMany = excused * EQUIVALENT_SHARE > selected.length;

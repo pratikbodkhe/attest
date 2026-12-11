@@ -18,6 +18,15 @@ attest sabotage --case "tax is dropped"
 - `--work <dir>` sets the work folder for one run.
 - The exit code is 0 only when each selected case is caught.
 
+### Two cases at once
+
+Sabotage runs 2 cases at once by default, each in a copy of the repository of its own. The lines, their order, the results and the exit code are the same as one case at a time.
+
+- Cases that run the same test, and Swift cases of one package, run one after another in the same copy, so a test or a package build runs once.
+- A case with `inPlace` runs alone: after every case before it, and before any case after it.
+- Ctrl-C stops every running test and removes every copy.
+- Set `sabotage.workers` in `attest.json` to change the number (1 to 8). Set it to 1 when your tests share something outside the repository, such as a fixed port, a lock file or an absolute temporary path, or when a case runs close to its time limit on a busy machine.
+
 ## A feature map
 
 ```json
@@ -60,12 +69,12 @@ Each requirement has `id`, `requirement` and `tier` (`T1` to `T4`). It also has 
 
 `tests` lists the test kinds that the tier needs. Each tier adds kinds to the tier before it:
 
-| Tier | Kinds that it adds |
-|---|---|
-| T1 | positive, edge |
-| T2 | negative |
-| T3 | persistence, failure, database |
-| T4 | abuse, config, journey |
+| Tier | Kinds that it adds             |
+| ---- | ------------------------------ |
+| T1   | positive, edge                 |
+| T2   | negative                       |
+| T3   | persistence, failure, database |
+| T4   | abuse, config, journey         |
 
 Each kind is a list. An entry is one of these:
 
@@ -77,32 +86,32 @@ Each kind is a list. An entry is one of these:
 
 Each case has `name`, `requirement`, `file`, `find`, `replace`, `test`, `testName` (the title that Jest prints) and `why`. Whitespace in `find` does not need to match exactly.
 
-| Optional field | Meaning |
-|---|---|
-| `near` | Selects one of several matches for `find`. |
-| `cmd` | Runs this command, not Jest. It is a list of arguments, not a shell string. Use it for any language. |
-| `expect` | A pattern that the failure output of `cmd` must match. |
-| `runAll` | Runs the full test file. |
-| `timeoutMs` | The time limit for the case. |
-| `inPlace`, `settleMs` | For device cases. Read [Device cases](#device-cases). |
-| `equivalent` | Excuses a surviving case, with a reason. One case in five is the maximum. |
+| Optional field        | Meaning                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `near`                | Selects one of several matches for `find`.                                                           |
+| `cmd`                 | Runs this command, not Jest. It is a list of arguments, not a shell string. Use it for any language. |
+| `expect`              | A pattern that the failure output of `cmd` must match.                                               |
+| `runAll`              | Runs the full test file.                                                                             |
+| `timeoutMs`           | The time limit for the case.                                                                         |
+| `inPlace`, `settleMs` | For device cases. Read [Device cases](#device-cases).                                                |
+| `equivalent`          | Excuses a surviving case, with a reason. One case in five is the maximum.                            |
 
 ## Sabotage lines
 
-| Line | Meaning |
-|---|---|
-| `caught` | The named test failed an assertion on the broken code, two times. |
-| `SURVIVED` | The named test still passes. Make it stronger. |
-| `INVALID` | The file did not run, the test crashed, or a different test failed. |
-| `FLAKY` | The test failed one time, then passed on the same broken code. |
-| `ANCHOR MISSING` | The code moved. Update `find`. Do not delete the case to get a pass. |
-| `ANCHOR AMBIGUOUS` | The code occurs more than one time. Add `near`. |
-| `BASELINE FAILED` | The test fails before attest breaks the code. |
-| `TIMEOUT` | The run took too long. A timeout never counts. |
-| `CHANGED FAILED` | git cannot compare with the base. Run `git fetch` for the base. Do not skip the check. |
-| `NO MATCH` | `--case` or `--feature` names nothing. |
-| `REFUSED` | The case points outside the repository, through a link, or into `node_modules`, or breaks a test file or a test target. |
-| `TOO MANY EQUIVALENT` | More than one case in five is excused. |
+| Line                  | Meaning                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `caught`              | The named test failed an assertion on the broken code, two times.                                                       |
+| `SURVIVED`            | The named test still passes. Make it stronger.                                                                          |
+| `INVALID`             | The file did not run, the test crashed, or a different test failed.                                                     |
+| `FLAKY`               | The test failed one time, then passed on the same broken code.                                                          |
+| `ANCHOR MISSING`      | The code moved. Update `find`. Do not delete the case to get a pass.                                                    |
+| `ANCHOR AMBIGUOUS`    | The code occurs more than one time. Add `near`.                                                                         |
+| `BASELINE FAILED`     | The test fails before attest breaks the code.                                                                           |
+| `TIMEOUT`             | The run took too long. A timeout never counts.                                                                          |
+| `CHANGED FAILED`      | git cannot compare with the base. Run `git fetch` for the base. Do not skip the check.                                  |
+| `NO MATCH`            | `--case` or `--feature` names nothing.                                                                                  |
+| `REFUSED`             | The case points outside the repository, through a link, or into `node_modules`, or breaks a test file or a test target. |
+| `TOO MANY EQUIVALENT` | More than one case in five is excused.                                                                                  |
 
 `--check` reports map errors as `MAP: <feature> <id>: <what is missing>`.
 
@@ -129,16 +138,16 @@ A case whose `test` ends in `.swift` breaks code under a Swift Testing test.
 - A Swift case counts only while its support files are unchanged. They are every file on disk under the package folder, of any kind and whether or not git tracks it, with links followed to what they point at (`.build`, `.swiftpm` and `.git` are left out, and so is every path the tree ignores in `attest.json`: `spec/`, `docs/`, `.receipts/` and `*.md` unless the project says otherwise). A file is left out only when the deepest target folder that holds it is a production folder, so a test target or test-support target nested inside a production folder (for example `Sources/CoreTests` inside `Sources`) stays in the set. A production target is a target that is neither a test target nor a test-support target; a test-support target is a target that is no product and that only test targets, or other test-support targets, depend on. So `Package.swift`, every `Package@swift-*.swift` and `Package.resolved` are in the set, and so is a fixture in a folder no target owns. A change to any of them, adding a file or deleting one, brings back `UNVERIFIED` for the refs of the case, and `attest sabotage --changed` runs the case again. A change to a production file the case does not break leaves the case caught. The verdict records the package folder, the production folders and the other target folders, so the gate lists the same files without Swift installed. A Swift verdict recorded without them never counts. The state of the files is read before the copy is made, so a file edited in the repository while the copy is made or a case runs leaves that case not counted. For a Swift case, `--changed` compares the files as they are now, listed from the recorded set, with the state recorded in the last verdict, and runs the case when they differ, so it also sees files git ignores, folders linked from outside the repository and a production target at the package root. A case with no verdict yet runs when git shows a file of its set changed since the base.
 - A break in a test target of the package is `REFUSED: <name> (the break is in test code)`, in a run and in `--check`.
 
-| Line | Meaning |
-|---|---|
-| `INVALID: <name> (the filter ran <n> tests)` | The name selects no test, or more than one. |
-| `INVALID: <name> (swift test gave no result for the test before the break)` | The package does not build or its dependencies cannot be got. |
-| `INVALID: <name> (swift test gave no result for the test with the break)` | The break crashes the test or does not build. |
-| `INVALID: <name> (the test failed on something other than a failed #expect or #require)` | The break throws or records an issue. |
-| `INVALID: <name> (a file of the proof cannot be read: <path>)` | A folder or file of the proof cannot be read, or a link loops back on itself. `<path>` is relative to the top of the repository; for a loop it is the first link of the loop in name order. The next case still runs and the gate never counts this one. |
-| `BASELINE FAILED: <name> (swift test: <outcome> before any change)` | The test did not pass on the unbroken code. |
-| `INVALID: <name> (swift package describe failed)` | attest could not read the test targets. |
-| `REFUSED: <name> (no Package.swift above <test file>)` | The test is not in a Swift package. |
+| Line                                                                                     | Meaning                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INVALID: <name> (the filter ran <n> tests)`                                             | The name selects no test, or more than one.                                                                                                                                                                                                              |
+| `INVALID: <name> (swift test gave no result for the test before the break)`              | The package does not build or its dependencies cannot be got.                                                                                                                                                                                            |
+| `INVALID: <name> (swift test gave no result for the test with the break)`                | The break crashes the test or does not build.                                                                                                                                                                                                            |
+| `INVALID: <name> (the test failed on something other than a failed #expect or #require)` | The break throws or records an issue.                                                                                                                                                                                                                    |
+| `INVALID: <name> (a file of the proof cannot be read: <path>)`                           | A folder or file of the proof cannot be read, or a link loops back on itself. `<path>` is relative to the top of the repository; for a loop it is the first link of the loop in name order. The next case still runs and the gate never counts this one. |
+| `BASELINE FAILED: <name> (swift test: <outcome> before any change)`                      | The test did not pass on the unbroken code.                                                                                                                                                                                                              |
+| `INVALID: <name> (swift package describe failed)`                                        | attest could not read the test targets.                                                                                                                                                                                                                  |
+| `REFUSED: <name> (no Package.swift above <test file>)`                                   | The test is not in a Swift package.                                                                                                                                                                                                                      |
 
 **A known gap.** The stamps of a receipt cover the test file and the tree. A check that a build flag changes inside `#if` (for example a `-D` flag in `swift test -Xswiftc`) is not seen by the stamps: a receipt from one flag still counts after a run with another. Run the cases with the flags that you ship.
 
@@ -155,18 +164,18 @@ A case whose `test` ends in `.py` breaks code under a pytest test.
 - A break in `conftest.py`, a `test_*.py` or `*_test.py` file, or a file in or under a folder named `tests` or `test` is `REFUSED: <name> (the break is in test code)`, in a run and in `--check`.
 - A case counts only while its proof files are unchanged: the file it breaks, the test file, every `conftest.py`, `test_*.py` and `*_test.py` and every file under a folder named `tests` or `test` below the folder pytest runs in, and `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`, `pyproject.toml`, `tox.ini`, `setup.cfg`, `setup.py`, `requirements*.txt`, `uv.lock`, `poetry.lock` and `Pipfile.lock` in that folder and at the git top level. The verdict lists them, so the gate needs no Python. A verdict written without the list never counts, and `attest sabotage --changed` runs the case again when any of them changed.
 
-| Line | Meaning |
-|---|---|
-| `INVALID: <name> (pytest gave no result for the test before the break)` | Collection fails, pytest crashes or stops before the break. |
-| `INVALID: <name> (pytest gave no result for the test with the break)` | The break stops collection or crashes pytest. |
-| `INVALID: <name> (pytest ran no test named <testName>)` | The name selects no test. |
-| `INVALID: <name> (pytest also ran <node id>)` | The name selects a test that is not the named one, for example a class. |
-| `INVALID: <name> (pytest skipped the test with the break)` | The break makes pytest skip or xfail the test. |
-| `INVALID: <name> (the test failed on something other than a failed assert, pytest.raises or pytest.warns)` | The break raises, or an `assert` of the project's own code fails. |
-| `INVALID: <name> (pytest imported <file> from the repository, not from the copy)` | The code is installed for editing from the repository, so the break never reached the test. |
-| `INVALID: <name> (<python> cannot run pytest)` | The chosen python has no pytest. |
-| `FLAKY: <name> (failed once, then passed on the same broken code)` | The two broken runs disagree. |
-| `BASELINE FAILED: <name> (pytest: <outcome> before any change)` | The test was skipped or failed on the unbroken code. |
+| Line                                                                                                       | Meaning                                                                                     |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `INVALID: <name> (pytest gave no result for the test before the break)`                                    | Collection fails, pytest crashes or stops before the break.                                 |
+| `INVALID: <name> (pytest gave no result for the test with the break)`                                      | The break stops collection or crashes pytest.                                               |
+| `INVALID: <name> (pytest ran no test named <testName>)`                                                    | The name selects no test.                                                                   |
+| `INVALID: <name> (pytest also ran <node id>)`                                                              | The name selects a test that is not the named one, for example a class.                     |
+| `INVALID: <name> (pytest skipped the test with the break)`                                                 | The break makes pytest skip or xfail the test.                                              |
+| `INVALID: <name> (the test failed on something other than a failed assert, pytest.raises or pytest.warns)` | The break raises, or an `assert` of the project's own code fails.                           |
+| `INVALID: <name> (pytest imported <file> from the repository, not from the copy)`                          | The code is installed for editing from the repository, so the break never reached the test. |
+| `INVALID: <name> (<python> cannot run pytest)`                                                             | The chosen python has no pytest.                                                            |
+| `FLAKY: <name> (failed once, then passed on the same broken code)`                                         | The two broken runs disagree.                                                               |
+| `BASELINE FAILED: <name> (pytest: <outcome> before any change)`                                            | The test was skipped or failed on the unbroken code.                                        |
 
 ## Device cases
 
@@ -195,13 +204,13 @@ Use `inPlace` only for a `cmd` case whose app reads code from the real work tree
 
 **attest does not overwrite your edits.** It edits a file in place only when git tracks the file and the file is clean. If not, attest refuses the case with one of these lines:
 
-| Line | Cause |
-|---|---|
-| `INVALID: <name> (<file> has uncommitted changes)` | The file has unsaved, staged or untracked changes. Commit or stash them first. |
-| `INVALID: <name> (<file> is not tracked by git)` | git ignores the file, for example through `.gitignore`. |
-| `INVALID: <name> (<file> is marked assume-unchanged or skip-worktree)` | git does not show edits to the file, so attest cannot prove that it is clean. |
-| `INVALID: <name> (<file> is not in a git repository)` | The file is outside git. |
-| `INVALID: <name> (<file> has other hard links)` | The break would also change the other names of the file. |
+| Line                                                                   | Cause                                                                          |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `INVALID: <name> (<file> has uncommitted changes)`                     | The file has unsaved, staged or untracked changes. Commit or stash them first. |
+| `INVALID: <name> (<file> is not tracked by git)`                       | git ignores the file, for example through `.gitignore`.                        |
+| `INVALID: <name> (<file> is marked assume-unchanged or skip-worktree)` | git does not show edits to the file, so attest cannot prove that it is clean.  |
+| `INVALID: <name> (<file> is not in a git repository)`                  | The file is outside git.                                                       |
+| `INVALID: <name> (<file> has other hard links)`                        | The break would also change the other names of the file.                       |
 
 attest asks git about the file by its exact name. attest checks a name with pattern characters, such as `app/[id].tsx`, as a literal name.
 

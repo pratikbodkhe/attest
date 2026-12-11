@@ -9,19 +9,19 @@
     "test/signing.test.js",
     "test/support/repo.js",
     "test/sync.test.js",
-    "test/unreadable.test.js"
+    "test/unreadable.test.js",
+    "test/runs.test.js"
   ],
   "requireSabotage": [
     "trust",
     "cli",
     "pytest",
     "lean-approval",
-    "unreadable"
+    "unreadable",
+    "sabotage-workers",
+    "lean-grill",
+    "unreadable-base"
   ],
   "signedReceipts": true,
-  "drafts": [
-    "plugin",
-    "pinned-run",
-    "portable"
-  ]
+  "drafts": ["plugin", "pinned-run", "portable"]
 }
