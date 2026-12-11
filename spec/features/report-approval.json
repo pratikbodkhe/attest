@@ -1,0 +1,97 @@
+{
+  "feature": "report-approval",
+  "tier": "T2",
+  "status": "done",
+  "intent": {
+    "sources": [
+      "intent/report-approval/request.md"
+    ],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/report-approval/request.md",
+        "text": "attest report says approved by X only while the approval still matches"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/report-approval/request.md",
+        "text": "prints approved by X on date even after the spec changed since approval, which tells a person the current spec is approved when it is not"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/report-approval/request.md",
+        "text": "Show the approval only when its digest matches, otherwise say it changed since approval."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "changed-said",
+      "from": [
+        "Q2",
+        "Q3"
+      ],
+      "ears": "IF the approval check the gate uses finds that the spec changed since its approval, whatever the spec's status, THE report SHALL print `, <strong>changed since <name> approved it on <date></strong>` after `Spec <status>` in place of the approved words, SHALL NOT print `approved by` anywhere on the page, and report --json SHALL give `\"approval\": null` followed by `\"changedSince\": {\"by\": <name>, \"at\": <saved time>}`, so reordered items, renamed tests and a changed status never count as a change"
+    },
+    {
+      "id": "others-unchanged",
+      "from": [
+        "Q1",
+        "Q3"
+      ],
+      "ears": "WHILE the spec's approval still matches, the spec has no approval file, or the approval file is malformed THE report and report --json SHALL be byte for byte what attest printed before this change: `, approved by <name> on <date>` and `\"approval\": {\"by\": <name>, \"at\": <saved time>}` for a match, `, <strong>not approved</strong>` and `\"approval\": null` for the other two, never the name or date a malformed file holds, and no changedSince key"
+    }
+  ],
+  "cases": {
+    "R:changed-said": {
+      "sees": "after approval by Sam, rewording rule tax makes the page hold `<p>Spec building, <strong>changed since Sam approved it on <date></strong> · asked for in <code>intent/prices/brief.md</code></p>`, the page holds no `approved by` anywhere, its Gate block still shows `CHANGED SINCE APPROVAL prices: rule tax changed; Sam approved it on <date>`, and report --json gives `\"approval\":null,\"changedSince\":{\"by\":\"Sam\",\"at\":\"<saved at>\"}`; the same spec set back to grilling, where the gate prints no approval line, shows `Spec grilling, <strong>changed since Sam approved it on <date></strong>` and the same JSON; on an approved building spec, reversing the order of its rules and renaming a test leaves the page at `approved by Sam on <date>`, approval {by, at} and no CHANGED SINCE APPROVAL line from attest gate; then rewording the sees of R:tax gives at once the page line `changed since Sam approved it on <date>`, approval null with changedSince, and the gate line `CHANGED SINCE APPROVAL prices: what the person sees in R:tax changed; Sam approved it on <date>`; docs/design/contract-v0.1.md holds `approval: {by, at} | null, changedSince?: {by, at}, problems`",
+      "tests": [
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > says changed since Sam approved it, never approved by, once an approved rule is reworded",
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > says changed since Sam approved it on a spec still grilling, where the gate checks no approval",
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > agrees with the gate: reordered rules and a renamed test stay approved, a reworded sees turns both to changed",
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > documents changedSince in the report json contract"
+      ]
+    },
+    "R:others-unchanged": {
+      "sees": "after attest approve spec/features/prices.json --by \"Sam\" and no edit, the page holds `<p>Spec building, approved by Sam on <date> · asked for in <code>intent/prices/brief.md</code></p>` where <date> is the first 10 characters of the saved at, and report --json gives `\"approval\":{\"by\":\"Sam\",\"at\":\"<saved at>\"}` with no changedSince key anywhere in the output; with no spec/approvals/prices.json the page holds `<p>Spec building, <strong>not approved</strong> · asked for in <code>intent/prices/brief.md</code></p>` and report --json gives `\"approval\":null` with no changedSince key anywhere in the output; an approval file holding `{\"by\":\"Sam\"}` (no date, no fingerprint), and one that is not JSON, each give `wrote .receipts/report/prices.html`, a page holding `<p>Spec building, <strong>not approved</strong> · asked for in <code>intent/prices/brief.md</code></p>` with no `Sam` in that line, and report --json `\"approval\":null` with no changedSince key",
+      "tests": [
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > shows approved by Sam on the saved date while nothing approved has changed, with no changedSince key",
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > shows not approved and approval null with no changedSince key when no one approved the spec",
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > still writes the page and shows not approved, without the name, for an approval file with no date or fingerprint",
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > still writes the page and shows not approved for an approval file that is not JSON"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "after approval by Sam, rewording a quote, a rule, a sees, the intent sources or the tier each turns the page line to `changed since Sam approved it on <date>` and report --json to approval null with changedSince {by: Sam, at}; putting the edit back returns the page to `approved by Sam on <date>` and the JSON to approval {by, at} with no changedSince key",
+      "tests": [
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > turns to changed since for an edited quote, rule, sees, sources or tier, and back to approved when the edit is undone"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "an approval by `<b>Sam</b>` whose spec changed shows `changed since &lt;b&gt;Sam&lt;/b&gt; approved it on <date>` inside the strong element, never a bold Sam; an approval file holding null, or a fingerprint version 2, gives `<strong>not approved</strong>` and approval null with no changedSince key",
+      "tests": [
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > escapes a name with markup in the changed since line",
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > shows not approved for an approval file holding null or a fingerprint version 2"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "an approval file cut off halfway through its JSON, or with an empty items fingerprint, gives `wrote .receipts/report/prices.html`, the page line `<strong>not approved</strong>` and approval null with no changedSince key; it never shows approved by or changed since",
+      "tests": [
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > shows not approved for an approval file cut off halfway or with no items"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "an approval file whose whole fingerprint was edited by hand, and one copied from another feature's approval with feature renamed, each show `changed since Sam approved it on <date>` and approval null with changedSince, never `approved by`",
+      "tests": [
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > shows changed since, never approved by, for a fingerprint edited by hand or copied from another feature"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "a full copy approval an earlier attest saved shows `approved by Sam on <date>` while it matches and `changed since Sam approved it on <date>` once a rule changes; attest report --json spec/features/prices.json --root <repo> run from another folder gives the same JSON as attest report spec/features/prices.json --json run in the repo",
+      "tests": [
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > reads a full copy approval an earlier attest saved the same way: approved while it matches, changed since after a rule edit",
+        "test/report-approval.test.js > the report shows an approval only while it still matches the spec > gives the same approval JSON from another folder with --root and with --json before the spec"
+      ]
+    }
+  }
+}
