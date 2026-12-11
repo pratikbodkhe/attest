@@ -22,8 +22,10 @@
     "unreadable-base",
     "report-approval",
     "merge-base",
-    "gate-root"
+    "gate-root",
+    "dash-test-names"
   ],
   "signedReceipts": true,
-  "drafts": ["plugin", "pinned-run", "portable"]
+  "drafts": ["plugin", "pinned-run", "portable"],
+  "requireJudge": ["harness"]
 }

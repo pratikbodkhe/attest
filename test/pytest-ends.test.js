@@ -5,12 +5,9 @@
 const { execFileSync, spawnSync } = require('child_process');
 const {
   chmodSync,
-  closeSync,
-  constants,
   existsSync,
   mkdirSync,
   mkdtempSync,
-  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -23,7 +20,13 @@ const {
 const { tmpdir } = require('os');
 const { basename, dirname, join } = require('path');
 const { CLI, REPO, git, write } = require('./support/repo');
-const { fakeSwift, stream, toText } = require('./support/swift');
+const {
+  fakeSwift,
+  feedPipe,
+  heldPipe,
+  stream,
+  toText,
+} = require('./support/swift');
 const {
   COULD_NOT_WRITE,
   CUT_SHORT,
@@ -1352,50 +1355,22 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
     }
   });
 
-  // The receipts file is a FIFO, so the write blocks on it until the test feeds it: the signal lands mid-write.
+  // The receipts file is a pipe attest stays inside its read of, holding its lock, until the test feeds it: the
+  // signal lands mid-write.
   const stopDuringWrite = async (signal, toGroup) => {
     const dir = repo();
-    mkdirSync(join(dir, '.receipts'), { recursive: true });
-    execFileSync('mkfifo', [receiptsFile(dir)]);
+    const pipe = heldPipe(receiptsFile(dir));
     const { child, done } = attestRunAsync(dir, ['pytest']);
     const locked = await until(() => existsSync(lockOf(dir)), 60000);
-    if (locked) process.kill(toGroup ? -child.pid : child.pid, signal);
-    // A FIFO opens for writing only once attest opens it for reading, however long a busy machine takes. If attest
-    // ends first, a reader of our own releases the pending open.
-    const opening = require('fs').promises.open(receiptsFile(dir), 'w');
-    const first = await Promise.race([
-      opening.then((handle) => ({ handle })),
-      done.then(() => ({})),
-    ]);
-    let fed = false;
-    if (first.handle) {
-      await first.handle.write(JSON.stringify({ files: {} }));
-      await first.handle.close();
-      fed = true;
-    } else {
-      const reader = openSync(
-        receiptsFile(dir),
-        constants.O_RDONLY | constants.O_NONBLOCK,
-      );
-      await (await opening).close();
-      closeSync(reader);
-    }
-    // An attest that read the receipts file a second time would wait for ever: it is stopped and reads as hung.
-    let hung;
-    const out = await Promise.race([
-      done,
-      pause(120000).then(() => {
-        hung = 'hung';
-        process.kill(-child.pid, 'SIGKILL');
-        return done;
-      }),
-    ]);
+    const { fed, out } = await feedPipe(pipe, child, done, () =>
+      process.kill(toGroup ? -child.pid : child.pid, signal),
+    );
     // Reading the stand-in FIFO with no writer would block for ever, so only a file the run wrote is read.
     const replaced = require('fs').statSync(receiptsFile(dir)).isFile();
     return {
       locked,
       fed,
-      status: hung ?? out.status,
+      status: out.status,
       said: attestSaid(out.lines),
       written: replaced ? testsIn(receiptsOf(dir), TOTALS).length : 0,
       lock: existsSync(lockOf(dir)),
