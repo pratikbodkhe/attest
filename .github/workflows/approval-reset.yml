@@ -1,0 +1,20 @@
+name: approval reset
+# Every new push drops the attest-weakening-approved label, so an approval covers exactly the lines the person read.
+# This has no concurrency group, so no later run of the tests can cancel it before the label is gone.
+on:
+  pull_request:
+    types: [synchronize]
+permissions:
+  pull-requests: write
+jobs:
+  reset:
+    if: contains(github.event.pull_request.labels.*.name, 'attest-weakening-approved')
+    runs-on: ubuntu-latest
+    name: a new push needs a fresh approval
+    steps:
+      - name: A new push needs a fresh approval
+        run: gh pr edit "$PR" --repo "$REPO" --remove-label attest-weakening-approved || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
