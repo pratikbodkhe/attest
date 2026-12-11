@@ -1,0 +1,53 @@
+{
+  "feature": "git-signal",
+  "requirements": [
+    {
+      "id": "G-1",
+      "requirement": "A git killed by a signal while attest lists the files is started once more, and a second kill is named, never not a git repository",
+      "tier": "T2",
+      "impact": "a killed git is read as not a git repository, so a run that would succeed fails and the person is told a false reason",
+      "blastRadius": "every run that lists the project files after git is killed mid-listing, in CI or by hand",
+      "security": "none",
+      "ui": "none, a CLI",
+      "devops": "a CI step Ctrl-C'd by hand or a git killed by a system limit failed as not a git repository, hiding the real cause",
+      "tests": {
+        "positive": [
+          "test/git-signal.test.js > a first git ls-files killed by SIGINT is started once more and the run is the same as with the real git",
+          "test/git-signal.test.js > a git killed by SIGINT on both starts prints git was stopped by SIGINT and writes no receipts",
+          "test/git-signal.test.js > a first git ls-files killed by SIGTERM is started once more the same way",
+          "test/git-signal.test.js > attest gate with the first git ls-files killed prints what it prints with the real git"
+        ],
+        "edge": [
+          "test/git-signal.test.js > a second collect with the real git after the retried run prints the same lines and keeps the same receipts",
+          "test/git-signal.test.js > the retried run lists test/a.spec.js with the same sha1 as the real git run"
+        ],
+        "negative": [
+          "test/git-signal.test.js > outside a git repository the line is still not a git repository",
+          "test/git-signal.test.js > a git that exits 128 on ls-files is not a git repository and is started only once"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a killed git is not started again",
+      "requirement": "G-1",
+      "file": "core/receipts.cjs",
+      "find": "if (listed.signal) listed = list();",
+      "replace": "",
+      "test": "test/git-signal.test.js",
+      "testName": "a first git ls-files killed by SIGINT is started once more and the run is the same as with the real git",
+      "why": "the retried start is the only repair the command makes, so removing it must be caught by the retry case"
+    },
+    {
+      "name": "a killed git is reported as not a git repository",
+      "requirement": "G-1",
+      "file": "core/receipts.cjs",
+      "find": "if (listed.signal) throw invalid(root, `git was stopped by ${listed.signal}`);",
+      "replace": "",
+      "test": "test/git-signal.test.js",
+      "testName": "a git killed by SIGINT on both starts prints git was stopped by SIGINT and writes no receipts",
+      "why": "when the retry is killed again it must say the signal by name, so the person is never told the false line not a git repository"
+    }
+  ]
+}
