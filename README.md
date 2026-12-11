@@ -109,6 +109,7 @@ You need Node 22 or newer and git. Your project can use any language.
 | [Glossary](docs/glossary.md)               | The terms that attest uses.                                    |
 
 [`examples/split-bill/`](https://github.com/pratikbodkhe/attest/tree/main/examples/split-bill) is a small web app built with attest from start to end.
+Run its commands from `examples/split-bill` with `--root .`, for example `node ../../cli.mjs trace spec/features/split-bill.json --root .`.
 
 ## Limits
 

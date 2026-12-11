@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
 import { fileURLToPath } from 'url';
@@ -149,8 +150,16 @@ const option = (name) =>
 const flag = (name) => parsed.options?.[name] !== undefined;
 const { command, target } = parsed;
 let root;
+const top = option('--root')
+  ? undefined
+  : spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' });
 try {
-  root = realpathSync(resolve(option('--root') ?? process.cwd()));
+  root = realpathSync(
+    resolve(
+      option('--root') ??
+        (top?.status === 0 ? top.stdout.trim() : process.cwd()),
+    ),
+  );
 } catch {
   parsed.wrong ??= `NO FOLDER ${option('--root')}`;
 }
