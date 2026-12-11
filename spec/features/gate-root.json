@@ -110,8 +110,8 @@
     "R:root-overrides": {
       "sees": "packages/web holds its own attest.json {} and spec/features/web.json (feature web, tier T3, status done, one rule loads, no cases): gate --root packages/web from the top folder, and gate --root . from packages/web, each print UNCOVERED web R:loads, then UNCOVERED web X:unknown-state, X:many-screens, X:day-boundary, X:two-writers, X:not-stored, X:offline-interrupted and X:release-config lines, and exit 1, as today; plain gate from packages/web prints the top folder's 8 UNCOVERED demo lines, no line naming web, and exits 1; gate --root ../.. from src/deep prints the top folder's 8 lines, exit 1; gate --root /no/such/folder prints NO FOLDER /no/such/folder, then the usage line, and exits 1",
       "tests": [
-        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > --root names the project itself, from the top folder or from inside the package",
-        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > --root naming a folder that does not exist prints NO FOLDER and the usage"
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > gate --root names the project itself, from the top folder or from inside the package",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > gate --root naming a folder that does not exist prints NO FOLDER and the usage"
       ]
     },
     "R:no-git": {

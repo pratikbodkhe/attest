@@ -68,13 +68,13 @@
       "devops": "CI or a hook that runs attest below the top folder goes green with nothing judged",
       "tests": {
         "positive": [
-          "test/gate-root.test.js > --root names the project itself, from the top folder or from inside the package"
+          "test/gate-root.test.js > gate --root names the project itself, from the top folder or from inside the package"
         ],
         "edge": [
           "test/gate-root.test.js > an attest.json and specs planted in a subfolder are ignored unless --root names that subfolder"
         ],
         "negative": [
-          "test/gate-root.test.js > --root naming a folder that does not exist prints NO FOLDER and the usage"
+          "test/gate-root.test.js > gate --root naming a folder that does not exist prints NO FOLDER and the usage"
         ]
       }
     },
@@ -105,7 +105,7 @@
       "name": "the top folder is never looked up",
       "requirement": "G-1",
       "file": "cli.mjs",
-      "find": "topFolder(process.cwd())",
+      "find": "top?.status === 0 ? top.stdout.trim() : process.cwd()",
       "replace": "process.cwd()",
       "test": "test/gate-root.test.js",
       "testName": "every command run from a subfolder prints exactly what it prints from the top folder",
@@ -115,7 +115,7 @@
       "name": "gate keeps the working folder",
       "requirement": "G-2",
       "file": "cli.mjs",
-      "find": "topFolder(process.cwd())",
+      "find": "top?.status === 0 ? top.stdout.trim() : process.cwd()",
       "replace": "process.cwd()",
       "test": "test/gate-root.test.js",
       "testName": "gate from a subfolder prints the top folder's UNCOVERED lines and fails, never no specs",
@@ -125,10 +125,10 @@
       "name": "--root is ignored inside a repository",
       "requirement": "G-3",
       "file": "cli.mjs",
-      "find": "option('--root') ?? topFolder(process.cwd())",
-      "replace": "topFolder(process.cwd())",
+      "find": "option('--root') ?? (top?.status === 0",
+      "replace": "(top?.status === 0",
       "test": "test/gate-root.test.js",
-      "testName": "--root names the project itself, from the top folder or from inside the package",
+      "testName": "gate --root names the project itself, from the top folder or from inside the package",
       "why": "a package with its own attest.json could no longer be judged"
     },
     {
@@ -138,16 +138,15 @@
       "find": "parsed.wrong ??= `NO FOLDER ${option('--root')}`;",
       "replace": "parsed.wrong ??= undefined;",
       "test": "test/gate-root.test.js",
-      "testName": "--root naming a folder that does not exist prints NO FOLDER and the usage",
+      "testName": "gate --root naming a folder that does not exist prints NO FOLDER and the usage",
       "why": "a typo in --root would run on the wrong folder or fail without saying why"
     },
     {
       "name": "no git looks in the parent folder",
       "requirement": "G-4",
-      "file": "core/util.mjs",
-      "near": "export const topFolder",
-      "find": ": dir",
-      "replace": ": resolve(dir, '..')",
+      "file": "cli.mjs",
+      "find": "top.stdout.trim() : process.cwd()",
+      "replace": "top.stdout.trim() : resolve(process.cwd(), '..')",
       "test": "test/gate-root.test.js",
       "testName": "a subfolder of a folder with no git never reads the parent's attest.json or specs",
       "why": "a folder outside git would be judged by a parent it does not belong to"
@@ -155,10 +154,9 @@
     {
       "name": "git that cannot run breaks the command",
       "requirement": "G-4",
-      "file": "core/util.mjs",
-      "near": "export const topFolder",
-      "find": ": dir",
-      "replace": ": undefined",
+      "file": "cli.mjs",
+      "find": "top?.status === 0 ?",
+      "replace": "top?.status !== 128 ?",
       "test": "test/gate-root.test.js",
       "testName": "with git not on PATH, gate from a subfolder judges only that subfolder, as outside a repository",
       "why": "a machine without git could not run attest at all"

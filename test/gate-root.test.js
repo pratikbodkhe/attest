@@ -175,7 +175,10 @@ describe('attest takes the git top folder as the project from any folder inside 
       outWritten: existsSync(join(dir, 'out', 'demo.html')),
       leftInSubfolder: readdirSync(deep),
     }).toEqual({
-      page: { status: 0, lines: ['wrote .receipts/report/demo.html'] },
+      page: {
+        status: 0,
+        lines: [`wrote ${join('.receipts', 'report', 'demo.html')}`],
+      },
       pageWritten: true,
       out: { status: 0, lines: ['wrote out/demo.html'] },
       outWritten: true,
@@ -338,7 +341,7 @@ describe('attest takes the git top folder as the project from any folder inside 
     }).toEqual({ top: weakened, deep: weakened });
   });
 
-  it('--root names the project itself, from the top folder or from inside the package', () => {
+  it('gate --root names the project itself, from the top folder or from inside the package', () => {
     const web = join(dir, 'packages', 'web');
     write(web, 'attest.json', '{}');
     write(web, 'spec/features/web.json', specOf('web', 'loads'));
@@ -356,7 +359,7 @@ describe('attest takes the git top folder as the project from any folder inside 
     });
   });
 
-  it('--root naming a folder that does not exist prints NO FOLDER and the usage', () => {
+  it('gate --root naming a folder that does not exist prints NO FOLDER and the usage', () => {
     const refused = {
       status: 1,
       lines: ['NO FOLDER /no/such/folder', USAGE],
@@ -448,7 +451,7 @@ describe('attest takes the git top folder as the project from any folder inside 
     const before = both();
     write(
       sub,
-      '.receipts/receipts.json',
+      join('.receipts', 'receipts.json'),
       JSON.stringify({
         files: {
           'test/ghost.test.js': {
