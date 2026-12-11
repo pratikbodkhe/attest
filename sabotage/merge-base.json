@@ -129,8 +129,8 @@
       "name": "the merge point is looked up outside the --root folder",
       "requirement": "M-1",
       "file": "core/base.mjs",
-      "find": "const points = git(root, [ 'merge-base',",
-      "replace": "const points = git(process.cwd(), [ 'merge-base',",
+      "find": "git(root, ['merge-base', '--all',",
+      "replace": "git(process.cwd(), ['merge-base', '--all',",
       "test": "test/merge-base.test.js",
       "testName": "run with --root from another folder and the base as a full commit id, a branch behind main prints the same lines",
       "why": "CI or a person running the gate for another folder would get the wrong verdict"
@@ -194,6 +194,16 @@
       "test": "test/merge-base.test.js",
       "testName": "docs/trust.md says a branch combined with main's later commits is covered only by main's own full run after merge",
       "why": "a person would trust --base for the combination it never saw"
+    },
+    {
+      "name": "a partial clone is compared with an older commit",
+      "requirement": "M-2",
+      "file": "core/base.mjs",
+      "find": "'--is-shallow-repository'",
+      "replace": "'--is-bare-repository'",
+      "test": "test/merge-base.test.js",
+      "testName": "a clone with partial history fails closed instead of comparing with an older commit",
+      "why": "a partial clone is trusted again"
     }
   ]
 }

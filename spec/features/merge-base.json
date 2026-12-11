@@ -97,10 +97,11 @@
       ]
     },
     "X:faked-proof": {
-      "sees": "a branch cannot pick an older comparison commit to hide a loosening: the branch from P that sets requireSabotage [] prints WEAKENED attest.json: requireSabotage drops T3 whether or not main moved on; a criss-cross history where git merge-base --all main HEAD lists two commits prints exactly BASE FAILED main: this branch left it at more than one commit; merge main into the branch, never skip the check, exit 1, and passes once main is merged in",
+      "sees": "a branch cannot pick an older comparison commit to hide a loosening: the branch from P that sets requireSabotage [] prints WEAKENED attest.json: requireSabotage drops T3 whether or not main moved on; a criss-cross history where git merge-base --all main HEAD lists two commits prints exactly BASE FAILED main: this branch left it at more than one commit; merge main into the branch, never skip the check, exit 1, and passes once main is merged in; a clone with partial history at any depth, for example git clone --depth 3 --no-single-branch where the branch replays an older commit as a parent, prints that same BASE FAILED line and exits 1, never a comparison with an older commit",
       "tests": [
         "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a branch from P that drops T3 from requireSabotage prints only that WEAKENED line, whether or not main moved on",
-        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a criss-cross history with two merge points prints the more-than-one BASE FAILED line, compares nothing and fails, then passes once main is merged in"
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a criss-cross history with two merge points prints the more-than-one BASE FAILED line, compares nothing and fails, then passes once main is merged in",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a clone with partial history fails closed instead of comparing with an older commit"
       ]
     },
     "X:elsewhere": {

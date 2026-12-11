@@ -304,15 +304,14 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
         `BASE FAILED ${base}: git does not know it; fetch it, never skip the check`,
       ),
     ];
-  // Compared with where the branch left the base, so what the base gained later is not counted.
-  const points = git(root, [
-    'merge-base',
-    '--all',
-    commit.stdout.trim(),
-    'HEAD',
-  ])
-    .stdout.split('\n')
-    .filter(Boolean);
+  const shallow =
+    git(root, ['rev-parse', '--is-shallow-repository']).stdout.trim() ===
+    'true';
+  const points = shallow
+    ? []
+    : git(root, ['merge-base', '--all', commit.stdout.trim(), 'HEAD'])
+        .stdout.split('\n')
+        .filter(Boolean);
   if (points.length !== 1)
     return [
       problem(

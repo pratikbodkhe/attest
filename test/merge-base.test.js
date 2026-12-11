@@ -245,6 +245,81 @@ describe('gate --base compares with the commit where the branch left the base', 
     });
   });
 
+  it('a clone with partial history fails closed instead of comparing with an older commit', () => {
+    dir = gitRepo('attest-merge-base-');
+    dirs.push(dir);
+    const x = commit('X', { 'attest.json': T3, 'README.txt': 'one\n' });
+    commit('Y adds s', {
+      'spec/features/s.json': JSON.stringify({
+        feature: 's',
+        tier: 'T3',
+        status: 'done',
+        rules: [],
+        cases: {},
+      }),
+    });
+    git(dir, 'checkout', '-q', '-b', 'work');
+    for (let step = 0; step < 6; step += 1)
+      git(dir, 'commit', '-q', '--allow-empty', '-m', `step ${step}`);
+    const merge = git(
+      dir,
+      'commit-tree',
+      `${x}^{tree}`,
+      '-p',
+      x,
+      '-p',
+      git(dir, 'rev-parse', 'HEAD'),
+      '-m',
+      'merge X into the chain',
+    );
+    git(dir, 'reset', '-q', '--hard', merge);
+    const full = folder('attest-merge-base-full-');
+    const depth = folder('attest-merge-base-depth-');
+    git(tmpdir(), 'clone', '-q', `file://${dir}`, full);
+    git(
+      tmpdir(),
+      'clone',
+      '-q',
+      '--depth',
+      '3',
+      '--no-single-branch',
+      `file://${dir}`,
+      depth,
+    );
+    for (const clone of [full, depth]) git(clone, 'checkout', '-q', 'work');
+    const seenIn = (clone) => {
+      const out = runCli(['gate', '--base', 'origin/main'], { cwd: clone });
+      return { status: out.status, lines: out.lines };
+    };
+    const rooted = runCli(['gate', '--root', depth, '--base', 'origin/main'], {
+      cwd: folder('attest-merge-base-away-'),
+    });
+    expect({
+      full: seenIn(full),
+      depth: seenIn(depth),
+      rooted: { status: rooted.status, lines: rooted.lines },
+    }).toEqual({
+      full: {
+        status: 1,
+        lines: [NOSPECS, 'WEAKENED s: spec removed'],
+      },
+      depth: {
+        status: 1,
+        lines: [
+          NOSPECS,
+          'BASE FAILED origin/main: git finds no commit where this branch left it; fetch the full history, never skip the check',
+        ],
+      },
+      rooted: {
+        status: 1,
+        lines: [
+          NOSPECS,
+          'BASE FAILED origin/main: git finds no commit where this branch left it; fetch the full history, never skip the check',
+        ],
+      },
+    });
+  });
+
   it('a branch made with git checkout --orphan, before and after its first commit, prints the no-common-commit BASE FAILED line, compares nothing and fails', () => {
     leave();
     git(dir, 'checkout', '-q', '--orphan', 'lone');
