@@ -20,7 +20,8 @@
     "sabotage-workers",
     "lean-grill",
     "unreadable-base",
-    "report-approval"
+    "report-approval",
+    "merge-base"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"]
