@@ -1,0 +1,25 @@
+{
+  "feature": "report-approval",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-10T01:37:18.563Z",
+  "digest": {
+    "v": 1,
+    "sha256": "0662ce38c50cb03b5eb735ca7d0aa9c127d9d2807d8537cb462f7876c522066c",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "3d0fc27c0cf4",
+      "quote Q2": "70eb1a81c1df",
+      "quote Q3": "36cecde56844",
+      "sources": "d3a6fce85d81",
+      "rule changed-said": "b00f6b2e1b80",
+      "rule others-unchanged": "e0a373c63242",
+      "sees R:changed-said": "009888d79783",
+      "sees R:others-unchanged": "c928d5a6a0d4",
+      "sees X:elsewhere": "3600c00ca7d8",
+      "sees X:faked-proof": "723d213a27fb",
+      "sees X:hostile-input": "9700efa2e27f",
+      "sees X:partial-run": "4f19fb0f836e",
+      "sees X:stale-proof": "6be28bcbd36b"
+    }
+  }
+}
