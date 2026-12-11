@@ -292,7 +292,8 @@
         "test/judge.test.js > the test judge: does each test check what the person sees? > reads the source of a table test from the title jest prints, rows included",
         "test/judge.test.js > the test judge: does each test check what the person sees? > shows the source of every test a case names",
         "test/judge.test.js > the test judge: does each test check what the person sees? > reads the right table when two tables share a title template",
-        "test/judge.test.js > the test judge: does each test check what the person sees? > leaves out a case that names no test and a case that is waived"
+        "test/judge.test.js > the test judge: does each test check what the person sees? > leaves out a case that names no test and a case that is waived",
+        "test/judge.test.js > the test judge: does each test check what the person sees? > shows the whole source of a long test, never a shortened one"
       ]
     },
     "R:judge-verdicts": {
