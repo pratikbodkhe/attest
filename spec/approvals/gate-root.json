@@ -1,10 +1,10 @@
 {
   "feature": "gate-root",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-11T06:55:19.367Z",
+  "at": "2026-12-11T07:41:18.130Z",
   "digest": {
     "v": 1,
-    "sha256": "8497de582ae533bc21a6e5ee910448036380ac6057924deb8be92af6dca32e53",
+    "sha256": "5513fba04009af29f830d5128c2cc4a6ed7bab39a9031b28040b8dc87c917b3c",
     "tier": "T2",
     "items": {
       "quote Q1": "5e10e79c74ae",
@@ -19,17 +19,17 @@
       "quote Q10": "d9d49f8d233f",
       "quote Q11": "ccaddcd3a66c",
       "sources": "6b434b0aa8e7",
-      "rule top-folder": "bf4097c64120",
+      "rule top-folder": "20454b7d7bf2",
       "rule same-as-top": "cb10eee5f801",
       "rule root-overrides": "a78ba483de64",
-      "rule no-git": "b8cc5939e359",
-      "sees R:no-git": "22dad82c3286",
+      "rule no-git": "47b6e648bfa8",
+      "sees R:no-git": "8621cd496850",
       "sees R:root-overrides": "c7ad50be7e89",
       "sees R:same-as-top": "ed2b15faaccc",
-      "sees R:top-folder": "488ef483f4de",
+      "sees R:top-folder": "b20718a52333",
       "sees X:elsewhere": "d968b93cf421",
       "sees X:faked-proof": "55b48db06ed0",
-      "sees X:hostile-input": "846479a35b66",
+      "sees X:hostile-input": "09b8a4acb119",
       "sees X:partial-run": "d9dbbd9417bd",
       "sees X:stale-proof": "08a7bd069e65"
     }

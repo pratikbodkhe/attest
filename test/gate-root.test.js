@@ -1,4 +1,6 @@
+const { spawnSync } = require('child_process');
 const {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -19,6 +21,7 @@ const {
   git,
   gitRepo,
   runCli,
+  sha1,
   write,
 } = require('./support/repo');
 const { AXES, gateRepo, provenBy } = require('./support/gateRepo');
@@ -115,6 +118,58 @@ describe('attest takes the git top folder as the project from any folder inside 
 
   it('every command run from a subfolder prints exactly what it prints from the top folder', () => {
     putDemoMap(dir);
+    write(dir, 'attest.json', JSON.stringify({ requireJudge: ['demo'] }));
+    write(
+      dir,
+      'spec/features/demo.json',
+      specOf('demo', 'works', {
+        cases: {
+          'R:works': { sees: 'it works', tests: ['test/demo.test.js > works'] },
+        },
+      }),
+    );
+    write(
+      dir,
+      'notes/findings.json',
+      JSON.stringify({
+        side: 'for',
+        findings: [
+          {
+            scenario: 'two phones save at once',
+            missing: 'which save wins',
+            axis: 'two-writers',
+            severity: 'high',
+            routeTo: 'fable',
+          },
+        ],
+      }),
+    );
+    write(
+      dir,
+      join('.receipts', 'events', 'run.jsonl'),
+      `${JSON.stringify({
+        file: 'test/demo.test.js',
+        names: ['works'],
+        sha1: sha1(readFileSync(join(dir, 'test', 'demo.test.js'))),
+        status: 'passed',
+        failing: false,
+        assertions: 1,
+        layers: [],
+      })}\n`,
+    );
+    git(dir, 'add', '-A');
+    const judge = {
+      top: from(dir, 'judge', '--json'),
+      deep: from(deep, 'judge', '--json'),
+    };
+    let tasks;
+    try {
+      tasks = JSON.parse(judge.top.lines.join('\n')).tasks.map(
+        ({ feature, id, state, tests }) => ({ feature, id, state, tests }),
+      );
+    } catch {
+      tasks = judge.top.lines;
+    }
     const expected = {
       'cases spec/features/demo.json': { status: 0, lines: idsOf('works') },
       'trace spec/features/demo.json': {
@@ -132,23 +187,46 @@ describe('attest takes the git top folder as the project from any folder inside 
       'next --json': {
         status: 0,
         lines: [
-          '{"steps":[{"feature":"demo","who":"agent","line":"write a test for R:works that checks what the person sees: what the spec says","more":7}]}',
+          '{"steps":[{"feature":"demo","who":"agent","line":"run the whole test suite, then ask again","more":0}]}',
         ],
       },
-      'judge --json': { status: 0, lines: ['{"tasks":[]}'] },
-      collect: { status: 0, lines: ['collected 0 tests from 0 files'] },
+      'findings notes/findings.json': {
+        status: 0,
+        lines: ['1 findings valid'],
+      },
       'sabotage --check': {
         status: 0,
         lines: ['checked 1 case in 1 feature'],
       },
-      doctor: { status: 1, lines: ['NO VERSION tools/attest: run sync'] },
+      collect: { status: 0, lines: ['collected 1 tests from 1 files'] },
     };
     const seen = {};
     for (const command of Object.keys(expected)) {
       const args = command.split(' ');
       seen[command] = { top: from(dir, ...args), deep: from(deep, ...args) };
     }
-    expect({ seen, leftInSubfolder: readdirSync(deep) }).toEqual({
+    expect({
+      judge: { status: judge.top.status, sameInSubfolder: judge.deep, tasks },
+      seen,
+      leftInSubfolder: readdirSync(deep),
+    }).toEqual({
+      judge: {
+        status: 0,
+        sameInSubfolder: judge.top,
+        tasks: [
+          {
+            feature: 'demo',
+            id: 'R:works',
+            state: 'missing',
+            tests: [
+              {
+                ref: 'test/demo.test.js > works',
+                source: "test('works', () => {});",
+              },
+            ],
+          },
+        ],
+      },
       seen: Object.fromEntries(
         Object.entries(expected).map(([command, out]) => [
           command,
@@ -424,6 +502,146 @@ describe('attest takes the git top folder as the project from any folder inside 
         env: { ...process.env, PATH: bin },
       }),
     }).toEqual({ withGit: DEMO, withoutGit: NO_SPECS });
+  });
+
+  it('with GIT_DIR and GIT_WORK_TREE set, as in a git hook, gate from a subfolder prints what the top folder prints', () => {
+    const topJson = from(dir, 'gate', '--json');
+    const inHook = (env) => {
+      const options = { cwd: deep, env: { ...process.env, ...env } };
+      return {
+        gate: runCli(['gate'], options),
+        json: runCli(['gate', '--json'], options),
+      };
+    };
+    const same = { gate: DEMO, json: topJson };
+    expect({
+      absolute: inHook({ GIT_DIR: join(dir, '.git') }),
+      relative: inHook({ GIT_DIR: '.git' }),
+      workTree: inHook({ GIT_DIR: join(dir, '.git'), GIT_WORK_TREE: deep }),
+    }).toEqual({ absolute: same, relative: same, workTree: same });
+    expect(topJson.status).toBe(1);
+  });
+
+  it('when git refuses the repository as of dubious ownership, gate from a subfolder prints NO PROJECT and fails, and gate with --root judges the folder', () => {
+    const bin = realpathSync(
+      mkdtempSync(join(tmpdir(), 'attest-gate-root-fakegit-')),
+    );
+    cleanup.push(bin);
+    const said = `fatal: detected dubious ownership in repository at '${dir}'`;
+    write(
+      bin,
+      'git',
+      `#!/bin/sh\nprintf '%s\\n' ${JSON.stringify(said)} >&2\nexit 128\n`,
+    );
+    chmodSync(join(bin, 'git'), 0o755);
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+    expect({
+      plain: runCli(['gate'], { cwd: deep, env }),
+      rooted: runCli(['gate', '--root', '.'], { cwd: deep, env }),
+      leftInSubfolder: readdirSync(deep),
+    }).toEqual({
+      plain: {
+        status: 1,
+        lines: [
+          `NO PROJECT: git could not name the top folder (${said}); fix that or pass --root <folder>`,
+        ],
+      },
+      rooted: NO_SPECS,
+      leftInSubfolder: [],
+    });
+  });
+
+  it("gate run from inside the .git folder prints NO PROJECT with git's own first line and fails", () => {
+    const inside = join(dir, '.git');
+    const env = { ...process.env, LC_ALL: 'C', LANG: 'C' };
+    delete env.GIT_DIR;
+    delete env.GIT_WORK_TREE;
+    const said = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd: inside,
+      encoding: 'utf8',
+      env,
+    }).stderr.split('\n')[0];
+    expect({
+      gitRefused: said.startsWith('fatal: '),
+      out: from(inside, 'gate'),
+    }).toEqual({
+      gitRefused: true,
+      out: {
+        status: 1,
+        lines: [
+          `NO PROJECT: git could not name the top folder (${said}); fix that or pass --root <folder>`,
+        ],
+      },
+    });
+  });
+
+  it('with LANG set to another language, a folder outside any repository still judges itself', () => {
+    const lone = realpathSync(
+      mkdtempSync(join(tmpdir(), 'attest-gate-root-lang-')),
+    );
+    cleanup.push(lone);
+    write(lone, 'attest.json', '{}');
+    write(lone, 'spec/features/demo.json', specOf('demo', 'works'));
+    expect(
+      runCli(['gate'], {
+        cwd: lone,
+        env: {
+          ...process.env,
+          LANG: 'de_DE.UTF-8',
+          LC_ALL: 'de_DE.UTF-8',
+          LANGUAGE: 'de',
+        },
+      }),
+    ).toEqual(DEMO);
+  });
+
+  it('report with --out above the top folder writes the same file from a subfolder as from the top folder', () => {
+    const parent = realpathSync(
+      mkdtempSync(join(tmpdir(), 'attest-gate-root-above-')),
+    );
+    cleanup.push(parent);
+    const top = join(parent, 'repo');
+    mkdirSync(top);
+    git(top, 'init', '-q');
+    write(top, 'attest.json', '{}');
+    write(top, 'spec/features/demo.json', specOf('demo', 'works'));
+    const sub = join(top, 'src', 'deep');
+    mkdirSync(sub, { recursive: true });
+    const page = join(parent, 'page.html');
+    const args = ['report', 'spec/features/demo.json', '--out', '../page.html'];
+    const fromSub = from(sub, ...args);
+    const writtenFromSub = existsSync(page);
+    rmSync(page, { force: true });
+    const wrote = { status: 0, lines: ['wrote ../page.html'] };
+    expect({
+      fromSub,
+      writtenFromSub,
+      fromTop: from(top, ...args),
+      writtenFromTop: existsSync(page),
+    }).toEqual({
+      fromSub: wrote,
+      writtenFromSub: true,
+      fromTop: wrote,
+      writtenFromTop: true,
+    });
+  });
+
+  it('a repository whose top folder name ends in a space gives the same gate lines from its subfolder as from its top', () => {
+    const parent = realpathSync(
+      mkdtempSync(join(tmpdir(), 'attest-gate-root-space-')),
+    );
+    cleanup.push(parent);
+    const top = join(parent, 'repo ');
+    mkdirSync(top);
+    git(top, 'init', '-q');
+    write(top, 'attest.json', '{}');
+    write(top, 'spec/features/demo.json', specOf('demo', 'works'));
+    const sub = join(top, 'src', 'deep');
+    mkdirSync(sub, { recursive: true });
+    expect({ top: from(top, 'gate'), sub: from(sub, 'gate') }).toEqual({
+      top: DEMO,
+      sub: DEMO,
+    });
   });
 
   it('a proven spec stays proven from a subfolder, goes stale there the same way, and ignores receipts planted there', () => {

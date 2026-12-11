@@ -25,7 +25,9 @@
           "test/gate-root.test.js > gate prints the same from the top folder, a subfolder, a link to it, and with options before or after the command",
           "test/gate-root.test.js > the synced copy run as ../../tools/attest/cli.mjs from a subfolder judges the top folder",
           "test/gate-root.test.js > a git worktree in another folder uses its own top folder, attest.json and specs",
-          "test/gate-root.test.js > a submodule uses its own top folder, so gate inside it judges only the submodule's specs"
+          "test/gate-root.test.js > a submodule uses its own top folder, so gate inside it judges only the submodule's specs",
+          "test/gate-root.test.js > report with --out above the top folder writes the same file from a subfolder as from the top folder",
+          "test/gate-root.test.js > a repository whose top folder name ends in a space gives the same gate lines from its subfolder as from its top"
         ],
         "negative": [
           "test/gate-root.test.js > from a subfolder a spec path is read from the top folder, and a path that leaves the top folder is refused",
@@ -92,7 +94,11 @@
           "test/gate-root.test.js > outside a git repository the current folder is the project, as today"
         ],
         "edge": [
-          "test/gate-root.test.js > with git not on PATH, gate from a subfolder judges only that subfolder, as outside a repository"
+          "test/gate-root.test.js > with git not on PATH, gate from a subfolder judges only that subfolder, as outside a repository",
+          "test/gate-root.test.js > with GIT_DIR and GIT_WORK_TREE set, as in a git hook, gate from a subfolder prints what the top folder prints",
+          "test/gate-root.test.js > when git refuses the repository as of dubious ownership, gate from a subfolder prints NO PROJECT and fails, and gate with --root judges the folder",
+          "test/gate-root.test.js > gate run from inside the .git folder prints NO PROJECT with git's own first line and fails",
+          "test/gate-root.test.js > with LANG set to another language, a folder outside any repository still judges itself"
         ],
         "negative": [
           "test/gate-root.test.js > a subfolder of a folder with no git never reads the parent's attest.json or specs"
@@ -118,7 +124,7 @@
       "find": "top?.status === 0 ? top.stdout.trim() : process.cwd()",
       "replace": "process.cwd()",
       "test": "test/gate-root.test.js",
-      "testName": "gate from a subfolder prints the top folder's UNCOVERED lines and fails, never no specs",
+      "testName": "gate --json from a subfolder prints the top folder's object byte for byte, never ok true",
       "why": "gate from a subfolder would pass with no specs judged"
     },
     {
@@ -160,6 +166,17 @@
       "test": "test/gate-root.test.js",
       "testName": "with git not on PATH, gate from a subfolder judges only that subfolder, as outside a repository",
       "why": "a machine without git could not run attest at all"
+    },
+    {
+      "name": "judge reads the working folder",
+      "requirement": "G-1",
+      "file": "cli.mjs",
+      "near": "} else if (command === 'judge') {",
+      "find": "const ctx = { root, config: loadConfig(root) };",
+      "replace": "const ctx = { root: process.cwd(), config: loadConfig(root) };",
+      "test": "test/gate-root.test.js",
+      "testName": "every command run from a subfolder prints exactly what it prints from the top folder",
+      "why": "judge would show the tests as the subfolder sees them, not the project's"
     },
     {
       "name": "--out is written from the working folder",
