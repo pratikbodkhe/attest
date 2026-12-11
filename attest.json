@@ -27,12 +27,6 @@
     "git-signal"
   ],
   "signedReceipts": true,
-  "drafts": [
-    "plugin",
-    "pinned-run",
-    "portable"
-  ],
-  "requireJudge": [
-    "harness"
-  ]
+  "drafts": ["plugin", "pinned-run", "portable"],
+  "requireJudge": ["harness"]
 }
