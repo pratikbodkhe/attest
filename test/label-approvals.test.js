@@ -50,6 +50,17 @@ const workflow = (name) =>
     schema: yaml.CORE_SCHEMA,
   });
 const GUARD = join(REPO, 'claude', 'hooks', 'attest-guard.mjs');
+const BASE_STEP = 'Nothing loosened since the base branch';
+// The step may live in any job, so it is found by name and must be there exactly once.
+const baseStep = (wf) => {
+  const found = Object.values(wf.jobs).flatMap((job) =>
+    (job.steps ?? [])
+      .map((step, at) => ({ job, step, at }))
+      .filter(({ step }) => step.name === BASE_STEP),
+  );
+  expect(found.length).toBe(1);
+  return found[0];
+};
 
 describe('gate --base names every new or changed approval file until a person labels that push', () => {
   const dirs = [];
@@ -233,9 +244,7 @@ describe('gate --base names every new or changed approval file until a person la
   });
 
   it('one label on that push makes CI pass --accept-new, which clears one NEW ACCEPTANCE and two NEW APPROVAL lines at once', () => {
-    const step = workflow('test.yml').jobs.test.steps.find(
-      (s) => s.name === 'Nothing loosened since the base branch',
-    );
+    const { step } = baseStep(workflow('test.yml'));
     expect({ run: step.run, accept: step.env.ACCEPT }).toEqual({
       run: 'node cli.mjs gate --merge --base "origin/$BASE" $ACCEPT',
       accept: ACCEPT_EXPRESSION,
@@ -399,21 +408,20 @@ describe('gate --base names every new or changed approval file until a person la
     });
   });
 
-  it('a rule added and approved again prints only NEW APPROVAL changed, and a rule rewritten with no new approval prints CHANGED SINCE APPROVAL and no NEW APPROVAL line', () => {
+  it('a rule added and approved again prints the lines its new rule owes and NEW APPROVAL changed, and a rule rewritten with no new approval prints CHANGED SINCE APPROVAL and no NEW APPROVAL line', () => {
     main();
-    put(
-      'spec/features/prices.json',
-      prices({
-        rules: [
-          TAX,
-          { id: 'discount', from: ['Q1'], ears: 'THE app SHALL discount' },
-        ],
-      }),
-    );
+    const discount = prices({
+      rules: [
+        TAX,
+        { id: 'discount', from: ['Q1'], ears: 'THE app SHALL discount' },
+      ],
+    });
+    delete discount.cases['R:discount'].tests;
+    put('spec/features/prices.json', discount);
     approve();
     expect(seen('--base', 'main')).toEqual({
       status: 1,
-      lines: ['prices: 2 cases covered, 0 waived', changed('prices')],
+      lines: ['UNCOVERED prices R:discount', changed('prices')],
     });
     git(dir, 'reset', '-q', '--hard');
     const on = JSON.parse(read('spec/approvals/prices.json')).at.slice(0, 10);
@@ -467,9 +475,7 @@ describe('gate --base names every new or changed approval file until a person la
     const checkouts = Object.values(tests.jobs)
       .flatMap((j) => j.steps)
       .filter((s) => /^actions\/checkout@/.test(s.uses ?? ''));
-    const accept = tests.jobs.test.steps.find(
-      (s) => s.name === 'Nothing loosened since the base branch',
-    ).env.ACCEPT;
+    const accept = baseStep(tests).step.env.ACCEPT;
     expect({
       writesPullRequests: grants.some(
         (p) => p === 'write-all' || p?.['pull-requests'] === 'write',
@@ -643,12 +649,10 @@ describe('gate --base names every new or changed approval file until a person la
       status: 1,
       lines: ['prices: grilling, 1 cases, 0 without a test', added('prices')],
     });
-    const steps = workflow('test.yml').jobs.test.steps;
-    const at = (name) => steps.findIndex((s) => s.name === name);
-    const base = steps[at('Nothing loosened since the base branch')];
+    const { job, step: base, at } = baseStep(workflow('test.yml'));
+    const merge = job.steps.findIndex((s) => s.name === 'Merge gate');
     expect({
-      afterMerge:
-        at('Nothing loosened since the base branch') > at('Merge gate'),
+      afterMerge: merge !== -1 && at > merge,
       runsAfterAFailure: /always\(\)|failure\(\)|cancelled\(\)/.test(base.if),
       continues: base['continue-on-error'] ?? false,
     }).toEqual({

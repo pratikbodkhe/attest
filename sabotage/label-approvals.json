@@ -138,7 +138,7 @@
           "test/label-approvals.test.js > a spec changed and approved again with its weakening listed prints the accepted, NEW ACCEPTANCE and NEW APPROVAL lines last, and passes with --accept-new"
         ],
         "edge": [
-          "test/label-approvals.test.js > a rule added and approved again prints only NEW APPROVAL changed, and a rule rewritten with no new approval prints CHANGED SINCE APPROVAL and no NEW APPROVAL line"
+          "test/label-approvals.test.js > a rule added and approved again prints the lines its new rule owes and NEW APPROVAL changed, and a rule rewritten with no new approval prints CHANGED SINCE APPROVAL and no NEW APPROVAL line"
         ],
         "negative": [
           "test/label-approvals.test.js > without the weakened.json entry the rewritten rule and the new approval both fail, and --accept-new clears only the approval"
@@ -150,7 +150,7 @@
           "test/label-approvals.test.js > without the weakened.json entry the rewritten rule and the new approval both fail, and --accept-new clears only the approval"
         ],
         "database": [
-          "test/label-approvals.test.js > a rule added and approved again prints only NEW APPROVAL changed, and a rule rewritten with no new approval prints CHANGED SINCE APPROVAL and no NEW APPROVAL line"
+          "test/label-approvals.test.js > a rule added and approved again prints the lines its new rule owes and NEW APPROVAL changed, and a rule rewritten with no new approval prints CHANGED SINCE APPROVAL and no NEW APPROVAL line"
         ]
       }
     },
