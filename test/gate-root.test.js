@@ -586,18 +586,30 @@ describe('attest takes the git top folder as the project from any folder inside 
     write(top, 'spec/features/demo.json', specOf('demo', 'works'));
     const sub = join(top, 'src', 'deep');
     mkdirSync(sub, { recursive: true });
+    const env = { ...process.env, LC_ALL: 'C' };
+    delete env.GIT_DIR;
+    delete env.GIT_WORK_TREE;
+    const said = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd: top,
+      encoding: 'utf8',
+      env,
+    }).stderr.split('\n')[0];
     const stopped = {
       status: 1,
       lines: [
-        'NO PROJECT: git could not name the top folder (fatal: not a git repository: /no/such/gitdir); fix that or pass --root <folder>',
+        `NO PROJECT: git could not name the top folder (${said}); fix that or pass --root <folder>`,
       ],
     };
     expect({
+      gitRefused: said.startsWith('fatal: '),
+      notNoRepo: !said.includes('not a git repository (or any'),
       deep: from(sub, 'gate'),
       top: from(top, 'gate'),
       rooted: from(top, 'gate', '--root', '.'),
       leftInSubfolder: readdirSync(sub),
     }).toEqual({
+      gitRefused: true,
+      notNoRepo: true,
       deep: stopped,
       top: stopped,
       rooted: DEMO,
