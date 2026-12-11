@@ -23,6 +23,7 @@
     "report-approval",
     "dash-test-names",
     "gate-root",
+    "confirm-timeout",
     "git-signal"
   ],
   "signedReceipts": true,
