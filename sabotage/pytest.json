@@ -231,6 +231,29 @@
           "test/pytest-run.test.js > anything typed between run and pytest keeps the put-it-before-attest line, exit 1, and runs nothing"
         ]
       }
+    },
+    {
+      "id": "PY-12",
+      "requirement": "The plugin ignores any attest entry a test, fixture or conftest.py adds to the properties pytest keeps for a test, and writes the receipt from what it recorded itself",
+      "tier": "T2",
+      "impact": "a test forges its receipt: another file or name, a failure kind, or a count of checks it never made",
+      "blastRadius": "every pytest repository that runs attest",
+      "security": "a test or conftest.py fakes proof for itself or for another test",
+      "ui": "none, a CLI",
+      "devops": "the merge gate passes on a count the test wrote by hand",
+      "tests": {
+        "positive": [
+          "test/pytest-plugins.test.js > a test that records its own attest entry naming another file gets its receipt under its real file with its real count"
+        ],
+        "edge": [
+          "test/pytest-plugins.test.js > pytest -n 2 with a forging test writes the same receipts as one process",
+          "test/pytest-plugins.test.js > a conftest fixture that adds the entry through user_properties before the test changes nothing"
+        ],
+        "negative": [
+          "test/pytest-plugins.test.js > a failing test that forges failure check keeps failure other",
+          "test/pytest-plugins.test.js > a forged entry cannot make another file’s test count as run"
+        ]
+      }
     }
   ],
   "cases": [
@@ -986,6 +1009,16 @@
       "test": "test/pytest-run.test.js",
       "testName": "editing another test module, one that replaces shared code when pytest imports it, prints NOT RUN for the tests of every test file until attest run runs again",
       "why": "an edit of shared code would keep old proof"
+    },
+    {
+      "name": "a forged attest entry is kept in the receipt",
+      "requirement": "PY-12",
+      "file": "adapters/pytest/attest_pytest_plugin.py",
+      "find": "    report.user_properties[:] = [p for p in report.user_properties if p[0] != PROPERTY]\n",
+      "replace": "",
+      "test": "test/pytest-plugins.test.js",
+      "testName": "a test that records its own attest entry naming another file gets its receipt under its real file with its real count",
+      "why": "a test would write its own count of checks and failure kind into its receipt"
     }
   ]
 }

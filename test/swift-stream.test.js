@@ -19,7 +19,6 @@ const {
   symlinkSync,
   utimesSync,
   writeFileSync,
-  writeSync,
 } = require('fs');
 const { tmpdir } = require('os');
 const { dirname, join } = require('path');
@@ -75,6 +74,37 @@ const run = (args, env = {}) =>
   attestRun(dir, ['swift', 'test', ...args], { env: { ...fake.env, ...env } });
 const scratch = (prefix) => realpathSync(mkdtempSync(join(tmpdir(), prefix)));
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// A FIFO opens for writing only once attest opens it for reading, however long a busy machine takes. If attest
+// ends first, a reader of our own releases the pending open. An attest still running a minute later is
+// killed and reads as hung, so the run can never wait for ever.
+const feedPipe = async (file, child, done) => {
+  let hung;
+  let timer;
+  const limit = new Promise((r) => (timer = setTimeout(r, 60000))).then(() => {
+    hung = 'hung';
+    process.kill(-child.pid, 'SIGKILL');
+    return done;
+  });
+  const opening = require('fs').promises.open(file, 'w');
+  const first = await Promise.race([
+    opening.then((handle) => ({ handle })),
+    done.then(() => ({})),
+    limit.then(() => ({})),
+  ]);
+  let fed = false;
+  if (first.handle) {
+    await first.handle.write(JSON.stringify({ files: {} }));
+    await first.handle.close();
+    fed = true;
+  } else {
+    const reader = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK);
+    await (await opening).close();
+    closeSync(reader);
+  }
+  const out = await Promise.race([done, limit]);
+  clearTimeout(timer);
+  return { fed, out: { ...out, status: hung ?? out.status } };
+};
 const OUTCOMES = 'Tests/CoreTests/OutcomeTests.swift';
 
 beforeEach(() => {
@@ -944,7 +974,7 @@ describe('writing the receipts file', () => {
 
   test('two runs that end while another attest command holds the lock, one full and one with --filter Totals in the same package, both land in receipts.json once the lock is released', async () => {
     // The full run's stream has no adds() and the filtered run fails adds(), so each run leaves a result
-    // only it can give. A receipts file of 40 MB makes reading it take far longer than the 50 ms between
+    // only it can give. A receipts file of 10 MB makes reading it take far longer than the 50 ms between
     // two tries for the lock, so two writers that did not take turns would both read the old file.
     const other = fakeSwift();
     try {
@@ -972,7 +1002,7 @@ describe('writing the receipts file', () => {
       seedReceipts(
         dir,
         Object.fromEntries(
-          Array.from({ length: 400000 }, (_, i) => [`gone/${i}.test.js`, big]),
+          Array.from({ length: 100000 }, (_, i) => [`gone/${i}.test.js`, big]),
         ),
       );
       holdLock();
@@ -990,6 +1020,7 @@ describe('writing the receipts file', () => {
       const files = receiptsOf(dir);
       expect({
         statuses: [ra.status, rb.status],
+        lines: [ra.lines, rb.lines],
         keys: Object.keys(files ?? {}).sort(),
         adds: testsIn(files, TOTALS)
           .filter((t) => t.name === 'adds()')
@@ -998,6 +1029,7 @@ describe('writing the receipts file', () => {
           .length,
       }).toEqual({
         statuses: [0, 1],
+        lines: [[], []],
         keys: [
           OUTCOMES,
           'Tests/CoreTests/RawNameTests.swift',
@@ -1045,25 +1077,14 @@ describe('writing the receipts file', () => {
     });
     expect(await until(() => existsSync(lockFile()), 15000)).toBe(true);
     process.kill(-child.pid, 'SIGINT');
-    await pause(500);
-    try {
-      const fd = openSync(
-        receiptsFile(dir),
-        constants.O_WRONLY | constants.O_NONBLOCK,
-      );
-      writeSync(fd, JSON.stringify({ files: {} }));
-      closeSync(fd);
-    } catch (error) {
-      // No reader left: attest is gone.
-      if (error.code !== 'ENXIO') throw error;
-    }
-    await done;
+    const { out } = await feedPipe(receiptsFile(dir), child, done);
     expect({
+      hung: out.status === 'hung',
       lock: existsSync(lockFile()),
       others: readdirSync(join(dir, '.receipts')).filter(
         (name) => name !== 'receipts.json',
       ),
-    }).toEqual({ lock: false, others: ['attest-versions.json'] });
+    }).toEqual({ hung: false, lock: false, others: ['attest-versions.json'] });
   });
 
   test('Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results', async () => {
@@ -1075,27 +1096,15 @@ describe('writing the receipts file', () => {
     });
     const locked = await until(() => existsSync(lockFile()), 15000);
     process.kill(-child.pid, 'SIGINT');
-    await pause(500);
-    let fed;
-    try {
-      const fd = openSync(
-        receiptsFile(dir),
-        constants.O_WRONLY | constants.O_NONBLOCK,
-      );
-      writeSync(fd, JSON.stringify({ files: {} }));
-      closeSync(fd);
-      fed = true;
-    } catch (error) {
-      // ENXIO: no reader left, attest is gone before its write ended.
-      fed = error.code;
-    }
-    const out = await done;
+    const { fed, out } = await feedPipe(receiptsFile(dir), child, done);
     expect({
       locked,
       fed,
       status: out.status,
       lines: out.lines,
-      written: testsIn(receiptsOf(dir), TOTALS).length,
+      written: statSync(receiptsFile(dir)).isFile()
+        ? testsIn(receiptsOf(dir), TOTALS).length
+        : 0,
       lock: existsSync(lockFile()),
       others: readdirSync(join(dir, '.receipts')).filter(
         (name) => name !== 'receipts.json',
@@ -1148,8 +1157,9 @@ for (const name of ['statSync', 'lstatSync']) {
 `;
 
   test('when two commands find the same lock older than 60 seconds, exactly one takes it over: both results land in receipts.json and no lock is left', async () => {
-    // As in the test above, each run leaves a result only it can give, and a receipts file of 40 MB keeps
-    // the first writer inside its write long after the second one finds the old lock.
+    // As in the test above, each run leaves a result only it can give, and a receipts file of 10 MB keeps
+    // the first writer inside its write long after the second one finds the old lock, yet well inside the
+    // 10 seconds the second waits for the lock, however loaded the machine.
     const other = fakeSwift();
     const barrier = scratch('attest-lock-barrier-');
     const preload = join(other.home, 'barrier.cjs');
@@ -1179,7 +1189,7 @@ for (const name of ['statSync', 'lstatSync']) {
       seedReceipts(
         dir,
         Object.fromEntries(
-          Array.from({ length: 400000 }, (_, i) => [`gone/${i}.test.js`, big]),
+          Array.from({ length: 100000 }, (_, i) => [`gone/${i}.test.js`, big]),
         ),
       );
       holdLock();
@@ -1205,6 +1215,7 @@ for (const name of ['statSync', 'lstatSync']) {
       expect({
         bothWaiting,
         statuses: [ra.status, rb.status],
+        lines: [ra.lines, rb.lines],
         keys: Object.keys(files ?? {}).sort(),
         adds: testsIn(files, TOTALS)
           .filter((t) => t.name === 'adds()')
@@ -1215,6 +1226,7 @@ for (const name of ['statSync', 'lstatSync']) {
       }).toEqual({
         bothWaiting: true,
         statuses: [0, 1],
+        lines: [[], []],
         keys: [
           OUTCOMES,
           'Tests/CoreTests/RawNameTests.swift',

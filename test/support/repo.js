@@ -165,7 +165,7 @@ const runCli = (args, { cli = CLI, cwd, env } = {}) => {
   };
 };
 
-const git = (cwd, ...args) => {
+const gitWith = (env, cwd, ...args) => {
   const out = spawnSync(
     'git',
     [
@@ -181,12 +181,14 @@ const git = (cwd, ...args) => {
       'init.defaultBranch=main',
       ...args,
     ],
-    { cwd, encoding: 'utf8' },
+    { cwd, encoding: 'utf8', env: { ...process.env, ...env } },
   );
   if (out.status !== 0)
     throw new Error(`git ${args.join(' ')} failed: ${out.stderr}`);
   return out.stdout.trim();
 };
+
+const git = (cwd, ...args) => gitWith({}, cwd, ...args);
 
 const gitRepo = (prefix) => {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -227,6 +229,7 @@ module.exports = {
   copyRuntime,
   git,
   gitRepo,
+  gitWith,
   runCli,
   sha1,
   sha256,
