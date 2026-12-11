@@ -1,7 +1,7 @@
 {
   "feature": "gate-root",
   "tier": "T2",
-  "status": "grilling",
+  "status": "done",
   "intent": {
     "sources": ["intent/gate-root/request.md"],
     "quotes": [
