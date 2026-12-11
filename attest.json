@@ -22,7 +22,8 @@
     "unreadable-base",
     "report-approval",
     "dash-test-names",
-    "gate-root"
+    "gate-root",
+    "git-signal"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"]
