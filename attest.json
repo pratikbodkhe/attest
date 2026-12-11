@@ -20,7 +20,8 @@
     "sabotage-workers",
     "lean-grill",
     "unreadable-base",
-    "gate-root"
+    "gate-root",
+    "approved-count"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"]

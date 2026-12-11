@@ -12,6 +12,7 @@ const SOURCE = `test('${TITLE}', () => {\n  expect(render()).toBe('One line from
 const BRIEF = 'Show me one line from last week.\n';
 const BRIEF_PATH = 'intent/daily-recap/brief.md';
 const PASSING = 'daily-recap: 11 cases covered, 0 waived';
+const COUNTED = 'verified against 1 human-approved spec';
 
 const withIntent = (extra = {}) => {
   const spec = baseSpec({
@@ -64,13 +65,13 @@ describe('each harness check is enough on its own to fail a spec that otherwise 
       ],
     });
     approve();
-    expect(gate()).toEqual({ status: 0, lines: [PASSING] });
-    expect(gate('--merge')).toEqual({ status: 0, lines: [PASSING] });
+    expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
+    expect(gate('--merge')).toEqual({ status: 0, lines: [PASSING, COUNTED] });
   });
 
   it('fails with only CHANGED SINCE APPROVAL once an approved rule is edited', () => {
     approve();
-    expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+    expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
     const edited = withIntent();
     edited.rules[0].ears =
       'WHEN today is logged THE app SHALL show two lines from last week';
@@ -211,7 +212,7 @@ describe('each harness check is enough on its own to fail a spec that otherwise 
     'fails with only CHANGED SINCE APPROVAL once %s',
     (_label, change, changes, cases) => {
       approve();
-      expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+      expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
       const edited = withIntent();
       change(edited);
       repo.writeSpec(edited);
@@ -252,7 +253,7 @@ describe('each harness check is enough on its own to fail a spec that otherwise 
     (file, before, after) => {
       repo.put(file, JSON.stringify(before));
       approve();
-      expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+      expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
       write(repo.dir, file, JSON.stringify(after));
       expect(gate()).toEqual({
         status: 1,
@@ -265,7 +266,7 @@ describe('each harness check is enough on its own to fail a spec that otherwise 
 
   it('fails with only QUOTE NOT FOUND once the request is edited so the quote is gone', () => {
     approve();
-    expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+    expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
     write(repo.dir, BRIEF_PATH, 'Show me one line from last year.\n');
     expect(gate()).toEqual({
       status: 1,
@@ -278,7 +279,7 @@ describe('each harness check is enough on its own to fail a spec that otherwise 
 
   it('never reads a malformed approval as approved: INVALID is the only line', () => {
     approve();
-    expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+    expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
     writeFileSync(
       join(repo.dir, 'spec', 'approvals', 'daily-recap.json'),
       '{"by": "Sam"}',

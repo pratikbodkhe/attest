@@ -18,6 +18,7 @@ const EXTRA_PATH = 'intent/daily-recap/follow-up.md';
 const APPROVAL = 'spec/approvals/daily-recap.json';
 const IDS = [...ALL_IDS, 'R:R2', 'D:network=online', 'D:network=offline'];
 const PASSING = `daily-recap: ${IDS.length} cases covered, 0 waived`;
+const COUNTED = 'verified against 1 human-approved spec';
 
 const fixture = (extra = {}) => {
   const spec = baseSpec({
@@ -160,7 +161,7 @@ describe('an approval keeps a fingerprint of the spec, not a copy', () => {
       ...IDS.map((id) => spec.cases[id].sees),
     ];
     expect(text.filter((t) => bytes.includes(t))).toEqual([]);
-    expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+    expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
   });
 
   it('names a rule, quote, fact, dependency, write, sees, sources and tier changed at once in the same lines a full copy gives', () => {
@@ -243,7 +244,7 @@ describe('an approval keeps a fingerprint of the spec, not a copy', () => {
     moved.intent.quotes.reverse();
     moved.cases['R:R1'].tests = [UNITS[1]];
     repo.writeSpec(moved);
-    expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+    expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
   });
 
   it('keeps reading a full copy an earlier attest saved: passes, then names a rule edited after it', () => {
@@ -252,7 +253,7 @@ describe('an approval keeps a fingerprint of the spec, not a copy', () => {
       APPROVAL,
       JSON.stringify(fullCopy(fixture(), 'Sam', '2026-11-02T09:30:00.000Z')),
     );
-    expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+    expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
     const edited = fixture();
     edited.rules[0].ears =
       'WHEN today is logged THE app SHALL show two lines from last week';
@@ -281,7 +282,7 @@ describe('an approval keeps a fingerprint of the spec, not a copy', () => {
     expect(readFileSync(approvalFile(), 'utf8').includes('two lines')).toBe(
       false,
     );
-    expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+    expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
   });
 
   it.each([
@@ -304,7 +305,7 @@ describe('an approval keeps a fingerprint of the spec, not a copy', () => {
     (_label, change) => {
       approve();
       expect(shape()).toEqual(FINGERPRINT_SHAPE);
-      expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+      expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
       const broken = approval();
       change(broken);
       saveApproval(broken);
@@ -339,7 +340,7 @@ describe('an approval keeps a fingerprint of the spec, not a copy', () => {
         APPROVAL,
         JSON.stringify(fullCopy(fixture(), 'Sam', '2026-11-02T09:30:00.000Z')),
       );
-      expect(gate()).toEqual({ status: 0, lines: [PASSING] });
+      expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
       saveApproval(body());
       expect(gate()).toEqual({
         status: 1,
