@@ -16,8 +16,9 @@
     "cli",
     "pytest",
     "lean-approval",
-    "sabotage-workers"
-    "lean-grill"
+    "sabotage-workers",
+    "lean-grill",
+    "unreadable-base"
   ],
   "signedReceipts": true,
   "drafts": [
