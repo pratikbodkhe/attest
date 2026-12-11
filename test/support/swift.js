@@ -339,7 +339,10 @@ const finish = () => {
   else if (step.hang) setInterval(() => {}, 1000);
   else process.exit(step.exit ?? 0);
 };
-setTimeout(finish, step.sleepMs || 0);
+// waitFor holds the call until a file exists, so a test decides when it ends.
+const start = () =>
+  step.waitFor && !fs.existsSync(step.waitFor) ? setTimeout(start, 20) : setTimeout(finish, step.sleepMs || 0);
+start();
 `;
 
 const fakeSwift = (config = {}) => {

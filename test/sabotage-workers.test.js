@@ -53,8 +53,30 @@ const BROKEN = (() => {
   }
   return { stream: toText(asLines(all)), exit: 1 };
 })();
-const SWIFT_RUN_MS = 1500;
-const SWIFT_LIMIT_MS = 7600;
+const SWIFT_LIMIT_MS = 60000;
+const SHORT_LIMIT_MS = 20000;
+// Loaded into the sabotage command (NODE_OPTIONS --require): its clock stands still and moves forward by a set
+// amount the moment a file appears, so the test decides how much time has passed for a case's limit and no
+// machine is too slow or too fast for it. Each move is noted with the real time it was first seen.
+const CLOCK = `const fs = require('fs');
+if (process.argv[2] === 'sabotage') {
+  const real = Date.now.bind(Date);
+  const base = real();
+  const moves = JSON.parse(process.env.TEST_CLOCK_MOVES);
+  const seen = new Set();
+  Date.now = () => {
+    let now = base;
+    for (const move of moves) {
+      if (!seen.has(move.file) && fs.existsSync(move.file)) {
+        seen.add(move.file);
+        fs.appendFileSync(process.env.TEST_CLOCK_LOG, JSON.stringify({ ...move, at: real() }) + '\\n');
+      }
+      if (seen.has(move.file)) now += move.ms;
+    }
+    return now;
+  };
+}
+`;
 // Slow cases sleep SLOW_MS: two at once stay under PARALLEL_CAP_MS, one at a time take 2 x SLOW_MS or more.
 const SLOW_MS = 3000;
 const PARALLEL_CAP_MS = 5000;
@@ -118,7 +140,7 @@ if (broken) {
 if (o.counter) fs.appendFileSync(o.counter, 'baseline\\n');
 if (o.failAlways) end(1, 'probe fails before any change');
 if (o.waitFor) {
-  const until = Date.now() + 30000;
+  const until = Date.now() + 300000;
   while (!fs.existsSync(o.waitFor) && Date.now() < until) sleep(20);
 }
 sleep(o.sleepMs || 0);
@@ -1289,23 +1311,32 @@ describe('sabotage runs its cases on two workers', () => {
   });
 
   it("a case's time limit starts when the case starts", async () => {
+    // limited two waits for a worker longer than its whole limit: limited one is held until that much time has
+    // passed since it started, and long work is held until limited two has started, so limited two finds no
+    // other worker. A limit counted from the start of the run has then run out before limited two starts.
+    const LIMIT_MS = 8000;
+    const waited = join(outside, 'waited-a-limit');
+    const secondStarted = join(outside, 'limited-two-started');
     writeMap([
-      probeCase('long work', 'src/a.js', { sleepMs: 6000 }),
+      probeCase('long work', 'src/a.js', { waitFor: secondStarted }),
       probeCase(
         'limited one',
         'src/b.js',
-        { sleepMs: 3000 },
-        { timeoutMs: 5000 },
+        { waitFor: waited },
+        { timeoutMs: 120000 },
       ),
-      probeCase(
-        'limited two',
-        'src/c.js',
-        { sleepMs: 2000 },
-        { timeoutMs: 4000 },
-      ),
+      probeCase('limited two', 'src/c.js', {}, { timeoutMs: LIMIT_MS }),
     ]);
     setWorkers(2);
-    const result = await runCli();
+    const result = await runCli([], {
+      watch: () => {
+        const runs = runsOf();
+        const [one] = of(runs, 'limited one');
+        if (one && Date.now() - one.start > LIMIT_MS + 500)
+          writeFileSync(waited, '');
+        if (of(runs, 'limited two').length) writeFileSync(secondStarted, '');
+      },
+    });
     expect({ status: result.status, stdout: result.stdout }).toEqual({
       status: 0,
       stdout:
@@ -1315,7 +1346,9 @@ describe('sabotage runs its cases on two workers', () => {
     const first = (label) => Math.min(...of(runs, label).map((r) => r.start));
     const last = (label) => Math.max(...of(runs, label).map((r) => r.end));
     expect({
-      secondWaitedForAWorker: first('limited two') >= last('limited one'),
+      secondWaitedForAWorker:
+        first('limited two') >= last('limited one') &&
+        first('limited two') - first('limited one') > LIMIT_MS,
       ranBesideTheLongWork: anyOverlap(
         of(runs, 'long work'),
         of(runs, 'limited one'),
@@ -1323,9 +1356,10 @@ describe('sabotage runs its cases on two workers', () => {
     }).toEqual({ secondWaitedForAWorker: true, ranBesideTheLongWork: true });
 
     // A Swift case's limit is one budget for its baseline and both broken runs. Two Swift cases of one
-    // package run one after the other on one worker, each well inside its own limit but not inside two;
-    // the other worker starts a case with a short limit while the second Swift case runs. A budget set
-    // once per worker, or one shared by the workers, times the second Swift case out.
+    // package run one after the other on one worker. When the first ends, sabotage's clock moves on by more
+    // than one limit; the other worker then starts a case with a short limit while the second Swift case is
+    // held in its second run, and the clock moves on by more than that short limit. A budget set once per
+    // worker, or one shared by the workers, times the second Swift case out.
     const fake = fakeSwift();
     const swiftDir = swiftRepo({ '.': 'core' });
     try {
@@ -1347,9 +1381,12 @@ describe('sabotage runs its cases on two workers', () => {
         timeoutMs: SWIFT_LIMIT_MS,
         why: 'a wrong total',
       });
-      // quick start ends as soon as the first Swift case has ended, so short limit starts at the
-      // beginning of the second Swift case whatever the speed of the machine.
+      // quick start ends as soon as the first Swift case has ended, so short limit starts during the
+      // second Swift case whatever the speed of the machine.
       const ended = (i) => join(outside, `swift-run-${i}`);
+      const shortStarted = join(outside, 'short-limit-started');
+      const clockLog = join(outside, 'clock.log');
+      writeFileSync(join(outside, 'clock.js'), CLOCK);
       mkdirSync(join(swiftDir, 'sabotage'));
       writeFileSync(
         join(swiftDir, 'sabotage', 'work.json'),
@@ -1363,8 +1400,8 @@ describe('sabotage runs its cases on two workers', () => {
             probeCase(
               'short limit',
               'b.js',
-              { sleepMs: 100 },
-              { timeoutMs: 600 },
+              { counter: shortStarted },
+              { timeoutMs: SHORT_LIMIT_MS },
             ),
           ],
         }),
@@ -1378,7 +1415,7 @@ describe('sabotage runs its cases on two workers', () => {
         steps: [CLEAN, BROKEN, BROKEN, CLEAN, BROKEN, BROKEN].map(
           (step, i) => ({
             ...step,
-            sleepMs: SWIFT_RUN_MS,
+            waitFor: i === 4 ? shortStarted : undefined,
             edits: [{ path: ended(i), content: '' }],
           }),
         ),
@@ -1386,7 +1423,16 @@ describe('sabotage runs its cases on two workers', () => {
       resetLog();
       const swift = await runCli([], {
         root: swiftDir,
-        env: { ...cleanEnv(), ...fake.env },
+        env: {
+          ...cleanEnv(),
+          ...fake.env,
+          NODE_OPTIONS: `--require ${join(outside, 'clock.js')}`,
+          TEST_CLOCK_MOVES: JSON.stringify([
+            { file: ended(2), ms: SWIFT_LIMIT_MS + 1 },
+            { file: shortStarted, ms: SHORT_LIMIT_MS + 1 },
+          ]),
+          TEST_CLOCK_LOG: clockLog,
+        },
       });
       const calls = fake.testCalls();
       expect({
@@ -1401,14 +1447,26 @@ describe('sabotage runs its cases on two workers', () => {
         swiftTestRuns: 6,
         swiftInOneCopy: 1,
       });
-      // The arrangement only proves something when the two Swift cases together outlast one limit and
-      // the short-limit case started while the second Swift case ran.
+      // The arrangement only proves something when the clock moved on by more than one limit between the
+      // two Swift cases, and by more than the short limit after the short-limit case started, before the
+      // last run of the second Swift case.
       const end = [0, 1, 2, 3, 4, 5].map((i) => statSync(ended(i)).mtimeMs);
       const [shortLimit] = of(runsOf(), 'short limit');
+      const moved = readFileSync(clockLog, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line));
       expect({
-        bothOutlastOneLimit: end[5] - end[0] + SWIFT_RUN_MS > SWIFT_LIMIT_MS,
+        bothOutlastOneLimit:
+          moved[0].file === ended(2) &&
+          moved[0].ms > SWIFT_LIMIT_MS &&
+          moved[0].at <= end[3],
         shortLimitBesideSecondSwiftCase:
-          shortLimit.start > end[2] && shortLimit.start + 600 < end[4],
+          shortLimit.start > end[2] &&
+          shortLimit.start < end[4] &&
+          moved[1].file === shortStarted &&
+          moved[1].ms > SHORT_LIMIT_MS &&
+          moved[1].at <= end[4],
       }).toEqual({
         bothOutlastOneLimit: true,
         shortLimitBesideSecondSwiftCase: true,
@@ -1417,7 +1475,7 @@ describe('sabotage runs its cases on two workers', () => {
       fake.cleanup();
       rmSync(swiftDir, { recursive: true, force: true });
     }
-  });
+  }, 300000);
 
   it('an error in one worker stops the other and leaves nothing behind', async () => {
     // jest cannot write its report over a folder, and attest then fails reading that report: a real
