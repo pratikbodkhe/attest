@@ -150,14 +150,33 @@ const option = (name) =>
 const flag = (name) => parsed.options?.[name] !== undefined;
 const { command, target } = parsed;
 let root;
+const clean = { ...process.env, LC_ALL: 'C' };
+delete clean.GIT_DIR;
+delete clean.GIT_WORK_TREE;
 const top = option('--root')
   ? undefined
-  : spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+  : spawnSync('git', ['rev-parse', '--show-toplevel'], {
+      encoding: 'utf8',
+      env: clean,
+    });
+if (
+  top &&
+  top.status !== 0 &&
+  top.error?.code !== 'ENOENT' &&
+  !top.stderr?.includes('not a git repository')
+) {
+  console.log(
+    `NO PROJECT: git could not name the top folder (${
+      top.stderr?.split('\n')[0] || top.error?.message || 'git said nothing'
+    }); fix that or pass --root <folder>`,
+  );
+  process.exit(1);
+}
 try {
   root = realpathSync(
     resolve(
       option('--root') ??
-        (top?.status === 0 ? top.stdout.trim() : process.cwd()),
+        (top?.status === 0 ? top.stdout.replace(/\n$/, '') : process.cwd()),
     ),
   );
 } catch {
