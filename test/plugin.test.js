@@ -383,7 +383,7 @@ describe('R:project-root: the project is the git top-level', () => {
     },
   );
 
-  test.failing(
+  test(
     'attest gate run from apps/web judges the top-level project and ignores an attest.json in apps/web',
     () => {
       const top = track(

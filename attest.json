@@ -21,7 +21,8 @@
     "lean-grill",
     "unreadable-base",
     "report-approval",
-    "merge-base"
+    "merge-base",
+    "gate-root"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"]

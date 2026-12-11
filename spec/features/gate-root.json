@@ -1,0 +1,168 @@
+{
+  "feature": "gate-root",
+  "tier": "T2",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/gate-root/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/gate-root/request.md",
+        "text": "attest gate from a subfolder judges no specs and can pass with nothing checked"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/gate-root/request.md",
+        "text": "a person or agent who runs it below the root can see a pass with nothing checked"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/gate-root/request.md",
+        "text": "attest gate run from any subfolder gives the same verdict and exit code as from the repository root"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/gate-root/request.md",
+        "text": "the project is always the git top folder"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/gate-root/request.md",
+        "text": "attest.json stays optional"
+      },
+      {
+        "id": "Q6",
+        "source": "intent/gate-root/request.md",
+        "text": "a package with its own setup passes --root"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/gate-root/request.md",
+        "text": "whatever folder attest is run from inside a repository, it treats the git top folder as the project unless --root is given"
+      },
+      {
+        "id": "Q8",
+        "source": "intent/gate-root/request.md",
+        "text": "File arguments are read from the top folder, so a spec path works from anywhere and a path that leaves the top folder fails closed."
+      },
+      {
+        "id": "Q9",
+        "source": "intent/gate-root/request.md",
+        "text": "attest treats the top folder of the git repository as the project, from any folder inside it. A package with its own attest.json passes `--root <folder>`. Outside a git repository the current folder is the project."
+      },
+      {
+        "id": "Q10",
+        "source": "intent/gate-root/request.md",
+        "text": "The example's own instructions run with `--root .` from examples/split-bill."
+      },
+      {
+        "id": "Q11",
+        "source": "intent/gate-root/request.md",
+        "text": "Out of scope: the plugin hooks pass --root with the Claude project folder, so a session opened in a subfolder still judges that subfolder. The plugin draft's R:project-root covers that."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "top-folder",
+      "from": ["Q4", "Q5", "Q7", "Q8", "Q9", "Q10", "Q11"],
+      "ears": "WHEN a command runs without --root from a folder inside a git repository THE commands cases, findings, gate, trace, approve, next, judge, report, collect, sabotage, sync and doctor SHALL take as the project the top folder of that repository, with links resolved, whether or not it holds an attest.json, SHALL read every file argument (the spec or findings file they are given) from that top folder, so one that leaves the top folder is refused as outside the repo, as today; the file --out names is resolved from the top folder and may lie outside it, as today, SHALL read --work and --from from the working folder, as the code already does today (sabotage resolves --work with resolve() against the working folder, and sync passes --from to git clone run in the working folder), SHALL read no attest.json, spec, receipt or sabotage map from any other folder, AND docs/commands.md and the example's instructions SHALL say so; the plugin hooks, which always pass --root with the Claude project folder, are out of scope here and stay with the plugin draft's R:project-root"
+    },
+    {
+      "id": "same-as-top",
+      "from": ["Q1", "Q2", "Q3"],
+      "ears": "WHEN gate runs without --root from a folder below the top folder of a git repository, with or without --json, --merge or --base THE gate SHALL print the same lines, byte for byte, and exit with the same code as the same gate run from the top folder"
+    },
+    {
+      "id": "root-overrides",
+      "from": ["Q6", "Q7"],
+      "ears": "WHERE --root names a folder THE command SHALL take that folder itself as the project, read from the working folder with links resolved, as today, even when it is below the top folder of a git repository, and IF that folder does not exist THE command SHALL print NO FOLDER <dir> then the usage and exit 1, as today"
+    },
+    {
+      "id": "no-git",
+      "from": ["Q4", "Q5"],
+      "ears": "WHERE git is not installed, or git says the working folder is in no git repository, THE command SHALL take the working folder itself as the project, as today, and SHALL look in no parent folder for attest.json or specs; THE command SHALL ask git for the top folder with GIT_DIR and GIT_WORK_TREE removed from that one call and git's messages in English, so the environment of a git hook cannot move the project; and IF git fails for any other reason THE command SHALL print NO PROJECT: git could not name the top folder (<the first line git printed>); fix that or pass --root <folder>, read nothing, write nothing and exit 1; with --root given, or for --help, --version, a usage error or run, git is not asked."
+    }
+  ],
+  "cases": {
+    "R:top-folder": {
+      "sees": "in a git repository whose top folder holds attest.json {} and spec/features/demo.json (feature demo, tier T3, status done, one rule works, no cases) and, for the rows below, attest.json {\"requireJudge\":[\"demo\"]}, a case R:works with test test/demo.test.js > works, one passed run recorded for that test, and one demo case in the sabotage folder, each of these run from src/deep prints exactly what it prints from the top folder, with the same exit code: cases spec/features/demo.json prints R:works, X:unknown-state, X:many-screens, X:day-boundary, X:two-writers, X:not-stored, X:offline-interrupted, X:release-config, exit 0; trace spec/features/demo.json; approve spec/features/demo.json; next --json prints {\"steps\":[{\"feature\":\"demo\",\"who\":\"agent\",\"line\":\"run the whole test suite, then ask again\",\"more\":0}]}, exit 0; judge --json; collect prints collected 1 tests from 1 files, exit 0; with one demo case in the top folder's sabotage folder, sabotage --check prints checked 1 case in 1 feature; doctor prints NO VERSION tools/attest: run sync, exit 1; report spec/features/demo.json prints wrote .receipts/report/demo.html and writes <top>/.receipts/report/demo.html, and with --out out/demo.html writes <top>/out/demo.html; sync <tag> --from <source> writes tools/attest/ in the top folder; afterwards src/deep holds no .receipts, out or tools folder; with no attest.json in the top folder, gate from src/deep prints the same 8 UNCOVERED demo lines as from the top folder and exits 1; sabotage --work tmp/w from src/deep makes its copies under src/deep/tmp/w; from src/deep, cases ../../spec/features/demo.json prints INVALID ../../spec/features/demo.json: outside the repo and exits 1, the same as that path from the top folder; docs/commands.md no longer holds the line \"- `--root <dir>` runs the command on a different folder. The default is the current folder.\" and holds these whole lines in its Rules for all commands list: \"- attest treats the top folder of the git repository as the project, from any folder inside it. A package with its own attest.json passes `--root <folder>`. Outside a git repository the current folder is the project.\" and \"- File paths you give a command, such as a spec or `--out`, are written from the top folder. `--work` and `--from` are read from the current folder.\"; README.md's sentence about examples/split-bill/ is followed by this whole line: \"Run its commands from `examples/split-bill` with `--root .`, for example `node ../../cli.mjs trace spec/features/split-bill.json --root .`.\", and that command run from examples/split-bill exits 0 with no line ending -> NOTHING; limit, not tested here: a Claude Code session opened in src/deep still has its stop and guard hooks judge src/deep, since they pass --root with the session's project folder; the plugin draft's R:project-root owns that; report --out ../page.html from src/deep writes <folder above the top>/page.html, exit 0, the same file the top folder run writes",
+      "tests": [
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > every command run from a subfolder prints exactly what it prints from the top folder",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > report from a subfolder writes its page under the top folder, and --out is a path from the top folder",
+        "test/gate-root.test.js > a copy synced into tools/attest, used from a subfolder > sync from a subfolder writes tools/attest in the top folder, reading --from from the working folder",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > sabotage --work from a subfolder makes its copies under that subfolder",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > from a subfolder a spec path is read from the top folder, and a path that leaves the top folder is refused",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > docs/commands.md says the git top folder is the project and how file paths are read",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > the README runs the split-bill example with --root . and that command answers every sentence",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > a partly set up top folder gets the same verdict from a subfolder: no specs yet, or specs with no attest.json",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > report with --out above the top folder writes the same file from a subfolder as from the top folder"
+      ]
+    },
+    "R:same-as-top": {
+      "sees": "in the same repository, attest gate run from src/deep prints exactly UNCOVERED demo R:works, UNCOVERED demo X:unknown-state, UNCOVERED demo X:many-screens, UNCOVERED demo X:day-boundary, UNCOVERED demo X:two-writers, UNCOVERED demo X:not-stored, UNCOVERED demo X:offline-interrupted, UNCOVERED demo X:release-config, one per line, and exits 1, as from the top folder, where before this change it printed no specs in spec/features and exited 0; gate --json from src/deep prints byte for byte the object the top folder prints, starting {\"ok\":false,\"problems\":[{\"code\":\"UNCOVERED\",\"feature\":\"demo\",\"id\":\"R:works\",\"ref\":null,\"line\":\"UNCOVERED demo R:works\"}, and exits 1, never {\"ok\":true,\"problems\":[],\"specs\":[]}; gate --merge from src/deep prints the same 8 lines and exits 1, never NO SPECS: a merge needs at least one spec in spec/features; with a second commit that removes the rule works from a demo spec that had the rules works and keeps, gate --base HEAD~1 from src/deep prints the UNCOVERED lines of keeps, then WEAKENED demo R:works: case removed, and exits 1, the same as from the top folder",
+      "tests": [
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > gate from a subfolder prints the top folder's UNCOVERED lines and fails, never no specs",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > gate --json from a subfolder prints the top folder's object byte for byte, never ok true",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > gate --merge from a subfolder fails with the top folder's lines, never NO SPECS",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > gate --base from a subfolder names the removed case as the top folder does"
+      ]
+    },
+    "R:root-overrides": {
+      "sees": "packages/web holds its own attest.json {} and spec/features/web.json (feature web, tier T3, status done, one rule loads, no cases): gate --root packages/web from the top folder, and gate --root . from packages/web, each print UNCOVERED web R:loads, then UNCOVERED web X:unknown-state, X:many-screens, X:day-boundary, X:two-writers, X:not-stored, X:offline-interrupted and X:release-config lines, and exit 1, as today; plain gate from packages/web prints the top folder's 8 UNCOVERED demo lines, no line naming web, and exits 1; gate --root ../.. from src/deep prints the top folder's 8 lines, exit 1; gate --root /no/such/folder prints NO FOLDER /no/such/folder, then the usage line, and exits 1",
+      "tests": [
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > gate --root names the project itself, from the top folder or from inside the package",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > gate --root naming a folder that does not exist prints NO FOLDER and the usage"
+      ]
+    },
+    "R:no-git": {
+      "sees": "in a folder made with mktemp -d, with no git repository, no attest.json and no spec/features folder: gate prints no specs in spec/features and exits 0; gate --json prints {\"ok\":true,\"problems\":[],\"specs\":[]} and exits 0; gate --merge prints NO SPECS: a merge needs at least one spec in spec/features and exits 1; collect prints INVALID <folder>: not a git repository, <folder> its real path, and exits 1; init prints attest init needs a git repository. Run git init first. and exits 1; a subfolder of a folder with no git whose parent holds attest.json {} and the demo spec prints no specs in spec/features and exits 0, never a demo line; that parent folder itself prints the 8 UNCOVERED demo lines and exits 1; in the git repository, gate from src/deep with a PATH where git cannot be found prints no specs in spec/features and exits 0, the same as outside a repository; with GIT_DIR set to the repository's .git folder, as an absolute path or as .git, and with GIT_WORK_TREE set, gate and gate --json from src/deep print the same lines and exit code as from the top folder with neither set; with a git first on PATH that prints fatal: detected dubious ownership in repository at '<top>' and exits 128, gate from src/deep prints exactly NO PROJECT: git could not name the top folder (fatal: detected dubious ownership in repository at '<top>'); fix that or pass --root <folder> and exits 1, never no specs in spec/features, and gate --root . there judges the folder as today; gate run from inside the repository's .git folder prints the NO PROJECT line with git's own first line and exits 1; with LANG, LC_ALL and LANGUAGE set to German and a git that answers Schwerwiegend: Kein Git-Repository (oder irgendeines der Elternverzeichnisse): .git unless LC_ALL is C, a folder outside any repository holding attest.json {} and the demo spec still prints the 8 UNCOVERED demo lines and exits 1, never a NO PROJECT line; a top folder whose .git is a file holding the one line gitdir: /no/such/gitdir, with attest.json {} and the demo spec: gate from src/deep, and gate from that top folder, each print exactly NO PROJECT: git could not name the top folder (<the first line git rev-parse --show-toplevel prints there with LC_ALL=C>, a line starting fatal: that is not git's no-repository wording); fix that or pass --root <folder> and exit 1, never no specs in spec/features; gate --root . from that top folder prints the 8 UNCOVERED demo lines and exits 1; with a git first on PATH that prints fatal: detected dubious ownership in repository at '<top>' and exits 128, from src/deep: --help, -h and --help --root . print the usage line and exit 0; --version prints attest <version> and exits 0; gate --bogus prints UNKNOWN OPTION --bogus for gate, then the usage line, and exits 1; run -- true prints attest run supports swift test, pytest and python -m pytest only and exits 1; none prints a NO PROJECT line",
+      "tests": [
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > outside a git repository the current folder is the project, as today",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > a subfolder of a folder with no git never reads the parent's attest.json or specs",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > with git not on PATH, gate from a subfolder judges only that subfolder, as outside a repository",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > with GIT_DIR and GIT_WORK_TREE set, as in a git hook, gate from a subfolder prints what the top folder prints",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > when git refuses the repository as of dubious ownership, gate from a subfolder prints NO PROJECT and fails, and gate with --root judges the folder",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > gate run from inside the .git folder prints NO PROJECT with git's own first line and fails",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > with LANG set to another language, a folder outside any repository still judges itself",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > a .git file pointing at a missing gitdir stops with NO PROJECT instead of judging nothing",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > help, version, usage errors and run still work when git fails"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "a done spec whose jest test passed under npm test at the top folder prints demo: 8 cases covered, 0 waived and exits 0 from the top folder and from src/deep alike; after a tracked file under src/deep changes, both folders print NOT RUN demo <id> test/demo.test.js > works: run npm test for each of its 8 cases and exit 1; a .receipts/receipts.json placed in src/deep holding a receipt for a test that does not exist changes no line from either folder",
+      "tests": [
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > a proven spec stays proven from a subfolder, goes stale there the same way, and ignores receipts planted there"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "an attest.json in the top folder that is not JSON prints INVALID attest.json: not JSON and exits 1 from src/deep, the same as from the top folder; cases ../../spec/features/demo.json from src/deep prints INVALID ../../spec/features/demo.json: outside the repo and exits 1, as the same path does from the top folder; --help and --version from src/deep exit 0 and print what they print from the top folder; a repository whose top folder name ends in a space gives the same gate lines from its subfolder as from its top, never NO FOLDER",
+      "tests": [
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > a broken attest.json in the top folder is named from a subfolder, and --help and --version print the same",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > from a subfolder a spec path is read from the top folder, and a path that leaves the top folder is refused",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > a repository whose top folder name ends in a space gives the same gate lines from its subfolder as from its top"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a top folder holding attest.json {} and no spec/features folder prints no specs in spec/features and exits 0 from the top folder and from src/deep alike, and gate --merge prints NO SPECS: a merge needs at least one spec in spec/features and exits 1 from both; a top folder holding the demo spec and no attest.json prints the 8 UNCOVERED demo lines and exits 1 from both",
+      "tests": [
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > a partly set up top folder gets the same verdict from a subfolder: no specs yet, or specs with no attest.json"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "an attest.json {} and an empty spec/features folder planted in src/deep are ignored: gate and gate --json from src/deep print the top folder's 8 UNCOVERED demo lines, or its object with \"ok\":false, and exit 1; a done spec placed in src/deep/spec/features is never judged and adds no line; only gate --root src/deep judges src/deep, and then prints no specs in spec/features and exits 0, the same as today",
+      "tests": [
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > an attest.json and specs planted in a subfolder are ignored unless --root names that subfolder"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "the same lines and exit code come from the top folder, from src/deep, from a link that points at src/deep, with options before or after the command, and when a copy of attest synced into tools/attest/ runs as node ../../tools/attest/cli.mjs gate from src/deep; a git worktree in another folder uses its own top folder and its own attest.json and specs; a submodule uses its own top folder, so gate from inside it judges the submodule's specs and none of the outer repository's",
+      "tests": [
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > gate prints the same from the top folder, a subfolder, a link to it, and with options before or after the command",
+        "test/gate-root.test.js > a copy synced into tools/attest, used from a subfolder > the synced copy run as ../../tools/attest/cli.mjs from a subfolder judges the top folder",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > a git worktree in another folder uses its own top folder, attest.json and specs",
+        "test/gate-root.test.js > attest takes the git top folder as the project from any folder inside it > a submodule uses its own top folder, so gate inside it judges only the submodule's specs"
+      ]
+    }
+  }
+}
