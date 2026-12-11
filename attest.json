@@ -16,12 +16,13 @@
     "cli",
     "pytest",
     "lean-approval",
-    "report-approval",
+    "approved-count",
     "sabotage-workers",
     "lean-grill",
     "unreadable-base",
-    "gate-root",
-    "approved-count"
+    "report-approval",
+    "dash-test-names",
+    "gate-root"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"]
