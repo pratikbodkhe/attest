@@ -1,0 +1,25 @@
+{
+  "feature": "git-signal",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-11T13:52:46.130Z",
+  "digest": {
+    "v": 1,
+    "sha256": "0e4251dfc66cd3ce25de7e5c48a50ae76b05eb8940924cd4f2ee76592e9a5bca",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "e16ffc75b71c",
+      "quote Q2": "3a28de8a6b08",
+      "quote Q3": "579ad324ab15",
+      "sources": "1b4d839e36b6",
+      "rule retry-once": "abcc30a25394",
+      "rule name-the-signal": "bcc5270cbc9c",
+      "sees R:name-the-signal": "92817f470273",
+      "sees R:retry-once": "b1619845d639",
+      "sees X:elsewhere": "3c86b79d8abb",
+      "sees X:faked-proof": "3de56adb3fa9",
+      "sees X:hostile-input": "1767c77cffb1",
+      "sees X:partial-run": "b62a4af572ca",
+      "sees X:stale-proof": "a89bbb1f24da"
+    }
+  }
+}
