@@ -105,9 +105,9 @@ const sabotageRepo = (files, cases, refs = {}) => {
 };
 // Loaded into the sabotage command (NODE_OPTIONS --require) for the too slow case, whose limit is 4000 ms for its
 // three runs together. Sabotage's clock stands still and moves on by 2500 ms each time pytest reaches the slow
-// test, and a time limit of 1 to 4 seconds starts counting only once pytest has reached it a second time. So the
+// test, and the 1500 ms time limit starts counting only once pytest has reached it a second time. So the
 // baseline always fits, the first broken run always starts with 1500 ms left and is always stopped inside the
-// test (which then sleeps 2500 ms), however slowly pytest starts on a busy machine; alone it would fit in 4000.
+// test (which then sleeps 10 s), however slowly pytest starts on a busy machine; alone it would fit in 4000.
 const SLOW_CLOCK = `const fs = require('fs');
 if (process.argv[2] === 'sabotage' && process.env.SLOW_PIDS) {
   const reached = () => fs.readdirSync(process.env.SLOW_PIDS).length;
@@ -116,7 +116,7 @@ if (process.argv[2] === 'sabotage' && process.env.SLOW_PIDS) {
   const set = global.setTimeout;
   const clear = global.clearTimeout;
   global.setTimeout = (fn, ms, ...args) => {
-    if (!(ms >= 1000 && ms <= 4000) || reached() >= 2) return set(fn, ms, ...args);
+    if (ms !== 1500 || reached() >= 2) return set(fn, ms, ...args);
     const held = { held: true, timer: null };
     const wait = () => {
       held.timer = reached() >= 2 ? set(fn, ms, ...args) : set(wait, 20);
@@ -203,7 +203,7 @@ const EXTRA = {
     'def test_slow():',
     '    (Path(os.environ["SLOW_PIDS"]) / str(os.getpid())).write_text("")',
     '    if extra.SLOW != 1:',
-    '        time.sleep(2.5)',
+    '        time.sleep(10)',
     '        (Path(os.environ["SLOW_OUTLIVED"]) / str(os.getpid())).write_text("")',
     '    assert extra.SLOW == 1',
     '',
