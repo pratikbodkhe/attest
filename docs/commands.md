@@ -29,7 +29,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `judge [--feature f] [--json]` | Lists the cases that wait for the judge, with the data that the judge needs. |
 | `judge <feature> <case> --verdict <v> --reason <text>` | Records one verdict. |
 | `report <spec> [--out file] [--json]` | Writes the proof report for one feature. The default file is `.receipts/report/<feature>.html`. |
-| `findings <file>` | Checks a grill findings file against the hostile axes. |
+| `findings <file>` | Checks a grill findings file against the hostile axes. For a valid file directly in `spec/grill/` of a git repository, it also creates `spec/grill/.gitignore` when missing, so grill notes stay on the machine that ran the grill. It adds one line when the file is in git (with the `git rm --cached` command to run) or not ignored by git. |
 | `collect` | Merges the `.receipts/events/*.jsonl` files from an adapter into `.receipts/receipts.json`. |
 | `run -- swift test [options]`, `run -- pytest [options]` | Runs `swift test` or pytest and writes one receipt for each test. Read [run](#run). |
 | `sync <tag>` | Puts a tagged version of attest into the project. |
@@ -123,6 +123,8 @@ Some weakenings are correct, for example a renamed test. To accept one, add its 
 - An entry that is new since `<ref>` fails as `NEW ACCEPTANCE`, unless the gate runs with `--accept-new`.
 - In CI, use `--accept-new` only while a person's `attest-weakening-approved` label is on the push.
 - An unknown ref prints `BASE FAILED`.
+- Only a base `attest.json` that is not JSON or not an object counts as unreadable. A setting with the wrong type at the base is compared as before.
+- The comparison uses the base's own history; a branch that was merged in by the breaking commit is not trusted as the earlier state.
 
 ## Gate lines
 
@@ -148,6 +150,7 @@ Each problem is one line. The line starts with a code in capital letters.
 | `NOT SABOTAGED <feature> R:<rule>` | `requireSabotage` names the spec, and no caught sabotage case covers the rule. | Add a sabotage case. |
 | `UNSIGNED RECEIPTS`, `NO RECEIPT KEY` | Read [Signed receipts](trust.md#signed-receipts). | Run the tests with the key. |
 | `WEAKENED`, `NEW ACCEPTANCE` | Read [Weakenings](#weakenings). | Undo the change, or have a person accept it. |
+| `BASE UNREADABLE attest.json at <ref>` | The base's `attest.json` is broken and no earlier commit on the base's own history has a readable one. | In a shallow clone, fetch the full history and run the gate again. |
 | `TAMPERED` | The vendored copy is different from its tag. | Run `sync` again. Do not edit `tools/attest/`. |
 
 verified against <N> human-approved specs: how many specs match an approval on file, shown when at least one does. attest records the name given to attest approve and cannot tell who typed it.

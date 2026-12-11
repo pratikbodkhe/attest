@@ -1,0 +1,170 @@
+{
+  "feature": "sabotage-workers",
+  "requirements": [
+    {
+      "id": "W-1",
+      "requirement": "Sabotage runs copy cases on several workers, each in its own copy, with the same lines, order, results and exit code as one case at a time",
+      "tier": "T2",
+      "impact": "a verdict, a line or the results file differs with two workers, so a weak test passes or a run leaves copies and processes behind",
+      "blastRadius": "every repository that runs attest sabotage",
+      "security": "a case could see another case's break and count as caught when its own test is weak",
+      "ui": "none, a CLI",
+      "devops": "CI sabotage runs give different verdicts from local runs, or leave temp folders and processes",
+      "tests": {
+        "positive": [
+          "test/sabotage-workers.test.js > prints the same lines in the same order with one worker and with two",
+          "test/sabotage-workers.test.js > runs two slow cases at once, each in a copy of its own",
+          "test/sabotage-workers.test.js > uses two workers when attest.json does not say",
+          "test/sabotage-workers.test.js > writes the same results file with one worker and with two"
+        ],
+        "edge": [
+          "test/sabotage-workers.test.js > keeps map order when a later case finishes before an earlier one",
+          "test/sabotage-workers.test.js > runs a shared baseline once",
+          "test/sabotage-workers.test.js > runs an in-place case with nothing beside it",
+          "test/sabotage-workers.test.js > every worker tests the same files",
+          "test/sabotage-workers.test.js > a case's time limit starts when the case starts"
+        ],
+        "negative": [
+          "test/sabotage-workers.test.js > refuses a workers value that is not a whole number from 1 to 8",
+          "test/sabotage-workers.test.js > stops at a failed restore and prints nothing for later cases",
+          "test/sabotage-workers.test.js > Ctrl-C stops both workers, removes both copies and exits 1",
+          "test/sabotage-workers.test.js > Ctrl-C while the copies are made leaves nothing behind",
+          "test/sabotage-workers.test.js > a copy that cannot be made stops the run before any case",
+          "test/sabotage-workers.test.js > an error in one worker stops the other and leaves nothing behind"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "every case runs on one worker",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": "Math.min(run.config.workers, groups)",
+      "replace": "Math.min(1, groups)",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "runs two slow cases at once, each in a copy of its own",
+      "why": "sabotage would stay as slow as before while saying it runs two at once"
+    },
+    {
+      "name": "the default is one worker",
+      "requirement": "W-1",
+      "file": "core/config.mjs",
+      "find": "const { workers = 2 } = sabotage;",
+      "replace": "const { workers = 1 } = sabotage;",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "uses two workers when attest.json does not say",
+      "why": "no project would get the faster run without setting it"
+    },
+    {
+      "name": "zero workers is accepted",
+      "requirement": "W-1",
+      "file": "core/config.mjs",
+      "find": "workers >= 1 &&",
+      "replace": "workers >= 0 &&",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "refuses a workers value that is not a whole number from 1 to 8",
+      "why": "a setting of 0 would be taken instead of named"
+    },
+    {
+      "name": "lines follow the order cases finish in",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": "outcomes[k] = await runCase(w, selected[k], baselines);",
+      "replace": "outcomes[outcomes.length] = await runCase(w, selected[k], baselines);",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "keeps map order when a later case finishes before an earlier one",
+      "why": "the output would change from run to run and pair lines with the wrong case"
+    },
+    {
+      "name": "each case is its own group",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": ": [c.cmd, c.test, c.testName, c.runAll, c.inPlace === true],",
+      "replace": ": [c.name],",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "keeps cases of one group on one worker",
+      "why": "a baseline would run once per worker, wasting the time two workers save"
+    },
+    {
+      "name": "an in-place case runs beside other cases",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": "while (end < selected.length && selected[end].inPlace !== true) end++;",
+      "replace": "while (end < selected.length) end++;",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "runs an in-place case with nothing beside it",
+      "why": "a case breaking the real repository would run while another case reads it"
+    },
+    {
+      "name": "cases after a failed restore still run",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": "while (i < selected.length && !outcomes.some((o) => o?.stop)) {",
+      "replace": "while (i < selected.length) {",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "stops at a failed restore and prints nothing for later cases",
+      "why": "later cases would run against a repository that still holds a break"
+    },
+    {
+      "name": "Ctrl-C stops only the in-place test",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": "[run, ...workers].map((w) => w.active && terminate(w.active)),",
+      "replace": "[run].map((w) => w.active && terminate(w.active)),",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "Ctrl-C stops both workers, removes both copies and exits 1",
+      "why": "Ctrl-C would leave the tests of the workers running"
+    },
+    {
+      "name": "a failed copy leaves its folder",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": "rmSync(dirname(copy), { recursive: true, force: true });",
+      "replace": "void 0;",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "a copy that cannot be made stops the run before any case",
+      "why": "every failed run would leave a run folder in the work folder"
+    },
+    {
+      "name": "results skip every other case",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": "if (o.verdict) record(run, selected[k], o.verdict);",
+      "replace": "if (o.verdict && k % 2 === 0) record(run, selected[k], o.verdict);",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "writes the same results file with one worker and with two",
+      "why": "the gate would miss verdicts the run printed"
+    },
+    {
+      "name": "the second copy is made from the repository",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": "const copy = makeCopy(run, workers[0]?.copy);",
+      "replace": "const copy = makeCopy(run);",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "every worker tests the same files",
+      "why": "an edit made while copying would reach one worker and not the other"
+    },
+    {
+      "name": "the time limit is set once per worker",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": "ctx.deadline = Date.now() + limitOf(c);",
+      "replace": "ctx.deadline ??= Date.now() + limitOf(c);",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "a case's time limit starts when the case starts",
+      "why": "a later Swift or pytest case would time out on time spent by an earlier one"
+    },
+    {
+      "name": "an error leaves the other worker running",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": "return o.active && terminate(o.active);",
+      "replace": "return undefined;",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "an error in one worker stops the other and leaves nothing behind",
+      "why": "a failed run would leave the other worker's test running"
+    }
+  ]
+}
