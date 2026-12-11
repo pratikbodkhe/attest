@@ -1,7 +1,7 @@
 {
   "feature": "dash-test-names",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/dash-test-names/request.md"],
     "quotes": [
