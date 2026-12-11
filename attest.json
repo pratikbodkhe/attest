@@ -24,7 +24,8 @@
     "merge-base",
     "gate-root",
     "dash-test-names",
-    "git-signal"
+    "git-signal",
+    "confirm-timeout"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"],
