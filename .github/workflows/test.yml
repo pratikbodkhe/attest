@@ -131,6 +131,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # A pull request can commit files under .receipts; only this run's artifacts may count.
+      - name: Only this run's receipts count
+        run: rm -rf .receipts
       # The judge job's receipts and sabotage verdicts are this job's own; the other jobs' are where
       # a test that needs another machine can show it passed. A missing artifact fails the download.
       - uses: actions/download-artifact@v4
