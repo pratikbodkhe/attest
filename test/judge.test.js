@@ -418,9 +418,16 @@ describe('the test judge: does each test check what the person sees?', () => {
     spec.cases['X:two-writers'] = {
       waiver: { selector: 'lib/a.ts#a', why: 'read only' },
     };
+    spec.cases['W:snoozeForToday:refused'] = {
+      ...spec.cases['W:snoozeForToday:refused'],
+      waiver: { selector: 'lib/a.ts#a', why: 'read only' },
+    };
     repo.writeSpec(spec);
     expect(tasks().map((t) => t.id)).toEqual(
-      ALL_IDS.filter((id) => !['R:R1', 'X:two-writers'].includes(id)),
+      ALL_IDS.filter(
+        (id) =>
+          !['R:R1', 'X:two-writers', 'W:snoozeForToday:refused'].includes(id),
+      ),
     );
   });
 });

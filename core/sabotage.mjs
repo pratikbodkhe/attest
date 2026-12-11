@@ -995,10 +995,10 @@ export async function sabotage(root, config, opts = {}) {
     ).size;
     const count = Math.max(1, Math.min(run.config.workers, groups));
     for (let i = 0; i < count; i++) {
-      // A signal that came while a copy was made is handled here, before the next one starts.
-      if (i) await new Promise((next) => setImmediate(next));
       const copy = makeCopy(run, workers[0]?.copy);
       workers.push(Object.assign(Object.create(run), { active: null, copy }));
+      // A signal that came while a copy was made is handled here, before anything else starts; setImmediate would skip the poll phase that delivers it.
+      await new Promise((next) => setTimeout(next, 0));
     }
     for (const w of workers) startGit(root, w.copy);
     // Outside git there is no tree, and the results can then never satisfy requireSabotage.
