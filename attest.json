@@ -26,7 +26,8 @@
     "dash-test-names",
     "git-signal",
     "confirm-timeout",
-    "base-isolation"
+    "base-isolation",
+    "released-step"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"],
