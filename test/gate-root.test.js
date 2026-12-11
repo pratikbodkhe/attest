@@ -199,6 +199,7 @@ describe('attest takes the git top folder as the project from any folder inside 
         lines: ['checked 1 case in 1 feature'],
       },
       collect: { status: 0, lines: ['collected 1 tests from 1 files'] },
+      doctor: { status: 1, lines: ['NO VERSION tools/attest: run sync'] },
     };
     const seen = {};
     for (const command of Object.keys(expected)) {
@@ -575,9 +576,95 @@ describe('attest takes the git top folder as the project from any folder inside 
     });
   });
 
+  it('a .git file pointing at a missing gitdir stops with NO PROJECT instead of judging nothing', () => {
+    const top = realpathSync(
+      mkdtempSync(join(tmpdir(), 'attest-gate-root-gitfile-')),
+    );
+    cleanup.push(top);
+    write(top, '.git', 'gitdir: /no/such/gitdir\n');
+    write(top, 'attest.json', '{}');
+    write(top, 'spec/features/demo.json', specOf('demo', 'works'));
+    const sub = join(top, 'src', 'deep');
+    mkdirSync(sub, { recursive: true });
+    const stopped = {
+      status: 1,
+      lines: [
+        'NO PROJECT: git could not name the top folder (fatal: not a git repository: /no/such/gitdir); fix that or pass --root <folder>',
+      ],
+    };
+    expect({
+      deep: from(sub, 'gate'),
+      top: from(top, 'gate'),
+      rooted: from(top, 'gate', '--root', '.'),
+      leftInSubfolder: readdirSync(sub),
+    }).toEqual({
+      deep: stopped,
+      top: stopped,
+      rooted: DEMO,
+      leftInSubfolder: [],
+    });
+  });
+
+  it('help, version, usage errors and run still work when git fails', () => {
+    const bin = realpathSync(
+      mkdtempSync(join(tmpdir(), 'attest-gate-root-fakegit-')),
+    );
+    cleanup.push(bin);
+    const said = `fatal: detected dubious ownership in repository at '${dir}'`;
+    write(
+      bin,
+      'git',
+      `#!/bin/sh\nprintf '%s\\n' ${JSON.stringify(said)} >&2\nexit 128\n`,
+    );
+    chmodSync(join(bin, 'git'), 0o755);
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+    const run = (...args) => runCli(args, { cwd: deep, env });
+    const out = {
+      helpLong: run('--help'),
+      helpShort: run('-h'),
+      helpRoot: run('--help', '--root', '.'),
+      version: run('--version'),
+      bogus: run('gate', '--bogus'),
+      runTrue: run('run', '--', 'true'),
+    };
+    const help = { status: 0, lines: [USAGE] };
+    expect(out).toEqual({
+      helpLong: help,
+      helpShort: help,
+      helpRoot: help,
+      version: { status: 0, lines: [`attest ${VERSION}`] },
+      bogus: { status: 1, lines: ['UNKNOWN OPTION --bogus for gate', USAGE] },
+      runTrue: {
+        status: 1,
+        lines: [
+          'attest run supports swift test, pytest and python -m pytest only',
+        ],
+      },
+    });
+    expect(
+      Object.values(out)
+        .flatMap(({ lines }) => lines)
+        .filter((line) => line.includes('NO PROJECT')),
+    ).toEqual([]);
+  });
+
   it('with LANG set to another language, a folder outside any repository still judges itself', () => {
-    const lone = realpathSync(
+    const bin = realpathSync(
       mkdtempSync(join(tmpdir(), 'attest-gate-root-lang-')),
+    );
+    cleanup.push(bin);
+    const english =
+      'fatal: not a git repository (or any of the parent directories): .git';
+    const german =
+      'Schwerwiegend: Kein Git-Repository (oder irgendeines der Elternverzeichnisse): .git';
+    write(
+      bin,
+      'git',
+      `#!/bin/sh\nif [ "$LC_ALL" = C ]; then printf '%s\\n' ${JSON.stringify(english)} >&2; else printf '%s\\n' ${JSON.stringify(german)} >&2; fi\nexit 128\n`,
+    );
+    chmodSync(join(bin, 'git'), 0o755);
+    const lone = realpathSync(
+      mkdtempSync(join(tmpdir(), 'attest-gate-root-lone-')),
     );
     cleanup.push(lone);
     write(lone, 'attest.json', '{}');
@@ -587,6 +674,7 @@ describe('attest takes the git top folder as the project from any folder inside 
         cwd: lone,
         env: {
           ...process.env,
+          PATH: `${bin}:${process.env.PATH}`,
           LANG: 'de_DE.UTF-8',
           LC_ALL: 'de_DE.UTF-8',
           LANGUAGE: 'de',

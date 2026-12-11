@@ -153,17 +153,22 @@ let root;
 const clean = { ...process.env, LC_ALL: 'C' };
 delete clean.GIT_DIR;
 delete clean.GIT_WORK_TREE;
-const top = option('--root')
-  ? undefined
-  : spawnSync('git', ['rev-parse', '--show-toplevel'], {
-      encoding: 'utf8',
-      env: clean,
-    });
+const top =
+  option('--root') ||
+  parsed.help ||
+  parsed.version ||
+  parsed.wrong ||
+  command === 'run'
+    ? undefined
+    : spawnSync('git', ['rev-parse', '--show-toplevel'], {
+        encoding: 'utf8',
+        env: clean,
+      });
 if (
   top &&
   top.status !== 0 &&
   top.error?.code !== 'ENOENT' &&
-  !top.stderr?.includes('not a git repository')
+  !top.stderr?.includes('not a git repository (or any')
 ) {
   console.log(
     `NO PROJECT: git could not name the top folder (${

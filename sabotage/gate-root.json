@@ -277,6 +277,26 @@
       "test": "test/gate-root.test.js",
       "testName": "with LANG set to another language, a folder outside any repository still judges itself",
       "why": "in another language git's refusal no longer matches, so a folder outside git would print NO PROJECT"
+    },
+    {
+      "name": "a broken repository is treated as no git",
+      "requirement": "G-4",
+      "file": "cli.mjs",
+      "find": "not a git repository (or any",
+      "replace": "not a git repository",
+      "test": "test/gate-root.test.js",
+      "testName": "a .git file pointing at a missing gitdir stops with NO PROJECT instead of judging nothing",
+      "why": "a .git file naming a gitdir that does not exist would be judged by the working folder, a pass with nothing checked"
+    },
+    {
+      "name": "help is blocked when git fails",
+      "requirement": "G-4",
+      "file": "cli.mjs",
+      "find": "parsed.help ||",
+      "replace": "",
+      "test": "test/gate-root.test.js",
+      "testName": "help, version, usage errors and run still work when git fails",
+      "why": "on a machine where git is broken, --help would stop with NO PROJECT instead of showing how to use attest"
     }
   ]
 }
