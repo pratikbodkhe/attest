@@ -460,7 +460,7 @@ async function runTest(run, c, copy) {
     '--cacheDirectory',
     join(run.work, 'jest-cache'),
     '--watchman=false',
-    ...(!c.runAll ? ['-t', escapeRegExp(c.testName)] : []),
+    ...(!c.runAll ? [`--testNamePattern=${escapeRegExp(c.testName)}`] : []),
   ];
   const r = await runProcess(
     run,
