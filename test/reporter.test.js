@@ -251,7 +251,7 @@ describe('the jest adapter reporter', () => {
       }).toEqual({
         readerSaw: before,
         nowHolds: ['a.test.ts', 'test/db/kept.test.ts'],
-        besideIt: ['receipts.json'],
+        besideIt: ['attest-versions.json', 'receipts.json'],
       });
     } finally {
       closeSync(reader);
