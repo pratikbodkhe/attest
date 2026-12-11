@@ -35,6 +35,15 @@ const parse = (text) => {
   }
 };
 
+const unreadable = (text) => {
+  try {
+    JSON.parse(text);
+  } catch {
+    return 'not JSON';
+  }
+  return parse(text) ? undefined : 'not an object';
+};
+
 const list = (value, fallback = []) =>
   Array.isArray(value) ? value.filter((v) => typeof v === 'string') : fallback;
 const added = (before, after) => after.filter((v) => !before.includes(v));
@@ -304,8 +313,8 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
       ),
     ];
   const sha = commit.stdout.trim();
-  const show = (path) => {
-    const out = git(root, ['show', `${sha}:${path}`]);
+  const show = (path, at = sha) => {
+    const out = git(root, ['show', `${at}:${path}`]);
     return out.status === 0 ? out.stdout : undefined;
   };
   const listAt = (folder) => {
@@ -323,8 +332,31 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
       ? readdirSync(join(root, folder)).filter((n) => n.endsWith('.json'))
       : [];
 
-  const configBefore = parse(show('attest.json') ?? '{}') ?? {};
+  const baseConfig = show('attest.json') ?? '{}';
   const configAfter = parse(readNow('attest.json') ?? '{}') ?? {};
+  let configBefore = parse(baseConfig) ?? {};
+  const broken = unreadable(baseConfig);
+  const lead = [];
+  if (broken) {
+    const history = git(root, [
+      'log',
+      '--first-parent',
+      '--format=%H',
+      sha,
+    ]).stdout.split('\n');
+    const last = history.find((c) => c && parse(show('attest.json', c)));
+    configBefore = last ? parse(show('attest.json', last)) : configAfter;
+    lead.push(
+      last
+        ? note(
+            `base attest.json at ${base} is ${broken}; compared with attest.json at ${last.slice(0, 12)}, the last commit where it was readable`,
+          )
+        : problem(
+            'BASE UNREADABLE',
+            `BASE UNREADABLE attest.json at ${base}: ${broken}, and no earlier commit has a readable one. In a shallow clone, fetch the full history and run the gate again.`,
+          ),
+    );
+  }
   const lines = configWeakenings(configBefore, configAfter);
 
   // An axes file broken at either side lists no axis cases there, never crashes the check.
@@ -396,7 +428,7 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
     })(),
   );
   const why = new Map(accepted.map((a) => [a.line, a.why]));
-  const out = [];
+  const out = lead;
   for (const entry of lines)
     out.push(
       why.has(entry.line)

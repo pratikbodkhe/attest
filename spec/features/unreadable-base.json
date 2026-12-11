@@ -1,0 +1,114 @@
+{
+  "feature": "unreadable-base",
+  "tier": "T3",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/unreadable-base/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/unreadable-base/request.md",
+        "text": "gate --base treats an unreadable base attest.json as empty"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/unreadable-base/request.md",
+        "text": "with an empty base, a PR that removes a requireSabotage entry or a recorder shows no WEAKENED line, so a loosening can pass unnoticed while main is broken"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/unreadable-base/request.md",
+        "text": "gate --base with an unreadable base attest.json prints one line naming the base file and why, and fails, instead of comparing against an empty config"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/unreadable-base/request.md",
+        "text": "a PR that fixes the base attest.json can still pass"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/unreadable-base/request.md",
+        "text": "The gate fails on an unreadable base only when no earlier readable attest.json can be found. Otherwise it says the base is unreadable, compares with the last readable one, and a pull request that fixes the file passes."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "last-readable",
+      "from": ["Q1", "Q2", "Q3", "Q4", "Q5"],
+      "ears": "WHEN the gate runs with --base and attest.json at the base exists but is not JSON or not a JSON object THE gate SHALL print, before any WEAKENED line, base attest.json at <ref> is <why>; compared with attest.json at <commit>, the last commit where it was readable, with <ref> as given, <why> either not JSON or not an object, and <commit> the first 12 characters of the nearest commit to the base on the base's own line of history (the first parent of each commit, never a branch that was merged in) whose attest.json is a JSON object, and SHALL compare every attest.json setting, and find the base's sabotage maps folder, from attest.json at that commit, never from an empty config"
+    },
+    {
+      "id": "none-readable",
+      "from": ["Q3", "Q5"],
+      "ears": "IF attest.json at the base exists but is not JSON or not a JSON object and no commit reachable from the base has an attest.json that is a JSON object THE gate SHALL print BASE UNREADABLE attest.json at <ref>: <why>, and no earlier commit has a readable one. In a shallow clone, fetch the full history and run the gate again., print no WEAKENED attest.json line, still compare specs and sabotage maps against the base with the maps folder the head's attest.json names, and exit 1"
+    },
+    {
+      "id": "same-otherwise",
+      "from": ["Q1"],
+      "ears": "WHEN attest.json at the base is a JSON object or does not exist THE gate SHALL print the same lines and exit with the same status as before this change, and print no line naming an unreadable base"
+    }
+  ],
+  "cases": {
+    "R:last-readable": {
+      "sees": "main at commit A has attest.json {\"requireSabotage\": [\"T3\"], \"recorders\": [\"test/a.test.js\"]} and at its next commit B the same file without its closing brace; a branch from B that puts back A's attest.json prints base attest.json at main is not JSON; compared with attest.json at <first 12 characters of A>, the last commit where it was readable, as its only line from the base comparison, exit 0; the same branch with requireSabotage [] prints that line, then WEAKENED attest.json: requireSabotage drops T3, exit 1; the same branch with recorders [\"test/a.test.js\", \"test/b.test.js\"] prints that line, then WEAKENED attest.json: recorders adds test/b.test.js, exit 1; with B's attest.json holding [] the line reads is not an object; when A's attest.json sets sabotage.mapsDir to checks and the branch removes a case from checks/trust.json, the gate prints WEAKENED sabotage trust: case <name> removed; under gate --base main --json the output is only the keys ok, problems and specs, and the note appears in none of them, exactly as accepted: lines appear in none of them today, since only lines with a code reach problems; for the fix branch ok stays true and problems is []",
+      "tests": [
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a branch that fixes the base attest.json prints the note naming the last readable commit and passes",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a branch that also drops a requireSabotage entry is named WEAKENED and fails",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a branch that also adds a recorder is named WEAKENED and fails",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a base attest.json that is JSON but not an object says not an object",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > the base's sabotage maps are read from the folder the last readable attest.json names",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > under --json the fix branch is ok with no problems and the note is not among them"
+      ]
+    },
+    "R:none-readable": {
+      "sees": "a repo whose only commit on main has attest.json holding {\"drafts\": prints BASE UNREADABLE attest.json at main: not JSON, and no earlier commit has a readable one. In a shallow clone, fetch the full history and run the gate again., with no WEAKENED attest.json line, exit 1; a spec case removed on the branch is still named WEAKENED <feature> <id>: case removed; a depth 1 clone whose base commit has the broken file prints the same BASE UNREADABLE line, and after git fetch --unshallow prints the base attest.json note instead",
+      "tests": [
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > with no readable attest.json anywhere in the base's history the gate prints BASE UNREADABLE and fails",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > with no readable attest.json the gate still names a removed spec case",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a shallow clone fails with BASE UNREADABLE until its history is fetched"
+      ]
+    },
+    "R:same-otherwise": {
+      "sees": "with a readable attest.json at the base, gate --base main prints exactly the lines it printed before this change and none starting base attest.json at or BASE UNREADABLE; with no attest.json at the base, a branch adding drafts [\"x\"] prints WEAKENED attest.json: drafts adds x and no line naming an unreadable base; a base attest.json with requireSabotage \"T3\" as a string prints no line naming an unreadable base and compares as before this change, and docs/commands.md holds this whole line: \"- Only a base `attest.json` that is not JSON or not an object counts as unreadable. A setting with the wrong type at the base is compared as before.\"",
+      "tests": [
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a readable base attest.json prints no line about an unreadable base",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a base with no attest.json compares against no settings, as before",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a base requireSabotage given as a string is not named unreadable and compares as before"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "main at A readable, B readable with recorders [\"test/a.test.js\"], C and D both broken: the note names the first 12 characters of B, never A; after main gets a readable attest.json at E, the same branch prints no line naming an unreadable base and compares against E; main has A with a readable attest.json; a side branch has X, readable, with recorders adding test/x.test.js and a commit date newer than every commit on main; the merge M of that branch into main writes a broken attest.json: the note names the first 12 characters of A, never X, and a branch that restores X's file prints the note, then WEAKENED attest.json: recorders adds test/x.test.js, exit 1; an entry for that exact line in spec/weakened.json turns it into the accepted line",
+      "tests": [
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > the newest readable commit is used when several commits in a row are broken",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > once the base is readable again the gate compares against the base itself",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a base broken by a merge commit compares with the last readable attest.json on main's own line, not with a newer merged-in branch"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a base attest.json that is empty prints is not JSON; one holding null or [1] prints is not an object; a head attest.json that is not JSON prints INVALID attest.json: not JSON as the only line, exit 1, with no line naming the base",
+      "tests": [
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > an empty base attest.json says not JSON and null or a list says not an object",
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a head attest.json that is not JSON prints only INVALID attest.json"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "main at A readable with requireSabotage [\"T3\"], at B with attest.json deleted, at C with a broken attest.json: the note names the first 12 characters of A, and a branch with requireSabotage [] prints WEAKENED attest.json: requireSabotage drops T3",
+      "tests": [
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a commit with no attest.json between the readable and the broken one is skipped"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "main at A readable with requireSabotage [\"T3\"]; the commit B that breaks the JSON also drops T3; a branch that fixes the JSON and keeps T3 dropped prints WEAKENED attest.json: requireSabotage drops T3, exit 1, with or without --accept-new; only an entry for that exact line in spec/weakened.json turns it into accepted: WEAKENED attest.json: requireSabotage drops T3 (<why>)",
+      "tests": [
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a loosening made by the commit that broke the base is still named, with or without --accept-new"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "run with --root from another folder, and with the base given as a full commit id instead of main, the gate prints the same note with <ref> as given and the same WEAKENED lines",
+      "tests": [
+        "test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > run from another folder with the base as a commit id prints the same lines"
+      ]
+    }
+  }
+}

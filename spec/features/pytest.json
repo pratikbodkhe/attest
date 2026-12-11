@@ -248,6 +248,11 @@
       "id": "signed",
       "from": ["Q2"],
       "ears": "WHILE ATTEST_RECEIPT_KEY or the file ATTEST_RECEIPT_KEY_FILE names holds a key, THE run SHALL sign the receipts it writes with that key and delete the key file, so that gate --merge with the same key accepts them; and receipts written without the key SHALL fail gate --merge with that key"
+    },
+    {
+      "id": "own-entry",
+      "from": ["Q2"],
+      "ears": "IF a test, a fixture or a conftest.py adds its own entry named attest to the properties pytest keeps for a test (record_property or user_properties), in one process or in a pytest-xdist worker, THE plugin SHALL ignore that entry and write the receipt from what it recorded itself: the file the test is really in, its real classes and name, its real failure kind and its real count of checks; and a run in which no test adds such an entry SHALL write the same receipts as before"
     }
   ],
   "writes": [
@@ -766,6 +771,16 @@
         "test/pytest-plugins.test.js > pytest -n 2 writes the same receipts as a run in one process: one receipt per test, the same outcomes and the same counts; -n 0 behaves like a run without -n",
         "test/pytest-sabotage.test.js > the copy holds no __pycache__, .pytest_cache, .tox, .nox or virtual environment from the repository, has a git history of its own, and its receipts never reach the repository",
         "test/pytest-run.test.js > options reach pytest unchanged and in the order typed, after the plugin and assert counting options attest sets"
+      ]
+    },
+    "R:own-entry": {
+      "sees": "a test in tests/test_a.py that calls record_property(\"attest\", {...}) naming tests/test_b.py, another test name and checks 99 gets its receipt under tests/test_a.py with its own name and its real assertions count (1 for one passing assert); tests/test_b.py gets no receipt it did not earn, and a ref to the tests/test_b.py test still prints MISSING TEST at the gate; the same forged entry added through item.user_properties in a conftest.py fixture before the test, and the same test under \"attest run -- pytest -n 2\", give the same receipts; a failing test that forges failure \"check\" while it raised a ValueError keeps failure \"other\"; a test that records other properties, or none, gets byte for byte the receipts it got before",
+      "tests": [
+        "test/pytest-plugins.test.js > a test that records its own attest entry naming another file gets its receipt under its real file with its real count",
+        "test/pytest-plugins.test.js > a forged entry cannot make another file’s test count as run",
+        "test/pytest-plugins.test.js > a conftest fixture that adds the entry through user_properties before the test changes nothing",
+        "test/pytest-plugins.test.js > a failing test that forges failure check keeps failure other",
+        "test/pytest-plugins.test.js > pytest -n 2 with a forging test writes the same receipts as one process"
       ]
     }
   }

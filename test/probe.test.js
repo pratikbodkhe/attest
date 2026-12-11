@@ -39,10 +39,13 @@ const receiptsIn = (root, output) => {
   return JSON.parse(readFileSync(file, 'utf8')).files;
 };
 
+// ATTEST_EVENTS names the events folder of the run this suite belongs to; a child jest that
+// inherited it would write into this suite's run instead of its own.
 const withoutReceiptsRoot = () => {
   const env = { ...process.env };
   delete env.RECEIPTS_ROOT;
   delete env.ATTEST_ROOT;
+  delete env.ATTEST_EVENTS;
   return env;
 };
 
@@ -187,7 +190,7 @@ describe('receipts written by a real jest run', () => {
     };
     output = runJest(config, {
       cwd: REPO,
-      env: { ...process.env, RECEIPTS_ROOT: root },
+      env: { ...withoutReceiptsRoot(), RECEIPTS_ROOT: root },
     });
     files = receiptsIn(root, output);
   }, 130000);
@@ -452,6 +455,57 @@ describe('the jest setup without the attest reporter', () => {
   });
 
   it('fails the run, says to add the reporter, and leaves no events anywhere', () => {
+    expect({
+      said: run.output
+        .split('\n')
+        .map((line) => line.trim())
+        .includes(
+          'attest: add tools/attest/adapters/jest/reporter.cjs to jest reporters',
+        ),
+      failed: run.status !== 0,
+      root: existsSync(join(root, '.receipts')),
+      elsewhere: existsSync(join(elsewhere, '.receipts')),
+    }).toEqual({ said: true, failed: true, root: false, elsewhere: false });
+  });
+});
+
+describe('the jest setup without the attest reporter, with RECEIPTS_ROOT set', () => {
+  let root;
+  let elsewhere;
+  let run;
+
+  beforeAll(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'receipts-noreporter-rr-')));
+    elsewhere = realpathSync(
+      mkdtempSync(join(tmpdir(), 'receipts-noreporter-rr-cwd-')),
+    );
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    writeFileSync(
+      join(root, 'home.test.js'),
+      `test('last week shows', () => {
+  expect(1).toBe(1);
+});
+`,
+    );
+    run = runJestFull(
+      {
+        rootDir: root,
+        testEnvironment: 'node',
+        setupFilesAfterEnv: [join(ADAPTER, 'setup.js')],
+      },
+      {
+        cwd: elsewhere,
+        env: { ...withoutReceiptsRoot(), RECEIPTS_ROOT: root },
+      },
+    );
+  }, 130000);
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(elsewhere, { recursive: true, force: true });
+  });
+
+  it('fails the run, says to add the reporter, and leaves no events anywhere, though RECEIPTS_ROOT names where they would go', () => {
     expect({
       said: run.output
         .split('\n')

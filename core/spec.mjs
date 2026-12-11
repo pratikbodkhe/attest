@@ -1,3 +1,6 @@
+import { spawnSync } from 'child_process';
+import { realpathSync, writeFileSync } from 'fs';
+import { join, relative, resolve, sep } from 'path';
 import { invalid, filled, readJson } from './util.mjs';
 import { isJestRef, isPytestRef } from './proof.mjs';
 
@@ -266,5 +269,45 @@ export function findings(root, rel, axes) {
     if (!['owner', 'fable'].includes(f.routeTo))
       bad(`${at} must route to owner or fable`);
   });
-  return [`${body.findings.length} findings valid`];
+  return [`${body.findings.length} findings valid`, ...keepLocal(root, rel)];
+}
+
+const git = (cwd, ...args) =>
+  spawnSync('git', args, { cwd, timeout: 30000 }).status;
+
+// Grill notes stay on the machine that ran the grill: a self-ignoring spec/grill/.gitignore, created
+// only if absent and never through a link, keeps them out of every commit.
+function keepLocal(root, rel) {
+  const parts = relative(root, resolve(root, rel)).split(sep);
+  if (parts.length !== 3 || parts[0] !== 'spec' || parts[1] !== 'grill')
+    return [];
+  const folder = join(root, 'spec', 'grill');
+  // root is a real path, so any link on the way to spec/grill makes these differ.
+  if (realpathSync(folder) !== folder) return [];
+  const path = parts.join('/');
+  // Outside git, or when git cannot read its index, ls-files exits with neither 0 nor 1.
+  const tracked = git(
+    root,
+    'ls-files',
+    '--error-unmatch',
+    '--',
+    `:(literal)${path}`,
+  );
+  if (tracked !== 0 && tracked !== 1) return [];
+  try {
+    writeFileSync(join(folder, '.gitignore'), '*\n', { flag: 'wx' });
+  } catch {}
+  if (tracked === 0) {
+    const quoted = /^[\w./-]+$/.test(rel)
+      ? rel
+      : `'${rel.replace(/'/g, "'\\''")}'`;
+    return [
+      `${rel} is in git; grill notes stay on this machine. Run: git rm --cached ${quoted}`,
+    ];
+  }
+  return git(root, 'check-ignore', '-q', '--', path) === 1
+    ? [
+        `${rel} is not ignored by git; grill notes stay on this machine. Add spec/grill/ to .gitignore`,
+      ]
+    : [];
 }
