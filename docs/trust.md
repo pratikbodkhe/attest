@@ -38,7 +38,7 @@ A test that needs another machine can pass only in the job that runs on that mac
 - With a receipt key set, each file must be signed with it. An unsigned file gives `UNSIGNED RECEIPTS`, and the gate takes no pass from it.
 - A file that is not JSON, or has no `files`, or a folder with no `receipts.json` at all, gives `INVALID ... malformed`.
 - A pass counts only for the current code and the current test file, on a machine that meets every condition.
-- In CI, the merge job downloads the receipts of each matrix job into one folder each. The workflow of this repository does this.
+- In CI, the merge job downloads the receipts of each matrix job into one folder each, and the sabotage verdicts of the one job that runs sabotage into `.receipts`. The workflow of this repository does this.
 
 ### In CI
 
@@ -47,6 +47,8 @@ A test that needs another machine can pass only in the job that runs on that mac
 3. Give the key to `gate --merge` as `ATTEST_RECEIPT_KEY`.
 
 The workflow of this repository, [`.github/workflows/test.yml`](https://github.com/pratikbodkhe/attest/blob/main/.github/workflows/test.yml), shows the steps.
+
+On a pull request that workflow runs sabotage again only for the cases whose map, code or test changed since the latest run on main, and every push to main runs every case. This is safe because each verdict carries a stamp of its case, code and test, and the gate counts a kept verdict only while the stamp matches the files as they are now, so a verdict for changed code never counts. A stamp does not cover the other files a test may use, so a pull request that changes a file under `test/` that no case names as its test, `adapters/`, `core/receipts.cjs`, the jest config, `package.json`, `package-lock.json` or the workflow itself runs every case.
 
 ### What signatures do not stop
 
