@@ -927,7 +927,7 @@
       "find": "if (r.ran.some((t) => t.outcome === 'skipped'))",
       "replace": "if (false)",
       "test": "test/pytest-sabotage.test.js",
-      "testName": "one line per case: caught, SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count",
+      "testName": "one line per case that is not caught: SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count",
       "why": "a skip would read as survived"
     },
     {
