@@ -27,6 +27,10 @@
     {
       "line": "WEAKENED jest-adapter X:partial-run: what the person sees changed",
       "why": "the old words said a new run starts with no events left, which stopped being true once each run keeps its own folder for up to 24 hours; the promise is now exact: a new run's receipts hold no counts from any earlier run, and a run that never started says so and leaves receipts as they were"
+    },
+    {
+      "line": "WEAKENED sabotage confirm-timeout: case a slow confirming run is called flaky changed (find, replace)",
+      "why": "ATT-073 replaced the confirming-run line the case pointed at with again ?? FLAKY; the case now removes only the TIMEOUT verdict from that new line, and the TIMEOUT test still catches it"
     }
   ]
 }
