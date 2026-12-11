@@ -111,7 +111,7 @@
       "name": "the top folder is never looked up",
       "requirement": "G-1",
       "file": "cli.mjs",
-      "find": "top?.status === 0 ? top.stdout.trim() : process.cwd()",
+      "find": "top?.status === 0 ? top.stdout.replace(/\\n$/, '') : process.cwd()",
       "replace": "process.cwd()",
       "test": "test/gate-root.test.js",
       "testName": "every command run from a subfolder prints exactly what it prints from the top folder",
@@ -121,7 +121,7 @@
       "name": "gate keeps the working folder",
       "requirement": "G-2",
       "file": "cli.mjs",
-      "find": "top?.status === 0 ? top.stdout.trim() : process.cwd()",
+      "find": "top?.status === 0 ? top.stdout.replace(/\\n$/, '') : process.cwd()",
       "replace": "process.cwd()",
       "test": "test/gate-root.test.js",
       "testName": "gate --json from a subfolder prints the top folder's object byte for byte, never ok true",
@@ -151,8 +151,8 @@
       "name": "no git looks in the parent folder",
       "requirement": "G-4",
       "file": "cli.mjs",
-      "find": "top.stdout.trim() : process.cwd()",
-      "replace": "top.stdout.trim() : resolve(process.cwd(), '..')",
+      "find": "top.stdout.replace(/\\n$/, '') : process.cwd()",
+      "replace": "top.stdout.replace(/\\n$/, '') : resolve(process.cwd(), '..')",
       "test": "test/gate-root.test.js",
       "testName": "a subfolder of a folder with no git never reads the parent's attest.json or specs",
       "why": "a folder outside git would be judged by a parent it does not belong to"
@@ -227,6 +227,56 @@
       "test": "test/gate-root.test.js",
       "testName": "the README runs the split-bill example with --root . and that command answers every sentence",
       "why": "people running the example would judge the attest repository instead"
+    },
+    {
+      "name": "GIT_DIR stays in the environment",
+      "requirement": "G-4",
+      "file": "cli.mjs",
+      "find": "delete clean.GIT_DIR;",
+      "replace": "clean.GIT_DIR ??= undefined;",
+      "test": "test/gate-root.test.js",
+      "testName": "with GIT_DIR and GIT_WORK_TREE set, as in a git hook, gate from a subfolder prints what the top folder prints",
+      "why": "in a git hook git would answer from the hook's private git dir, not the project"
+    },
+    {
+      "name": "GIT_WORK_TREE stays in the environment",
+      "requirement": "G-4",
+      "file": "cli.mjs",
+      "find": "delete clean.GIT_WORK_TREE;",
+      "replace": "clean.GIT_WORK_TREE ??= undefined;",
+      "test": "test/gate-root.test.js",
+      "testName": "with GIT_DIR and GIT_WORK_TREE set, as in a git hook, gate from a subfolder prints what the top folder prints",
+      "why": "a hook that names a work tree would point git at that tree instead of the project"
+    },
+    {
+      "name": "a git failure falls back to the working folder",
+      "requirement": "G-4",
+      "file": "cli.mjs",
+      "find": "  process.exit(1);",
+      "replace": "  ;",
+      "test": "test/gate-root.test.js",
+      "testName": "when git refuses the repository as of dubious ownership, gate from a subfolder prints NO PROJECT and fails, and gate with --root judges the folder",
+      "why": "a repository git refuses would be judged by the subfolder instead, and the command would not stop"
+    },
+    {
+      "name": "the trailing space is trimmed off the top folder",
+      "requirement": "G-1",
+      "file": "cli.mjs",
+      "find": "top.stdout.replace(/\\n$/, '')",
+      "replace": "top.stdout.trim()",
+      "test": "test/gate-root.test.js",
+      "testName": "a repository whose top folder name ends in a space gives the same gate lines from its subfolder as from its top",
+      "why": "a top folder whose name ends in a space would be judged as a missing folder"
+    },
+    {
+      "name": "git is not forced to speak English",
+      "requirement": "G-4",
+      "file": "cli.mjs",
+      "find": "const clean = { ...process.env, LC_ALL: 'C' };",
+      "replace": "const clean = { ...process.env };",
+      "test": "test/gate-root.test.js",
+      "testName": "with LANG set to another language, a folder outside any repository still judges itself",
+      "why": "in another language git's refusal no longer matches, so a folder outside git would print NO PROJECT"
     }
   ]
 }
