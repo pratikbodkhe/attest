@@ -165,6 +165,16 @@
       "test": "test/sabotage-workers.test.js",
       "testName": "an error in one worker stops the other and leaves nothing behind",
       "why": "a failed run would leave the other worker's test running"
+    },
+    {
+      "name": "the copies do not let a waiting Ctrl-C in",
+      "requirement": "W-1",
+      "file": "core/sabotage.mjs",
+      "find": "await new Promise((next) => setTimeout(next, 0));",
+      "replace": "if (workers.length < count) await new Promise((next) => setImmediate(next));",
+      "test": "test/sabotage-workers.test.js",
+      "testName": "Ctrl-C while the copies are made leaves nothing behind",
+      "why": "a Ctrl-C during the copies is handled only after the case commands start"
     }
   ]
 }
