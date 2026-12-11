@@ -1,0 +1,82 @@
+{
+  "feature": "git-signal",
+  "tier": "T2",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/git-signal/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/git-signal/request.md",
+        "text": "Ctrl-C in the instant git starts under the receipts lock says not a git repository"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/git-signal/request.md",
+        "text": "core/receipts.cjs reads any non-zero git exit as \"not a git repository\""
+      },
+      {
+        "id": "Q3",
+        "source": "intent/git-signal/request.md",
+        "text": "Fix: tell a git killed by a signal apart from a real not-a-repo (status null, signal set), and either retry once or print the stopped line without the false reason; add a test."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "retry-once",
+      "from": ["Q1", "Q2", "Q3"],
+      "ears": "WHEN git, started to list the project's files for the receipts, is killed by a signal THE command SHALL start it once more and use that listing, so the person sees exactly what they see when git was not killed"
+    },
+    {
+      "id": "name-the-signal",
+      "from": ["Q2", "Q3"],
+      "ears": "WHEN git is killed by a signal again on that second start THE command SHALL print INVALID <root>: git was stopped by <signal> and exit 1, and SHALL print not a git repository only when git exits with a status"
+    }
+  ],
+  "cases": {
+    "R:retry-once": {
+      "sees": "in a git repository with a passing jest event for test/a.spec.js, with a git on the PATH whose first git ls-files kills itself with SIGINT: attest collect prints exactly what it prints with the real git, exits 0, and .receipts/receipts.json holds test/a.spec.js",
+      "tests": [
+        "test/git-signal.test.js > a git killed by a signal while attest lists the files > a first git ls-files killed by SIGINT is started once more and the run is the same as with the real git"
+      ]
+    },
+    "R:name-the-signal": {
+      "sees": "with a git whose every git ls-files kills itself with SIGINT, attest collect prints exactly INVALID <root>: git was stopped by SIGINT, exits 1 and writes no .receipts/receipts.json; outside any git repository it still prints exactly INVALID <root>: not a git repository",
+      "tests": [
+        "test/git-signal.test.js > a git killed by a signal while attest lists the files > a git killed by SIGINT on both starts prints git was stopped by SIGINT and writes no receipts",
+        "test/git-signal.test.js > a git killed by a signal while attest lists the files > outside a git repository the line is still not a git repository"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "after the run where the first git was killed, a second attest collect with the real git prints the same lines and leaves .receipts/receipts.json the same",
+      "tests": [
+        "test/git-signal.test.js > a git killed by a signal while attest lists the files > a second collect with the real git after the retried run prints the same lines and keeps the same receipts"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a git that exits with status 128 and no signal on git ls-files still gives INVALID <root>: not a git repository, exit 1, never a second start",
+      "tests": [
+        "test/git-signal.test.js > a git killed by a signal while attest lists the files > a git that exits 128 on ls-files is not a git repository and is started only once"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "when the first git ls-files is killed by SIGTERM instead, the second start is used the same way: exit 0 and the same lines as with the real git",
+      "tests": [
+        "test/git-signal.test.js > a git killed by a signal while attest lists the files > a first git ls-files killed by SIGTERM is started once more the same way"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "the killed first start never leaves receipts that list no files: .receipts/receipts.json after the retried run holds test/a.spec.js with the same sha1 as a run with the real git",
+      "tests": [
+        "test/git-signal.test.js > a git killed by a signal while attest lists the files > the retried run lists test/a.spec.js with the same sha1 as the real git run"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "attest gate in the same repository with the git whose first git ls-files is killed prints exactly what it prints with the real git",
+      "tests": [
+        "test/git-signal.test.js > a git killed by a signal while attest lists the files > attest gate with the first git ls-files killed prints what it prints with the real git"
+      ]
+    }
+  }
+}

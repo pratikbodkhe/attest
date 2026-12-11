@@ -23,7 +23,8 @@
     "report-approval",
     "merge-base",
     "gate-root",
-    "dash-test-names"
+    "dash-test-names",
+    "git-signal"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"],
