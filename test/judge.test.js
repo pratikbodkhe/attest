@@ -74,6 +74,11 @@ describe('the test judge: does each test check what the person sees?', () => {
       '    | });',
       '  record: attest judge daily-recap R:R1 --verdict match|partial|mismatch --reason "<what it checks and misses>"',
     ]);
+    expect(
+      tasks().map((t) => [t.id, t.sees, t.tests.map((x) => x.ref)]),
+    ).toEqual(
+      ALL_IDS.map((id) => [id, `what the person sees for ${id}`, [UNIT]]),
+    );
   });
 
   it('records a verdict with what was judged, and asks again once the test or the promise changes', () => {

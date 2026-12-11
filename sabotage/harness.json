@@ -1,0 +1,48 @@
+{
+  "feature": "harness",
+  "requirements": [
+    {
+      "id": "H-1",
+      "requirement": "Each judge task and each report case carries its own promise and tests, never another case's",
+      "tier": "T2",
+      "impact": "the judge or the person reads another case's promise and approves a case nobody checked",
+      "blastRadius": "every judged spec and every report page",
+      "security": "none",
+      "ui": "the report page",
+      "devops": "none",
+      "tests": {
+        "positive": [
+          "test/judge.test.js > hands the judge each case with what it asks, what the person sees and the source of its test"
+        ],
+        "edge": [
+          "test/report.test.js > counts only the judged cases that do not match in the doubts heading"
+        ],
+        "negative": [
+          "test/judge.test.js > leaves out a case that names no test and a case that is waived"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "every judge task gets the first case's promise",
+      "requirement": "H-1",
+      "file": "core/judge.mjs",
+      "find": "        sees: spec.cases[id].sees ?? null,",
+      "replace": "        sees: Object.values(spec.cases)[0].sees ?? null,",
+      "test": "test/judge.test.js",
+      "testName": "hands the judge each case with what it asks, what the person sees and the source of its test",
+      "why": "every task then carries the first case's sees text, so any other case's promise is never checked by the judge"
+    },
+    {
+      "name": "every report case gets the first case's promise",
+      "requirement": "H-1",
+      "file": "core/report.mjs",
+      "find": "      sees: entry.sees ?? null,",
+      "replace": "      sees: Object.values(spec.cases)[0].sees ?? null,",
+      "test": "test/report.test.js",
+      "testName": "counts only the judged cases that do not match in the doubts heading",
+      "why": "every report case then carries the first case's sees text, so the page and the JSON report show a promise nobody's test checks"
+    }
+  ]
+}
