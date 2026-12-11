@@ -561,9 +561,10 @@ describe('attest next says the one thing to do next, and who does it', () => {
 
 describe('the reference app', () => {
   it('traces every sentence of its brief', () => {
-    const out = runCli(['trace', 'spec/features/split-bill.json'], {
-      cwd: join(__dirname, '..', 'examples', 'split-bill'),
-    });
+    const out = runCli(
+      ['trace', 'spec/features/split-bill.json', '--root', '.'],
+      { cwd: join(__dirname, '..', 'examples', 'split-bill') },
+    );
     expect({
       status: out.status,
       unanswered: out.lines.filter((l) =>
