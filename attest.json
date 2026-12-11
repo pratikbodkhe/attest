@@ -16,14 +16,12 @@
     "cli",
     "pytest",
     "lean-approval",
+    "approved-count",
     "sabotage-workers",
     "lean-grill",
-    "unreadable-base"
+    "unreadable-base",
+    "report-approval"
   ],
   "signedReceipts": true,
-  "drafts": [
-    "plugin",
-    "pinned-run",
-    "portable"
-  ]
+  "drafts": ["plugin", "pinned-run", "portable"]
 }

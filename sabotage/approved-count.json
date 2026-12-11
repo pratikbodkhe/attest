@@ -1,0 +1,143 @@
+{
+  "feature": "approved-count",
+  "requirements": [
+    {
+      "id": "AC-1",
+      "requirement": "A passing gate says how many specs match an approval on file, only when at least one does, and gate --json carries the same count",
+      "tier": "T2",
+      "impact": "a person reads a count of human-approved specs that is wrong or stale",
+      "blastRadius": "every repository that approves specs",
+      "security": "a hand-edited or missing approval could be counted as human judgment",
+      "ui": "none, a CLI",
+      "devops": "CI output and gate --json consumers see a changed last line and key",
+      "tests": {
+        "positive": [
+          "test/approved-count.test.js > R:count-line: a passing gate ends with how many specs match an approval, in the right plural, on every kind of repo",
+          "test/approved-count.test.js > R:json-field: gate --json ends with approved, the same count as the text line, on a failing run too",
+          "test/approved-count.test.js > X:stale-proof: an edited approved rule lowers the count and drops the line; putting the text back restores both"
+        ],
+        "edge": [
+          "test/approved-count.test.js > X:partial-run: with no test run yet the gate says NO RECEIPTS but still counts the approval in --json; a cut-off approval is not counted",
+          "test/approved-count.test.js > X:elsewhere: --root from another folder, with --json in either place, gives the same line and count"
+        ],
+        "negative": [
+          "test/approved-count.test.js > R:no-line-on-fail: a gate with a problem prints no verified against line, whatever else it counts",
+          "test/approved-count.test.js > X:hostile-input: an approval holding only null is INVALID and not counted; an approval with no spec is never counted",
+          "test/approved-count.test.js > X:faked-proof: a hand-edited fingerprint and a hand-written approval on a spec with no intent are not counted"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "count ignores whether the approval matches",
+      "requirement": "AC-1",
+      "file": "core/gate.mjs",
+      "find": "if (!found.length) approved++;",
+      "replace": "approved++;",
+      "test": "test/approved-count.test.js",
+      "testName": "X:stale-proof: an edited approved rule lowers the count and drops the line; putting the text back restores both",
+      "why": "an edited approved spec would still be counted as approved"
+    },
+    {
+      "name": "count never increments",
+      "requirement": "AC-1",
+      "file": "core/gate.mjs",
+      "find": "if (!found.length) approved++;",
+      "replace": "if (!found.length) ;",
+      "test": "test/approved-count.test.js",
+      "testName": "R:count-line: a passing gate ends with how many specs match an approval, in the right plural, on every kind of repo",
+      "why": "a gate would never say how many specs match an approval"
+    },
+    {
+      "name": "a building or done spec is no longer required",
+      "requirement": "AC-1",
+      "file": "core/gate.mjs",
+      "find": "if (spec.intent && spec.status !== 'grilling')",
+      "replace": "if (spec.intent)",
+      "test": "test/approved-count.test.js",
+      "testName": "R:count-line: a passing gate ends with how many specs match an approval, in the right plural, on every kind of repo",
+      "why": "a grilling draft would be counted as human-approved"
+    },
+    {
+      "name": "a spec with no intent is counted",
+      "requirement": "AC-1",
+      "file": "core/gate.mjs",
+      "find": "if (spec.intent && spec.status !== 'grilling')",
+      "replace": "if (spec.status !== 'grilling')",
+      "test": "test/approved-count.test.js",
+      "testName": "X:faked-proof: a hand-edited fingerprint and a hand-written approval on a spec with no intent are not counted",
+      "why": "a spec nobody traced to a request would be counted on a hand-written approval"
+    },
+    {
+      "name": "count carried by a gate that did not run",
+      "requirement": "AC-1",
+      "file": "cli.mjs",
+      "find": "let approved;",
+      "replace": "let approved = 1;",
+      "test": "test/approved-count.test.js",
+      "testName": "R:json-field: gate --json ends with approved, the same count as the text line, on a failing run too",
+      "why": "gate --json would carry approved when the gate refused to run"
+    },
+    {
+      "name": "line printed with no count",
+      "requirement": "AC-1",
+      "file": "cli.mjs",
+      "find": "if (approved && !entries.some((e) => e.code))",
+      "replace": "if (!entries.some((e) => e.code))",
+      "test": "test/approved-count.test.js",
+      "testName": "R:count-line: a passing gate ends with how many specs match an approval, in the right plural, on every kind of repo",
+      "why": "a repository with no approved spec would print a count of 0"
+    },
+    {
+      "name": "line printed on a failing run",
+      "requirement": "AC-1",
+      "file": "cli.mjs",
+      "find": "if (approved && !entries.some((e) => e.code))",
+      "replace": "if (approved)",
+      "test": "test/approved-count.test.js",
+      "testName": "R:no-line-on-fail: a gate with a problem prints no verified against line, whatever else it counts",
+      "why": "a failing gate would still claim specs were verified"
+    },
+    {
+      "name": "count always plural",
+      "requirement": "AC-1",
+      "file": "cli.mjs",
+      "find": "approved === 1 ? '' : 's'",
+      "replace": "'s'",
+      "test": "test/approved-count.test.js",
+      "testName": "R:count-line: a passing gate ends with how many specs match an approval, in the right plural, on every kind of repo",
+      "why": "one spec would read 1 human-approved specs"
+    },
+    {
+      "name": "json always carries the count",
+      "requirement": "AC-1",
+      "file": "cli.mjs",
+      "find": "approved: approved || undefined,",
+      "replace": "approved: approved ?? 0,",
+      "test": "test/approved-count.test.js",
+      "testName": "R:json-field: gate --json ends with approved, the same count as the text line, on a failing run too",
+      "why": "gate --json would carry approved when no spec counts or the gate did not run"
+    },
+    {
+      "name": "approval with no test run is not counted",
+      "requirement": "AC-1",
+      "file": "core/gate.mjs",
+      "find": "entries.push(...intentProblems(root, spec), ...approval(spec));\n        continue;",
+      "replace": "entries.push(...intentProblems(root, spec), ...approvalProblems(root, spec));\n        continue;",
+      "test": "test/approved-count.test.js",
+      "testName": "X:partial-run: with no test run yet the gate says NO RECEIPTS but still counts the approval in --json; a cut-off approval is not counted",
+      "why": "a spec whose approval matches would drop out of the count until its tests run"
+    },
+    {
+      "name": "count line added after a changed approval",
+      "requirement": "AC-1",
+      "file": "cli.mjs",
+      "find": "if (approved && !entries.some((e) => e.code))",
+      "replace": "if (approved && !entries.some((e) => e.code === 'NO RECEIPTS'))",
+      "test": "test/approved-count.test.js",
+      "testName": "R:lines-unchanged: every other line, gate --json without approved, report --json and next --json print what they printed before",
+      "why": "a gate with a changed approval would end with a verified against line beside its problem line"
+    }
+  ]
+}

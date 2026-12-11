@@ -1,10 +1,10 @@
 {
   "feature": "lean-approval",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-05T05:57:36.037Z",
+  "at": "2026-12-10T00:51:34.105Z",
   "digest": {
     "v": 1,
-    "sha256": "db342df427e7acb0d6f539818be050bbd24b57351079db6744decc39f193da3d",
+    "sha256": "ef73ab8e280efeb3f1a0930d22eef05f16622390b1a7f9302f5f4a8a6cb37f37",
     "tier": "T2",
     "items": {
       "quote Q1": "1ae8e20c9aa1",
@@ -18,7 +18,7 @@
       "rule whole-hash": "94477eadd53c",
       "sees R:fail-closed": "db390293847c",
       "sees R:fingerprint-only": "f4d1b8faf398",
-      "sees R:legacy-works": "db5466773052",
+      "sees R:legacy-works": "9ce410a50f99",
       "sees R:reorder-quiet": "ba36d7655d14",
       "sees R:same-change-list": "d416e3535aef",
       "sees R:whole-hash": "45a0345b6fbf",
