@@ -12,7 +12,8 @@ node tools/attest/cli.mjs <command> [--root dir]
 - An option can come before or after the command. `--option=value` is the same as `--option value`.
 - `--help` (or `-h`) prints the usage. `--version` prints the vendored tag or the package version. Both exit 0.
 - An error without a file name prints `FAILED <command>: <reason>`.
-- `--root <dir>` runs the command on a different folder. The default is the current folder.
+- attest treats the top folder of the git repository as the project, from any folder inside it. A package with its own attest.json passes `--root <folder>`. Outside a git repository the current folder is the project.
+- File paths you give a command, such as a spec or `--out`, are written from the top folder. `--work` and `--from` are read from the current folder.
 
 ## Command list
 

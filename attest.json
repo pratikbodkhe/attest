@@ -21,7 +21,8 @@
     "lean-grill",
     "unreadable-base",
     "report-approval",
-    "dash-test-names"
+    "dash-test-names",
+    "gate-root"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"]

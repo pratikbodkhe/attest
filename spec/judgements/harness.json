@@ -69,9 +69,9 @@
     },
     "R:reference-app": {
       "verdict": "match",
-      "reason": "runs attest trace on examples/split-bill and asserts exit 0 with no NOTHING or problem lines",
-      "hash": "91fdf83d477554eb2470c1d26d3dd1c9998ab8d3",
-      "at": "2026-11-26T02:36:45.301Z"
+      "reason": "runs trace spec/features/split-bill.json with --root . from examples/split-bill and asserts exit 0 with no line ending -> NOTHING and no problem line naming split-bill; a failing trace would fail the test",
+      "hash": "abbdb61d9e88440c45c6e15e96a949764706f8e2",
+      "at": "2026-12-11T06:25:25.335Z"
     },
     "R:report": {
       "verdict": "match",
