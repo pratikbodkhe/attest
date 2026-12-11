@@ -985,14 +985,48 @@ describe('sabotage runs its cases on two workers', () => {
     filler();
     writeMap(twoSlow());
     setWorkers(undefined);
+    // After the copies sabotage starts git in each one. This git, first on the PATH, notes each such start, so
+    // the note shows a run that went on past the copies, however fast its cases are stopped afterwards.
+    const bin = join(outside, 'bin');
+    const gitStarts = join(outside, 'git-starts.log');
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, 'git'),
+      `#!/bin/sh\ncase " $* " in *" init "*) echo "$*" >> "$GIT_STARTS" ;; esac\nexec ${JSON.stringify(execFileSync('which', ['git'], { encoding: 'utf8' }).trim())} "$@"\n`,
+    );
+    chmodSync(join(bin, 'git'), 0o755);
+    const entries = (path) =>
+      existsSync(path)
+        ? readdirSync(path, { recursive: true, withFileTypes: true }).length
+        : 0;
     let sent = false;
     const result = await runCli([], {
+      env: {
+        ...cleanEnv(),
+        PATH: `${bin}:${process.env.PATH}`,
+        GIT_STARTS: gitStarts,
+      },
       watch: (child) => {
         if (sent) return;
-        if (readdirSync(work).some((n) => existsSync(join(work, n, 'copy')))) {
-          sent = true;
-          child.kill('SIGINT');
-        }
+        if (!readdirSync(work).some((n) => existsSync(join(work, n, 'copy'))))
+          return;
+        // Sabotage is frozen while the test looks, so what it sees cannot change before the signal is sent: the
+        // signal goes out only while the last copy is proven unfinished (the second copy still smaller than the first).
+        child.kill('SIGSTOP');
+        while (
+          !execFileSync('ps', ['-o', 'state=', '-p', String(child.pid)], {
+            encoding: 'utf8',
+          }).startsWith('T')
+        );
+        const copies = readdirSync(work).map((n) =>
+          entries(join(work, n, 'copy')),
+        );
+        sent =
+          copies.length === 2 && copies[0] === copies[1]
+            ? 'the copies were finished before the test could send Ctrl-C'
+            : true;
+        if (sent === true) child.kill('SIGINT');
+        child.kill('SIGCONT');
       },
     });
     expect(sent).toBe(true);
@@ -1000,7 +1034,8 @@ describe('sabotage runs its cases on two workers', () => {
       status: result.status,
       signal: result.signal,
       stdout: result.stdout,
-    }).toEqual({ status: 1, signal: null, stdout: '' });
+      gitStarts: existsSync(gitStarts) ? readFileSync(gitStarts, 'utf8') : '',
+    }).toEqual({ status: 1, signal: null, stdout: '', gitStarts: '' });
     expect(readdirSync(work)).toEqual([]);
     expect(existsSync(log)).toBe(false);
   });
