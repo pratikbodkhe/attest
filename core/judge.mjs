@@ -12,7 +12,6 @@ import { filled, inside, invalid, problem } from './util.mjs';
 // as stale the moment the case, its quotes or its test change.
 
 export const VERDICTS = ['match', 'partial', 'mismatch'];
-const MAX_LINES = 120;
 
 export const judgementPath = (feature) => `spec/judgements/${feature}.json`;
 
@@ -217,12 +216,7 @@ export function testSource(root, ref) {
       const lines = text
         .slice(start, end === -1 ? text.length : end)
         .split('\n');
-      return lines.length > MAX_LINES
-        ? [
-            ...lines.slice(0, MAX_LINES),
-            `... (${lines.length - MAX_LINES} more lines in ${file})`,
-          ].join('\n')
-        : lines.join('\n');
+      return lines.join('\n');
     }
   }
   return null;
