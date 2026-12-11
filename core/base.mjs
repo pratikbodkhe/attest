@@ -1,5 +1,6 @@
 import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync } from 'fs';
+import { devNull } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { generateIds } from './spec.mjs';
@@ -21,8 +22,20 @@ const DEFAULT_PROTECT = [
   '.claude/',
 ];
 
+// Only the repository's real history counts: no replace refs, no grafts, nothing inherited from GIT_ variables.
+const CLEAN = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !/^GIT_/i.test(k)),
+  ),
+  GIT_GRAFT_FILE: devNull,
+};
 const git = (root, args) =>
-  spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
+  spawnSync('git', ['--no-replace-objects', ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+    env: CLEAN,
+  });
 
 const parse = (text) => {
   try {

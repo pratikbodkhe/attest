@@ -98,7 +98,11 @@ The stop hook keeps the agent at work until its part is done.
 
 The `test-architect` agent runs the stop hook from its own settings. It cannot return while the gate fails.
 
-The hooks protect files that a diff does not show well: receipts, the vendored tool, `attest.json`, CI and `.claude/`. `gate --base` covers specs and sabotage maps. A branch combined with commits main gained later is covered only by main's own full run after merge.
+The hooks protect files that a diff does not show well: receipts, the vendored tool, `attest.json`, CI and `.claude/`. `gate --base` covers specs and sabotage maps.
+
+gate --base reads the base from the repository's real history: it ignores git replace refs, grafts and GIT_ settings it inherits, so a branch cannot hand it a forged base.
+
+A branch combined with commits main gained later is covered only by main's own full run after merge.
 
 ## Threat model
 
