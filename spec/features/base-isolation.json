@@ -1,7 +1,7 @@
 {
   "feature": "base-isolation",
   "tier": "T3",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/base-isolation/request.md"],
     "quotes": [
