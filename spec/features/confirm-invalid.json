@@ -1,7 +1,7 @@
 {
   "feature": "confirm-invalid",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/confirm-invalid/request.md"],
     "quotes": [
