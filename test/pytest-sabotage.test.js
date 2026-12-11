@@ -103,6 +103,30 @@ const sabotageRepo = (files, cases, refs = {}) => {
   git(dir, 'commit', '-q', '-m', 'map and spec');
   return { dir, work };
 };
+// Loaded into the sabotage command (NODE_OPTIONS --require) for the too slow case, whose limit is 4000 ms for its
+// three runs together. Sabotage's clock stands still and moves on by 2500 ms each time pytest reaches the slow
+// test, and a time limit of 1 to 4 seconds starts counting only once pytest has reached it a second time. So the
+// baseline always fits, the first broken run always starts with 1500 ms left and is always stopped inside the
+// test (which then sleeps 2500 ms), however slowly pytest starts on a busy machine; alone it would fit in 4000.
+const SLOW_CLOCK = `const fs = require('fs');
+if (process.argv[2] === 'sabotage' && process.env.SLOW_PIDS) {
+  const reached = () => fs.readdirSync(process.env.SLOW_PIDS).length;
+  const base = Date.now();
+  Date.now = () => base + 2500 * reached();
+  const set = global.setTimeout;
+  const clear = global.clearTimeout;
+  global.setTimeout = (fn, ms, ...args) => {
+    if (!(ms >= 1000 && ms <= 4000) || reached() >= 2) return set(fn, ms, ...args);
+    const held = { held: true, timer: null };
+    const wait = () => {
+      held.timer = reached() >= 2 ? set(fn, ms, ...args) : set(wait, 20);
+    };
+    wait();
+    return held;
+  };
+  global.clearTimeout = (timer) => clear(timer && timer.held ? timer.timer : timer);
+}
+`;
 const sabotage = (dir, work, args = [], env = {}) =>
   attest(dir, ['sabotage', '--work', work, ...args], { env, timeout: 900000 });
 // The line a case printed, picked by its name: "<verdict>: <name>" or "<verdict>: <name> (<why>)".
@@ -178,7 +202,9 @@ const EXTRA = {
     '',
     'def test_slow():',
     '    (Path(os.environ["SLOW_PIDS"]) / str(os.getpid())).write_text("")',
-    '    time.sleep(2)',
+    '    if extra.SLOW != 1:',
+    '        time.sleep(2.5)',
+    '        (Path(os.environ["SLOW_OUTLIVED"]) / str(os.getpid())).write_text("")',
     '    assert extra.SLOW == 1',
     '',
   ].join('\n'),
@@ -402,10 +428,14 @@ describe('a real sabotage run on pytest cases', () => {
     at.marks = scratch('attest-marks-');
     at.copySeen = join(at.marks, 'copy.json');
     at.slowPids = scratch('attest-slow-pids-');
+    at.slowOutlived = scratch('attest-slow-outlived-');
+    writeFileSync(join(at.marks, 'slow-clock.js'), SLOW_CLOCK);
     at.sabotage = sabotage(dir, work, [], {
+      NODE_OPTIONS: `--require ${join(at.marks, 'slow-clock.js')}`,
       FLAKY_MARK: join(at.marks, 'flaky'),
       COPY_SEEN: at.copySeen,
       SLOW_PIDS: at.slowPids,
+      SLOW_OUTLIVED: at.slowOutlived,
       PYTEST_ADDOPTS: '--collect-only',
       TMPDIR: at.temp,
     });
@@ -570,8 +600,12 @@ describe('a real sabotage run on pytest cases', () => {
     await until(() => pids.every((pid) => !alive(pid)), 5000);
     expect({
       line: lineOf(at.sabotage.lines, 'too slow'),
-      ran: pids.length > 0,
-      running: pids.filter(alive),
+      // The baseline and the first broken run each reached the slow test; a run that slept to its end was not stopped.
+      ran: pids.length === 2,
+      running: [
+        ...pids.filter(alive),
+        ...readdirSync(at.slowOutlived).map(Number),
+      ],
       left: tempEntries(at.temp),
     }).toEqual({
       line: ['TIMEOUT: too slow (after 4000 ms)'],
