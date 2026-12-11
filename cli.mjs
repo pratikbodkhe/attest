@@ -195,6 +195,7 @@ const judgedSpecs = (ctx) => {
     .filter((spec) => isJudged(ctx.config, spec));
 };
 let specs = [];
+let approved;
 let failed = false;
 let runCode;
 try {
@@ -231,12 +232,18 @@ try {
         : [];
     if (bad.length) entries = bad;
     else {
-      ({ entries, specs } = gate(
+      ({ entries, specs, approved } = gate(
         { root, config: loadConfig(root) },
         flag('--merge'),
         option('--base'),
         { acceptNew: flag('--accept-new') },
       ));
+      if (approved && !entries.some((e) => e.code))
+        entries.push(
+          note(
+            `verified against ${approved} human-approved spec${approved === 1 ? '' : 's'}`,
+          ),
+        );
     }
   } else if (command === 'trace') {
     const spec = loadSpec(root, target);
@@ -350,7 +357,12 @@ else if (problems.length || failed) process.exitCode = 1;
 if (command !== 'run' || entries.length)
   console.log(
     flag('--json') && command === 'gate'
-      ? JSON.stringify({ ok: !problems.length, problems, specs })
+      ? JSON.stringify({
+          ok: !problems.length,
+          problems,
+          specs,
+          approved: approved || undefined,
+        })
       : flag('--json') && command === 'next' && nextResult
         ? JSON.stringify({ steps: nextResult })
         : flag('--json') && command === 'report' && reportResult
