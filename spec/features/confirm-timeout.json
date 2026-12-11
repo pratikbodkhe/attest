@@ -1,0 +1,65 @@
+{
+  "feature": "confirm-timeout",
+  "tier": "T2",
+  "status": "building",
+  "intent": {
+    "sources": ["intent/confirm-timeout/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/confirm-timeout/request.md",
+        "text": "A sabotage case whose confirming run goes over its time limit says FLAKY instead of TIMEOUT"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/confirm-timeout/request.md",
+        "text": "attest prints FLAKY: <name> (failed once, then passed on the same broken code) instead of TIMEOUT: <name> (after <n> ms)."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "confirm-timeout",
+      "from": ["Q1", "Q2"],
+      "ears": "WHEN the confirming run of a sabotage case, the second run on the broken code, goes over the case's time limit THE sabotage command SHALL print TIMEOUT: <case> (after <timeoutMs> ms) for it, never FLAKY, SHALL stop that run, and SHALL not count the case as caught"
+    }
+  ],
+  "cases": {
+    "R:confirm-timeout": {
+      "sees": "a command case tax is dropped with timeoutMs 3000 whose command passes on the real code, fails with tax is wrong on the first broken run and then waits 60 seconds on the second prints exactly TIMEOUT: tax is dropped (after 3000 ms) then 0 of 1 caught and exits 1",
+      "tests": [
+        "test/confirm-timeout.test.js > a confirming run that goes over the time limit > a confirming run over the limit prints TIMEOUT and is not counted"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "after that run both broken runs had started, and no process of the slow second command is left running",
+      "tests": [
+        "test/confirm-timeout.test.js > a confirming run that goes over the time limit > no process of the slow confirming run is left running"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a command that waits 60 seconds already on the first broken run still prints exactly TIMEOUT: tax is dropped (after 3000 ms) then 0 of 1 caught, exit 1",
+      "tests": [
+        "test/confirm-timeout.test.js > a confirming run that goes over the time limit > a first broken run over the limit still prints TIMEOUT"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a command that fails with tax is wrong on the first broken run and passes at once on the second still prints exactly FLAKY: tax is dropped (failed once, then passed on the same broken code) then 0 of 1 caught, exit 1",
+      "tests": [
+        "test/confirm-timeout.test.js > a confirming run that goes over the time limit > a confirming run that passes at once still prints FLAKY"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "the case whose confirming run timed out is never counted: the last line is 0 of 1 caught and the exit is 1",
+      "tests": [
+        "test/confirm-timeout.test.js > a confirming run that goes over the time limit > a confirming run over the limit prints TIMEOUT and is not counted"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "run from another folder with --root, the slow confirming run prints the same TIMEOUT: tax is dropped (after 3000 ms) then 0 of 1 caught, exit 1",
+      "tests": [
+        "test/confirm-timeout.test.js > a confirming run that goes over the time limit > a confirming run over the limit prints TIMEOUT and is not counted"
+      ]
+    }
+  }
+}
