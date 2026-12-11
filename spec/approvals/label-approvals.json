@@ -1,10 +1,10 @@
 {
   "feature": "label-approvals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-11T06:37:30.574Z",
+  "at": "2026-12-11T06:44:48.145Z",
   "digest": {
     "v": 1,
-    "sha256": "7dd2c989fb05ea0bc002bdd9afe5d894a8fcdfe8cb442e3deb8ebddd9dcf78cc",
+    "sha256": "f40a9bf56c283c51a65fd88374d817e482cf745216d86bc768ebce1a61bc8722",
     "tier": "T3",
     "items": {
       "quote Q1": "baf4ae3f0657",
@@ -26,7 +26,7 @@
       "sees R:guard-and-docs": "988e662a5c2d",
       "sees R:label-approves": "537447ffddcc",
       "sees R:new-or-changed": "860ac20b3d36",
-      "sees R:with-spec": "581a17c2e6b8",
+      "sees R:with-spec": "85ac559b5b7e",
       "sees X:elsewhere": "fcde23ebbece",
       "sees X:faked-proof": "31801693339e",
       "sees X:hostile-input": "842108041cfc",
