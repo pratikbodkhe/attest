@@ -1,0 +1,65 @@
+{
+  "feature": "confirm-invalid",
+  "tier": "T2",
+  "status": "building",
+  "intent": {
+    "sources": ["intent/confirm-invalid/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/confirm-invalid/request.md",
+        "text": "A confirming run that fails for another reason is reported as FLAKY then passed"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/confirm-invalid/request.md",
+        "text": "Show the confirming run's own verdict (as ATT-072 does for TIMEOUT), with a test."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "own-verdict",
+      "from": ["Q1", "Q2"],
+      "ears": "WHEN the confirming run of a sabotage case fails in a way that does not catch the break THE sabotage command SHALL print that run's own INVALID line, never FLAKY, SHALL keep FLAKY for a confirming run that passes, and SHALL not count the case as caught"
+    }
+  ],
+  "cases": {
+    "R:own-verdict": {
+      "sees": "a command case tax is dropped with expect tax is wrong whose command passes on the real code, fails with tax is wrong on the first broken run and fails with disk is full on the second prints exactly INVALID: tax is dropped (failed for another reason) then 0 of 1 caught and exits 1",
+      "tests": [
+        "test/confirm-invalid.test.js > a confirming run that fails for another reason > a confirming run that fails for another reason prints its own INVALID line"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "the same project run a second time prints the same two lines: nothing from the first run is kept",
+      "tests": [
+        "test/confirm-invalid.test.js > a confirming run that fails for another reason > running the same project twice prints the same lines"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a second run that fails with no output at all prints exactly INVALID: tax is dropped (failed for another reason) then 0 of 1 caught, exit 1",
+      "tests": [
+        "test/confirm-invalid.test.js > a confirming run that fails for another reason > a confirming run that fails with no output prints the same INVALID line"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a second run that passes at once still prints exactly FLAKY: tax is dropped (failed once, then passed on the same broken code) then 0 of 1 caught, exit 1",
+      "tests": [
+        "test/confirm-invalid.test.js > a confirming run that fails for another reason > a confirming run that passes still prints FLAKY"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a case whose second run failed for another reason is never counted: the last line is 0 of 1 caught and the exit is 1",
+      "tests": [
+        "test/confirm-invalid.test.js > a confirming run that fails for another reason > a confirming run that fails for another reason prints its own INVALID line"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "run from another folder with --root, the same project prints the same INVALID: tax is dropped (failed for another reason) then 0 of 1 caught, exit 1",
+      "tests": [
+        "test/confirm-invalid.test.js > a confirming run that fails for another reason > a confirming run that fails for another reason prints its own INVALID line"
+      ]
+    }
+  }
+}
