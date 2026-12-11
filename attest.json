@@ -23,9 +23,16 @@
     "report-approval",
     "dash-test-names",
     "gate-root",
-    "confirm-timeout"
+    "confirm-timeout",
+    "git-signal"
   ],
   "signedReceipts": true,
-  "drafts": ["plugin", "pinned-run", "portable"],
-  "requireJudge": ["harness"]
+  "drafts": [
+    "plugin",
+    "pinned-run",
+    "portable"
+  ],
+  "requireJudge": [
+    "harness"
+  ]
 }

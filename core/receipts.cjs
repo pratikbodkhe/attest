@@ -51,14 +51,19 @@ const ignored = (ignore, path) =>
 const treeFiles = (root, { extensions, ignore } = readTree(root)) => {
   const ext = extensions && new RegExp(`\\.(${extensions.join('|')})$`);
   // Its own process group: a Ctrl-C at the terminal during the receipts write must not kill git mid-write.
-  const listed = spawnSync('git', ['ls-files', '-c', '-z'], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 1 << 28,
-    detached: true,
-  });
+  const list = () =>
+    spawnSync('git', ['ls-files', '-c', '-z'], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+      detached: true,
+    });
+  // A Ctrl-C in the instant git starts can still reach it before it leaves the group.
+  let listed = list();
+  if (listed.signal) listed = list();
   if (listed.error?.code === 'ENOENT')
     throw invalid(root, 'git is not installed or not on the PATH');
+  if (listed.signal) throw invalid(root, `git was stopped by ${listed.signal}`);
   if (listed.status !== 0) throw invalid(root, 'not a git repository');
   return [...new Set(listed.stdout.split('\0'))]
     .filter(
