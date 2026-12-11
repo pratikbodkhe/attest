@@ -1,7 +1,7 @@
 {
   "feature": "confirm-timeout",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/confirm-timeout/request.md"],
     "quotes": [
