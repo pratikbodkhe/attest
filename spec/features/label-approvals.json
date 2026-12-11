@@ -1,0 +1,110 @@
+{
+  "feature": "label-approvals",
+  "tier": "T3",
+  "status": "grilling",
+  "intent": {
+    "sources": ["intent/label-approvals/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/label-approvals/request.md",
+        "text": "An agent cannot approve a spec by writing the approval file"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/label-approvals/request.md",
+        "text": "nothing proves a person ran it"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/label-approvals/request.md",
+        "text": "CI flags every new or changed approval file"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/label-approvals/request.md",
+        "text": "it passes only with your label on that push, the same way loosened checks already work"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/label-approvals/request.md",
+        "text": "Small change; delegated reviews still draft them, you label."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "new-or-changed",
+      "from": ["Q1", "Q2", "Q3"],
+      "ears": "WHEN the gate runs with --base and without --accept-new, and a file spec/approvals/<name>.json in the working tree is missing at the base or differs from it THE gate SHALL print NEW APPROVAL <name>: spec/approvals/<name>.json added; a person approves this by adding the attest-weakening-approved label, or the same line with changed in place of added, one line per file, with <name> the file name without .json and never the feature written inside the file, after every WEAKENED, accepted and NEW ACCEPTANCE line, in file name order, SHALL exit 1, and SHALL never turn a NEW APPROVAL line into an accepted line because spec/weakened.json lists it"
+    },
+    {
+      "id": "label-approves",
+      "from": ["Q3", "Q4", "Q5"],
+      "ears": "WHEN the gate runs with --base and --accept-new THE gate SHALL print no NEW APPROVAL line and leave every other line as it is, and CI SHALL pass --accept-new with the expression it uses today, the attest-weakening-approved label on the pull request and an event that is not a new push, so one label a person adds on that push approves every NEW ACCEPTANCE and NEW APPROVAL line its run printed, with no second label, flag or workflow"
+    },
+    {
+      "id": "formatting-only",
+      "from": ["Q3"],
+      "ears": "WHEN an approval file differs from the base only in spacing, line breaks or the order of keys, so both parse as JSON to the same value THE gate SHALL print no NEW APPROVAL line for it, and SHALL count as changed any file whose text differs while either side does not parse as JSON"
+    },
+    {
+      "id": "deleted",
+      "from": ["Q3"],
+      "ears": "WHEN an approval file at the base is missing from the working tree THE gate SHALL print no NEW APPROVAL line for it, and the spec's own lines decide as today: NOT APPROVED for a building or done spec with intent, WEAKENED <feature>: spec removed when the spec went too"
+    },
+    {
+      "id": "with-spec",
+      "from": ["Q3", "Q4"],
+      "ears": "WHEN one pull request changes a spec and its approval file together THE gate SHALL print under --base the spec's WEAKENED, accepted and NEW ACCEPTANCE lines as today followed by the NEW APPROVAL line for that file, SHALL print no CHANGED SINCE APPROVAL line for that spec while the new approval matches it, and SHALL pass with --accept-new only when every WEAKENED line is listed in spec/weakened.json"
+    },
+    {
+      "id": "fork-reset",
+      "from": ["Q4"],
+      "ears": "WHEN a new push reaches a pull request that has the attest-weakening-approved label, from a fork or from the same repository THE approval reset workflow SHALL remove the label, running on pull_request_target with types [synchronize] so its token can write to a pull request from a fork, with only the pull-requests: write permission, no checkout and no step that reads a file of the pull request, the decision to pass --accept-new SHALL read no secret, the tests workflow SHALL grant no pull-requests: write and both its checkouts SHALL set persist-credentials false, so pull request code cannot add the label, and IF removing the label fails THE reset job SHALL fail"
+    },
+    {
+      "id": "guard-and-docs",
+      "from": ["Q1", "Q5"],
+      "ears": "THE default protect.paths SHALL stay without spec/approvals/, because the guard hook lets every command that runs attest pass and delegated reviews still draft approvals with attest approve, and docs/commands.md, docs/trust.md and docs/how-it-works.md SHALL name NEW APPROVAL and the label that passes it, and docs/trust.md SHALL say that the label proves a person only as far as the account that adds it"
+    }
+  ],
+  "cases": {
+    "R:new-or-changed": {
+      "sees": "main holds spec/features/prices.json (building, with intent) and spec/approvals/prices.json approved by Sam; a branch that adds spec/approvals/stock.json prints, under gate --base main, NEW APPROVAL stock: spec/approvals/stock.json added; a person approves this by adding the attest-weakening-approved label, exit 1; a branch that runs attest approve spec/features/prices.json --by \"Sam\" again, so only at changes, prints NEW APPROVAL prices: spec/approvals/prices.json changed; a person approves this by adding the attest-weakening-approved label, exit 1; a branch that adds spec/approvals/b.json and spec/approvals/a.json and one new entry in spec/weakened.json prints the NEW ACCEPTANCE line, then the NEW APPROVAL line for a, then the one for b, as the last three lines; spec/approvals/stock.json whose feature field says prices is still named stock; an entry in spec/weakened.json whose line is the NEW APPROVAL stock line leaves that line failing and adds NEW ACCEPTANCE NEW APPROVAL stock: spec/approvals/stock.json added; a person approves this by adding the attest-weakening-approved label: <why>; a person approves this by adding the attest-weakening-approved label; a branch that changes no file in spec/approvals/ prints exactly the lines it printed before this change; under gate --base main --json ok is false and problems holds {\"code\": \"NEW APPROVAL\", \"feature\": \"stock\", \"id\": null, \"ref\": null, \"line\": \"NEW APPROVAL stock: spec/approvals/stock.json added; a person approves this by adding the attest-weakening-approved label\"}"
+    },
+    "R:label-approves": {
+      "sees": "the branch that adds spec/approvals/stock.json, under gate --base main --accept-new, prints no NEW APPROVAL line and exit 0 when nothing else fails; the same branch with an unlisted WEAKENED prices: tier T3 -> T1 still prints that line, exit 1; .github/workflows/test.yml passes --accept-new to the base step only when the pull request has the attest-weakening-approved label and the event action is not synchronize, the same expression as before this change; a pull request whose run printed one NEW ACCEPTANCE and two NEW APPROVAL lines gets, after a person adds that one label, a run that prints none of the three"
+    },
+    "R:formatting-only": {
+      "sees": "main holds spec/approvals/prices.json as attest approve wrote it; a branch that writes the same JSON on one line, or with its keys in another order, or without the final line break, prints no NEW APPROVAL line; a branch that changes one character of digest.sha256, by or at prints NEW APPROVAL prices: spec/approvals/prices.json changed; a person approves this by adding the attest-weakening-approved label; a branch that replaces it with { broken prints the same changed line; a base file holding { broken, unchanged on the branch, prints no NEW APPROVAL line, and the same file with one more space prints the changed line"
+    },
+    "R:deleted": {
+      "sees": "a branch that deletes spec/approvals/prices.json while prices stays building prints no NEW APPROVAL line and prints NOT APPROVED prices: a person approves the spec before it is built; show it with attest approve spec/features/prices.json, exit 1; a branch that deletes both spec/features/prices.json and spec/approvals/prices.json prints WEAKENED prices: spec removed and no NEW APPROVAL line; a branch that moves spec/approvals/prices.json to spec/approvals/pricing.json prints NEW APPROVAL pricing: spec/approvals/pricing.json added; a person approves this by adding the attest-weakening-approved label and no NEW APPROVAL line for prices"
+    },
+    "R:with-spec": {
+      "sees": "main holds prices at building with rule tax and Sam's approval; a branch that rewrites rule tax, adds {\"line\": \"WEAKENED prices R:tax: rule text changed\", \"why\": \"tax rounds per line\"} to spec/weakened.json and runs attest approve spec/features/prices.json --by \"Sam\" prints under gate --merge --base main no CHANGED SINCE APPROVAL line and, as its last three lines in this order: accepted: WEAKENED prices R:tax: rule text changed (tax rounds per line), NEW ACCEPTANCE WEAKENED prices R:tax: rule text changed: tax rounds per line; a person approves this by adding the attest-weakening-approved label, NEW APPROVAL prices: spec/approvals/prices.json changed; a person approves this by adding the attest-weakening-approved label, exit 1; with --accept-new it prints only the accepted line of the three, exit 0; without the spec/weakened.json entry it prints WEAKENED prices R:tax: rule text changed and the NEW APPROVAL prices line, exit 1, and with --accept-new only the WEAKENED line, exit 1; a branch that only adds rule discount and approves again prints only the NEW APPROVAL prices line; a branch that rewrites rule tax with no new approval prints CHANGED SINCE APPROVAL prices: rule tax changed; Sam approved it on <date> and no NEW APPROVAL line"
+    },
+    "R:fork-reset": {
+      "sees": ".github/workflows/approval-reset.yml runs on pull_request_target with types [synchronize], has permissions pull-requests: write and no other, has no actions/checkout step and no step that reads a file of the pull request, and its one step runs gh pr edit with --remove-label attest-weakening-approved; on a pull request from a fork that a person labelled, a new push from the fork removes the label, so a later labeled, unlabeled or reopened run of the tests passes no --accept-new and prints the NEW APPROVAL line again; the --accept-new expression in .github/workflows/test.yml names no secrets value, so a fork's run, which gets no secrets, decides it the same way; .github/workflows/test.yml grants pull-requests: write nowhere, at the top or in any job, and both of its actions/checkout steps set persist-credentials: false, so code from the pull request has no token that can add the label; the remove step in approval-reset.yml has no || true, so when gh pr edit cannot remove the label the reset job fails with gh's error and shows as a failed check on the pull request"
+    },
+    "R:guard-and-docs": {
+      "sees": "with no protect key in attest.json, the guard hook allows a Write to spec/approvals/prices.json and allows attest approve spec/features/prices.json --by \"Sam\", as before this change; docs/commands.md holds these whole lines: \"- Each approval file in `spec/approvals/` that is new or changed since `<ref>` fails as `NEW APPROVAL`, unless the gate runs with `--accept-new`. A change only in spacing or key order is not a change, and a removed approval file prints nothing.\" and \"| `WEAKENED`, `NEW ACCEPTANCE`, `NEW APPROVAL` | Read [Weakenings](#weakenings). | Undo the change, or have a person accept it. |\"; docs/trust.md has a table row whose trimmed cells are \"An agent approves a spec: it runs `attest approve --by` or writes `spec/approvals/` itself.\", \"`NEW APPROVAL` under `--base`, one line per new or changed approval file. It passes only with a label from a person on that push.\" and \"CI runs `--base`\"; docs/how-it-works.md holds this whole line: \"The fingerprint shows what changed; it is not a signature. Anyone who can edit the repository can edit the approval file, so `gate --base` prints `NEW APPROVAL` for each approval file that is new or changed, and CI passes it only with a person's label on that push.\"; docs/trust.md also holds this whole line: \"The label proves a person only as far as the account that adds it: any token with write access can add it, including an agent using your GitHub login on your machine.\"; with a new spec/approvals/stock.json, gate --base main --json prints ok false and problems holds {\"code\": \"NEW APPROVAL\", \"feature\": \"stock\", \"id\": null, \"ref\": null, \"line\": \"NEW APPROVAL stock: spec/approvals/stock.json added; a person approves this by adding the attest-weakening-approved label\"}"
+    },
+    "X:stale-proof": {
+      "sees": "a person labels the pull request after its run printed NEW APPROVAL prices: spec/approvals/prices.json changed; a person approves this by adding the attest-weakening-approved label, and the labeled run passes; a new push that changes spec/approvals/prices.json again runs with event synchronize, passes no --accept-new, prints the changed line again and fails, and approval-reset removes the label; the person adds the label again and that run passes; after main merges another pull request that changed spec/approvals/stock.json, this branch rebased on main prints no line for stock; a branch whose two commits change spec/approvals/prices.json and then put back main's text prints no NEW APPROVAL line"
+    },
+    "X:hostile-input": {
+      "sees": "a branch that adds spec/approvals/notes.txt prints no NEW APPROVAL line, since only .json files are approval files; spec/approvals/x.json holding [] or nothing prints NEW APPROVAL x: spec/approvals/x.json added; a person approves this by adding the attest-weakening-approved label; spec/approvals/a b.json prints NEW APPROVAL a b: spec/approvals/a b.json added; a person approves this by adding the attest-weakening-approved label; a base ref git does not know prints only BASE FAILED <ref>: git does not know it; fetch it, never skip the check, and no NEW APPROVAL line"
+    },
+    "X:partial-run": {
+      "sees": "a branch that adds spec/approvals/stock.json with no spec/features/stock.json prints the added line for stock; a branch that removes the whole spec/approvals folder prints no NEW APPROVAL line; a main with no spec/approvals folder and a branch that adds the first approval file prints the added line; in CI the base step still runs only after gate --merge passed, so a pull request whose merge gate fails shows no NEW APPROVAL line yet, and a label added then passes nothing because the base step does not run"
+    },
+    "X:faked-proof": {
+      "sees": "an agent writes spec/approvals/prices.json by hand with by \"Sam\" and the digest attest approve would write: gate --merge prints no NOT APPROVED line, and gate --base main prints NEW APPROVAL prices: spec/approvals/prices.json added; a person approves this by adding the attest-weakening-approved label, exit 1; an agent that runs attest approve spec/features/prices.json --by \"Sam\" gets the same line; listing that line in spec/weakened.json leaves it failing and adds its NEW ACCEPTANCE line; no attest.json setting turns the NEW APPROVAL line off"
+    },
+    "X:elsewhere": {
+      "sees": "run with --root from another folder, with the base given as a full commit id, and with --accept-new written before --base, the gate prints the same NEW APPROVAL lines and exit codes; a repo whose attest.json sets sabotage.mapsDir, protect or tree.ignore prints the same lines, since approval files are always read from spec/approvals/"
+    }
+  }
+}
