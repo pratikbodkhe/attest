@@ -282,8 +282,8 @@
       "name": "a broken repository is treated as no git",
       "requirement": "G-4",
       "file": "cli.mjs",
-      "find": "not a git repository (or any",
-      "replace": "not a git repository",
+      "find": "!top.stderr?.includes('not a git repository (or any')",
+      "replace": "false",
       "test": "test/gate-root.test.js",
       "testName": "a .git file pointing at a missing gitdir stops with NO PROJECT instead of judging nothing",
       "why": "a .git file naming a gitdir that does not exist would be judged by the working folder, a pass with nothing checked"
