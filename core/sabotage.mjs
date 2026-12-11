@@ -1235,9 +1235,8 @@ async function runCase(ctx, c, baselines) {
       const again = verdict(c, await runTest(ctx, c, base));
       if (again !== 'caught')
         result =
-          (isSwift(c) || again?.startsWith('TIMEOUT: ')) && again !== null
-            ? again
-            : `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
+          again ??
+          `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
     }
   } finally {
     if (inPlace) failure = restore();

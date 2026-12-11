@@ -24,7 +24,8 @@
     "dash-test-names",
     "gate-root",
     "confirm-timeout",
-    "git-signal"
+    "git-signal",
+    "confirm-invalid"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"],
