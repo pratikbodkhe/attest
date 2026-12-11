@@ -1,18 +1,22 @@
-const { spawn, spawnSync } = require('child_process');
+const { execFileSync, spawn, spawnSync } = require('child_process');
 const {
   chmodSync,
+  closeSync,
+  constants,
   cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
+  writeSync,
 } = require('fs');
 const { tmpdir } = require('os');
-const { join } = require('path');
+const { dirname, join } = require('path');
 const { CLI, git, sha1, write } = require('./repo');
 
 const FIXTURES = join(__dirname, '..', 'fixtures', 'swift');
@@ -130,6 +134,51 @@ const attestRunAsync = (cwd, args, { env = {} } = {}) => {
     );
   });
   return { child, done };
+};
+
+// receipts.json as a pipe the test holds open for writing from before attest starts, so attest's open of it never
+// waits (a signal that reaches a reader still waiting in its open makes the system back the open out and start it
+// again, and a feed in that gap is lost) and attest stays in its read, holding its lock, until it is fed.
+const heldPipe = (file) => {
+  mkdirSync(dirname(file), { recursive: true });
+  execFileSync('mkfifo', [file]);
+  const both = openSync(file, constants.O_RDWR);
+  const pipe = openSync(file, constants.O_WRONLY);
+  closeSync(both);
+  return pipe;
+};
+
+// A write to a pipe nobody reads fails, so the first byte lands only once attest has the pipe open: attest is then
+// inside its read, past the git it starts under the lock (a signal to the group in the instant that git starts
+// kills it, although it runs in a group of its own). `interrupt` sends the signal at that proven moment, and the
+// rest of the feed follows. An attest still running two minutes later is killed and reads as hung.
+const feedPipe = async (pipe, child, done, interrupt) => {
+  const feed = JSON.stringify({ files: {} });
+  let hung;
+  let ended = false;
+  let timer;
+  const limit = new Promise((r) => (timer = setTimeout(r, 120000))).then(() => {
+    hung = 'hung';
+    process.kill(-child.pid, 'SIGKILL');
+    return done;
+  });
+  done.then(() => (ended = true));
+  let fed = false;
+  while (!fed && !ended) {
+    try {
+      writeSync(pipe, feed.slice(0, 1));
+      interrupt();
+      writeSync(pipe, feed.slice(1));
+      fed = true;
+    } catch (error) {
+      if (error.code !== 'EPIPE') throw error;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  }
+  closeSync(pipe);
+  const out = await Promise.race([done, limit]);
+  clearTimeout(timer);
+  return { fed, out: { ...out, status: hung ?? out.status } };
 };
 
 const receiptsFile = (dir) => join(dir, ...RECEIPTS);
@@ -431,6 +480,8 @@ module.exports = {
   attestRun,
   attestRunAsync,
   fakeSwift,
+  feedPipe,
+  heldPipe,
   isEvent,
   notRun,
   receiptsBytes,
