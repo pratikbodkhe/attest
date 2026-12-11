@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
-import { readApproval } from './approval.mjs';
+import { approvalProblems, readApproval } from './approval.mjs';
 import { loadAxes } from './config.mjs';
 import { gate } from './gate.mjs';
 import { caseText, judgeTasks, quotesOf } from './judge.mjs';
@@ -74,8 +74,13 @@ export function reportData(ctx, spec) {
     (e) => (e.code || e.ref) && e.feature === spec.feature,
   );
   let approval = null;
+  let changedSince;
   try {
     approval = readApproval(root, spec.feature) ?? null;
+    if (approval && approvalProblems(root, spec).length) {
+      changedSince = { by: approval.by, at: approval.at };
+      approval = null;
+    }
   } catch {}
   const cases = generateIds(spec, axes).map((id) => {
     const entry = spec.cases?.[id] ?? {};
@@ -116,6 +121,7 @@ export function reportData(ctx, spec) {
     sources: spec.intent?.sources ?? [],
     out: (spec.intent?.quotes ?? []).filter((q) => q.out),
     approval: approval ? { by: approval.by, at: approval.at } : null,
+    ...(changedSince && { changedSince }),
     problems: problems.filter((p) => !p.id).map((p) => p.line),
     cases,
   };
@@ -210,7 +216,7 @@ img{max-width:100%;border:1px solid var(--line);border-radius:6px}code{font-size
 ul{margin:4px 0 0;padding-left:18px}
 </style></head><body><main>
 <h1>${esc(data.feature)}</h1>
-<p>Spec ${esc(data.status)}${data.approval ? `, approved by ${esc(data.approval.by)} on ${esc(data.approval.at.slice(0, 10))}` : ', <strong>not approved</strong>'}${data.sources.length ? ` · asked for in ${data.sources.map((s) => `<code>${esc(s)}</code>`).join(', ')}` : ''}</p>
+<p>Spec ${esc(data.status)}${data.approval ? `, approved by ${esc(data.approval.by)} on ${esc(data.approval.at.slice(0, 10))}` : data.changedSince ? `, <strong>changed since ${esc(data.changedSince.by)} approved it on ${esc(data.changedSince.at.slice(0, 10))}</strong>` : ', <strong>not approved</strong>'}${data.sources.length ? ` · asked for in ${data.sources.map((s) => `<code>${esc(s)}</code>`).join(', ')}` : ''}</p>
 <div class="summary">
 <div class="stat"><span>Verdict</span><b class="verdict ${headline.cls}">${esc(headline.text)}</b></div>
 <div class="stat"><span>Cases proven</span><b>${proven} of ${data.cases.length}</b></div>
