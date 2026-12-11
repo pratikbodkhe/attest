@@ -17,7 +17,7 @@
         ],
         "edge": [
           "test/merge-base.test.js > a branch that left a broken main walks back for a readable attest.json from where it left, not from the fixed newest commit",
-          "test/merge-base.test.js > a merge commit of the branch into the point it left, checked out while main moved on as CI does, prints the same lines as the branch"
+          "test/merge-base.test.js > the merge commit CI checks out, main's commit at merge time first and the branch second, while main moved on again, prints no line for what main gained and names what the merge dropped"
         ],
         "negative": [
           "test/merge-base.test.js > after merging main the branch prints no WEAKENED line, and deleting the spec main gained is named spec removed"

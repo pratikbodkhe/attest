@@ -164,16 +164,47 @@ describe('gate --base compares with the commit where the branch left the base', 
     });
   });
 
-  it('a merge commit of the branch into the point it left, checked out while main moved on as CI does, prints the same lines as the branch', () => {
-    const p = leave({}, { 'attest.json': LOOSE });
-    mainGains();
-    const onBranch = seen('--base', 'main');
-    git(dir, 'checkout', '-q', '--detach', p);
-    git(dir, 'merge', '-q', '--no-ff', '-m', 'Merge work into P', 'work');
-    expect(git(dir, 'rev-parse', 'HEAD^1')).toBe(p);
-    expect({ onBranch, onMerge: seen('--base', 'main') }).toEqual({
-      onBranch: { status: 1, lines: [NOSPECS, DROPS_T3] },
-      onMerge: { status: 1, lines: [NOSPECS, DROPS_T3] },
+  it("the merge commit CI checks out, main's commit at merge time first and the branch second, while main moved on again, prints no line for what main gained and names what the merge dropped", () => {
+    leave();
+    const c = mainGains();
+    git(dir, 'checkout', '-q', '--detach', c);
+    git(dir, 'merge', '-q', '--no-ff', '-m', 'Merge work into C', 'work');
+    expect(git(dir, 'rev-parse', 'HEAD^1')).toBe(c);
+    const merged = git(dir, 'rev-parse', 'HEAD');
+    git(dir, 'checkout', '-q', 'main');
+    commit('C2', {
+      'attest.json': JSON.stringify({
+        requireSabotage: ['T3', 'report-approval', 'later'],
+      }),
+      'spec/features/later.json': JSON.stringify({
+        feature: 'later',
+        tier: 'T3',
+        status: 'done',
+        rules: [],
+        cases: {},
+      }),
+      'sabotage/later.json': JSON.stringify({
+        feature: 'later',
+        requirements: [],
+        cases: [],
+      }),
+    });
+    git(dir, 'checkout', '-q', '--detach', merged);
+    const onMerge = seen('--base', 'main');
+    git(dir, 'rm', '-q', 'spec/features/report-approval.json');
+    expect({ onMerge, dropped: seen('--base', 'main') }).toEqual({
+      onMerge: {
+        status: 0,
+        lines: ['report-approval: 0 cases covered, 0 waived'],
+      },
+      dropped: {
+        status: 1,
+        lines: [
+          NOSPECS,
+          'UNKNOWN NAME requireSabotage report-approval: no tier T1 to T4 and no spec has this feature, so it requires nothing',
+          'WEAKENED report-approval: spec removed',
+        ],
+      },
     });
   });
 

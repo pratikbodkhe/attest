@@ -1,10 +1,10 @@
 {
   "feature": "merge-base",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-11T06:39:17.438Z",
+  "at": "2026-12-11T08:06:03.690Z",
   "digest": {
     "v": 1,
-    "sha256": "0927068411d71db58362b923d1d62048ea9f09dde057e744e98cbff42722ccd7",
+    "sha256": "8bb99d61264a4090326242a61d08fc9b0f0343557f410623b750a97c42eb20b5",
     "tier": "T3",
     "items": {
       "quote Q1": "e947cfad12e3",
@@ -17,8 +17,8 @@
       "quote Q8": "2dc631173c3d",
       "sources": "f876ca0a72ca",
       "rule base-merge-point": "e347d2b0ce21",
-      "sees R:base-merge-point": "c1ce7d11ebdb",
-      "sees X:elsewhere": "077b29d3d746",
+      "sees R:base-merge-point": "f9ded583a9cd",
+      "sees X:elsewhere": "8f3a3c0f2d57",
       "sees X:faked-proof": "252c40645f98",
       "sees X:hostile-input": "6d2660f8ddec",
       "sees X:partial-run": "eaf655c5cd55",
