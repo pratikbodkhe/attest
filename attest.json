@@ -33,7 +33,8 @@
     "confirm-invalid",
     "pinned-run",
     "unreadable",
-    "portable"
+    "portable",
+    "guard-closed"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],

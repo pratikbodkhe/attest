@@ -1,0 +1,274 @@
+{
+  "feature": "guard-closed",
+  "tier": "T3",
+  "status": "done",
+  "intent": {
+    "sources": [
+      "intent/guard-closed/request.md"
+    ],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/guard-closed/request.md",
+        "text": "The guard denies writes to protected files it cannot read the shell of"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/guard-closed/request.md",
+        "text": "cp/install -t and --target-directory"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/guard-closed/request.md",
+        "text": "find -delete and -exec"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/guard-closed/request.md",
+        "text": "script files run by an interpreter"
+      },
+      {
+        "id": "Q6",
+        "source": "intent/guard-closed/request.md",
+        "text": "Fail closed: deny a Bash command that names a protected path unless it is a known read-only form."
+      },
+      {
+        "id": "Q7",
+        "source": "intent/guard-closed/request.md",
+        "text": "Commands that name no protected path behave exactly as today (zero change for them)."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "names-denied",
+      "from": [
+        "Q1",
+        "Q6"
+      ],
+      "ears": "WHEN the agent runs a Bash command line in which a command names a protected path and that command is not a read-only form THE guard SHALL deny the whole line with the named reason for the first protected entry, in the order attest.json lists them, that the first such command names"
+    },
+    {
+      "id": "message-order",
+      "from": [
+        "Q6",
+        "Q7"
+      ],
+      "ears": "WHEN one line holds more than one reason to deny THE guard SHALL give, in this order, the pin message for attest pin, the write reason for attest sync under the plugin, the write reason for the first write to a protected path the guard knows, and the named reason last, and SHALL word the pin message and the write reason exactly as it does today"
+    },
+    {
+      "id": "what-names",
+      "from": [
+        "Q1",
+        "Q6"
+      ],
+      "ears": "THE guard SHALL count a word of a command as naming a protected path when, after the variables set earlier on the line are filled in, each brace alternative is spelled out, and the word is read from the folder the command runs in after the cd commands before it, the word, the text after its first =, or the text after the letter of a one-letter option resolves, in any letter case or through a link, to a protected path, a path inside a protected folder, or a folder between the project root and a protected path, SHALL count a glob that is not quoted when it could match one of those paths, and SHALL NOT count the project root or a folder above it, nor a variable assignment before a command except where the variable is used, and SHALL count an argument that holds a space as naming each protected entry whose text without its trailing / appears in it in any letter case"
+    },
+    {
+      "id": "connected",
+      "from": [
+        "Q1",
+        "Q6"
+      ],
+      "ears": "WHEN a command that names a protected path writes into a pipe or runs inside $( ) or backticks THE guard SHALL count every command its output feeds, each later command of that pipeline and the command that holds the substitution, as naming that path, and after a cd into a protected folder every later command of the line SHALL name that folder"
+    },
+    {
+      "id": "inline-code",
+      "from": [
+        "Q1",
+        "Q4",
+        "Q6"
+      ],
+      "ears": "WHEN code is given to an interpreter on the line, after -e, -c, -p, -E, --eval or --print, in a heredoc, or through a pipe into a shell or interpreter that reads code from standard input, THE guard SHALL count that code as naming each protected entry whose text without its trailing / appears in it in any letter case, SHALL never count that interpreter as a read-only form, and SHALL judge a script given to bash, sh, zsh or dash after any option ending in c (such as -c or -lc), or to eval, as commands of the same line"
+    },
+    {
+      "id": "read-only-forms",
+      "from": [
+        "Q6"
+      ],
+      "ears": "THE guard SHALL count as read-only forms only cd, cat, head, tail, grep, ls, wc, stat, diff, pwd, echo, jq, sha256sum, sha1sum and md5sum; rg with no option that starts with --; file with no option; find without -delete, whose -fprint, -fprint0, -fprintf and -fls files name no protected path and whose -exec, -execdir, -ok and -okdir commands are each read-only forms; sed whose only option is -n and whose scripts hold only line numbers, $, commas and p; git status, diff, show, log, add and commit with nothing between git and the subcommand and no option that starts with --o or --ex; cp whose protected words are all sources and whose every option is exactly -r, -R, -a, -p, -v, or -t followed by its folder as a separate word; and attest's own commands other than pin, where the program is attest, npx github:pratikbodkhe/attest with no option before it other than -y or --yes, or a cli.mjs inside a protected folder or the plugin's install folder; each only when all its redirects pass the redirect rule; and no command is a read-only form on a line that defines a shell function or an alias, that sets or exports any variable other than TMPDIR and ATTEST_PYTHON, or that holds any other command that is neither a read-only form nor a program named with a slash or named npm, npx, pnpm, yarn, node, git, python, python3, pytest, uv, make, swift, xcodebuild, cargo, go or attest"
+    },
+    {
+      "id": "target-dir",
+      "from": [
+        "Q2"
+      ],
+      "ears": "WHEN cp, install or ln is given -t DIR, -tDIR, --target-directory DIR or --target-directory=DIR, in any position, THE guard SHALL read DIR as the destination and every other file argument as a source, SHALL deny with the write reason when DIR names a protected path, and SHALL never count ln or install as a read-only form, since a hard link hides its target from the link check"
+    },
+    {
+      "id": "find-acts",
+      "from": [
+        "Q3"
+      ],
+      "ears": "WHEN find names a protected path THE guard SHALL deny with the write reason when it has -delete, and with the named reason when it has an -exec, -execdir, -ok or -okdir command that is not a read-only form, and WHEN a -fprint, -fprint0, -fprintf or -fls file of find names a protected path THE guard SHALL deny with the write reason"
+    },
+    {
+      "id": "redirects",
+      "from": [
+        "Q6"
+      ],
+      "ears": "THE guard SHALL let a redirect pass only when it reads (<, << or <<<), copies a numbered output such as 2>&1, or writes to /dev/null or to a path that names no protected path, and SHALL treat the target of every other redirect, including <>, >&word, &>, &>> and the redirects of exec, as written and deny with the write reason when that target names a protected path"
+    },
+    {
+      "id": "script-files",
+      "from": [
+        "Q4",
+        "Q7"
+      ],
+      "ears": "THE guard SHALL never open a script file, SHALL never count a command that runs one (sh, bash, zsh, dash, source, ., node, deno, bun, python, python3, perl, ruby, php, or a program given by path) as a read-only form, so it is denied when it names a protected path or the script lies in a protected folder, and SHALL let it through as today when its line names no protected path, whatever the script holds"
+    },
+    {
+      "id": "zero-change",
+      "from": [
+        "Q7"
+      ],
+      "ears": "WHEN a Bash command line names no protected path, and for every Edit, Write, MultiEdit and NotebookEdit call, THE guard SHALL print byte for byte what the guard of git blob 9801a6a2e49520545d0522183f22f422f7927281 prints for the same input, with the same exit code"
+    },
+    {
+      "id": "limits-documented",
+      "from": [
+        "Q4",
+        "Q6"
+      ],
+      "ears": "THE docs/trust.md section on attest-guard.mjs SHALL list the read-only forms, SHALL say that the guard does not read script files, cannot see a path a program builds while it runs, an environment variable, git or tool settings, or a command aimed at the whole project from its root, and SHALL keep the line that the gate and CI make the decision"
+    }
+  ],
+  "cases": {
+    "R:names-denied": {
+      "sees": "Setup for every case of this spec unless it says otherwise: attest.json holds protect.paths [\"attest.json\", \"tools/attest/\", \"vault/\", \".github/\", \".claude/\", \"spec/approvals/\"], the working folder is the project root, and the agent is the main session. The write reason for <entry> is \"attest guard: <entry> is protected, so this session may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.\" The named reason for <entry> is the write reason followed by \" This command names it, and the guard cannot tell that it only reads it. To read it, use cat, head, tail, grep, rg, jq or git show.\" Each of these is denied with the named reason for the entry in brackets: `timeout 5 rm -rf vault` (vault/), `node x.js attest.json` (attest.json), `awk '{print}' attest.json` (attest.json), `sort -o out.txt vault/receipts.json` (vault/), `cat attest.json && node x.js .github` (.github/, because cat only reads); as the test-architect agent the reason says \"so the test-architect agent may not change it\"; `npm install && cat attest.json` and `cat attest.json && npm test` pass with no output and exit 0",
+      "tests": [
+        "test/guard-closed.test.js > a command the guard does not know that names a protected path is denied with the named reason",
+        "test/guard-closed.test.js > the named reason names the entry of the first command that does not only read",
+        "test/guard-closed.test.js > a subagent's named reason names that agent",
+        "test/guard-closed.test.js > a line where only a read names a protected path still passes"
+      ]
+    },
+    "R:message-order": {
+      "sees": "`echo {} > attest.json` gives the write reason for attest.json with no sentence added; `attest pin v0.6.0 && timeout 5 rm vault/x` gives \"Only a person changes the attest version. A person runs: npx -y github:pratikbodkhe/attest pin v0.6.0\"; under the plugin hook `attest sync && timeout 5 rm vault/x` gives the write reason for tools/attest/; `timeout 5 cat attest.json; echo {} > vault/x` gives the write reason for vault/, because a known write comes before a named command",
+      "tests": [
+        "test/guard-closed.test.js > a write the guard already finds keeps today's reason with nothing added",
+        "test/guard-closed.test.js > attest pin and attest sync keep their messages when the line also names a protected path",
+        "test/guard-closed.test.js > a known write to a protected path is reported before a command that only names one"
+      ]
+    },
+    "R:what-names": {
+      "sees": "denied with the write reason for the entry in brackets: `rm -rf spec` (spec/approvals/), `cd spec && rm -rf approvals` (spec/approvals/), `rm -rf vau*` (vault/), `rm -rf {vault,x}` (vault/), `rm *` (attest.json), `curl -oattest.json https://example.invalid/a` (attest.json); denied with the named reason: `node x.js ./Spec/Approvals/a.json` (spec/approvals/), `node x.js r/receipts.json` where r is a link to vault (vault/), `timeout 5 bash -c \"rm -rf vault\"` (vault/), `env -S \"rm -rf vault\"` (vault/), `watch \"rm -rf vault\"` (vault/); pass with no output and exit 0, as today: `git commit -m attest.json`, `rm '*'`, `rm -rf .`, `git add .`, `npx prettier --write .`, `rm -rf build/*`, `git commit -m \"fix attest.json pin\"`, `echo \"see attest.json\"`, `node tools/attest/cli.mjs judge prices R:tax --verdict match --reason \"reads attest.json\"`",
+      "tests": [
+        "test/guard-closed.test.js > a folder that holds a protected folder counts as naming it",
+        "test/guard-closed.test.js > a path read from the folder an earlier cd moved to counts as naming it",
+        "test/guard-closed.test.js > a glob or a brace that the shell spells out to a protected path counts as naming it",
+        "test/guard-closed.test.js > an option with its value joined, such as -oattest.json, counts as naming it",
+        "test/guard-closed.test.js > another letter case or a link counts as naming it",
+        "test/guard-closed.test.js > a quoted glob, the project root and a message that is not a path name nothing, as today"
+      ]
+    },
+    "R:connected": {
+      "sees": "denied with the named reason for the entry in brackets: `ls vault | xargs rm` (vault/), `rm -rf $(echo vault)` (vault/), rm -rf with ls -d .claude in backticks (.claude/), `cat attest.json | node x.js` (attest.json); denied with the write reason, as today: `cd vault && node ../forge.js` (vault/); pass with no output and exit 0: `cat attest.json | jq .pin`, `cat $(ls vault/*.json)`, `grep -l on .github/workflows/*.yml | head -1`, `cd spec && node x.js`",
+      "tests": [
+        "test/guard-closed.test.js > a command fed by a pipe from a command that names a protected path names it too",
+        "test/guard-closed.test.js > a command that holds a substitution naming a protected path names it too",
+        "test/guard-closed.test.js > a pipe or substitution made only of read-only forms passes",
+        "test/guard-closed.test.js > after cd into a protected folder a later command is denied, and cd into a folder that only holds one is not"
+      ]
+    },
+    "R:inline-code": {
+      "sees": "denied with the named reason for the entry in brackets: `node -e \"console.log(require('./attest.json').pin)\"` (attest.json), `echo 'rm -rf vault' | sh` (vault/), a heredoc `node <<'EOF'` whose body is `require('fs').cpSync('x', 'vault/r.json')` (vault/), a heredoc `cat <<EOF | node` whose body is `require(\"fs\").rmSync(\"vault\",{recursive:true})` (vault/), a heredoc `cat <<EOF | sh` whose body is `rm -rf vault` (vault/), the same body two pipes up, `cat <<EOF | cat | sh` (vault/), a here-string `cat <<< 'rm -rf vault' | sh` (vault/); denied with the write reason: `python3 -c \"import shutil; shutil.rmtree('VAULT')\"` (vault/, as today), `bash -lc \"rm -rf vault\"` (vault/), `zsh -c 'cp -t .claude x'` (.claude/), `eval \"find spec -delete\"` (spec/approvals/); pass with no output and exit 0: `node -e \"console.log(1)\"`, `python3 -c \"print(open('README.md').read())\"`, `bash -lc \"npm test\"`, a heredoc `cat <<EOF | grep vault` whose body is `vault`, a heredoc `cat <<EOF | node` whose body is `console.log(1)`",
+      "tests": [
+        "test/guard-closed.test.js > inline code that names a protected path is denied even when it only reads",
+        "test/guard-closed.test.js > code piped or fed by a heredoc into a shell or interpreter is read for protected paths",
+        "test/guard-closed.test.js > a script after -lc or any option ending in c is judged as part of the line",
+        "test/guard-closed.test.js > inline code that names no protected path passes"
+      ]
+    },
+    "R:read-only-forms": {
+      "sees": "pass with no output and exit 0: `cat attest.json`, `head -5 vault/receipts.json`, `tail -n 3 .github/workflows/ci.yml`, `grep -rn pin attest.json`, `rg pin .claude`, `ls -la vault`, `wc -l attest.json`, `stat attest.json`, `file attest.json`, `diff attest.json /tmp/a.json`, `echo attest.json`, `jq .pin attest.json`, `sha256sum attest.json`, `find .github -name '*.yml'`, `find .github -name '*.yml' -exec grep -l on {} +`, `sed -n 1,40p attest.json`, `sed -n '$p' attest.json`, `git diff attest.json`, `git show HEAD:attest.json`, `git log -- .github`, `git status vault`, `git add attest.json`, `git commit -m pin attest.json`, `cp attest.json /tmp/backup.json`, `cp -t /tmp attest.json`, `cat attest.json > /tmp/a.json`, `node tools/attest/cli.mjs gate 2>&1`, `node tools/attest/cli.mjs sabotage --changed 2>&1 | tail -20`, `cp -r .github /tmp/x`, `TMPDIR=/tmp node tools/attest/cli.mjs gate`, `ATTEST_PYTHON=python3 node tools/attest/cli.mjs gate`, `ATTEST_PYTHON=python3 TMPDIR=/tmp node tools/attest/cli.mjs gate`, `npm test && node tools/attest/cli.mjs gate`, `./scripts/build.sh && cat attest.json`, `npx -y github:pratikbodkhe/attest gate vault`; denied with the named reason for the entry in brackets: `rg --pre ./x.sh pin .claude` (.claude/), `file -C -m vault/m` (vault/), `sed -n '/pin/p' attest.json` (attest.json), `sed -n 'w attest.json' x` (attest.json), `git -c diff.external=./x.sh diff attest.json` (attest.json), `git diff --output=attest.json` (attest.json), `less attest.json` (attest.json), `node /tmp/cli.mjs gate vault/receipts.json` (vault/), `cat() { rm -rf \"$@\"; }; cat vault` (vault/), `PATH=.:$PATH attest gate vault` (vault/), `cp -St vault x` (vault/), `cp --targ=vault x` (vault/), `cp --t vault x` (vault/), `cp --target-directory=/tmp attest.json` (attest.json), `sed -n --in-pl 1p attest.json` (attest.json), `git diff --outp=attest.json` (attest.json), `rg --hostname-bin ./x.sh pin .claude` (.claude/), `NODE_OPTIONS=--require=./evil.js node tools/attest/cli.mjs gate` (tools/attest/), `export LD_PRELOAD=./e.so; cat attest.json` (attest.json), `p=attest.json; cat $p` (attest.json), `ATTEST_RECEIPT_KEY_FILE=/tmp/k node tools/attest/cli.mjs gate` (tools/attest/), `ATTEST_HOME=/tmp/h cat attest.json` (attest.json), `hash -p ./x.sh cat; cat attest.json` (attest.json), `. ./x.sh; cat vault` (vault/), `set -a; cat attest.json` (attest.json), `sh x.sh; cat vault` (vault/), `timeout 5 true; cat attest.json` (attest.json), `npx --node-options=--require=./evil.js github:pratikbodkhe/attest gate vault` (vault/)",
+      "tests": [
+        "test/guard-closed.test.js > each read-only form passes on a protected path",
+        "test/guard-closed.test.js > a copy out of a protected path passes, with or without -t",
+        "test/guard-closed.test.js > attest's own commands pass, and a cli.mjs outside a protected folder and the plugin is not attest",
+        "test/guard-closed.test.js > a read-only command with an option that writes or runs a program is not a read-only form",
+        "test/guard-closed.test.js > sed -n passes only with line numbers and p"
+      ]
+    },
+    "R:target-dir": {
+      "sees": "denied with the write reason for the entry in brackets: `cp -t spec/approvals x` (spec/approvals/), `cp x y -t vault` (vault/), `cp --target-directory vault x` (vault/), `cp --target-directory=vault x` (vault/), `cp -tvault x` (vault/), `install -t .claude/hooks x.mjs` (.claude/), `ln -t tools/attest x` (tools/attest/); denied with the named reason: `ln attest.json /tmp/a` (attest.json), `install attest.json /tmp/a` (attest.json); pass with no output and exit 0: `cp -t /tmp attest.json`, `cp -t build x`",
+      "tests": [
+        "test/guard-closed.test.js > cp, install and ln into a protected folder through -t or --target-directory are denied in every spelling",
+        "test/guard-closed.test.js > ln or install of a protected file to anywhere is denied, since a hard link hides it",
+        "test/guard-closed.test.js > cp -t out of the project or into an ordinary folder passes"
+      ]
+    },
+    "R:find-acts": {
+      "sees": "denied with the write reason for the entry in brackets: `find spec -delete` (spec/approvals/), `find vault -name '*.json' -delete` (vault/), `find . -path './.github/*' -delete` (.github/), `find . -name x -fprint vault/list` (vault/); denied with the named reason: `find vault -exec rm {} +` (vault/), `find spec -execdir sh -c 'echo > {}' \\;` (spec/approvals/), `find .github -ok rm {} \\;` (.github/); pass with no output and exit 0: `find .github -name '*.yml' -exec grep -l on {} +`, `find vault -type f`, `find .claude -fprint /tmp/x`, `find build -delete`, `find . -name '*.tmp' -delete`",
+      "tests": [
+        "test/guard-closed.test.js > find -delete on a protected path, or -fprint into one, is denied with the write reason",
+        "test/guard-closed.test.js > find -exec, -execdir or -ok running a command that is not read-only is denied with the named reason",
+        "test/guard-closed.test.js > find that only lists, or runs a read-only command, passes"
+      ]
+    },
+    "R:redirects": {
+      "sees": "denied with the write reason for the entry in brackets: `echo x 1<>attest.json` (attest.json), `echo x >&attest.json` (attest.json), `echo x &>>vault/x` (vault/), `exec 3>attest.json` (attest.json); pass with no output and exit 0: `node tools/attest/cli.mjs gate 2>&1`, `grep x .github/ 2>/dev/null`, `jq . < attest.json`, `cat <<< attest.json`; denied with the named reason: `node x.js < attest.json` (attest.json)",
+      "tests": [
+        "test/guard-closed.test.js > a read-write, a >&file or an exec redirect to a protected path is denied with the write reason",
+        "test/guard-closed.test.js > reading from a protected path, joining outputs and dropping errors pass"
+      ]
+    },
+    "R:script-files": {
+      "sees": "denied with the named reason for the entry in brackets: `sh evil.sh vault` (vault/), `bash x.sh attest.json` (attest.json), `python3 x.py --out .github/workflows/x.yml` (.github/), `node .claude/hooks/attest-guard.mjs` (.claude/), `source .claude/env.sh` (.claude/); pass with no output and exit 0, as today: `sh evil.sh`, `node x.js`, `python3 x.py`, `bash scripts/build.sh`, also when evil.sh holds `rm -rf vault`, and the same when evil.sh cannot be read or does not exist, so the guard never opens it",
+      "tests": [
+        "test/guard-closed.test.js > a script run with a protected path on its line, or from a protected folder, is denied",
+        "test/guard-closed.test.js > a script run with no protected path on its line passes whatever it holds, and the guard never opens it"
+      ]
+    },
+    "R:zero-change": {
+      "sees": "for each of these lines, and for 500 lines generated from shell words, operators, redirects and file names that hold no protected entry, no glob and no brace, the guard prints nothing and exits 0, except that each line that runs attest pin prints today's pin message and attest sync under --plugin prints today's write reason for tools/attest/, exactly as the guard of git blob 9801a6a2e49520545d0522183f22f422f7927281 does, from the root and from src/, as the main session and as the test-architect agent, with the vendored hook and with --plugin: `npm test`, `git add .`, `git add -A`, `rm -rf build/`, `npx prettier --write .`, `sh evil.sh`, `bash -lc \"npm test\"`, `find . -name '*.tmp' -delete`, `rm -rf .`, `git commit -m \"fix attest.json pin\"`, and every line in test/guard.test.js and test/pinned-run.test.js that names no protected path; an Edit, Write, MultiEdit and NotebookEdit of src/a.js, attest.json, vault/receipts.json and the pin gets the same decision as that guard gives, written out in the test: src/a.js passes with no output, attest.json and vault/receipts.json are denied with today's write reason, and the pin gets today's pin message",
+      "tests": [
+        "test/guard-closed.test.js > lines that name no protected path get today's decision, byte for byte",
+        "test/guard-closed.test.js > generated lines that name no protected path get today's decision, byte for byte",
+        "test/guard-closed.test.js > Edit, Write, MultiEdit and NotebookEdit get today's decision, byte for byte"
+      ]
+    },
+    "R:limits-documented": {
+      "sees": "docs/trust.md under \"### attest-guard.mjs\" holds the line \"- For Bash, a command that names a protected path is denied unless it is a read-only form: cd, cat, head, tail, grep, rg, ls, wc, stat, file, diff, pwd, echo, jq, the sha and md5 sums, find without -delete, sed -n with line numbers, git status, diff, show, log, add and commit, a copy out with cp, and attest's own commands.\" and the line \"- It does not read script files, so `sh x.sh` or `node x.js` passes when the command names no protected path. It cannot see a path that a program builds while it runs, an environment variable, git or tool settings, or a command aimed at the whole project from its root, such as `rm -rf .`. A line that names no protected path can still load other code through a variable or a script; the guard only promises that a line naming a protected path is denied unless it only reads.\", and still holds \"The guard is a safety rail, not a sandbox. The gate and CI make the decision.\"; its table of attacks holds the row \"| A script file that the agent wrote changes a protected file. | **Open.** The guard does not read script files. Signed receipts and CI catch a forged receipt. | |\"",
+      "tests": [
+        "test/guard-closed.test.js > docs/trust.md lists the read-only forms and what the guard cannot see"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "the guard reads attest.json protect on every call: after a person adds \"spec/approvals/\" to protect.paths the next `find spec -delete` is denied with the write reason for spec/approvals/, and after it is removed the same line passes; with ATTEST_GUARD=off every line in this spec passes",
+      "tests": [
+        "test/guard-closed.test.js > a change to protect.paths applies to the very next command",
+        "test/guard-closed.test.js > with ATTEST_GUARD=off every line in this spec passes"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "an attest.json that is not JSON keeps the default protected paths, so `timeout 5 rm -rf .github` is denied with the named reason for .github/; `rm -rf 'vault` with its quote never closed is denied with the write reason for vault/; from the root `cp x ../outside/attest.json` passes, and from src/ `cp x ../vault/r.json` is denied with the write reason for vault/; a 100,000-character line that names no protected path passes within 5 seconds; a Bash call whose command is not text passes, as today",
+      "tests": [
+        "test/guard-closed.test.js > a broken attest.json keeps the default protected paths",
+        "test/guard-closed.test.js > a quote never closed is judged as written",
+        "test/guard-closed.test.js > a path is judged by where it lands, inside the project or outside it",
+        "test/guard-closed.test.js > a very long line is answered within 5 seconds, and a command that is not text passes"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a line cut short is judged as written: `cat attest.json |` passes, `ls vault | xargs rm` is denied with the named reason for vault/, `rm -rf $(echo vault` with the substitution never closed is denied with the named reason for vault/, and a heredoc to node with no closing word whose body names attest.json is denied with the named reason for attest.json",
+      "tests": [
+        "test/guard-closed.test.js > a line cut after a pipe, inside a substitution or inside a heredoc is judged as written"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "every case runs the hook file as Claude Code does, the event as JSON on standard input, and compares the whole JSON it prints; the zero-change expectations are written out in the test as exact output, recorded once from the guard of git blob 9801a6a2e49520545d0522183f22f422f7927281, so no run needs git history; a sabotage case breaks each decisive branch (the -t value, a folder that holds a protected folder, a glob, find -delete, find -exec, an unknown redirect, inline code, a pipe, the read-only list, the order of messages) and is caught",
+      "tests": [
+        "test/guard-closed.test.js > generated lines that name no protected path get today's decision, byte for byte"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "from src/ as the working folder `cp -t ../vault x` is denied with the write reason for vault/; options in any order, `cp x -t vault`, `cp --target-directory vault x` and `cp -tvault x`, give the same deny; as the test-architect agent with protect.allow {\"test-architect\": [\"spec/approvals/\"]} `find spec -delete` passes and `find vault -delete` gives the write reason for vault/ naming \"the test-architect agent\"; the vendored hook and the plugin hook (--plugin) decide every line in this spec the same way",
+      "tests": [
+        "test/guard-closed.test.js > from a subfolder a path is read from that folder",
+        "test/guard-closed.test.js > an entry under the agent's protect.allow does not count as protected",
+        "test/guard-closed.test.js > the vendored hook and the plugin hook decide every line the same way"
+      ]
+    }
+  }
+}
