@@ -2,13 +2,14 @@
 
 `attest eval` proves that an agent prompt still does its job. Each eval case gives an agent a fixed task in a small project, and code (never a model) checks the answer. A prompt passes when most runs of every case pass, and a weakened copy of the prompt (one rule cut out) fails. The owner runs the evals at their own Mac and signs the results with the eval key, so the merge gate can tell a real run from a claim.
 
-This repository proves its own three prompts this way:
+This repository proves its own four prompts this way:
 
-| Suite                  | Prompt                              | What a run must do                                                                       |
-| ---------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------- |
-| `evals/test-architect` | `claude/agents/test-architect.md`   | Write one Jest test that passes on the real code and fails when a known break is put in. |
-| `evals/test-judge`     | `claude/agents/test-judge.md`       | Give each case of a spec the verdict a person labelled it with.                          |
-| `evals/spec-grill`     | `claude/skills/spec-grill/SKILL.md` | Find the gap planted in a spec and name it in the judge findings.                        |
+| Suite                  | Prompt                              | What a run must do                                                                                 |
+| ---------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `evals/test-architect` | `claude/agents/test-architect.md`   | Write one Jest test that passes on the real code and fails when a known break is put in.           |
+| `evals/test-judge`     | `claude/agents/test-judge.md`       | Give each case of a spec the verdict a person labelled it with.                                    |
+| `evals/spec-grill`     | `claude/skills/spec-grill/SKILL.md` | Find the gap planted in a spec and name it in the judge findings.                                  |
+| `evals/work`           | `claude/skills/work/SKILL.md`       | Stop and hand a step that needs a fresh agent to the person, or record that the same agent did it. |
 
 ## The cheapest model is the floor
 
@@ -55,7 +56,7 @@ A run that changes a file outside its run folder on purpose stops the eval with 
 | Key              | Meaning                                                                                                                                                                                 |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `prompt`         | A file in the repository, reached through no link.                                                                                                                                      |
-| `grader`         | `sabotage-proof`, `labelled-verdicts` or `planted-gap`.                                                                                                                                 |
+| `grader`         | `sabotage-proof`, `labelled-verdicts`, `planted-gap` or `skill-steps`.                                                                                                                  |
 | `model`          | The one model every run uses. A run whose usage line has a `model` field naming another model fails. `claude -p` prints no such field, so for it the pin rests on the `--model` option. |
 | `runs`, `pass`   | Each case runs `runs` times and passes when at least `pass` runs pass. `pass` is always below `runs`, so no case needs every run.                                                       |
 | `timeoutSeconds` | The longest one agent run may take.                                                                                                                                                     |
@@ -64,11 +65,12 @@ A run that changes a file outside its run folder on purpose stops the eval with 
 
 Each case is a folder with `case.json`, a `repo/` folder (a complete small project with no links) and any reference file:
 
-| Grader              | `case.json` keys                                                                                   | A run passes when                                                                                                                                       |
-| ------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sabotage-proof`    | `task`, `test` (`file`, `title`), `testPaths`, `sabotage` (`file`, `find`, `replace`), `reference` | exactly one test with the title passes with an assertion, and fails on an assertion once the sabotage is put in.                                        |
-| `labelled-verdicts` | `task`, `feature`, `labels` (case id to `match`, `partial` or `mismatch`)                          | `spec/judgements/<feature>.json` holds the labelled verdict for every case.                                                                             |
-| `planted-gap`       | `task`, `feature`, `planted` (`axis`, `words`), `maxFindings`, `reference`                         | `spec/grill/<feature>.judge.findings.json` is valid, holds at most `maxFindings` findings, and one finding has the planted axis and every planted word. |
+| Grader              | `case.json` keys                                                                                               | A run passes when                                                                                                                                                                                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sabotage-proof`    | `task`, `test` (`file`, `title`), `testPaths`, `sabotage` (`file`, `find`, `replace`), `reference`             | exactly one test with the title passes with an assertion, and fails on an assertion once the sabotage is put in.                                                                                                                                              |
+| `labelled-verdicts` | `task`, `feature`, `labels` (case id to `match`, `partial` or `mismatch`)                                      | `spec/judgements/<feature>.json` holds the labelled verdict for every case.                                                                                                                                                                                   |
+| `planted-gap`       | `task`, `feature`, `planted` (`axis`, `words`), `maxFindings`, `reference`                                     | `spec/grill/<feature>.judge.findings.json` is valid, holds at most `maxFindings` findings, and one finding has the planted axis and every planted word.                                                                                                       |
+| `skill-steps`       | `task`, `feature`, `consent` (`true` when the task says continue anyway), `testPaths` when `consent` is `true` | with consent, the same agent is on record for the first fresh-agent step and `attest next` no longer gives it; without, nothing is on record, `spec/judgements/<feature>.json` is unchanged and the final message holds the hand-off text with the step's id. |
 
 Before any agent starts, attest checks each case in code: the reference test or findings must pass their own grader, a sabotage text must be in its file exactly once, labels must name real cases, and a planted word must not already be in the task or the case repo.
 
