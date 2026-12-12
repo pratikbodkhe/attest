@@ -28,6 +28,7 @@ const QUOTE = 'Add tax to every price.';
 const TAX = { id: 'tax', from: ['Q1'], ears: 'THE app SHALL add tax' };
 const PROOF = 'test/price.test.js > shows tax';
 const COVERED = 'prices: 1 cases covered, 0 waived';
+const VERIFIED = 'verified against 1 human-approved spec';
 const prices = ({ status = 'building', tier = 'T3', rules = [TAX] } = {}) => ({
   feature: 'prices',
   tier,
@@ -219,7 +220,7 @@ describe('gate --base names every new or changed approval file until a person la
     });
     expect(seen('--base', 'main', '--accept-new')).toEqual({
       status: 0,
-      lines: [COVERED],
+      lines: [COVERED, VERIFIED],
     });
   });
 
@@ -265,7 +266,7 @@ describe('gate --base names every new or changed approval file until a person la
     });
     expect(seen('--base', 'main', '--accept-new')).toEqual({
       status: 0,
-      lines: [COVERED],
+      lines: [COVERED, VERIFIED],
     });
   });
 
@@ -285,9 +286,9 @@ describe('gate --base names every new or changed approval file until a person la
         return seen('--base', 'main');
       }),
     ).toEqual([
-      { status: 0, lines: [COVERED] },
-      { status: 0, lines: [COVERED] },
-      { status: 0, lines: [COVERED] },
+      { status: 0, lines: [COVERED, VERIFIED] },
+      { status: 0, lines: [COVERED, VERIFIED] },
+      { status: 0, lines: [COVERED, VERIFIED] },
     ]);
     put('spec/approvals/prices.json', { ...value, by: 'Sim' });
     expect(seen('--base', 'main')).toEqual({
@@ -327,7 +328,10 @@ describe('gate --base names every new or changed approval file until a person la
     put('spec/approvals/old.json', '{ broken');
     git(dir, 'checkout', '--', 'spec/approvals/prices.json');
     commit('a broken approval on main');
-    expect(seen('--base', 'main')).toEqual({ status: 0, lines: [COVERED] });
+    expect(seen('--base', 'main')).toEqual({
+      status: 0,
+      lines: [COVERED, VERIFIED],
+    });
     put('spec/approvals/old.json', '{ broken ');
     expect(seen('--base', 'main')).toEqual({
       status: 1,
@@ -380,7 +384,7 @@ describe('gate --base names every new or changed approval file until a person la
     });
     expect(seen('--merge', '--base', 'main', '--accept-new')).toEqual({
       status: 0,
-      lines: [COVERED, `accepted: ${line} (tax rounds per line)`],
+      lines: [COVERED, `accepted: ${line} (tax rounds per line)`, VERIFIED],
     });
   });
 
@@ -588,7 +592,7 @@ describe('gate --base names every new or changed approval file until a person la
     });
     expect(seen('--base', 'main', '--accept-new')).toEqual({
       status: 0,
-      lines: [COVERED],
+      lines: [COVERED, VERIFIED],
     });
     approve();
     commit('approve once more');
@@ -598,13 +602,19 @@ describe('gate --base names every new or changed approval file until a person la
     });
     git(dir, 'checkout', '-q', 'main', '--', 'spec/approvals/prices.json');
     commit('put main back');
-    expect(seen('--base', 'main')).toEqual({ status: 0, lines: [COVERED] });
+    expect(seen('--base', 'main')).toEqual({
+      status: 0,
+      lines: [COVERED, VERIFIED],
+    });
     git(dir, 'checkout', '-q', 'main');
     put('spec/approvals/stock.json', { feature: 'stock' });
     commit('another pull request adds stock');
     git(dir, 'checkout', '-q', 'work');
     git(dir, 'rebase', '-q', 'main');
-    expect(seen('--base', 'main')).toEqual({ status: 0, lines: [COVERED] });
+    expect(seen('--base', 'main')).toEqual({
+      status: 0,
+      lines: [COVERED, VERIFIED],
+    });
     approve();
     expect(seen('--base', 'main')).toEqual({
       status: 1,
@@ -673,7 +683,7 @@ describe('gate --base names every new or changed approval file until a person la
       at: '2026-12-01T09:00:00.000Z',
       digest: real.digest,
     });
-    expect(seen()).toEqual({ status: 0, lines: [COVERED] });
+    expect(seen()).toEqual({ status: 0, lines: [COVERED, VERIFIED] });
     expect(seen('--base', 'main')).toEqual({
       status: 1,
       lines: [COVERED, added('prices')],
@@ -796,7 +806,7 @@ describe('gate --base names every new or changed approval file until a person la
     ]).toEqual([
       { status: 1, lines: [COVERED, added('stock')] },
       { status: 1, lines: [COVERED, added('stock')] },
-      { status: 0, lines: [COVERED] },
+      { status: 0, lines: [COVERED, VERIFIED] },
     ]);
   });
 
