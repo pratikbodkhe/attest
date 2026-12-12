@@ -22,6 +22,7 @@ import {
   finish,
   firstChange,
   keyOf,
+  notWritten,
   readTree,
   refuse,
   sliceStamps,
@@ -456,7 +457,12 @@ export async function runPytest(form) {
           : `attest run needs pytest 8.0 or newer. This is pytest ${report.refused.pytest}.`,
       );
     if (!report.hasStart) return { lines: [STOPPED_EARLY], code: code || 1 };
-    const after = await readTree(top);
+    let after;
+    try {
+      after = await readTree(top);
+    } catch (failure) {
+      return notWritten(failure);
+    }
     const changed = firstChange(before, after);
     if (changed) return staleRun(changed);
     const tracked = new Map(
@@ -500,9 +506,7 @@ export async function runPytest(form) {
       });
       if (moved) return staleRun(moved);
     } catch (failure) {
-      return refuse(
-        `attest run: could not write .receipts/receipts.json: ${failure.message}`,
-      );
+      return notWritten(failure);
     }
     written = true;
     if (nothing) return { lines: [NOTHING_RAN], code: code || 1 };

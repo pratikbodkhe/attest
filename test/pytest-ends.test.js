@@ -1630,6 +1630,93 @@ exec "${real}" "$@"
     });
   });
 
+  // A git first on PATH that, once pytest ran a test, dies of SIGINT on a tracked-files request (the first
+  // one only, or every one), as a git does when a Ctrl-C lands before it left attest's process group.
+  // Every such request is counted. The signal reaches that git alone, never attest.
+  const killedGit = async (mode) => {
+    const { dir, before } = ranOnce(MARKS);
+    const bin = scratch('attest-killed-git-');
+    const marks = scratch('attest-killed-marks-');
+    const temp = scratchTemp();
+    made.push(temp);
+    const real = execFileSync('sh', ['-c', 'command -v git'], {
+      encoding: 'utf8',
+    }).trim();
+    writeFileSync(
+      join(bin, 'git'),
+      `#!/bin/sh
+case " $* " in
+  *" ls-files "*)
+    if [ -e "$RAN_MARK" ]; then
+      echo x >> "$GIT_CALLS"
+      if [ "$GIT_KILLS" = always ] || [ ! -e "$GIT_KILLED" ]; then
+        : > "$GIT_KILLED"
+        kill -INT $$
+      fi
+    fi
+    ;;
+esac
+exec "${real}" "$@"
+`,
+    );
+    chmodSync(join(bin, 'git'), 0o755);
+    const filesBefore = readdirSync(join(dir, '.receipts')).sort();
+    const { done } = attestRunAsync(
+      dir,
+      ['pytest', TOTALS, 'tests/test_marks.py'],
+      {
+        env: {
+          PATH: `${bin}:${pyEnv().PATH}`,
+          GIT_KILLS: mode,
+          GIT_CALLS: join(marks, 'calls'),
+          GIT_KILLED: join(marks, 'killed'),
+          RAN_MARK: join(marks, 'ran'),
+          TMPDIR: temp,
+        },
+      },
+    );
+    const out = await done;
+    const calls = existsSync(join(marks, 'calls'))
+      ? readFileSync(join(marks, 'calls'), 'utf8').split('\n').filter(Boolean)
+          .length
+      : 0;
+    return { dir, before, filesBefore, out, calls };
+  };
+
+  test('a git that Ctrl-C kills once while attest lists the files still gets its receipts written, with no attest line and pytest’s exit code', async () => {
+    expect(pytestReady()).toBe('ok');
+    const { dir, filesBefore, out } = await killedGit('once');
+    expect({
+      status: out.status,
+      said: attestSaid(out.lines),
+      written: testsIn(receiptsOf(dir), TOTALS).length,
+      lock: existsSync(join(dir, ...LOCK)),
+      folder: readdirSync(join(dir, '.receipts')).sort(),
+    }).toEqual({
+      status: 0,
+      said: [],
+      written: 8,
+      lock: false,
+      folder: filesBefore,
+    });
+  });
+
+  test('a git that a signal kills every time leaves receipts.json as it was and prints the could not write line with git was stopped by SIGINT, exit 1', async () => {
+    expect(pytestReady()).toBe('ok');
+    const { before, out, dir, calls } = await killedGit('always');
+    expect({
+      status: out.status,
+      said: attestSaid(out.lines),
+      kept: receiptsBytes(dir).equals(before),
+      calls,
+    }).toEqual({
+      status: 1,
+      said: [`${COULD_NOT_WRITE}git was stopped by SIGINT`],
+      kept: true,
+      calls: 2,
+    });
+  });
+
   // Loaded into attest (NODE_OPTIONS --require): presses Ctrl-C for attest's process group, as a terminal
   // does, the moment attest is about to write CTRL_C_LINE, and leaves a mark saying it did. Real timing
   // cannot hit that moment on purpose.

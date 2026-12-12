@@ -569,7 +569,8 @@
         "test/pytest-ends.test.js > two pytest runs on different files and a swift test run that end while another command holds the lock all land in receipts.json once it is released",
         "test/pytest-ends.test.js > Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results",
         "test/pytest-ends.test.js > Ctrl-C while another attest command holds the receipts lock prints the stopped line, exit 130, and leaves that command’s lock alone",
-        "test/pytest-ends.test.js > kill -TERM of attest alone during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, with no lock and no temporary file left"
+        "test/pytest-ends.test.js > kill -TERM of attest alone during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, with no lock and no temporary file left",
+        "test/pytest-ends.test.js > a git that a signal kills every time leaves receipts.json as it was and prints the could not write line with git was stopped by SIGINT, exit 1"
       ]
     },
     "R:stopped": {
@@ -583,7 +584,10 @@
         "test/pytest-ends.test.js > Ctrl-C while attest reads the tree after pytest ended prints the stopped line, exits 130, writes no receipts and leaves no temporary folder",
         "test/pytest-ends.test.js > a Ctrl-C that lands while attest is about to print the stopped early, STALE RUN, UNREADABLE RUN, no test ran or could not write line still prints the stopped line and exits 130",
         "test/pytest-plugins.test.js > Ctrl-C, and kill -TERM of attest alone, during a run with -n 2 stop pytest and its workers, print the stopped line, exit 130, and leave receipts and the temporary folder as they were",
-        "test/pytest-ends.test.js > kill -TERM of attest alone during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, with no lock and no temporary file left"
+        "test/pytest-ends.test.js > kill -TERM of attest alone during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, with no lock and no temporary file left",
+        "test/pytest-ends.test.js > a git that Ctrl-C kills once while attest lists the files still gets its receipts written, with no attest line and pytest’s exit code",
+        "test/pytest-ends.test.js > a git that a signal kills every time leaves receipts.json as it was and prints the could not write line with git was stopped by SIGINT, exit 1",
+        "test/stop-race.test.js > a Ctrl-C queued while attest reads the tree, or is about to print its line, stops the run with the stopped line and exit 130 even when attest is busy for 20 ms afterwards"
       ]
     },
     "R:needs-git": {

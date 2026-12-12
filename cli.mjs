@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 import { spawnSync } from 'child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'fs';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from 'fs';
 import { dirname, join, relative, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { approve } from './core/approval.mjs';

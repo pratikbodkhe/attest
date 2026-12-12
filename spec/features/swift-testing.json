@@ -311,7 +311,8 @@
         "test/swift-stream.test.js > Ctrl-C while attest waits for a lock another command holds leaves that lock in place and receipts as they were",
         "test/swift-stream.test.js > the Jest reporter and attest collect, finding the lock held for 10 seconds, print the could not write line with attest, exit 1, and no stack trace",
         "test/swift-stream.test.js > when two commands find the same lock older than 60 seconds, exactly one takes it over: both results land in receipts.json and no lock is left",
-        "test/swift-stream.test.js > a takeover claim a killed command left next to a lock older than 60 seconds is abandoned after 10 seconds: the run takes the lock over or prints the could not write line, and never waits 25 seconds"
+        "test/swift-stream.test.js > a takeover claim a killed command left next to a lock older than 60 seconds is abandoned after 10 seconds: the run takes the lock over or prints the could not write line, and never waits 25 seconds",
+        "test/swift-stream.test.js > a git that a signal kills every time after swift test ended leaves receipts.json as it was and prints the could not write line with git was stopped by SIGINT, exit 1"
       ]
     },
     "R:stopped": {
@@ -321,7 +322,8 @@
         "test/swift-stream.test.js > Ctrl-C while attest reads the tree before swift test starts prints the stopped line, exits 130, starts no swift test and leaves no temporary folder",
         "test/swift-stream.test.js > Ctrl-C while attest reads the tree after swift test ended prints the stopped line, exits 130, writes no receipts and leaves no temporary folder",
         "test/swift-stream.test.js > Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results",
-        "test/swift-stream.test.js > a Ctrl-C that lands while attest is about to print the stopped early, STALE RUN, UNREADABLE RUN, no test ran or could not write line still prints the stopped line and exits 130"
+        "test/swift-stream.test.js > a Ctrl-C that lands while attest is about to print the stopped early, STALE RUN, UNREADABLE RUN, no test ran or could not write line still prints the stopped line and exits 130",
+        "test/stop-race.test.js > a Ctrl-C queued while attest reads the tree, or is about to print its line, stops the run with the stopped line and exit 130 even when attest is busy for 20 ms afterwards"
       ]
     },
     "R:not-run-hint": {
