@@ -187,7 +187,7 @@ describe("gate --base compares with the last readable attest.json when the base'
     });
   });
 
-  it('a shallow clone fails with BASE UNREADABLE until its history is fetched', () => {
+  it('a shallow clone fails with BASE FAILED until its history is fetched', () => {
     const a = brokenAfterReadable();
     const parent = tmpdir();
     const shallow = mkdtempSync(join(parent, 'attest-unreadable-clone-'));
@@ -203,7 +203,13 @@ describe("gate --base compares with the last readable attest.json when the base'
       spawnSync('git', ['fetch', '-q', '--unshallow'], { cwd: dir }).status,
     ).toBe(0);
     expect({ before, after: seen('--base', 'main') }).toEqual({
-      before: { status: 1, lines: [NOSPECS, UNREADABLE] },
+      before: {
+        status: 1,
+        lines: [
+          NOSPECS,
+          'BASE FAILED main: git finds no commit where this branch left it; fetch the full history, never skip the check',
+        ],
+      },
       after: { status: 0, lines: [NOSPECS, note('main', 'not JSON', a)] },
     });
   });

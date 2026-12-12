@@ -21,10 +21,11 @@
     "lean-grill",
     "unreadable-base",
     "report-approval",
-    "dash-test-names",
+    "merge-base",
     "gate-root",
-    "confirm-timeout",
-    "git-signal"
+    "dash-test-names",
+    "git-signal",
+    "confirm-timeout"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "pinned-run", "portable"],

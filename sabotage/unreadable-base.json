@@ -52,13 +52,13 @@
           "test/unreadable-base.test.js > with no readable attest.json anywhere in the base's history the gate prints BASE UNREADABLE and fails"
         ],
         "edge": [
-          "test/unreadable-base.test.js > a shallow clone fails with BASE UNREADABLE until its history is fetched"
+          "test/unreadable-base.test.js > a shallow clone fails with BASE FAILED until its history is fetched"
         ],
         "negative": [
           "test/unreadable-base.test.js > with no readable attest.json the gate still names a removed spec case"
         ],
         "persistence": [
-          "test/unreadable-base.test.js > a shallow clone fails with BASE UNREADABLE until its history is fetched"
+          "test/unreadable-base.test.js > a shallow clone fails with BASE FAILED until its history is fetched"
         ],
         "failure": [
           "test/unreadable-base.test.js > with no readable attest.json anywhere in the base's history the gate prints BASE UNREADABLE and fails"

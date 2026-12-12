@@ -1,0 +1,115 @@
+{
+  "feature": "merge-base",
+  "tier": "T3",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/merge-base/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/merge-base/request.md",
+        "text": "A PR behind main does not see work merged since as removed"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/merge-base/request.md",
+        "text": "failed gate --base with WEAKENED report-approval: spec removed and similar, because the branch lacked files main gained after it branched"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/merge-base/request.md",
+        "text": "Each catch-up push then drops the owner label (approval-reset.yml), so every merge costs a re-label for every other PR"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/merge-base/request.md",
+        "text": "Likely fix: compare against the merge base of the base and HEAD, or check out the PR merge ref in CI. Verify which before building."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/merge-base/request.md",
+        "text": "gate --base compares with the commit where the branch left the base, never with the base's newest commit."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/merge-base/request.md",
+        "text": "It fails closed when git finds no common commit and when it finds more than one."
+      },
+      {
+        "id": "Q7",
+        "source": "intent/merge-base/request.md",
+        "text": "The ATT-058 walk back for a readable attest.json starts at that commit."
+      },
+      {
+        "id": "Q8",
+        "source": "intent/merge-base/request.md",
+        "text": "Approvals are read at the same commit."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "base-merge-point",
+      "from": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8"],
+      "ears": "WHEN the gate runs with --base <ref> and git knows <ref> THE gate SHALL compare the working tree with the one commit where HEAD's history left <ref> (git merge-base <ref> HEAD), never with <ref>'s newest commit, and SHALL read every base file there: attest.json (the walk back for a readable one starts at that commit and follows first parents), the specs, spec/hostile-axes.json, the sabotage maps, spec/weakened.json and spec/approvals, so that nothing <ref> gained after that commit is named WEAKENED, NEW ACCEPTANCE or NEW APPROVAL while every loosening in the branch's own changes still is; IF git finds no such commit (a shallow clone, unrelated histories, HEAD with no commit) THE gate SHALL print BASE FAILED <ref>: git finds no commit where this branch left it; fetch the full history, never skip the check; IF git finds more than one (git merge-base --all lists several) THE gate SHALL print BASE FAILED <ref>: this branch left it at more than one commit; merge <ref> into the branch, never skip the check; and after either BASE FAILED line it SHALL compare nothing, print no WEAKENED line and exit 1"
+    }
+  ],
+  "cases": {
+    "R:base-merge-point": {
+      "sees": "main at commit P has attest.json {\"requireSabotage\": [\"T3\"]}; a branch leaves main at P and changes only README.txt; main then gains commit C that adds report-approval to requireSabotage, adds spec/features/report-approval.json (feature report-approval, status done) and sabotage/report-approval.json (feature report-approval). (stale-proof) gate --base main on the branch prints no WEAKENED line and no line naming report-approval, exit 0; the same branch that also sets requireSabotage [] prints WEAKENED attest.json: requireSabotage drops T3 as its only WEAKENED line, exit 1. After the branch merges main (merge point C) and keeps C's files it prints no WEAKENED line, exit 0; if it then deletes spec/features/report-approval.json it prints WEAKENED report-approval: spec removed, exit 1. An entry main removes from spec/weakened.json after P is not a NEW ACCEPTANCE on the branch that still has it unchanged. Main broken at P (readable attest.json at commit A before it) and fixed at C with requireSabotage [\"T3\", \"report-approval\"]: a branch from P that restores A's attest.json prints base attest.json at main is not JSON; compared with attest.json at <first 12 characters of A>, the last commit where it was readable, and no WEAKENED line, exit 0. (elsewhere) A merge commit whose first parent is C and second parent is the branch, checked out as CI does while main has moved on to C2, prints no WEAKENED line and no line naming what C2 gained, exit 0; if that merge result lacks spec/features/report-approval.json it prints WEAKENED report-approval: spec removed, exit 1. (partial-run) A clone made with git clone --depth 1 --no-single-branch of a branch behind main prints exactly BASE FAILED main: git finds no commit where this branch left it; fetch the full history, never skip the check, exit 1, and passes after git fetch --unshallow. (hostile-input) A branch made with git checkout --orphan prints that same line, exit 1. (faked-proof) A criss-cross history where git merge-base --all main HEAD lists two commits prints exactly BASE FAILED main: this branch left it at more than one commit; merge main into the branch, never skip the check, exit 1, and passes once main is merged in. Under --json each BASE FAILED line is in problems and ok is false. (partial-run) The CI job's checkout that runs gate --merge --base has fetch-depth 0 (the test job's checkout today; the merge job's checkout on feat/ref-needs, PR 10, which a test pins once PR 10 lands), and docs/commands.md holds exactly the sentence `--base <ref>` compares with the commit where your branch left `<ref>`, so what `<ref>` gained later is never counted against you. (stale-proof) Approval files in spec/approvals are read at the same commit where the branch left main, the rule NEW APPROVAL (ATT-050) and NEW ACCEPTANCE share, so an approval main gained after P is not a NEW APPROVAL on the branch from P. docs/trust.md holds exactly the sentence A branch combined with commits main gained later is covered only by main's own full run after merge.",
+      "tests": [
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a branch behind main that changes only README.txt prints no WEAKENED line for the spec, map, setting or approval main gained since it left",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a branch from P that drops T3 from requireSabotage prints only that WEAKENED line, whether or not main moved on",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > after merging main the branch prints no WEAKENED line, and deleting the spec main gained is named spec removed",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > an entry main removed from spec/weakened.json after the branch left is not a NEW ACCEPTANCE on the branch that keeps it",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a branch that left a broken main walks back for a readable attest.json from where it left, not from the fixed newest commit",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > the merge commit CI checks out, main's commit at merge time first and the branch second, while main moved on again, prints no line for what main gained and names what the merge dropped",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > run with --root from another folder and the base as a full commit id, a branch behind main prints the same lines",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a shallow clone of a branch behind main prints the no-common-commit BASE FAILED line and fails, then passes once the full history is fetched",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a branch made with git checkout --orphan, before and after its first commit, prints the no-common-commit BASE FAILED line, compares nothing and fails",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a criss-cross history with two merge points prints the more-than-one BASE FAILED line, compares nothing and fails, then passes once main is merged in",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > under --json each BASE FAILED line is among the problems and ok is false",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > docs/commands.md says --base compares with the commit where your branch left the base",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > docs/trust.md says a branch combined with main's later commits is covered only by main's own full run after merge",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > the CI job that runs gate --merge --base checks out the full history"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "main gains report-approval in requireSabotage, its spec and its sabotage map at C after the branch left at P: the branch that changes only README.txt prints no WEAKENED line, exit 0; after it merges main and deletes spec/features/report-approval.json it prints WEAKENED report-approval: spec removed, exit 1; an entry main removes from spec/weakened.json after P is not a NEW ACCEPTANCE, and an approval main gains in spec/approvals after P is not a NEW APPROVAL, on the branch from P",
+      "tests": [
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a branch behind main that changes only README.txt prints no WEAKENED line for the spec, map, setting or approval main gained since it left",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > after merging main the branch prints no WEAKENED line, and deleting the spec main gained is named spec removed",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > an entry main removed from spec/weakened.json after the branch left is not a NEW ACCEPTANCE on the branch that keeps it",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a branch that left a broken main walks back for a readable attest.json from where it left, not from the fixed newest commit"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a branch made with git checkout --orphan, whose history shares no commit with main, prints exactly BASE FAILED main: git finds no commit where this branch left it; fetch the full history, never skip the check, with no WEAKENED line, exit 1",
+      "tests": [
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a branch made with git checkout --orphan, before and after its first commit, prints the no-common-commit BASE FAILED line, compares nothing and fails"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a clone made with git clone --depth 1 --no-single-branch of a branch behind main prints exactly BASE FAILED main: git finds no commit where this branch left it; fetch the full history, never skip the check, exit 1, and the same run passes after git fetch --unshallow; the CI job's checkout that runs gate --merge --base has fetch-depth 0",
+      "tests": [
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a shallow clone of a branch behind main prints the no-common-commit BASE FAILED line and fails, then passes once the full history is fetched",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > the CI job that runs gate --merge --base checks out the full history"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a branch cannot pick an older comparison commit to hide a loosening: the branch from P that sets requireSabotage [] prints WEAKENED attest.json: requireSabotage drops T3 whether or not main moved on; a criss-cross history where git merge-base --all main HEAD lists two commits prints exactly BASE FAILED main: this branch left it at more than one commit; merge main into the branch, never skip the check, exit 1, and passes once main is merged in; a clone with partial history at any depth, for example git clone --depth 3 --no-single-branch where the branch replays an older commit as a parent, prints that same BASE FAILED line and exits 1, never a comparison with an older commit",
+      "tests": [
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a branch from P that drops T3 from requireSabotage prints only that WEAKENED line, whether or not main moved on",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a criss-cross history with two merge points prints the more-than-one BASE FAILED line, compares nothing and fails, then passes once main is merged in",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > a clone with partial history fails closed instead of comparing with an older commit"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "a merge commit whose first parent is C and second parent is the branch, checked out as CI does while main has moved on to C2, prints no WEAKENED line and no line naming what C2 gained, exit 0; if that merge result lacks spec/features/report-approval.json it prints WEAKENED report-approval: spec removed, exit 1; run with --root from another folder, or with the base given as a full commit id instead of main, the gate prints the same lines",
+      "tests": [
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > the merge commit CI checks out, main's commit at merge time first and the branch second, while main moved on again, prints no line for what main gained and names what the merge dropped",
+        "test/merge-base.test.js > gate --base compares with the commit where the branch left the base > run with --root from another folder and the base as a full commit id, a branch behind main prints the same lines"
+      ]
+    }
+  }
+}
