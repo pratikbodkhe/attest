@@ -111,7 +111,7 @@ describe('this repository proves its three agent prompts with eval suites', () =
     });
   });
 
-  test('CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and no step names an eval key and every gate --merge step reads the checkout with no download before it', () => {
+  test('CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and no step names an eval key and every gate --merge step reads the checkout with no download over it', () => {
     const yaml = require('js-yaml');
     const dir = join(REPO, '.github', 'workflows');
     const BANNED = [
@@ -164,10 +164,16 @@ describe('this repository proves its three agent prompts with eval suites', () =
                   )
                   .map(({ step, at }) => ({
                     id,
-                    downloadBefore: list
+                    downloadOver: list
                       .slice(0, at)
-                      .some((s) =>
-                        (s.uses ?? '').startsWith('actions/download-artifact'),
+                      .some(
+                        (s) =>
+                          (s.uses ?? '').startsWith(
+                            'actions/download-artifact',
+                          ) &&
+                          !/^\.receipts(\/(?!.*\.\.)|$)/.test(
+                            s.with?.path ?? '',
+                          ),
                       ),
                   }));
               }),
@@ -184,7 +190,7 @@ describe('this repository proves its three agent prompts with eval suites', () =
             evalsJob: w.evalsJob,
             needsEvals: w.needsEvals,
             badSteps: w.badSteps,
-            mergeStepsReady: w.mergeSteps.every((m) => !m.downloadBefore),
+            mergeStepsReady: w.mergeSteps.every((m) => !m.downloadOver),
           },
         ]),
       ),

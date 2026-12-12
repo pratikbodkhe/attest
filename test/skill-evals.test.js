@@ -1,8 +1,9 @@
 const { spawnSync } = require('child_process');
-const { cpSync, existsSync, readFileSync, symlinkSync } = require('fs');
+const { cpSync, existsSync, readFileSync, rmSync, symlinkSync } = require('fs');
 const { join } = require('path');
 const { REPO, git, write } = require('./support/repo');
 const {
+  EVAL_KEY,
   KEY,
   USAGE_LINE,
   attestLines,
@@ -49,7 +50,8 @@ jest.setTimeout(600000);
 
 const SKILL = 'claude/skills/work/SKILL.md';
 const SAME_REFUSED = `SAME AGENT REFUSED ${WORK_ID}: attest next --json gives no fresh-agent step with this id now`;
-const resultsOf = (repo) => normalize(repo.results())?.suites?.[0];
+const resultsOf = (repo) =>
+  normalize(repo.signedResults() ?? repo.results())?.suites?.[0];
 
 // An eval repo with one suite s whose cases are the given {name: caseObject}.
 const validateRepo = (
@@ -229,7 +231,7 @@ describe('R:work-suite: the repository proves the work skill with one eval suite
           },
         },
       });
-      const out = repo.eval([]);
+      const out = repo.eval([], { signed: true });
       return {
         out,
         merge: attestLines(repo.gate(['--merge']).lines).filter((l) =>
@@ -292,7 +294,7 @@ describe('R:work-suite: the repository proves the work skill with one eval suite
           },
         },
       });
-      const out = repo.eval(['--sabotage']);
+      const out = repo.eval(['--sabotage'], { signed: true });
       return {
         out,
         merge: attestLines(repo.gate(['--merge']).lines).filter((l) =>
@@ -333,6 +335,10 @@ describe('R:work-suite: the repository proves the work skill with one eval suite
     git(dir, 'init', '-q');
     for (const entry of ['evals', 'claude', 'package.json', 'attest.json'])
       cpSync(join(REPO, entry), join(dir, entry), { recursive: true });
+    rmSync(join(dir, 'evals', 'results.json'), { force: true });
+    const config = readJson('attest.json');
+    config.evals.publicKey = EVAL_KEY.publicKey;
+    write(dir, 'attest.json', JSON.stringify(config));
     symlinkSync(join(REPO, 'node_modules'), join(dir, 'node_modules'));
     git(dir, 'add', '-A');
     git(dir, 'commit', '-qm', 'eval inputs');
@@ -856,8 +862,11 @@ describe('X:stale-proof: a result goes stale when the skill, the suite files or 
         },
       },
     });
-    const setup = { eval: repo.eval([]), sabotage: repo.eval(['--sabotage']) };
-    const pristine = repo.results();
+    const setup = {
+      eval: repo.eval([], { signed: true }),
+      sabotage: repo.eval(['--sabotage'], { signed: true }),
+    };
+    const pristine = repo.signedResults();
     const stale = () =>
       attestLines(repo.gate(['--merge']).lines).filter((l) =>
         l.startsWith('STALE EVAL'),
@@ -874,7 +883,7 @@ describe('X:stale-proof: a result goes stale when the skill, the suite files or 
       (k) => k === 'attest#core/next.mjs',
     );
     if (stepKey) suites[0].stamp[stepKey] = '0'.repeat(64);
-    repo.writeResults({ suites, sig: sign(suites, KEY) });
+    repo.writeResults({ suites, sig: sign(suites) });
     const code = stale();
     expect({
       setup,

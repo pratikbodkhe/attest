@@ -385,7 +385,7 @@
       "find": "\"test-judge\", \"work\"]",
       "replace": "\"work\"]",
       "test": "test/agent-evals.repo.test.js",
-      "testName": "CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and no step names an eval key and every gate --merge step reads the checkout with no download before it",
+      "testName": "CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and no step names an eval key and every gate --merge step reads the checkout with no download over it",
       "why": "the test judge prompt would merge with no eval result"
     },
     {
@@ -396,16 +396,6 @@
       "replace": "  const onSignal = () => {\n    process.exit(1);",
       "test": "test/agent-evals.runs.test.js",
       "testName": "SIGTERM during --sabotage keeps the removals that finished in evals/results.json, writes nothing for the one in flight, removes its run folder, stops every agent process and exits 1",
-      "why": "a stopped eval would leave a paid agent running and its copy of the case on disk"
-    },
-    {
-      "name": "a signal during the cases leaves agents running and run folders behind",
-      "requirement": "A-4",
-      "file": "core/eval-run.mjs",
-      "find": "  const onSignal = () => {",
-      "replace": "  const onSignal = () => {\n    process.exit(1);",
-      "test": "test/agent-evals.runs.test.js",
-      "testName": "SIGTERM while the second case runs keeps the first case result in evals/results.json, writes nothing for the second, removes its run folder, stops every agent process and exits 1",
       "why": "a stopped eval would leave a paid agent running and its copy of the case on disk"
     },
     {
