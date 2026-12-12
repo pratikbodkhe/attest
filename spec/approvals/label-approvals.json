@@ -1,10 +1,10 @@
 {
   "feature": "label-approvals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-11T10:10:46.151Z",
+  "at": "2026-12-12T03:30:23.771Z",
   "digest": {
     "v": 1,
-    "sha256": "408b41f0a1b3f362d401bcf7b70478a9ae2f48b74cbc78d2143aa56f7cef9764",
+    "sha256": "d214b9babd573e0acd26102117e05f6ad5f767915f435412bdad12d57e9856fa",
     "tier": "T3",
     "items": {
       "quote Q1": "baf4ae3f0657",
@@ -22,7 +22,7 @@
       "rule fork-reset": "e80d3f5f44b3",
       "rule guard-and-docs": "9d5a8329f131",
       "sees R:deleted": "79cc6fa21a04",
-      "sees R:fork-reset": "7bfa82d1222f",
+      "sees R:fork-reset": "9d71eb2df732",
       "sees R:formatting-only": "4f782dd156be",
       "sees R:guard-and-docs": "988e662a5c2d",
       "sees R:label-approves": "537447ffddcc",

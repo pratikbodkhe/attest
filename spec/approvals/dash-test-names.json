@@ -1,10 +1,10 @@
 {
   "feature": "dash-test-names",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-11T12:19:57.280Z",
+  "at": "2026-12-12T03:30:23.682Z",
   "digest": {
     "v": 1,
-    "sha256": "8315dcaa467bb727ed8766f73d1429561c974d77b7871de3930168923ba54ed6",
+    "sha256": "9c4e53bd29b4e74599974114b452fe0d7e28c514a35fe0538db2b87958e31a9e",
     "tier": "T2",
     "items": {
       "quote Q1": "c46de059ddae",
@@ -12,12 +12,12 @@
       "quote Q3": "26175415b239",
       "sources": "b1cff20e8c5f",
       "rule dash-name": "18674bc969db",
-      "sees R:dash-name": "22c8cd91c4a7",
-      "sees X:elsewhere": "6b5d1cca7e97",
-      "sees X:faked-proof": "d159093f5216",
-      "sees X:hostile-input": "3aa3794ccfaf",
+      "sees R:dash-name": "eb504b97adb3",
+      "sees X:elsewhere": "03b15e266347",
+      "sees X:faked-proof": "3ec622a84da5",
+      "sees X:hostile-input": "36ef743e7cd2",
       "sees X:partial-run": "2954d67e9bb8",
-      "sees X:stale-proof": "6f204b5841c4"
+      "sees X:stale-proof": "99e1103c8cce"
     }
   }
 }
