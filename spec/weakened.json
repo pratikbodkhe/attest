@@ -91,6 +91,10 @@
     {
       "line": "WEAKENED sabotage attest: case a test with no assertion counts changed (find)",
       "why": "the no-assertion check moved into assertsNothing so a test with needs is judged the same way; the case still deletes that check and the same test still catches it"
+    },
+    {
+      "line": "WEAKENED sabotage merge-base: case the CI checkout for gate --merge --base is shallow changed (find, replace)",
+      "why": "gate --merge --base moved into its own CI job, so the case now breaks the checkout of that job; the same test still catches it"
     }
   ]
 }
