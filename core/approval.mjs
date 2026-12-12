@@ -1,8 +1,8 @@
 import { createHash } from 'crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { intentProblems } from './intent.mjs';
-import { filled, invalid, note, problem } from './util.mjs';
+import { cannotRead, filled, invalid, note, problem } from './util.mjs';
 
 // A person approves what the spec says before tests and code are written against it. The approval
 // keeps a fingerprint of what they approved, never a second copy of the text: one per quote, rule,
@@ -73,7 +73,7 @@ const wellFormed = ({ digest, by, at }) =>
 
 export function readApproval(root, feature) {
   const file = join(root, approvalPath(feature));
-  if (!existsSync(file)) return undefined;
+  if (!statSync(file, { throwIfNoEntry: false })) return undefined;
   try {
     const approval = JSON.parse(readFileSync(file, 'utf8'));
     // A full copy saved by an earlier attest is fingerprinted as it is read. A cut-off copy throws, and a
@@ -84,7 +84,9 @@ export function readApproval(root, feature) {
           ? digestOf(approval.content)
           : undefined;
     if (isObject(approval) && wellFormed(approval)) return approval;
-  } catch {}
+  } catch (error) {
+    if (cannotRead(root, error)) throw error;
+  }
   throw invalid(approvalPath(feature), 'malformed');
 }
 

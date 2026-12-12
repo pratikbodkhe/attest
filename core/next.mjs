@@ -60,7 +60,7 @@ export function nextSteps(ctx) {
   const { root } = ctx;
   const steps = [];
   const specDir = join(root, 'spec', 'features');
-  const names = existsSync(specDir)
+  const names = statSync(specDir, { throwIfNoEntry: false })
     ? readdirSync(specDir)
         .filter((n) => n.endsWith('.json'))
         .sort()
@@ -99,7 +99,13 @@ export function nextSteps(ctx) {
   const unsabotaged = ctx.config.requireSabotage.size
     ? gate(ctx, true).entries.filter((e) => e.code === 'NOT SABOTAGED')
     : [];
-  const global = judged.find((e) => !e.feature && e.code !== 'FORGED RECEIPT');
+  // A spec that cannot be read already has its own step.
+  const global = judged.find(
+    (e) =>
+      !e.feature &&
+      e.code !== 'FORGED RECEIPT' &&
+      !e.line.endsWith(': cannot be read'),
+  );
   const axes = loadAxes(ctx);
   for (const { rel, spec } of specs) {
     const { feature } = spec;

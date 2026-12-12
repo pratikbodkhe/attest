@@ -6,6 +6,8 @@ const {
   timingSafeEqual,
 } = require('crypto');
 const {
+  accessSync,
+  constants,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -15,7 +17,7 @@ const {
   statSync,
   writeFileSync,
 } = require('fs');
-const { join } = require('path');
+const { isAbsolute, join, relative, sep } = require('path');
 
 // The tree is every file git tracks (staged files included), minus ignored prefixes and
 // suffix patterns such as "*.md". Untracked files never count, so build output such as
@@ -61,6 +63,28 @@ const writersOf = (root) => {
     return JSON.parse(readFileSync(join(root, '.receipts', WRITERS), 'utf8'));
   } catch {
     return {};
+  }
+};
+
+// A refused path inside the project is named by its outermost folder or file this user cannot open.
+const cannotRead = (root, error) => {
+  if (!['EACCES', 'EPERM'].includes(error?.code) || !error.path) return;
+  const rel = relative(root, error.path);
+  if (!rel || isAbsolute(rel) || /^\.\.(?:[\\/]|$)/.test(rel)) return;
+  const parts = rel.split(sep);
+  for (let i = 1; i <= parts.length; i++) {
+    const path = join(root, ...parts.slice(0, i));
+    try {
+      accessSync(
+        path,
+        statSync(path).isDirectory()
+          ? constants.R_OK | constants.X_OK
+          : constants.R_OK,
+      );
+    } catch (failure) {
+      if (failure.code === 'ENOENT') return;
+      return invalid(parts.slice(0, i).join('/'), 'cannot be read');
+    }
   }
 };
 
@@ -130,11 +154,13 @@ const isFile = (path) =>
 
 const loadReceipts = (root) => {
   const file = join(root, '.receipts', 'receipts.json');
-  if (!existsSync(file)) return undefined;
+  if (!statSync(file, { throwIfNoEntry: false })) return undefined;
   try {
     const parsed = JSON.parse(readFileSync(file, 'utf8'));
     if (parsed?.files && typeof parsed.files === 'object') return parsed;
-  } catch {}
+  } catch (error) {
+    if (cannotRead(root, error)) throw error;
+  }
   throw invalid('.receipts/receipts.json', 'malformed');
 };
 
@@ -351,6 +377,7 @@ const mergeReceipts = (
 module.exports = {
   stampOf,
   writersOf,
+  cannotRead,
   signatureOf,
   signed,
   signingKey,

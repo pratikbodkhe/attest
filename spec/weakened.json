@@ -79,6 +79,10 @@
     {
       "line": "WEAKENED sabotage trust: case the stop hook never blocks changed (find, replace)",
       "why": "ATT-012: the stop hook now lets the agent stop through answer(), which also shows notes once, instead of a bare exit; the case still turns the same check off so the hook never blocks, and the same test still catches it"
+    },
+    {
+      "line": "WEAKENED attest.json: recorders adds test/unreadable.test.js",
+      "why": "ATT-021: these tests lock the receipts folder to prove the INVALID cannot be read message; approved by Pratik on 2026-12-10"
     }
   ]
 }

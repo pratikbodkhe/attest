@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'fs';
 import { resolve, sep } from 'path';
 import receipts from './receipts.cjs';
 
-export const { invalid } = receipts;
+export const { cannotRead, invalid } = receipts;
 export const inside = (root, path) => {
   const full = resolve(root, path);
   return full.startsWith(root + sep) ? full : undefined;
@@ -16,7 +16,10 @@ export const readJson = (root, path) => {
   try {
     text = readFileSync(full, 'utf8');
   } catch (error) {
-    throw invalid(path, error.code === 'ENOENT' ? 'not found' : 'not JSON');
+    throw (
+      cannotRead(root, error) ??
+      invalid(path, error.code === 'ENOENT' ? 'not found' : 'not JSON')
+    );
   }
   try {
     return JSON.parse(text);

@@ -6,10 +6,11 @@
     "test/guard.test.js",
     "test/probe.test.js",
     "test/reporter.test.js",
-    "test/runs.test.js",
     "test/signing.test.js",
     "test/support/repo.js",
-    "test/sync.test.js"
+    "test/sync.test.js",
+    "test/unreadable.test.js",
+    "test/runs.test.js"
   ],
   "requireSabotage": [
     "trust",
@@ -30,7 +31,8 @@
     "base-isolation",
     "released-step",
     "confirm-invalid",
-    "pinned-run"
+    "pinned-run",
+    "unreadable"
   ],
   "signedReceipts": true,
   "drafts": ["plugin", "portable"],

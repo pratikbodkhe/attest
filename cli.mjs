@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { approve } from './core/approval.mjs';
@@ -23,6 +23,7 @@ import { findings, generateIds, loadSpec } from './core/spec.mjs';
 import { init, releaseCommit } from './core/init.mjs';
 import { pin } from './core/pin.mjs';
 import {
+  cannotRead,
   compareReleases,
   invalidProblem,
   isRelease,
@@ -221,7 +222,7 @@ let reportResult;
 const judgedSpecs = (ctx) => {
   const dir = join(root, 'spec', 'features');
   return (
-    existsSync(dir)
+    statSync(dir, { throwIfNoEntry: false })
       ? readdirSync(dir)
           .filter((n) => n.endsWith('.json'))
           .sort()
@@ -419,8 +420,9 @@ try {
   } else {
     entries = [problem('USAGE', USAGE)];
   }
-} catch (error) {
+} catch (caught) {
   // A file attest could not read is named; anything else says what went wrong, never "undefined".
+  const error = cannotRead(root, caught) ?? caught;
   entries = [
     error.invalidPath || target
       ? invalidProblem(error, target)

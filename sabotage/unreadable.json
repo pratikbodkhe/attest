@@ -1,0 +1,318 @@
+{
+  "feature": "unreadable",
+  "requirements": [
+    {
+      "id": "U-1",
+      "requirement": "A folder or file attest reads that cannot be opened is named once as INVALID <path>: cannot be read, the outermost one, with no error text, full path or stack trace, and receipts.json is left as it was",
+      "tier": "T3",
+      "impact": "a person sees a system error and a stack trace instead of the folder to fix, or the gate counts proof it never read",
+      "blastRadius": "every command that reads the project, local and CI",
+      "security": "an agent could hide a folder it cannot read and have the gate pass without reading it",
+      "ui": "none, a CLI and the Jest reporter",
+      "devops": "CI as a user without read access to a folder fails with a system error instead of the path to fix",
+      "tests": {
+        "positive": [
+          "test/unreadable.test.js > with src unreadable, gate, gate --merge, next, collect and report each print INVALID src: cannot be read as the only line and exit 1",
+          "test/unreadable.test.js > with src unreadable, gate --json prints ok false with one INVALID problem for src",
+          "test/unreadable.test.js > with only src/sum.js unreadable, each command names INVALID src/sum.js: cannot be read",
+          "test/unreadable.test.js > with the tracked test/helpers unreadable, each command names INVALID test/helpers: cannot be read",
+          "test/unreadable.test.js > with spec/features unreadable, gate, next and judge print INVALID spec/features: cannot be read"
+        ],
+        "edge": [
+          "test/unreadable.test.js > X:hostile-input: a folder with a space in its name is printed from the project root as INVALID test/my helpers: cannot be read",
+          "test/unreadable.test.js > X:elsewhere: the same lines with the same paths when the command runs from another folder with --root",
+          "test/unreadable.test.js > X:faked-proof: a forged recorder in the untracked folder test/later is never passed over, the gate prints INVALID test/later: cannot be read, counts nothing and exits 1"
+        ],
+        "negative": [
+          "test/unreadable.test.js > attest run -- pytest with the tracked lib unreadable prints INVALID lib: cannot be read once and exits 1",
+          "test/unreadable.test.js > npx jest with the tracked src/extra unreadable shows the Jest test lines, then INVALID src/extra: cannot be read once before the Jest summary, and exits 1"
+        ],
+        "persistence": [
+          "test/unreadable.test.js > X:stale-proof: the gate counts nothing while src is unreadable and, once it is readable again with no test run between, prints sum: 8 cases covered, 0 waived and exits 0",
+          "test/unreadable.test.js > X:partial-run: collect with .receipts/events unreadable prints INVALID .receipts/events: cannot be read and exits 1, then once readable leaves receipts.json as before and a second collect writes receipts as usual"
+        ],
+        "failure": [
+          "test/unreadable.test.js > attest run -- pytest with the tracked lib unreadable prints INVALID lib: cannot be read once and exits 1",
+          "test/unreadable.test.js > npx jest with the tracked src/extra unreadable shows the Jest test lines, then INVALID src/extra: cannot be read once before the Jest summary, and exits 1"
+        ],
+        "database": [
+          "test/unreadable.test.js > attest run -- pytest with the tracked lib unreadable prints INVALID lib: cannot be read once and exits 1",
+          "test/unreadable.test.js > npx jest with the tracked src/extra unreadable shows the Jest test lines, then INVALID src/extra: cannot be read once before the Jest summary, and exits 1"
+        ]
+      }
+    },
+    {
+      "id": "U-2",
+      "requirement": "A path that cannot be opened is never called missing, broken or not approved, and no case is listed as missing a verdict because of it",
+      "tier": "T3",
+      "impact": "a person is told to run the tests again, to get approval or to judge cases when the real fix is a folder mode",
+      "blastRadius": "every command and every spec of the project",
+      "security": "an agent could hide a folder it cannot read and have the gate pass without reading it",
+      "ui": "none, a CLI and the Jest reporter",
+      "devops": "CI as a user without read access to a folder fails with a system error instead of the path to fix",
+      "tests": {
+        "positive": [
+          "test/unreadable.test.js > with .receipts unreadable the gate and next both print INVALID .receipts: cannot be read, never NO RECEIPTS or a step to run the tests again",
+          "test/unreadable.test.js > with .receipts/receipts.json unreadable the gate prints INVALID .receipts/receipts.json: cannot be read, never malformed",
+          "test/unreadable.test.js > with spec/approvals unreadable, for a spec with intent and an approval, the gate prints INVALID spec/approvals: cannot be read, never NOT APPROVED",
+          "test/unreadable.test.js > with spec/judgements unreadable attest judge prints INVALID spec/judgements: cannot be read, exits 1 and lists no case as missing",
+          "test/unreadable.test.js > with attest.json unreadable gate, next, judge, report and collect print INVALID attest.json: cannot be read, never not JSON",
+          "test/unreadable.test.js > with the intent folder, the intent file or the approval file of an approved spec unreadable the gate names that path, never malformed or NOT APPROVED"
+        ],
+        "edge": [
+          "test/unreadable.test.js > with src unreadable attest report spec/features/sum.json names src and never calls the spec it was given malformed",
+          "test/unreadable.test.js > with spec/features/sum.json unreadable beside a readable total.json the gate names sum.json then prints the total line as usual, next shows sum: fix spec/features/sum.json: cannot be read, and approve and trace print the same INVALID line",
+          "test/unreadable.test.js > with spec/judgements/sum.json unreadable attest judge names that file and lists no case as missing"
+        ],
+        "negative": [
+          "test/unreadable.test.js > with .receipts unreadable the gate and next both print INVALID .receipts: cannot be read, never NO RECEIPTS or a step to run the tests again",
+          "test/unreadable.test.js > with .receipts/receipts.json unreadable the gate prints INVALID .receipts/receipts.json: cannot be read, never malformed",
+          "test/unreadable.test.js > with spec/approvals unreadable, for a spec with intent and an approval, the gate prints INVALID spec/approvals: cannot be read, never NOT APPROVED",
+          "test/unreadable.test.js > with spec/judgements unreadable attest judge prints INVALID spec/judgements: cannot be read, exits 1 and lists no case as missing",
+          "test/unreadable.test.js > with the intent folder, the intent file or the approval file of an approved spec unreadable the gate names that path, never malformed or NOT APPROVED"
+        ],
+        "persistence": [
+          "test/unreadable.test.js > with .receipts/receipts.json unreadable the gate prints INVALID .receipts/receipts.json: cannot be read, never malformed"
+        ],
+        "failure": [
+          "test/unreadable.test.js > with attest.json unreadable gate, next, judge, report and collect print INVALID attest.json: cannot be read, never not JSON"
+        ],
+        "database": [
+          "test/unreadable.test.js > attest run -- pytest with the tracked lib unreadable prints INVALID lib: cannot be read once and exits 1",
+          "test/unreadable.test.js > npx jest with the tracked src/extra unreadable shows the Jest test lines, then INVALID src/extra: cannot be read once before the Jest summary, and exits 1"
+        ]
+      }
+    },
+    {
+      "id": "U-3",
+      "requirement": "A folder git does not track, node_modules and anything inside .git that cannot be opened change nothing",
+      "tier": "T3",
+      "impact": "a person loses a green gate to a folder attest never reads",
+      "blastRadius": "every command in every project with a build or cache folder",
+      "security": "an agent could hide a folder it cannot read and have the gate pass without reading it",
+      "ui": "none, a CLI and the Jest reporter",
+      "devops": "CI as a user without read access to a folder fails with a system error instead of the path to fix",
+      "tests": {
+        "positive": [
+          "test/unreadable.test.js > with build/cache that git does not track unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived",
+          "test/unreadable.test.js > with node_modules/dep unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived",
+          "test/unreadable.test.js > with a folder inside .git unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived"
+        ],
+        "edge": [
+          "test/unreadable.test.js > with node_modules/dep unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived",
+          "test/unreadable.test.js > with a folder inside .git unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived"
+        ],
+        "negative": [
+          "test/unreadable.test.js > with build/cache that git does not track unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived"
+        ],
+        "persistence": [
+          "test/unreadable.test.js > with build/cache that git does not track unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived",
+          "test/unreadable.test.js > with node_modules/dep unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived",
+          "test/unreadable.test.js > with a folder inside .git unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived"
+        ],
+        "failure": [
+          "test/unreadable.test.js > with build/cache that git does not track unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived",
+          "test/unreadable.test.js > with node_modules/dep unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived",
+          "test/unreadable.test.js > with a folder inside .git unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived"
+        ],
+        "database": [
+          "test/unreadable.test.js > with build/cache that git does not track unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived",
+          "test/unreadable.test.js > with node_modules/dep unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived",
+          "test/unreadable.test.js > with a folder inside .git unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a refused path is not recognised as unreadable",
+      "requirement": "U-1",
+      "file": "core/receipts.cjs",
+      "find": "if (!['EACCES', 'EPERM'].includes(error?.code) || !error.path) return;",
+      "replace": "return;",
+      "test": "test/unreadable.test.js",
+      "testName": "with src unreadable, gate, gate --merge, next, collect and report each print INVALID src: cannot be read as the only line and exit 1",
+      "why": "every command would print the system error text again instead of the INVALID line"
+    },
+    {
+      "name": "the deepest path is named, not the outermost",
+      "requirement": "U-1",
+      "file": "core/receipts.cjs",
+      "find": "return invalid(parts.slice(0, i).join('/'), 'cannot be read');",
+      "replace": "return invalid(rel, 'cannot be read');",
+      "test": "test/unreadable.test.js",
+      "testName": "with src unreadable, gate, gate --merge, next, collect and report each print INVALID src: cannot be read as the only line and exit 1",
+      "why": "src would be reported as src/sum.js, the file inside it"
+    },
+    {
+      "name": "the command line prints the raw error",
+      "requirement": "U-1",
+      "file": "cli.mjs",
+      "find": "const error = cannotRead(root, caught) ?? caught;",
+      "replace": "const error = caught;",
+      "test": "test/unreadable.test.js",
+      "testName": "with src unreadable, gate, gate --merge, next, collect and report each print INVALID src: cannot be read as the only line and exit 1",
+      "why": "a person would read FAILED and the full path instead of the folder to fix"
+    },
+    {
+      "name": "the Jest reporter prints a stack trace",
+      "requirement": "U-1",
+      "file": "adapters/jest/reporter.cjs",
+      "find": "const error = cannotRead(this.root, caught) ?? caught;",
+      "replace": "const error = caught;",
+      "test": "test/unreadable.test.js",
+      "testName": "npx jest with the tracked src/extra unreadable shows the Jest test lines, then INVALID src/extra: cannot be read once before the Jest summary, and exits 1",
+      "why": "Jest would end with a stack trace instead of the INVALID line"
+    },
+    {
+      "name": "the gate prints the raw error for a spec folder it cannot read",
+      "requirement": "U-1",
+      "file": "core/gate.mjs",
+      "find": "const error = cannotRead(root, caught) ?? caught;",
+      "replace": "const error = caught;",
+      "test": "test/unreadable.test.js",
+      "testName": "with the intent folder, the intent file or the approval file of an approved spec unreadable the gate names that path, never malformed or NOT APPROVED",
+      "why": "a locked intent folder or file would be called a malformed spec"
+    },
+    {
+      "name": "a folder inside the project is read as missing",
+      "requirement": "U-2",
+      "file": "core/receipts.cjs",
+      "find": "if (!statSync(file, { throwIfNoEntry: false })) return undefined;",
+      "replace": "if (!existsSync(file)) return undefined;",
+      "test": "test/unreadable.test.js",
+      "testName": "with .receipts unreadable the gate and next both print INVALID .receipts: cannot be read, never NO RECEIPTS or a step to run the tests again",
+      "why": "a locked .receipts folder would read as no receipts and send the person to run the tests again"
+    },
+    {
+      "name": "an unreadable receipts file is swallowed as malformed",
+      "requirement": "U-2",
+      "file": "core/receipts.cjs",
+      "find": "if (cannotRead(root, error)) throw error;",
+      "replace": "if (false) throw error;",
+      "test": "test/unreadable.test.js",
+      "testName": "with .receipts/receipts.json unreadable the gate prints INVALID .receipts/receipts.json: cannot be read, never malformed",
+      "why": "a locked receipts.json would be called malformed"
+    },
+    {
+      "name": "an unreadable approval file reads as malformed",
+      "requirement": "U-2",
+      "file": "core/approval.mjs",
+      "find": "if (cannotRead(root, error)) throw error;",
+      "replace": "if (false) throw error;",
+      "test": "test/unreadable.test.js",
+      "testName": "with the intent folder, the intent file or the approval file of an approved spec unreadable the gate names that path, never malformed or NOT APPROVED",
+      "why": "a locked approval file would be called malformed"
+    },
+    {
+      "name": "an unreadable judgements file reads as no verdicts",
+      "requirement": "U-2",
+      "file": "core/judge.mjs",
+      "find": "if (cannotRead(root, error)) throw error;",
+      "replace": "if (false) throw error;",
+      "test": "test/unreadable.test.js",
+      "testName": "with spec/judgements/sum.json unreadable attest judge names that file and lists no case as missing",
+      "why": "a locked judgements file would list every case as missing a verdict"
+    },
+    {
+      "name": "an unreadable attest.json is called not JSON",
+      "requirement": "U-2",
+      "file": "core/util.mjs",
+      "find": "cannotRead(root, error) ??",
+      "replace": "",
+      "test": "test/unreadable.test.js",
+      "testName": "with attest.json unreadable gate, next, judge, report and collect print INVALID attest.json: cannot be read, never not JSON",
+      "why": "a locked attest.json would be called not JSON"
+    },
+    {
+      "name": "a spec given on the command line is blamed for another path",
+      "requirement": "U-2",
+      "file": "core/gate.mjs",
+      "find": "error.invalidPath !== `spec/features/${name}`",
+      "replace": "false",
+      "test": "test/unreadable.test.js",
+      "testName": "with the intent folder, the intent file or the approval file of an approved spec unreadable the gate names that path, never malformed or NOT APPROVED",
+      "why": "a locked intent file would be reported as a malformed spec"
+    },
+    {
+      "name": "a spec that cannot be read blocks the next step of another spec",
+      "requirement": "U-2",
+      "file": "core/next.mjs",
+      "find": "!e.line.endsWith(': cannot be read'),",
+      "replace": "true,",
+      "test": "test/unreadable.test.js",
+      "testName": "with spec/features/sum.json unreadable beside a readable total.json the gate names sum.json then prints the total line as usual, next shows sum: fix spec/features/sum.json: cannot be read, and approve and trace print the same INVALID line",
+      "why": "next would name total as the spec with the problem"
+    },
+    {
+      "name": "a folder git does not track is hashed",
+      "requirement": "U-3",
+      "file": "core/receipts.cjs",
+      "find": "['ls-files', '-c', '-z']",
+      "replace": "['ls-files', '-c', '-o', '-z']",
+      "test": "test/unreadable.test.js",
+      "testName": "with build/cache that git does not track unreadable, every command prints what it prints readable and the gate says sum: 8 cases covered, 0 waived",
+      "why": "a locked build folder would fail every command"
+    },
+    {
+      "name": "the deepest path is named, not the outermost (name with a space)",
+      "requirement": "U-1",
+      "file": "core/receipts.cjs",
+      "find": "return invalid(parts.slice(0, i).join('/'), 'cannot be read');",
+      "replace": "return invalid(rel, 'cannot be read');",
+      "test": "test/unreadable.test.js",
+      "testName": "X:hostile-input: a folder with a space in its name is printed from the project root as INVALID test/my helpers: cannot be read",
+      "why": "a path with a space would be named by the file inside it"
+    },
+    {
+      "name": "an unreadable path keeps old proof (stale)",
+      "requirement": "U-1",
+      "file": "core/receipts.cjs",
+      "find": "if (!['EACCES', 'EPERM'].includes(error?.code) || !error.path) return;",
+      "replace": "return;",
+      "test": "test/unreadable.test.js",
+      "testName": "X:stale-proof: the gate counts nothing while src is unreadable and, once it is readable again with no test run between, prints sum: 8 cases covered, 0 waived and exits 0",
+      "why": "the gate would crash instead of counting nothing, then recover"
+    },
+    {
+      "name": "collect meets a refused path as a crash",
+      "requirement": "U-1",
+      "file": "core/receipts.cjs",
+      "find": "if (!['EACCES', 'EPERM'].includes(error?.code) || !error.path) return;",
+      "replace": "return;",
+      "test": "test/unreadable.test.js",
+      "testName": "X:partial-run: collect with .receipts/events unreadable prints INVALID .receipts/events: cannot be read and exits 1, then once readable leaves receipts.json as before and a second collect writes receipts as usual",
+      "why": "collect would print the system error text for a locked events folder"
+    },
+    {
+      "name": "a locked untracked test folder is passed over",
+      "requirement": "U-1",
+      "file": "cli.mjs",
+      "find": "const error = cannotRead(root, caught) ?? caught;",
+      "replace": "const error = caught;",
+      "test": "test/unreadable.test.js",
+      "testName": "X:faked-proof: a forged recorder in the untracked folder test/later is never passed over, the gate prints INVALID test/later: cannot be read, counts nothing and exits 1",
+      "why": "a forged recorder in a locked folder would not be named"
+    },
+    {
+      "name": "another folder with --root prints the raw error",
+      "requirement": "U-1",
+      "file": "cli.mjs",
+      "find": "const error = cannotRead(root, caught) ?? caught;",
+      "replace": "const error = caught;",
+      "test": "test/unreadable.test.js",
+      "testName": "X:elsewhere: the same lines with the same paths when the command runs from another folder with --root",
+      "why": "the lines would differ when run from another folder"
+    },
+    {
+      "name": "a missing file is named as unreadable",
+      "requirement": "U-1",
+      "file": "core/receipts.cjs",
+      "find": "      if (failure.code === 'ENOENT') return;\n",
+      "replace": "",
+      "test": "test/plugin.test.js",
+      "testName": "init cut by a top-level folder it cannot write has already written .claude/settings.json, leaves no attest.json, and a second run finishes without adding twice",
+      "why": "a write to a file that does not exist yet would print INVALID for its folder instead of keeping its own line"
+    }
+  ]
+}
