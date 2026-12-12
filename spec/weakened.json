@@ -119,6 +119,10 @@
     {
       "line": "WEAKENED gate-root R:top-folder: what the person sees changed",
       "why": "ATT-013: next --json now also gives schema, enrolled and a step id; the promise quotes the fuller line and the test still compares it exactly from both folders"
+    },
+    {
+      "line": "WEAKENED sabotage npm-publish: case the plugin manifest names another version changed (find, replace)",
+      "why": "The case no longer names a release, so a version bump does not change it. It still breaks the plugin version and the same test still catches it."
     }
   ]
 }

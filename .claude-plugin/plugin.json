@@ -1,6 +1,6 @@
 {
   "name": "attest",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Proof that AI-written code does what was asked: specs, tests written first, and a gate that checks what each test recorded while it ran.",
   "author": { "name": "Pratik Bodkhe" },
   "homepage": "https://github.com/pratikbodkhe/attest",
