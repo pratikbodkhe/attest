@@ -382,8 +382,7 @@ describe('sabotage runs its cases on two workers', () => {
     probeCase('first slow', 'src/a.js', { sleepMs: SLOW_MS }),
     probeCase('second slow', 'src/b.js', { sleepMs: SLOW_MS }),
   ];
-  const TWO_SLOW_LINES =
-    'caught: first slow\ncaught: second slow\n2 of 2 caught\n';
+  const TWO_SLOW_LINES = '2 of 2 caught\n';
 
   const mixedMap = () => {
     const failing = probeCase('fails first', 'src/d.js', { failAlways: true });
@@ -414,7 +413,6 @@ describe('sabotage runs its cases on two workers', () => {
         ),
       ],
       stdout: [
-        'caught: caught one',
         'SURVIVED: survives',
         'REFUSED: outside (file is outside the repo)',
         'ANCHOR MISSING: moved (src/c.js)',
@@ -465,7 +463,7 @@ describe('sabotage runs its cases on two workers', () => {
     const result = await runCli();
     expect({ status: result.status, stdout: result.stdout }).toEqual({
       status: 0,
-      stdout: 'caught: slow first\ncaught: quick second\n2 of 2 caught\n',
+      stdout: '2 of 2 caught\n',
     });
     const runs = runsOf();
     const lastEnd = (label) => Math.max(...of(runs, label).map((r) => r.end));
@@ -552,7 +550,7 @@ describe('sabotage runs its cases on two workers', () => {
     const jest2 = await runCli();
     expect({ status: jest2.status, stdout: jest2.stdout }).toEqual({
       status: 0,
-      stdout: 'caught: report one\ncaught: report two\n2 of 2 caught\n',
+      stdout: '2 of 2 caught\n',
     });
     const written = readFileSync(reports, 'utf8')
       .split('\n')
@@ -593,8 +591,7 @@ describe('sabotage runs its cases on two workers', () => {
     const result = await runCli();
     expect({ status: result.status, stdout: result.stdout }).toEqual({
       status: 0,
-      stdout:
-        'caught: writes into its copy\ncaught: reads the other file\n2 of 2 caught\n',
+      stdout: '2 of 2 caught\n',
     });
     const runs = runsOf();
     const [readerBaseline] = of(runs, 'reads the other file').filter(
@@ -688,8 +685,7 @@ describe('sabotage runs its cases on two workers', () => {
       ...twoSlow(),
       probeCase('third slow', 'src/c.js', { sleepMs: SLOW_MS }),
     ]);
-    const lines =
-      'caught: first slow\ncaught: second slow\ncaught: third slow\n3 of 3 caught\n';
+    const lines = '3 of 3 caught\n';
 
     setWorkers(3);
     const three = await runCli();
@@ -743,8 +739,7 @@ describe('sabotage runs its cases on two workers', () => {
       sharing('run all', 'src/e.js', { runAll: true }),
       probeCase('apart', 'src/f.js', { sleepMs: 500 }),
     ]);
-    const lines =
-      'caught: shared one\ncaught: shared two\ncaught: shared three\ncaught: other name\ncaught: run all\ncaught: apart\n6 of 6 caught\n';
+    const lines = '6 of 6 caught\n';
     const counts = [];
     for (const workers of [1, 2]) {
       rmSync(counter, { force: true });
@@ -802,8 +797,7 @@ describe('sabotage runs its cases on two workers', () => {
       inGroup('y one', 'src/d.js', groupY),
       inGroup('y two', 'src/e.js', groupY),
     ]);
-    const lines =
-      'caught: x one\ncaught: x two\ncaught: x three\ncaught: y one\ncaught: y two\n5 of 5 caught\n';
+    const lines = '5 of 5 caught\n';
     setWorkers(1);
     const one = await runCli();
     expect({ status: one.status, stdout: one.stdout }).toEqual({
@@ -838,8 +832,7 @@ describe('sabotage runs its cases on two workers', () => {
     const result = await runCli();
     expect({ status: result.status, stdout: result.stdout }).toEqual({
       status: 0,
-      stdout:
-        'caught: before\ncaught: in place\ncaught: after\ncaught: right after\n4 of 4 caught\n',
+      stdout: '4 of 4 caught\n',
     });
     const runs = runsOf();
     const first = (label) => Math.min(...of(runs, label).map((r) => r.start));
@@ -914,12 +907,65 @@ describe('sabotage runs its cases on two workers', () => {
           variant,
           workers,
           status: 1,
-          stdout: `caught: first\n${variants[variant].line}\n1 of 2 caught\n`,
+          stdout: `${variants[variant].line}\n1 of 2 caught\n`,
           saved: [['work', 'first', 'caught']],
           started: ['first', 'in place'],
         })),
       ),
     );
+  });
+
+  it('R:quiet-caught: a run stopped with Ctrl-C after one caught case and one survivor prints only the SURVIVED line and exits 1', async () => {
+    writeMap([
+      probeCase('quick one', 'src/a.js'),
+      probeCase('quiet survivor', 'src/b.js', { files: [] }),
+      probeCase('slow two', 'src/c.js', { sleepMs: 60000 }),
+    ]);
+    setWorkers(1);
+    let stopped = false;
+    const result = await runCli([], {
+      watch: (child) => {
+        if (stopped) return;
+        if (runsOf().some((r) => r.label === 'slow two' && !r.broken)) {
+          stopped = true;
+          child.kill('SIGINT');
+        }
+      },
+    });
+    expect({
+      status: result.status,
+      signal: result.signal,
+      stdout: result.stdout,
+    }).toEqual({
+      status: 1,
+      signal: null,
+      stdout: 'SURVIVED: quiet survivor\n',
+    });
+    expect(existsSync(join(dir, '.receipts', 'sabotage.json'))).toBe(false);
+  });
+
+  it('R:quiet-caught: a run stopped with Ctrl-C after one caught case prints nothing and exits 1', async () => {
+    writeMap([
+      probeCase('quick one', 'src/a.js'),
+      probeCase('slow two', 'src/b.js', { sleepMs: 60000 }),
+    ]);
+    setWorkers(1);
+    let stopped = false;
+    const result = await runCli([], {
+      watch: (child) => {
+        if (stopped) return;
+        if (runsOf().some((r) => r.label === 'slow two' && !r.broken)) {
+          stopped = true;
+          child.kill('SIGINT');
+        }
+      },
+    });
+    expect({
+      status: result.status,
+      signal: result.signal,
+      stdout: result.stdout,
+    }).toEqual({ status: 1, signal: null, stdout: '' });
+    expect(existsSync(join(dir, '.receipts', 'sabotage.json'))).toBe(false);
   });
 
   it('Ctrl-C stops both workers, removes both copies and exits 1', async () => {
@@ -953,7 +999,7 @@ describe('sabotage runs its cases on two workers', () => {
       status: result.status,
       signal: result.signal,
       stdout: result.stdout,
-    }).toEqual({ status: 1, signal: null, stdout: 'caught: quick one\n' });
+    }).toEqual({ status: 1, signal: null, stdout: '' });
     const pids = runsOf()
       .filter((r) => r.label.startsWith('slow'))
       .map((r) => r.pid);
@@ -992,7 +1038,7 @@ describe('sabotage runs its cases on two workers', () => {
       status: inPlace.status,
       signal: inPlace.signal,
       stdout: inPlace.stdout,
-    }).toEqual({ status: 1, signal: null, stdout: 'caught: quick one\n' });
+    }).toEqual({ status: 1, signal: null, stdout: '' });
     expect(readFileSync(join(dir, 'src', 'p.js'), 'utf8')).toBe(GOOD);
     const inPlacePids = of(runsOf(), 'in place').map((r) => r.pid);
     await until(() => !inPlacePids.some(alive));
@@ -1160,9 +1206,7 @@ describe('sabotage runs its cases on two workers', () => {
         results: existsSync(file) ? readFileSync(file, 'utf8') : null,
       });
     }
-    expect(runs[0].stdout).toBe(
-      'caught: code changed\ncaught: also changed\n2 of 2 caught\n',
-    );
+    expect(runs[0].stdout).toBe('2 of 2 caught\n');
     expect(runs[1]).toEqual(runs[0]);
     expect(JSON.parse(runs[1].results).cases.map((c) => c.name)).toEqual([
       'code changed',
@@ -1190,7 +1234,7 @@ describe('sabotage runs its cases on two workers', () => {
       });
     }
     const stdout =
-      'FLAKY: flaky (failed once, then passed on the same broken code)\ncaught: steady\n1 of 2 caught\n';
+      'FLAKY: flaky (failed once, then passed on the same broken code)\n1 of 2 caught\n';
     expect(seen).toEqual([
       { workers: 1, status: 1, stdout, copies: 1 },
       { workers: 2, status: 1, stdout, copies: 2 },
@@ -1210,7 +1254,7 @@ describe('sabotage runs its cases on two workers', () => {
     });
     expect({ status: result.status, stdout: result.stdout }).toEqual({
       status: 0,
-      stdout: 'caught: first\ncaught: second\n2 of 2 caught\n',
+      stdout: '2 of 2 caught\n',
     });
     const runs = runsOf();
     expect(new Set(runs.map((r) => r.cwd)).size).toBe(2);
@@ -1241,7 +1285,7 @@ describe('sabotage runs its cases on two workers', () => {
     ]);
     setWorkers(undefined);
     const two = await runCli([], { cwd: elsewhere, workDir: otherWork });
-    const lines = 'caught: first\ncaught: second\n2 of 2 caught\n';
+    const lines = '2 of 2 caught\n';
     expect({ status: two.status, stdout: two.stdout }).toEqual({
       status: 0,
       stdout: lines,
@@ -1293,7 +1337,7 @@ describe('sabotage runs its cases on two workers', () => {
         }
       },
     });
-    const lines = 'caught: first\ncaught: second\n2 of 2 caught\n';
+    const lines = '2 of 2 caught\n';
     expect(edited).toBe(true);
     expect({ status: two.status, stdout: two.stdout }).toEqual({
       status: 0,
@@ -1339,8 +1383,7 @@ describe('sabotage runs its cases on two workers', () => {
     });
     expect({ status: result.status, stdout: result.stdout }).toEqual({
       status: 0,
-      stdout:
-        'caught: long work\ncaught: limited one\ncaught: limited two\n3 of 3 caught\n',
+      stdout: '3 of 3 caught\n',
     });
     const runs = runsOf();
     const first = (label) => Math.min(...of(runs, label).map((r) => r.start));
@@ -1442,8 +1485,7 @@ describe('sabotage runs its cases on two workers', () => {
         swiftInOneCopy: new Set(calls.map((c) => c.cwd)).size,
       }).toEqual({
         status: 0,
-        stdout:
-          'caught: adds is broken\ncaught: quick start\ncaught: doubling is broken\ncaught: short limit\n4 of 4 caught\n',
+        stdout: '4 of 4 caught\n',
         swiftTestRuns: 6,
         swiftInOneCopy: 1,
       });
@@ -1466,7 +1508,7 @@ describe('sabotage runs its cases on two workers', () => {
           shortLimit.start < end[4] &&
           moved[1].file === shortStarted &&
           moved[1].ms > SHORT_LIMIT_MS &&
-          moved[1].at <= end[4],
+          moved[1].at <= end[5],
       }).toEqual({
         bothOutlastOneLimit: true,
         shortLimitBesideSecondSwiftCase: true,

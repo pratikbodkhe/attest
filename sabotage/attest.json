@@ -119,9 +119,7 @@
         "positive": [
           "test/sync.test.js > names an edited file, and the vendored gate refuses to judge any spec"
         ],
-        "edge": [
-          "test/sync.test.js > names a file added to the vendored copy"
-        ],
+        "edge": ["test/sync.test.js > names a file added to the vendored copy"],
         "negative": [
           "test/sync.test.js > passes the doctor and the vendored gate when nothing was touched"
         ]
@@ -147,6 +145,54 @@
           "test/cli.test.js > says a file named on the command line that does not exist is not found, never not JSON"
         ]
       }
+    },
+    {
+      "id": "A-8",
+      "requirement": "Sabotage prints what the second broken run really did and runs each test as plain npm test would",
+      "tier": "T2",
+      "impact": "a timed out or crashed second run reads as FLAKY, a dash test name stops jest, and a forced color setting fails baselines that pass under npm test",
+      "blastRadius": "every sabotage run on jest, pytest, swift and command cases",
+      "security": "none",
+      "ui": "none, a CLI",
+      "devops": "busy CI runners where a second run times out",
+      "tests": {
+        "positive": [
+          "test/sabotage-verdicts.test.js > a broken \"-x drops tax\" is caught and no other test in the file runs",
+          "test/sabotage-verdicts.test.js > with FORCE_COLOR not set the test sees none, passes its baseline and the case is caught"
+        ],
+        "edge": [
+          "test/sabotage-verdicts.test.js > with FORCE_COLOR=1 set by the person the test sees 1 and the case is still caught",
+          "test/sabotage-verdicts.test.js > a jest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted"
+        ],
+        "negative": [
+          "test/sabotage-verdicts.test.js > a \"-x drops tax\" whose break does nothing SURVIVED and no other test in the file runs",
+          "test/sabotage-verdicts.test.js > a jest case whose second broken run crashes prints INVALID for the crash, never FLAKY, and is not counted"
+        ]
+      }
+    },
+    {
+      "id": "A-9",
+      "requirement": "Sabotage prints no line for a caught case and keeps every other line",
+      "tier": "T2",
+      "impact": "a caught case prints noise that hides the survivors, or a line the person needs (SURVIVED, INVALID, BASELINE FAILED) goes missing",
+      "blastRadius": "every sabotage run, finished or stopped with Ctrl-C",
+      "security": "none",
+      "ui": "none, a CLI",
+      "devops": "CI logs that now show only what needs attention",
+      "tests": {
+        "positive": [
+          "test/sabotage.test.js > prints only \"3 of 3 caught\" and exits 0 for three caught cases, and the receipts hold all three",
+          "test/sabotage.test.js > prints no empty line for a caught case: the whole output of three caught cases is \"3 of 3 caught\" and one newline"
+        ],
+        "edge": [
+          "test/sabotage.test.js > prints every other line of a mixed map as before, in map order, with no line for the caught cases",
+          "test/sabotage.test.js > prints only the SURVIVED line then \"2 of 3 caught\" and exits 1 when the second of three survives"
+        ],
+        "negative": [
+          "test/sabotage-workers.test.js > R:quiet-caught: a run stopped with Ctrl-C after one caught case prints nothing and exits 1",
+          "test/sabotage-workers.test.js > R:quiet-caught: a run stopped with Ctrl-C after one caught case and one survivor prints only the SURVIVED line and exits 1"
+        ]
+      }
     }
   ],
   "cases": [
@@ -154,7 +200,7 @@
       "name": "a test with no assertion counts",
       "requirement": "A-1",
       "file": "core/proof.mjs",
-      "find": "if (test.assertions === 0) return { problem: 'no-assertion', test };",
+      "find": "  if (assertsNothing(ref, test))\n    return { problem: 'no-assertion', test, machine };",
       "replace": "",
       "test": "test/gate.mobile.test.js",
       "testName": "fails a test that passed without checking anything",
@@ -219,6 +265,72 @@
       "test": "test/cli.test.js",
       "testName": "says a file named on the command line that does not exist is not found, never not JSON",
       "why": "the person is sent to fix a file that does not exist"
+    },
+    {
+      "requirement": "A-8",
+      "file": "core/sabotage.mjs",
+      "test": "test/sabotage-verdicts.test.js",
+      "timeoutMs": 240000,
+      "name": "a second run that is not caught always reads as FLAKY",
+      "find": "again ??",
+      "replace": "null ??",
+      "testName": "a jest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted",
+      "why": "a timed out or crashed second run hides behind FLAKY"
+    },
+    {
+      "requirement": "A-8",
+      "file": "core/sabotage.mjs",
+      "test": "test/sabotage-verdicts.test.js",
+      "timeoutMs": 240000,
+      "name": "sabotage forces FORCE_COLOR off",
+      "find": "{ ...process.env, ...gitEnv }",
+      "replace": "{ ...process.env, ...gitEnv, FORCE_COLOR: \"0\" }",
+      "testName": "with FORCE_COLOR not set the test sees none, passes its baseline and the case is caught",
+      "why": "a test that checks uncolored pytest output fails its baseline"
+    },
+    {
+      "requirement": "A-8",
+      "file": "core/sabotage.mjs",
+      "test": "test/sabotage-verdicts.test.js",
+      "timeoutMs": 240000,
+      "name": "the test name is passed as a separate -t argument",
+      "find": "[`--testNamePattern=${escapeRegExp(c.testName)}`]",
+      "replace": "[\"-t\", escapeRegExp(c.testName)]",
+      "testName": "a broken \"-x drops tax\" is caught and no other test in the file runs",
+      "why": "jest reads a name starting with a dash as an option"
+    },
+    {
+      "requirement": "A-9",
+      "file": "core/sabotage.mjs",
+      "test": "test/sabotage.test.js",
+      "timeoutMs": 240000,
+      "name": "a caught case prints its caught line again",
+      "find": "if (result === 'caught') return one(null, 'caught', { caught: 1 });",
+      "replace": "if (result === 'caught') return one(`caught: ${c.name}`, 'caught', { caught: 1 });",
+      "testName": "prints only \"3 of 3 caught\" and exits 0 for three caught cases, and the receipts hold all three",
+      "why": "every caught case adds a line that hides the survivors"
+    },
+    {
+      "requirement": "A-9",
+      "file": "core/sabotage.mjs",
+      "test": "test/sabotage.test.js",
+      "timeoutMs": 240000,
+      "name": "a caught case prints an empty line in a finished run",
+      "find": "if (o.line) say(o.line);",
+      "replace": "say(o.line ?? '');",
+      "testName": "prints no empty line for a caught case: the whole output of three caught cases is \"3 of 3 caught\" and one newline",
+      "why": "a blank line per caught case still fills the log"
+    },
+    {
+      "requirement": "A-9",
+      "file": "core/sabotage.mjs",
+      "test": "test/sabotage-workers.test.js",
+      "timeoutMs": 240000,
+      "name": "a caught case leaves an empty line in a stopped run",
+      "find": "if (o.line) lines.push(o.line);",
+      "replace": "lines.push(o.line ?? '');",
+      "testName": "R:quiet-caught: a run stopped with Ctrl-C after one caught case prints nothing and exits 1",
+      "why": "Ctrl-C after a caught case still prints a blank line"
     }
   ]
 }

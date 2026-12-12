@@ -1,0 +1,114 @@
+{
+  "side": "against",
+  "findings": [
+    {
+      "axis": "faked-proof",
+      "scenario": "Release config where the receipt-key secret is absent (fork PR, or attest deployed with no key): attest signs nothing and gate --merge runs keyless. The rules contradict under an unset key: R:proven-where-held only demands receipts be signed 'when a receipt key is set', implying unsigned proof is then acceptable, while R:job-receipts unconditionally flags any jobs file 'not signed with the receipt key' as UNSIGNED RECEIPTS. If the first reading wins, an agent hand-writes .receipts/jobs/darwin/receipts.json with machine {os:'darwin'}, the current tree/sha and the target test passed with an assertion; PROVEN NOWHERE clears over a test that never ran anywhere, and every plain gate prints EXCUSED and exits 0. If the second reading wins, the same repo blocks forever whenever a fork PRs without the secret.",
+      "missing": "The decision for the unset-key case itself: whether unsigned receipts may ever produce an EXCUSED exemption or clear PROVEN NOWHERE, what distinct line the keyless gate prints, its exit, and how the two contradictory rules reconcile.",
+      "severity": "high",
+      "routeTo": "fable",
+      "rules": [
+        "R: WHEN no receipt key is set THE gate SHALL treat every receipt as carrying no proof, print UNSIGNED RECEIPTS <path>: no key set for anything it cannot verify, and never clear PROVEN NOWHERE from a receipt it could not verify",
+        "R: a needs-skip on a local run whose receipt cannot be signature-verified SHALL NOT print EXCUSED; it SHALL get the same NOT RUN verdict as a stale receipt, so an unconfigured key cannot manufacture exemptions"
+      ]
+    },
+    {
+      "axis": "faked-proof",
+      "scenario": "An agent takes a legitimate CI artifact .receipts/jobs/darwin/receipts.json and edits the target test to passed-with-assertion (or edits the recorded machine) so the HMAC no longer verifies. R:job-receipts decides only the print \u2014 UNSIGNED RECEIPTS naming the path \u2014 and decides neither whether that file's remaining content still counts as evidence for PROVEN NOWHERE nor the exit. A gate that reports-and-continues clears PROVEN NOWHERE from tampered content while printing a warning: the test is skipped everywhere behind a cosmetic note. Same open verdict for a file that parses as JSON but has no files object, entries without machine, or tests without a status; only 'not JSON' is decided (INVALID ... malformed).",
+      "missing": "Whether an UNSIGNED RECEIPTS or shape-broken job file yields zero evidence regardless of its readable contents, the exit code it contributes, and what a signed-but-shapeless JSON file prints (INVALID? UNSIGNED? silently ignored?).",
+      "severity": "high",
+      "routeTo": "fable",
+      "rules": [
+        "R: WHEN a job file is reported UNSIGNED RECEIPTS or INVALID malformed THE gate SHALL treat it as containing no passes at all, SHALL NOT clear PROVEN NOWHERE from it, and SHALL exit 1",
+        "R: a job file whose structure misses files, machine, per-test status or sig SHALL print INVALID .receipts/jobs/<name>/receipts.json: lacks <field> and count as no evidence"
+      ]
+    },
+    {
+      "axis": "elsewhere",
+      "scenario": "Every enforcement is opt-in by invocation: proven-where-held and job-receipts exist only under --merge, needs-weakens only under --base, and the spec never requires either invocation to exist. An agent edits the merge job's gate command to drop --merge (or deletes the merge job): each matrix job's plain gate sees the skipped needs:darwin test, prints EXCUSED, exits 0; no PROVEN NOWHERE, no WEAKENED ever fires, and a test is skipped everywhere with all gates green. X:partial-run even blesses EXCUSED 'this run recorded no machine', so matrix runs that record nothing excuse every needs-skip without any tampering.",
+      "missing": "The plain gate's obligation toward the merge contract: whether EXCUSED may lawfully print with no --merge run following, and what marks a run that excused a needs-skip it could not cross-check. The spec rules --merge and --base outputs and leaves the un--merge universe silent.",
+      "severity": "high",
+      "routeTo": "fable",
+      "rules": [
+        "R: WHEN the plain gate excuses a needs-skip IT SHALL also print a line naming the ref and that proof is owed to gate --merge, so an environment with no --merge run is visibly unguarded even though its own job exits 0",
+        "R: THE spec SHALL name the owner (CI contract or attest) that requires a gate --merge --base run for any tree whose cases carry needs, and decide what a plain gate prints when it cannot tell whether one exists"
+      ]
+    },
+    {
+      "axis": "elsewhere",
+      "scenario": "Release config pins an older released attest. A pre-needs attest has no object test form and no needs grammar: its loader either rejects each case (printing whatever the old version prints, unconstrained by this spec) or reads {test, needs} as junk and gates an effectively empty test list, so matrix jobs exit 0 vacuously. And if the merge job itself runs the old version, --merge executes old logic: no machine check, no PROVEN NOWHERE, no UNSIGNED RECEIPTS, no WEAKENED \u2014 receipts from an old writer (no machine; X:partial-run only rules the new gate's reaction) plus an old judge make needs unenforceable for the whole matrix, so tests can be skipped everywhere without any forged file.",
+      "missing": "The decision for version skew: which attest capabilities (machine recording, --merge/--base behavior, the needs grammar) are load-bearing for the guarantees, and what a current spec and receipts pair must produce when read by an older gate (accept? INVALID naming what? refuse with what line and exit?). Fail-close is ruled only for old writers, never for old judges.",
+      "severity": "high",
+      "routeTo": "fable",
+      "rules": [
+        "R: WHEN a needs object form reaches a loader older than skip-excused THE result SHALL be INVALID <path>: case <id> needs <ref> unsupported by this attest \u2014 never a silent drop that empties the judged test list",
+        "R: THE spec SHALL name the attest behaviors the CI contract assumes (machine recorded, --merge proof, --base weakenings) and print a distinct line naming the stale judge when a receipts.json or invocation predates one"
+      ]
+    },
+    {
+      "axis": "stale-proof",
+      "scenario": "PROVEN NOWHERE keys on a receipt 'for the current code' \u2014 other tree or other file content does not clear \u2014 but the spec never defines how the gate obtains the tree or sha it compares against. If the run-recorded tree and the gate's reference both come from caller-supplied CI values (env, checkout metadata), an agent runs the base test suite with the tree value set to the PR commit's: attest signs exactly what it was told, so a receipt over older code carries the current tree and clears PROVEN NOWHERE. X:stale-proof and R:job-receipts' staleness rule are both defeated using legitimately signed receipts, no forgery needed.",
+      "missing": "The provenance of 'current code': whether the gate computes tree and file hashes over its own workspace or trusts values echoed from run env or receipts, and whether attest must compute sha1/tree itself rather than accept recorded values.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "rules": [
+        "R: THE gate SHALL establish the current tree and file hashes by computing them over its own checkout, never from environment-supplied or receipt-supplied values",
+        "R: THE test run SHALL compute sha1 and tree over the workspace itself and record them without accepting caller-provided values, so a receipt's tree can only describe code that run actually had"
+      ]
+    },
+    {
+      "axis": "faked-proof",
+      "scenario": "R:needs-weakens finds 'a test that now carries a needs condition the base branch did not give that test', and the case decides 'a new test that arrives with needs prints no WEAKENED line' \u2014 so the whole check rides on test identity, which the spec never defines across base. An agent renames the describe block in the change and adds needs:darwin in the same commit: the base ref 'file > old-describe > name' no longer matches, no WEAKENED prints, and review sees a quiet diff. Moving the ref into a fresh case id dodges a case-id matcher the same way. The weakening surfaces only as a merge-time proof demand, which is itself optional (no --merge is mandated anywhere).",
+      "missing": "What counts as the same test for weakening: ref string, case id, file path, or a normalized file-plus-name key. The spec rules the new-test exemption and leaves renamed-and-weakened, and re-cased, tests undecided.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "rules": [
+        "R: --base SHALL match tests across base by file path plus test name with describe nesting normalized, and a match whose needs grew SHALL print WEAKENED naming the old ref and the new condition even when the ref text changed",
+        "R: WHEN a case id in the change was absent at base but its test matches a base case's test by file and name with grown needs THE gate SHALL also print WEAKENED"
+      ]
+    },
+    {
+      "axis": "hostile-input",
+      "scenario": "The version grammar is fixed only by examples: 6.4.1.2 is INVALID and comparison is 'by number' with one case (swift 6.10 meets 6.4), but the acceptance of 'swift >= 6.4.1', '6.4-rc1', 'v6.4', zero-padded 'node >= 022', 'node >= 22.0', and the verdict for unparseable recorded machine values (machine node '22' with no patch, os 'Darwin' capital, a future swift adapter writing a non-numeric version) are all undecided. A condition that silently compares false instead of printing INVALID excuses the skip on every machine in plain gates with fully legal EXCUSED wording; nothing distinguishes an unjudgeable typo from a real constraint, and reviewers see a green matrix.",
+      "missing": "The exact accepted version token (component count, prerelease suffix, leading v, padding), the defined comparison algorithm, and the decided \u2014 not accidental \u2014 treatment of machine values that cannot be compared against V.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "rules": [
+        "R: a condition version SHALL be one to three dot-separated numeric components without prerelease suffix, leading v or padding; anything else SHALL print the INVALID needs line naming the condition",
+        "R: a recorded machine value that fails to parse against V SHALL be treated as false for that condition, with EXCUSED and PROVEN NOWHERE wording treating it exactly like an absent value (this run had no <os|node|swift> judged)"
+      ]
+    },
+    {
+      "axis": "partial-run",
+      "scenario": "Only a malformed job file has a decided verdict (INVALID ... malformed) and only an edited local file has one (UNSIGNED RECEIPTS). A local .receipts/receipts.json truncated mid-write by a crashed run or a full disk is neither: print and exit undecided. If unreadable local input defaults to no-receipts, the plain gate passes vacuously and every needs-skip prints EXCUSED \u2014 skipped everywhere without touching a signature. And X:partial-run speaks of a receipt with no machine recorded while the design puts machine in each file entry: a run that dies partway leaves entries missing machine and the spec does not say whether absence is judged per entry or per receipt.",
+      "missing": "The verdict for a missing, non-JSON or half-written local receipts.json (which line, naming which path, what exit) and the granularity of the no-machine rule \u2014 per file entry or per receipt \u2014 including whether the 'recorded no machine' wording applies to an entry.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "rules": [
+        "R: WHEN .receipts/receipts.json is absent, not JSON, or lacks a parsable files object THE gate SHALL print NO RECEIPTS or INVALID .receipts/receipts.json: malformed and exit 1, never pass on an unreadable receipt",
+        "R: THE no-machine rule SHALL be judged per file entry: an entry without machine prints ... this run recorded no machine for its own skips and never clears PROVEN NOWHERE, while entries with machine are judged normally"
+      ]
+    },
+    {
+      "axis": "elsewhere",
+      "scenario": "gate --merge on a linux job, test needs darwin, skipped locally, no darwin receipt anywhere: R:skip-excused mandates EXCUSED in place of SKIPPED TEST 'and SHALL not fail for it', while R:proven-where-held mandates PROVEN NOWHERE and exit 1 for that same test in the same run. The person-facing output is undecided: two lines with opposite verdicts for one test (EXCUSED ... this run was on linux, then PROVEN NOWHERE ...), one line, or PROVEN NOWHERE replacing EXCUSED the way EXCUSED replaced SKIPPED TEST \u2014 the case text names only the PROVEN NOWHERE line. Symmetric collision when an excused skip coincides with a stale local receipt where NOT RUN wins over EXCUSED.",
+      "missing": "The merge gate's exact line set, order and wording per test when both an excused local skip and a missing cross-machine proof (or a stale local receipt) apply \u2014 and how the visible output reconciles 'SHALL not fail for it' with exit 1.",
+      "severity": "medium",
+      "routeTo": "owner",
+      "rules": [
+        "R: under --merge, PROVEN NOWHERE SHALL be the single line for that test, replacing EXCUSED exactly as EXCUSED replaces SKIPPED TEST, and EXCUSED SHALL print in a --merge run only when the cross-machine proof obligation is met"
+      ]
+    },
+    {
+      "axis": "elsewhere",
+      "scenario": "The merge job downloads N matrix receipts; one is INVALID malformed or UNSIGNED RECEIPTS (broken pipeline) while another validly proves the test on darwin. R:job-receipts decides per-file prints but no aggregate rule: the exit code, and whether the valid siblings still clear PROVEN NOWHERE. Report-and-continue leaves a tampered artifact sitting in .receipts/jobs with only a warning while the gate stays green; total-fail lets one noisy upload block every merge of the repo.",
+      "missing": "The aggregate verdict for --merge when at least one job file is untrusted or invalid and at least one valid file also proves the test: fail regardless, or judge on valid files only; and who removes untrusted artifacts.",
+      "severity": "low",
+      "routeTo": "fable",
+      "rules": [
+        "R: WHEN any file under .receipts/jobs is UNSIGNED RECEIPTS or INVALID malformed THE merge gate SHALL exit 1 regardless of valid proof, since an untrusted artifact inside the proof folder breaks its evidentiary basis",
+        "R: each untrusted file SHALL be reported once naming its path after the per-test lines, so the person sees both the proofs and the poison"
+      ]
+    }
+  ]
+}

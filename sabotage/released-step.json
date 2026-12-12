@@ -1,0 +1,124 @@
+{
+  "feature": "released-step",
+  "requirements": [
+    {
+      "id": "RS-1",
+      "requirement": "The released step passes only on a release that ended by itself with nothing but excused problem lines",
+      "tier": "T2",
+      "impact": "a release that cannot judge this change passes the step, so changes merge under a gate that ran nothing",
+      "blastRadius": "the released-attest step of the CI job on every pull request",
+      "security": "a branch that breaks the released gate, by crash or kill, could pass the step if its output were excused",
+      "ui": "none, a CLI",
+      "devops": "the step lives only in .github/workflows/test.yml and its excuses are greps in the run text, so a wrong pattern silently passes a branch",
+      "tests": {
+        "positive": [
+          "test/released-step.test.js > fingerprint approvals pass with one notice",
+          "test/released-step.test.js > stale verdicts from a cutting release pass with both notices",
+          "test/released-step.test.js > a cutting release with only stale verdicts passes with only the cut notice",
+          "test/released-step.test.js > a fingerprint approval with its requireJudge line passes with one notice"
+        ],
+        "edge": [
+          "test/released-step.test.js > a release that crashes after excused lines fails and shows the crash",
+          "test/released-step.test.js > a release stopped by a signal after excused lines ends with its status"
+        ],
+        "negative": [
+          "test/released-step.test.js > an excused line beside an uncovered case fails with no notice",
+          "test/released-step.test.js > an excused line beside another problem fails: no verdict yet",
+          "test/released-step.test.js > an excused line beside another problem fails: no spec for the name"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a release stopped by a signal is excused",
+      "requirement": "RS-1",
+      "file": ".github/workflows/test.yml",
+      "find": "if [ \"$code\" -ne 1 ] || [ -s \"$RUNNER_TEMP/released.err\" ]; then exit \"$code\"; fi",
+      "replace": "if [ -s \"$RUNNER_TEMP/released.err\" ]; then exit \"$code\"; fi",
+      "test": "test/released-step.test.js",
+      "testName": "a release stopped by a signal after excused lines ends with its status",
+      "why": "the gate's own exit status is dropped when its error output is empty, so a signal-stopped release also ends the step as a pass"
+    },
+    {
+      "name": "error output is ignored",
+      "requirement": "RS-1",
+      "file": ".github/workflows/test.yml",
+      "find": "if [ \"$code\" -ne 1 ] || [ -s \"$RUNNER_TEMP/released.err\" ]; then exit \"$code\"; fi",
+      "replace": "if [ \"$code\" -ne 1 ]; then exit \"$code\"; fi",
+      "test": "test/released-step.test.js",
+      "testName": "a release that crashes after excused lines fails and shows the crash",
+      "why": "nonempty error output no longer disqualifies the run, so a released gate that crashed after excused lines passes"
+    },
+    {
+      "name": "any problem line is excused",
+      "requirement": "RS-1",
+      "file": ".github/workflows/test.yml",
+      "find": "grep -vE \"$approvals|$stale|^UNKNOWN NAME (requireSabotage|requireJudge) (${names:-^}):\" | grep -q .",
+      "replace": "grep -vE \"^[A-Z]\" | grep -q .",
+      "test": "test/released-step.test.js",
+      "testName": "an excused line beside an uncovered case fails with no notice",
+      "why": "every line that starts with a capital is excused, so an UNCOVERED case beside excused lines also passes the step"
+    },
+    {
+      "name": "an unknown name for any feature is excused",
+      "requirement": "RS-1",
+      "file": ".github/workflows/test.yml",
+      "find": "(${names:-^}):",
+      "replace": "[^ ]+:",
+      "test": "test/released-step.test.js",
+      "testName": "an excused line beside another problem fails: no spec for the name",
+      "why": "any feature name is excused, so UNKNOWN NAME requireSabotage beta for a feature with no malformed approval also passes the step"
+    },
+    {
+      "name": "stale verdicts are excused after the release stops cutting",
+      "requirement": "RS-1",
+      "file": ".github/workflows/test.yml",
+      "find": "grep -q 'more lines in' \"$RUNNER_TEMP/released/core/judge.mjs\" && cut=",
+      "replace": "cut=",
+      "test": "test/released-step.test.js",
+      "testName": "a stale verdict from a release that no longer cuts fails",
+      "why": "stale NOT JUDGED lines are excused even when the release hashes whole tests, so a real stale verdict passes the step"
+    },
+    {
+      "name": "an unknown key is not excused",
+      "requirement": "RS-1",
+      "file": ".github/workflows/test.yml",
+      "find": "grep -q '^INVALID attest.json: unknown key'",
+      "replace": "grep -q '^NEVER'",
+      "test": "test/released-step.test.js",
+      "testName": "an unknown attest.json key passes with its notice",
+      "why": "the unknown-key excuse is removed, so a release that prints an unknown-key line fails the step"
+    },
+    {
+      "name": "Node warnings reach the error output",
+      "requirement": "RS-1",
+      "file": ".github/workflows/test.yml",
+      "find": "NODE_NO_WARNINGS=1 node",
+      "replace": "node",
+      "test": "test/released-step.test.js",
+      "testName": "no tag passes with its line, a passing release passes with no notice, and Node warnings change neither",
+      "why": "without silencing Node's own warnings, a deprecation warning on the error output makes an excusable release fail the step"
+    },
+    {
+      "name": "a stale verdict from a cutting release is never excused",
+      "requirement": "RS-1",
+      "file": ".github/workflows/test.yml",
+      "find": "grep -q 'more lines in' \"$RUNNER_TEMP/released/core/judge.mjs\" && cut=$(echo \"$out\" | grep -cE \"$stale\" || true)",
+      "replace": "true",
+      "test": "test/released-step.test.js",
+      "testName": "a cutting release with only stale verdicts passes with only the cut notice",
+      "why": "every pull request would stay red on a verdict the merge gate already judged on the whole test"
+    },
+    {
+      "name": "a requireJudge line for a fingerprint approval is not excused",
+      "requirement": "RS-1",
+      "file": ".github/workflows/test.yml",
+      "find": "^UNKNOWN NAME (requireSabotage|requireJudge) (",
+      "replace": "^UNKNOWN NAME (requireSabotage) (",
+      "test": "test/released-step.test.js",
+      "testName": "a fingerprint approval with its requireJudge line passes with one notice",
+      "why": "a release that cannot read a newer approval would fail the step for a feature listed in requireJudge"
+    }
+  ]
+}

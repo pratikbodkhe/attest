@@ -6,6 +6,8 @@ const {
   timingSafeEqual,
 } = require('crypto');
 const {
+  accessSync,
+  constants,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -15,7 +17,7 @@ const {
   statSync,
   writeFileSync,
 } = require('fs');
-const { join } = require('path');
+const { isAbsolute, join, relative, sep } = require('path');
 
 // The tree is every file git tracks (staged files included), minus ignored prefixes and
 // suffix patterns such as "*.md". Untracked files never count, so build output such as
@@ -27,6 +29,64 @@ const DEFAULT_TREE = {
 
 const invalid = (path, reason) =>
   Object.assign(new Error(reason), { invalidPath: path });
+
+// The attest this code belongs to: the tag of a vendored copy, else the package version. Proof
+// written by another version does not count, since what a check means can change between them.
+const ATTEST = (() => {
+  const at = join(__dirname, '..');
+  try {
+    return JSON.parse(readFileSync(join(at, 'VERSION'), 'utf8')).tag.replace(
+      /^v/,
+      '',
+    );
+  } catch {}
+  try {
+    return JSON.parse(readFileSync(join(at, 'package.json'), 'utf8')).version;
+  } catch {
+    return 'unknown';
+  }
+})();
+// What wrote a receipt or a sabotage result: this attest's version and the commit attest.json
+// pins, so a new version or a moved pin makes the proof NOT RUN even when the tree leaves
+// attest.json out. Receipts keep theirs beside receipts.json, so that file keeps its shape.
+const stampOf = (root) => {
+  let pinned;
+  try {
+    pinned = JSON.parse(readFileSync(join(root, 'attest.json'), 'utf8')).pin
+      ?.commit;
+  } catch {}
+  return pinned ? `${ATTEST} ${pinned}` : ATTEST;
+};
+const WRITERS = 'attest-versions.json';
+const writersOf = (root) => {
+  try {
+    return JSON.parse(readFileSync(join(root, '.receipts', WRITERS), 'utf8'));
+  } catch {
+    return {};
+  }
+};
+
+// A refused path inside the project is named by its outermost folder or file this user cannot open.
+const cannotRead = (root, error) => {
+  if (!['EACCES', 'EPERM'].includes(error?.code) || !error.path) return;
+  const rel = relative(root, error.path);
+  if (!rel || isAbsolute(rel) || /^\.\.(?:[\\/]|$)/.test(rel)) return;
+  const parts = rel.split(sep);
+  for (let i = 1; i <= parts.length; i++) {
+    const path = join(root, ...parts.slice(0, i));
+    try {
+      accessSync(
+        path,
+        statSync(path).isDirectory()
+          ? constants.R_OK | constants.X_OK
+          : constants.R_OK,
+      );
+    } catch (failure) {
+      if (failure.code === 'ENOENT') return;
+      return invalid(parts.slice(0, i).join('/'), 'cannot be read');
+    }
+  }
+};
 
 const sha1 = (bytes) => createHash('sha1').update(bytes).digest('hex');
 
@@ -94,11 +154,13 @@ const isFile = (path) =>
 
 const loadReceipts = (root) => {
   const file = join(root, '.receipts', 'receipts.json');
-  if (!existsSync(file)) return undefined;
+  if (!statSync(file, { throwIfNoEntry: false })) return undefined;
   try {
     const parsed = JSON.parse(readFileSync(file, 'utf8'));
     if (parsed?.files && typeof parsed.files === 'object') return parsed;
-  } catch {}
+  } catch (error) {
+    if (cannotRead(root, error)) throw error;
+  }
   throw invalid('.receipts/receipts.json', 'malformed');
 };
 
@@ -147,6 +209,32 @@ const signed = (key, record, field) => {
   const want = Buffer.from(signatureOf(key, record[field]));
   const got = Buffer.from(record.sig);
   return want.length === got.length && timingSafeEqual(want, got);
+};
+
+// Where a test ran, so the gate judges a needs condition by the machine that ran the test.
+// swift is probed only when a spec names a swift condition: null means no swift, no key means
+// swift did not answer.
+const machineOf = (root) => {
+  const machine = { os: process.platform, node: process.versions.node };
+  const specs = join(root, 'spec', 'features');
+  const wanted = (
+    existsSync(specs) ? readdirSync(specs, { withFileTypes: true }) : []
+  ).some(
+    (d) =>
+      d.isFile() &&
+      d.name.endsWith('.json') &&
+      readFileSync(join(specs, d.name), 'utf8').includes('"swift >='),
+  );
+  if (!wanted) return machine;
+  const probe = spawnSync('swift', ['--version'], {
+    timeout: 10000,
+    encoding: 'utf8',
+  });
+  if (probe.error?.code === 'ENOENT') return { ...machine, swift: null };
+  const version =
+    probe.status === 0 &&
+    /Swift version (\d+(?:\.\d+){0,2})/.exec(probe.stdout + probe.stderr)?.[1];
+  return version ? { ...machine, swift: version } : machine;
 };
 
 const sleep = (ms) =>
@@ -220,7 +308,7 @@ const withLock = (root, write, wait = 10000) => {
 
 // A partial merge (a Swift run) replaces only the tests it ran. A Swift test is the same test across runs by
 // its suites and function name, never by the position in its id, and all fresh receipts with one key replace
-// all kept ones with that key. Kept tests whose test file or tree changed stay in the file marked stale, which
+// all kept ones with that key. Kept tests whose test file or tree changed, or that ran on another machine, stay in the file marked stale, which
 // the gate reads as not run, unless the run ran every test (`full`): then none of them is left, nor any kept receipt already marked stale in a
 // file it ran, since a test that did not run in it is gone. With `after`, the stamps come from the snapshot taken when the tests ended,
 // and the first path that differs now is returned: nothing is written.
@@ -238,8 +326,9 @@ const mergeReceipts = (
     skipped = [],
     lockWait,
   } = {},
-) =>
-  withLock(
+) => {
+  const machine = machineOf(root);
+  return withLock(
     root,
     (dir) => {
       const now = shas(root);
@@ -260,7 +349,15 @@ const mergeReceipts = (
         for (const [name, entry] of Object.entries(files)) {
           const gone = !isFile(join(root, name));
           if (gone && !fresh[name]) delete files[name];
-          else if (gone || entry.tree !== tree || entry.sha1 !== shaOf(name))
+          else if (
+            gone ||
+            entry.tree !== tree ||
+            entry.sha1 !== shaOf(name) ||
+            (entry.machine &&
+              ['os', 'node', 'swift'].some(
+                (k) => entry.machine[k] !== machine[k],
+              ))
+          )
             stale.add(name);
         }
       for (const [name, tests] of Object.entries(fresh)) {
@@ -268,6 +365,7 @@ const mergeReceipts = (
         files[name] = {
           sha1: shaOf(name),
           tree: tree,
+          machine,
           tests: partial
             ? [
                 ...(replace || (full && stale.has(name))
@@ -286,9 +384,13 @@ const mergeReceipts = (
         files[name] = {
           sha1: shaOf(name),
           tree: tree,
+          machine,
           tests: [],
           skipped: true,
         };
+      const writers = writersOf(root);
+      for (const name of [...Object.keys(fresh), ...skipped])
+        writers[name] = stampOf(root);
       const temp = join(dir, `receipts.json.${process.pid}.tmp`);
       try {
         writeFileSync(
@@ -298,6 +400,9 @@ const mergeReceipts = (
           ),
         );
         renameSync(temp, join(dir, 'receipts.json'));
+        // Stamped only after the receipts landed, so a failed write never marks old receipts current.
+        writeFileSync(temp, JSON.stringify(writers));
+        renameSync(temp, join(dir, WRITERS));
       } catch (error) {
         rmSync(temp, { force: true });
         throw error;
@@ -305,8 +410,12 @@ const mergeReceipts = (
     },
     lockWait,
   );
+};
 
 module.exports = {
+  stampOf,
+  writersOf,
+  cannotRead,
   signatureOf,
   signed,
   signingKey,

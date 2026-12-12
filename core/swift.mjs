@@ -16,6 +16,7 @@ import {
   finish,
   firstChange,
   keyOf,
+  notWritten,
   readTree,
   refuse,
   sliceStamps,
@@ -261,7 +262,12 @@ export async function runSwift(args) {
       );
     const stream = readStream(text ?? '');
     if (!stream.hasStart) return { lines: [STOPPED_EARLY], code: code || 1 };
-    const after = await read();
+    let after;
+    try {
+      after = await read();
+    } catch (failure) {
+      return notWritten(failure);
+    }
     const changed = firstChange(before, after);
     if (changed) return staleRun(changed);
     if (stream.error) return unreadable(stream.error);
@@ -277,9 +283,7 @@ export async function runSwift(args) {
       });
       if (moved) return staleRun(moved);
     } catch (failure) {
-      return refuse(
-        `attest run: could not write .receipts/receipts.json: ${failure.message}`,
-      );
+      return notWritten(failure);
     }
     written = true;
     return { lines: [], code };

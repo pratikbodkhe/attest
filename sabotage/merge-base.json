@@ -169,8 +169,8 @@
       "name": "the CI checkout for gate --merge --base is shallow",
       "requirement": "M-3",
       "file": ".github/workflows/test.yml",
-      "find": "fetch-depth: 0",
-      "replace": "fetch-depth: 1",
+      "find": "name: merge gate\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0",
+      "replace": "name: merge gate\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 1",
       "test": "test/merge-base.test.js",
       "testName": "the CI job that runs gate --merge --base checks out the full history",
       "why": "every pull request would fail with BASE FAILED in CI"

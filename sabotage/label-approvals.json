@@ -1,0 +1,514 @@
+{
+  "feature": "label-approvals",
+  "requirements": [
+    {
+      "id": "LA-1",
+      "requirement": "Each approval file new or changed since the base fails as NEW APPROVAL, named by its file, after every other base line, in file name order, never accepted through spec/weakened.json",
+      "tier": "T3",
+      "impact": "an agent approves a spec without the owner, or the owner cannot pass his own approval",
+      "blastRadius": "every pull request that adds or changes a spec approval",
+      "security": "an agent with repo write access could forge the owner approval by writing the file or running attest approve",
+      "ui": "none, a CLI line and a CI check",
+      "devops": "CI goes green on a forged approval",
+      "tests": {
+        "positive": [
+          "test/label-approvals.test.js > a new approval file fails as NEW APPROVAL added, named by its file and never by the feature written inside it",
+          "test/label-approvals.test.js > approving the same spec again, so only the time changes, fails as NEW APPROVAL changed"
+        ],
+        "edge": [
+          "test/label-approvals.test.js > NEW APPROVAL lines come after every WEAKENED, accepted and NEW ACCEPTANCE line, in file name order",
+          "test/label-approvals.test.js > only .json files are approval files, an empty or list file and a name with a space are named by the file, and an unknown base prints only BASE FAILED"
+        ],
+        "negative": [
+          "test/label-approvals.test.js > listing a NEW APPROVAL line in spec/weakened.json leaves it failing and adds its own NEW ACCEPTANCE line",
+          "test/label-approvals.test.js > an approval written by hand with the digest attest approve writes passes the merge gate but still fails gate --base as NEW APPROVAL"
+        ],
+        "persistence": [
+          "test/label-approvals.test.js > a branch that changes no approval file prints exactly the lines it printed before, and adding one adds only its line"
+        ],
+        "failure": [
+          "test/label-approvals.test.js > only .json files are approval files, an empty or list file and a name with a space are named by the file, and an unknown base prints only BASE FAILED"
+        ],
+        "database": [
+          "test/label-approvals.test.js > under --json the new approval file is a NEW APPROVAL problem named by its file, with no id or ref"
+        ]
+      }
+    },
+    {
+      "id": "LA-2",
+      "requirement": "--accept-new, passed by CI only for a labelled pull request on an event that is not a new push, clears every NEW APPROVAL line and nothing else",
+      "tier": "T3",
+      "impact": "an agent approves a spec without the owner, or the owner cannot pass his own approval",
+      "blastRadius": "every pull request that adds or changes a spec approval",
+      "security": "an agent with repo write access could forge the owner approval by writing the file or running attest approve",
+      "ui": "none, a CLI line and a CI check",
+      "devops": "CI passes --accept-new on a new push, or never",
+      "tests": {
+        "positive": [
+          "test/label-approvals.test.js > with --accept-new the new approval file prints nothing and passes"
+        ],
+        "edge": [
+          "test/label-approvals.test.js > one label on that push makes CI pass --accept-new, which clears one NEW ACCEPTANCE and two NEW APPROVAL lines at once"
+        ],
+        "negative": [
+          "test/label-approvals.test.js > with --accept-new an unlisted WEAKENED line still prints and fails"
+        ],
+        "persistence": [
+          "test/label-approvals.test.js > a new push that changes the approval again fails until the label is added again, and a change put back or merged on main prints nothing"
+        ],
+        "failure": [
+          "test/label-approvals.test.js > with --accept-new an unlisted WEAKENED line still prints and fails"
+        ],
+        "database": [
+          "test/label-approvals.test.js > run with --root from another folder, the base as a full commit id or --accept-new before --base prints the same NEW APPROVAL lines"
+        ]
+      }
+    },
+    {
+      "id": "LA-3",
+      "requirement": "An approval file that parses to the same JSON value is not changed; any text change counts when either side is not JSON",
+      "tier": "T3",
+      "impact": "an agent approves a spec without the owner, or the owner cannot pass his own approval",
+      "blastRadius": "every pull request that adds or changes a spec approval",
+      "security": "an agent with repo write access could forge the owner approval by writing the file or running attest approve",
+      "ui": "none, a CLI line and a CI check",
+      "devops": "every reformat blocks a merge, or a real change slips by",
+      "tests": {
+        "positive": [
+          "test/label-approvals.test.js > the same approval written on one line, with its keys in another order or without the last line break prints no NEW APPROVAL line"
+        ],
+        "edge": [
+          "test/label-approvals.test.js > an approval file that is not JSON counts as changed when its text differs, and not when it is the same"
+        ],
+        "negative": [
+          "test/label-approvals.test.js > one character changed in digest.sha256, by or at prints NEW APPROVAL changed"
+        ],
+        "persistence": [
+          "test/label-approvals.test.js > a new push that changes the approval again fails until the label is added again, and a change put back or merged on main prints nothing"
+        ],
+        "failure": [
+          "test/label-approvals.test.js > an approval file that is not JSON counts as changed when its text differs, and not when it is the same"
+        ],
+        "database": [
+          "test/label-approvals.test.js > one character changed in digest.sha256, by or at prints NEW APPROVAL changed"
+        ]
+      }
+    },
+    {
+      "id": "LA-4",
+      "requirement": "A removed approval file prints no NEW APPROVAL line; the spec lines decide as today",
+      "tier": "T3",
+      "impact": "an agent approves a spec without the owner, or the owner cannot pass his own approval",
+      "blastRadius": "every pull request that adds or changes a spec approval",
+      "security": "an agent with repo write access could forge the owner approval by writing the file or running attest approve",
+      "ui": "none, a CLI line and a CI check",
+      "devops": "a removed approval blocks a merge with a wrong line",
+      "tests": {
+        "positive": [
+          "test/label-approvals.test.js > a removed approval file prints no NEW APPROVAL line, and a moved one is named only by its new file name"
+        ],
+        "edge": [
+          "test/label-approvals.test.js > an approval with no spec, the first approval folder and a removed folder are judged file by file, and CI checks the base only after the merge gate passed"
+        ],
+        "negative": [
+          "test/label-approvals.test.js > a removed approval file prints no NEW APPROVAL line, and a moved one is named only by its new file name"
+        ],
+        "persistence": [
+          "test/label-approvals.test.js > an approval with no spec, the first approval folder and a removed folder are judged file by file, and CI checks the base only after the merge gate passed"
+        ],
+        "failure": [
+          "test/label-approvals.test.js > a removed approval file prints no NEW APPROVAL line, and a moved one is named only by its new file name"
+        ],
+        "database": [
+          "test/label-approvals.test.js > an approval with no spec, the first approval folder and a removed folder are judged file by file, and CI checks the base only after the merge gate passed"
+        ]
+      }
+    },
+    {
+      "id": "LA-5",
+      "requirement": "A spec and its approval changed together print the spec lines then NEW APPROVAL, no CHANGED SINCE APPROVAL while they match, and pass with --accept-new only when every WEAKENED line is listed",
+      "tier": "T3",
+      "impact": "an agent approves a spec without the owner, or the owner cannot pass his own approval",
+      "blastRadius": "every pull request that adds or changes a spec approval",
+      "security": "an agent with repo write access could forge the owner approval by writing the file or running attest approve",
+      "ui": "none, a CLI line and a CI check",
+      "devops": "a reworded spec merges without the owner seeing it",
+      "tests": {
+        "positive": [
+          "test/label-approvals.test.js > a spec changed and approved again with its weakening listed prints the accepted, NEW ACCEPTANCE and NEW APPROVAL lines last, and passes with --accept-new"
+        ],
+        "edge": [
+          "test/label-approvals.test.js > a rule added and approved again prints the lines its new rule owes and NEW APPROVAL changed, and a rule rewritten with no new approval prints CHANGED SINCE APPROVAL and no NEW APPROVAL line"
+        ],
+        "negative": [
+          "test/label-approvals.test.js > without the weakened.json entry the rewritten rule and the new approval both fail, and --accept-new clears only the approval"
+        ],
+        "persistence": [
+          "test/label-approvals.test.js > a spec changed and approved again with its weakening listed prints the accepted, NEW ACCEPTANCE and NEW APPROVAL lines last, and passes with --accept-new"
+        ],
+        "failure": [
+          "test/label-approvals.test.js > without the weakened.json entry the rewritten rule and the new approval both fail, and --accept-new clears only the approval"
+        ],
+        "database": [
+          "test/label-approvals.test.js > a rule added and approved again prints the lines its new rule owes and NEW APPROVAL changed, and a rule rewritten with no new approval prints CHANGED SINCE APPROVAL and no NEW APPROVAL line"
+        ]
+      }
+    },
+    {
+      "id": "LA-6",
+      "requirement": "The approval reset drops the label on every new push, forks included, with only pull-requests write and no checkout, and fails when it cannot; the tests workflow keeps no token that can add the label",
+      "tier": "T3",
+      "impact": "an agent approves a spec without the owner, or the owner cannot pass his own approval",
+      "blastRadius": "every pull request that adds or changes a spec approval",
+      "security": "an agent with repo write access could forge the owner approval by writing the file or running attest approve",
+      "ui": "none, a CLI line and a CI check",
+      "devops": "a fork push keeps a stale label, or pull request code adds the label itself",
+      "tests": {
+        "positive": [
+          "test/label-approvals.test.js > the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it"
+        ],
+        "edge": [
+          "test/label-approvals.test.js > the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it"
+        ],
+        "negative": [
+          "test/label-approvals.test.js > when the label cannot be removed the reset job fails with the gh error instead of passing quietly"
+        ],
+        "persistence": [
+          "test/label-approvals.test.js > one label on that push makes CI pass --accept-new, which clears one NEW ACCEPTANCE and two NEW APPROVAL lines at once"
+        ],
+        "failure": [
+          "test/label-approvals.test.js > when the label cannot be removed the reset job fails with the gh error instead of passing quietly"
+        ],
+        "database": [
+          "test/label-approvals.test.js > an approval with no spec, the first approval folder and a removed folder are judged file by file, and CI checks the base only after the merge gate passed"
+        ]
+      }
+    },
+    {
+      "id": "LA-8",
+      "requirement": "A spec feature that is not a plain name of letters, digits and dashes fails as INVALID for the gate and attest approve, reads no approval file for that spec, and attest approve writes none",
+      "tier": "T3",
+      "impact": "an agent approves a spec without the owner, or the owner cannot pass his own approval",
+      "blastRadius": "every pull request that adds or changes a spec approval",
+      "security": "an agent forges the approval of a spec whose feature hides the approval file outside spec/approvals/",
+      "ui": "none, a CLI line and a CI check",
+      "devops": "CI goes green on a forged approval filed outside spec/approvals/",
+      "tests": {
+        "positive": [
+          "test/label-approvals.test.js > a feature named Prices-2 is a plain name and its new approval asks for the label"
+        ],
+        "edge": [
+          "test/label-approvals.test.js > a feature named ../prices fails as INVALID",
+          "test/label-approvals.test.js > a feature named %s fails as INVALID"
+        ],
+        "negative": [
+          "test/label-approvals.test.js > attest approve refuses a feature that is not a plain name and writes nothing"
+        ],
+        "persistence": [
+          "test/label-approvals.test.js > a feature named x/y with its approval in a subfolder fails as INVALID under every gate run"
+        ],
+        "failure": [
+          "test/label-approvals.test.js > attest approve refuses a feature that is not a plain name and writes nothing"
+        ],
+        "database": [
+          "test/label-approvals.test.js > a feature named x/y with its approval in a subfolder fails as INVALID under every gate run"
+        ]
+      }
+    },
+    {
+      "id": "LA-7",
+      "requirement": "The default guard still lets agents draft approvals, and the docs name NEW APPROVAL, its label and what the label proves",
+      "tier": "T3",
+      "impact": "an agent approves a spec without the owner, or the owner cannot pass his own approval",
+      "blastRadius": "every pull request that adds or changes a spec approval",
+      "security": "an agent with repo write access could forge the owner approval by writing the file or running attest approve",
+      "ui": "none, a CLI line and a CI check",
+      "devops": "agents can no longer draft approvals, or people misread what the label proves",
+      "tests": {
+        "positive": [
+          "test/label-approvals.test.js > approvals stay draftable by agents under the default guard, and the docs name NEW APPROVAL, its label and what the label proves"
+        ],
+        "edge": [
+          "test/label-approvals.test.js > under --json the new approval file is a NEW APPROVAL problem named by its file, with no id or ref"
+        ],
+        "negative": [
+          "test/label-approvals.test.js > approvals stay draftable by agents under the default guard, and the docs name NEW APPROVAL, its label and what the label proves"
+        ],
+        "persistence": [
+          "test/label-approvals.test.js > approvals stay draftable by agents under the default guard, and the docs name NEW APPROVAL, its label and what the label proves"
+        ],
+        "failure": [
+          "test/label-approvals.test.js > approvals stay draftable by agents under the default guard, and the docs name NEW APPROVAL, its label and what the label proves"
+        ],
+        "database": [
+          "test/label-approvals.test.js > under --json the new approval file is a NEW APPROVAL problem named by its file, with no id or ref"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a new approval file is not flagged",
+      "requirement": "LA-1",
+      "file": "core/base.mjs",
+      "find": "if (was === now) continue;",
+      "replace": "if (was === undefined || was === now) continue;",
+      "test": "test/label-approvals.test.js",
+      "testName": "a new approval file fails as NEW APPROVAL added, named by its file and never by the feature written inside it",
+      "why": "an agent could add an approval for a new spec unseen"
+    },
+    {
+      "name": "a changed approval file is not flagged",
+      "requirement": "LA-1",
+      "file": "core/base.mjs",
+      "find": "isDeepStrictEqual(JSON.parse(was), JSON.parse(now))",
+      "replace": "was !== undefined",
+      "test": "test/label-approvals.test.js",
+      "testName": "approving the same spec again, so only the time changes, fails as NEW APPROVAL changed",
+      "why": "an agent could approve again over the owner unseen"
+    },
+    {
+      "name": "the line names the feature written inside the file",
+      "requirement": "LA-1",
+      "file": "core/base.mjs",
+      "find": "const file = name.slice(0, -'.json'.length);",
+      "replace": "const file = parse(now)?.feature ?? name.slice(0, -'.json'.length);",
+      "test": "test/label-approvals.test.js",
+      "testName": "a new approval file fails as NEW APPROVAL added, named by its file and never by the feature written inside it",
+      "why": "a file could hide behind another feature name"
+    },
+    {
+      "name": "NEW APPROVAL lines come first",
+      "requirement": "LA-1",
+      "file": "core/base.mjs",
+      "find": "out.push( problem( 'NEW APPROVAL',",
+      "replace": "out.unshift( problem( 'NEW APPROVAL',",
+      "test": "test/label-approvals.test.js",
+      "testName": "NEW APPROVAL lines come after every WEAKENED, accepted and NEW ACCEPTANCE line, in file name order",
+      "why": "the person reads the lines in another order than the docs promise"
+    },
+    {
+      "name": "NEW APPROVAL lines are not in file name order",
+      "requirement": "LA-1",
+      "file": "core/base.mjs",
+      "find": "listNow('spec/approvals').sort()",
+      "replace": "listNow('spec/approvals').sort().reverse()",
+      "test": "test/label-approvals.test.js",
+      "testName": "NEW APPROVAL lines come after every WEAKENED, accepted and NEW ACCEPTANCE line, in file name order",
+      "why": "the order changes from run to run and machine to machine"
+    },
+    {
+      "name": "spec/weakened.json accepts a NEW APPROVAL line",
+      "requirement": "LA-1",
+      "file": "core/base.mjs",
+      "find": "out.push( problem( 'NEW APPROVAL',",
+      "replace": "(why.has(`NEW APPROVAL ${name.slice(0, -5)}: ${path} ${was === undefined ? 'added' : 'changed'}; a person approves this by adding the attest-weakening-approved label`) ? [] : out).push( problem( 'NEW APPROVAL',",
+      "test": "test/label-approvals.test.js",
+      "testName": "listing a NEW APPROVAL line in spec/weakened.json leaves it failing and adds its own NEW ACCEPTANCE line",
+      "why": "an agent could list its own approval and pass it"
+    },
+    {
+      "name": "the problem code is not NEW APPROVAL",
+      "requirement": "LA-1",
+      "file": "core/base.mjs",
+      "find": "'NEW APPROVAL',",
+      "replace": "'APPROVAL',",
+      "test": "test/label-approvals.test.js",
+      "testName": "under --json the new approval file is a NEW APPROVAL problem named by its file, with no id or ref",
+      "why": "tools reading --json would miss the line"
+    },
+    {
+      "name": "every file in spec/approvals is an approval file",
+      "requirement": "LA-1",
+      "file": "core/base.mjs",
+      "find": "readdirSync(join(root, folder)).filter((n) => n.endsWith('.json'))",
+      "replace": "readdirSync(join(root, folder))",
+      "test": "test/label-approvals.test.js",
+      "testName": "only .json files are approval files, an empty or list file and a name with a space are named by the file, and an unknown base prints only BASE FAILED",
+      "why": "a note next to the approvals would block a merge"
+    },
+    {
+      "name": "--accept-new does not clear NEW APPROVAL",
+      "requirement": "LA-2",
+      "file": "core/base.mjs",
+      "find": "if (!acceptNew) for (const name of listNow",
+      "replace": "if (true) for (const name of listNow",
+      "test": "test/label-approvals.test.js",
+      "testName": "with --accept-new the new approval file prints nothing and passes",
+      "why": "the owner label could never pass an approval"
+    },
+    {
+      "name": "--accept-new also clears unlisted WEAKENED lines",
+      "requirement": "LA-2",
+      "file": "core/base.mjs",
+      "find": "why.has(entry.line)",
+      "replace": "(acceptNew || why.has(entry.line))",
+      "test": "test/label-approvals.test.js",
+      "testName": "with --accept-new an unlisted WEAKENED line still prints and fails",
+      "why": "a label for one approval would pass every loosened check"
+    },
+    {
+      "name": "CI passes --accept-new on a new push",
+      "requirement": "LA-2",
+      "file": ".github/workflows/test.yml",
+      "find": "&& github.event.action != 'synchronize')",
+      "replace": ")",
+      "test": "test/label-approvals.test.js",
+      "testName": "one label on that push makes CI pass --accept-new, which clears one NEW ACCEPTANCE and two NEW APPROVAL lines at once",
+      "why": "a push after the label would pass without the owner seeing it"
+    },
+    {
+      "name": "a reformatted approval counts as changed",
+      "requirement": "LA-3",
+      "file": "core/base.mjs",
+      "find": "was !== undefined && isDeepStrictEqual",
+      "replace": "false && isDeepStrictEqual",
+      "test": "test/label-approvals.test.js",
+      "testName": "the same approval written on one line, with its keys in another order or without the last line break prints no NEW APPROVAL line",
+      "why": "every reformat would need the owner label"
+    },
+    {
+      "name": "only the keys of an approval are compared",
+      "requirement": "LA-3",
+      "file": "core/base.mjs",
+      "find": "isDeepStrictEqual(JSON.parse(was), JSON.parse(now))",
+      "replace": "isDeepStrictEqual(Object.keys(JSON.parse(was)).sort(), Object.keys(JSON.parse(now)).sort())",
+      "test": "test/label-approvals.test.js",
+      "testName": "one character changed in digest.sha256, by or at prints NEW APPROVAL changed",
+      "why": "a changed digest, name or time would pass unseen"
+    },
+    {
+      "name": "a file that is not JSON compares as unchanged",
+      "requirement": "LA-3",
+      "file": "core/base.mjs",
+      "find": "} catch { // Text that differs on a side that is not JSON is a change. }",
+      "replace": "} catch { continue; }",
+      "test": "test/label-approvals.test.js",
+      "testName": "an approval file that is not JSON counts as changed when its text differs, and not when it is the same",
+      "why": "a broken approval could be swapped in unseen"
+    },
+    {
+      "name": "a removed approval file prints a line",
+      "requirement": "LA-4",
+      "file": "core/base.mjs",
+      "find": "listNow('spec/approvals').sort()",
+      "replace": "[...new Set([...listAt('spec/approvals'), ...listNow('spec/approvals')])].sort()",
+      "test": "test/label-approvals.test.js",
+      "testName": "a removed approval file prints no NEW APPROVAL line, and a moved one is named only by its new file name",
+      "why": "removing an approval would print a wrong NEW APPROVAL line"
+    },
+    {
+      "name": "--accept-new keeps a NEW ACCEPTANCE line",
+      "requirement": "LA-5",
+      "file": "core/base.mjs",
+      "find": "if (!acceptedBefore.has(a.line) && !acceptNew)",
+      "replace": "if (!acceptedBefore.has(a.line))",
+      "test": "test/label-approvals.test.js",
+      "testName": "a spec changed and approved again with its weakening listed prints the accepted, NEW ACCEPTANCE and NEW APPROVAL lines last, and passes with --accept-new",
+      "why": "the label could not pass a spec and its approval together"
+    },
+    {
+      "name": "a matching approval reads as changed",
+      "requirement": "LA-5",
+      "file": "core/approval.mjs",
+      "find": "if (!out.length && before.sha256 !== after.sha256)",
+      "replace": "if (!out.length)",
+      "test": "test/label-approvals.test.js",
+      "testName": "a spec changed and approved again with its weakening listed prints the accepted, NEW ACCEPTANCE and NEW APPROVAL lines last, and passes with --accept-new",
+      "why": "a spec approved again would still show CHANGED SINCE APPROVAL"
+    },
+    {
+      "name": "the reset runs on pull_request, which a fork token cannot write",
+      "requirement": "LA-6",
+      "file": ".github/workflows/approval-reset.yml",
+      "find": "pull_request_target:",
+      "replace": "pull_request:",
+      "test": "test/label-approvals.test.js",
+      "testName": "the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it",
+      "why": "a fork push would keep a stale label"
+    },
+    {
+      "name": "the reset may write contents",
+      "requirement": "LA-6",
+      "file": ".github/workflows/approval-reset.yml",
+      "find": "permissions:\n  pull-requests: write",
+      "replace": "permissions:\n  contents: write\n  pull-requests: write",
+      "test": "test/label-approvals.test.js",
+      "testName": "the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it",
+      "why": "a reset job with more access than it needs"
+    },
+    {
+      "name": "the test checkout keeps its token",
+      "requirement": "LA-6",
+      "file": ".github/workflows/test.yml",
+      "near": "fetch-depth: 0",
+      "find": "persist-credentials: false",
+      "replace": "persist-credentials: true",
+      "test": "test/label-approvals.test.js",
+      "testName": "the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it",
+      "why": "pull request code could add the label with the saved token"
+    },
+    {
+      "name": "the tests workflow may write pull requests",
+      "requirement": "LA-6",
+      "file": ".github/workflows/test.yml",
+      "near": "name: tests and self gate",
+      "find": "permissions:\n  contents: read",
+      "replace": "permissions:\n  contents: read\n  pull-requests: write",
+      "test": "test/label-approvals.test.js",
+      "testName": "the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it",
+      "why": "pull request code could add the label itself"
+    },
+    {
+      "name": "a failed label removal passes",
+      "requirement": "LA-6",
+      "file": ".github/workflows/approval-reset.yml",
+      "find": "--remove-label attest-weakening-approved",
+      "replace": "--remove-label attest-weakening-approved || true",
+      "test": "test/label-approvals.test.js",
+      "testName": "when the label cannot be removed the reset job fails with the gh error instead of passing quietly",
+      "why": "a label that stayed after a push would show a green reset"
+    },
+    {
+      "name": "the guard protects approvals by default",
+      "requirement": "LA-7",
+      "file": "claude/hooks/attest-guard.mjs",
+      "near": "const DEFAULT_PATHS = [",
+      "find": "'.claude/',\n];",
+      "replace": "'.claude/',\n  'spec/approvals/',\n];",
+      "test": "test/label-approvals.test.js",
+      "testName": "approvals stay draftable by agents under the default guard, and the docs name NEW APPROVAL, its label and what the label proves",
+      "why": "delegated reviews could no longer draft approvals"
+    },
+    {
+      "name": "the docs drop what the label proves",
+      "requirement": "LA-7",
+      "file": "docs/trust.md",
+      "find": "The label proves a person only as far as the account that adds it:",
+      "replace": "The label proves a person:",
+      "test": "test/label-approvals.test.js",
+      "testName": "approvals stay draftable by agents under the default guard, and the docs name NEW APPROVAL, its label and what the label proves",
+      "why": "people would read the label as proof of a person"
+    },
+    {
+      "name": "the commands doc drops NEW APPROVAL",
+      "requirement": "LA-7",
+      "file": "docs/commands.md",
+      "find": "| `WEAKENED`, `NEW ACCEPTANCE`, `NEW APPROVAL` |",
+      "replace": "| `WEAKENED`, `NEW ACCEPTANCE` |",
+      "test": "test/label-approvals.test.js",
+      "testName": "approvals stay draftable by agents under the default guard, and the docs name NEW APPROVAL, its label and what the label proves",
+      "why": "people would not know how to pass the line"
+    },
+    {
+      "name": "a spec feature is not checked for a plain name",
+      "requirement": "LA-8",
+      "file": "core/spec.mjs",
+      "find": "plain(spec.feature);",
+      "replace": "",
+      "test": "test/label-approvals.test.js",
+      "testName": "a feature named x/y with its approval in a subfolder fails as INVALID under every gate run",
+      "why": "a feature with a slash reads an approval the NEW APPROVAL check never lists"
+    }
+  ]
+}

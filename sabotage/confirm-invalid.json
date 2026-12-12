@@ -1,0 +1,39 @@
+{
+  "feature": "confirm-invalid",
+  "requirements": [
+    {
+      "id": "CI-1",
+      "requirement": "A confirming run that fails for another reason prints its own INVALID line, never FLAKY, and is not counted",
+      "tier": "T2",
+      "impact": "a case whose confirming run fails for another reason is reported FLAKY, so a broken-code verdict the person should act on is wrong",
+      "blastRadius": "every command case whose confirming run fails for another reason",
+      "security": "none",
+      "ui": "none, a CLI",
+      "devops": "a sabotage CI step reports a flaky catch that is not flaky and exits 1 either way; the person misreads the run",
+      "tests": {
+        "positive": [
+          "test/confirm-invalid.test.js > a confirming run that fails for another reason prints its own INVALID line"
+        ],
+        "edge": [
+          "test/confirm-invalid.test.js > running the same project twice prints the same lines",
+          "test/confirm-invalid.test.js > a confirming run that fails with no output prints the same INVALID line"
+        ],
+        "negative": [
+          "test/confirm-invalid.test.js > a confirming run that passes still prints FLAKY"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a confirming run that failed another way is called flaky",
+      "requirement": "CI-1",
+      "file": "core/sabotage.mjs",
+      "find": "result = again ?? `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;",
+      "replace": "result = again?.startsWith('INVALID: ') ? `FLAKY: ${c.name} (failed once, then passed on the same broken code)` : again ?? `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;",
+      "test": "test/confirm-invalid.test.js",
+      "testName": "a confirming run that fails for another reason prints its own INVALID line",
+      "why": "the confirming run's INVALID verdict is dropped, so a case whose second run failed for another reason is reported FLAKY"
+    }
+  ]
+}

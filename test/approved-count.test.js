@@ -348,8 +348,9 @@ describe('the gate says how many specs match an approval on file', () => {
       ],
     };
     const judge = (feature) => ({
+      id: { alpha: 'fbdd740a', beta: '339ecc9e' }[feature],
       feature,
-      who: 'agent',
+      who: 'fresh-agent',
       line: `run the test-judge agent: 11 cases to judge (attest judge --feature ${feature})`,
       more: 0,
     });
@@ -373,9 +374,10 @@ describe('the gate says how many specs match an approval on file', () => {
       status: 0,
       stdout: `${JSON.stringify(report)}\n`,
     });
+    writeFileSync(join(repo.dir, 'attest.json'), '{}\n');
     expect(out('next', '--json')).toEqual({
       status: 0,
-      stdout: `${JSON.stringify({ steps: [judge('alpha'), judge('beta')] })}\n`,
+      stdout: `${JSON.stringify({ schema: 1, enrolled: true, steps: [judge('alpha'), judge('beta')] })}\n`,
     });
 
     edit(repo, 'beta', SHOWS_TWO);
@@ -401,9 +403,12 @@ describe('the gate says how many specs match an approval on file', () => {
     );
     expect(out('next', '--json').stdout).toBe(
       `${JSON.stringify({
+        schema: 1,
+        enrolled: true,
         steps: [
           judge('alpha'),
           {
+            id: 'ad0a8927',
             feature: 'beta',
             who: 'person',
             line: 'the spec changed since it was approved (rule R1 changed); show it with attest approve spec/features/beta.json and ask the person to approve again',

@@ -13,6 +13,10 @@ import receipts from './receipts.cjs';
 export const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 export const refuse = (line) => ({ lines: [line], code: 1 });
 export const unreadable = (reason) => refuse(`UNREADABLE RUN: ${reason}`);
+export const notWritten = (failure) =>
+  refuse(
+    `attest run: could not write .receipts/receipts.json: ${failure.message}`,
+  );
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -88,12 +92,13 @@ export function stopOnSignal({ child, folders, written, lead = '' }) {
   };
 }
 
-// Reads the tree, then waits a moment so a signal that arrived meanwhile is handled before the result is used.
+// Reads the tree, then lets a signal that arrived meanwhile be handled before the result is used.
+// Two turns of the check phase: node has handled a queued signal by then, however long it was busy.
 export async function readTree(top) {
   try {
     return snapshot(top);
   } finally {
-    await pause(5);
+    await new Promise((done) => setImmediate(() => setImmediate(done)));
   }
 }
 
@@ -101,7 +106,7 @@ export async function readTree(top) {
 export async function finish(result, lead = '') {
   if (result.lines.length)
     process.stdout.write(`${lead}${result.lines.join('\n')}\n`);
-  await pause(5);
+  await new Promise((done) => setImmediate(() => setImmediate(done)));
   return { lines: [], code: result.code };
 }
 

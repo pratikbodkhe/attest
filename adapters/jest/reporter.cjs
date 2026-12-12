@@ -2,6 +2,7 @@ const { randomBytes } = require('crypto');
 const { existsSync, mkdirSync, readdirSync, rmSync, statSync } = require('fs');
 const { basename, join, relative, resolve, sep } = require('path');
 const {
+  cannotRead,
   mergeReceipts,
   readEvents,
   signingKey,
@@ -60,7 +61,8 @@ class ReceiptsReporter {
   onRunComplete(_contexts, results) {
     try {
       this.complete(results);
-    } catch (error) {
+    } catch (caught) {
+      const error = cannotRead(this.root, caught) ?? caught;
       if (!error.invalidPath && !error.lockHeld) throw error;
       this.error = error;
       console.error(

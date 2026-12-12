@@ -536,11 +536,15 @@ describe('attest next says the one thing to do next, and who does it', () => {
   });
 
   it('gives each step as JSON with who does it', () => {
+    write(dir, 'attest.json', '{}');
     put(spec());
     const out = runCli(['next', '--json'], { cwd: dir });
     expect(JSON.parse(out.lines.join('\n'))).toEqual({
+      schema: 1,
+      enrolled: true,
       steps: [
         {
+          id: 'effad7ff',
           feature: 'prices',
           who: 'person',
           line: 'show the person the spec with attest approve spec/features/prices.json and ask them to approve it',

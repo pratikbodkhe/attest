@@ -29,8 +29,8 @@
       "name": "a slow confirming run is called flaky",
       "requirement": "CT-1",
       "file": "core/sabotage.mjs",
-      "find": "(isSwift(c) || again?.startsWith('TIMEOUT: ')) && again !== null",
-      "replace": "isSwift(c) && again !== null",
+      "find": "again ?? `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;",
+      "replace": "(again?.startsWith('TIMEOUT: ') ? null : again) ?? `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;",
       "test": "test/confirm-timeout.test.js",
       "testName": "a confirming run over the limit prints TIMEOUT and is not counted",
       "why": "the confirming run's TIMEOUT verdict is dropped, so a case whose second run hung is reported FLAKY"

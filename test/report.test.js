@@ -303,10 +303,48 @@ globalThis.__attestEvidence('at load', 'never kept');
     judge('R:round', 'partial');
     judge('R:label', 'mismatch');
     expect(heading()).toBe('Tests pass; the judge has doubts about 2');
+    const data = JSON.parse(
+      runCli(['report', 'spec/features/prices.json', '--json'], {
+        cwd: dir,
+      }).lines.join('\n'),
+    );
+    expect(
+      data.cases.map((c) => [c.id, c.sees, c.tests[0].ref, c.judge.state]),
+    ).toEqual([
+      [
+        'R:tax',
+        'a $10.00 price shows $11.00',
+        'price.test.js > shows the taxed price',
+        'match',
+      ],
+      [
+        'R:round',
+        'a $0.05 price shows $0.06',
+        'price.test.js > records nothing outside its body',
+        'partial',
+      ],
+      [
+        'R:label',
+        'the price says tax included',
+        'price.test.js > records the same screen again',
+        'mismatch',
+      ],
+    ]);
     judge('R:label', 'match');
     expect(heading()).toBe('Tests pass; the judge has doubts about 1');
     judge('R:round', 'match');
     expect(heading()).toBe('>Proven<');
+    const html = readFileSync(
+      join(dir, '.receipts', 'report', 'prices.html'),
+      'utf8',
+    );
+    expect(
+      [
+        'a $10.00 price shows $11.00',
+        'a $0.05 price shows $0.06',
+        'the price says tax included',
+      ].map((s) => html.includes(s)),
+    ).toEqual([true, true, true]);
   });
 
   it("shows a failing test, a stale run and an unapproved spec as not proven, with the gate's reasons", () => {

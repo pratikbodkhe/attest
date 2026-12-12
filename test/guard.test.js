@@ -215,6 +215,7 @@ describe('the stop hook keeps an agent working while the gate fails', () => {
 
   beforeEach(() => {
     root = gitRepo('attest-stop-');
+    write(root, 'attest.json', '{}');
     write(root, 'spec/hostile-axes.json', '[]');
   });
 

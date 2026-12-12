@@ -1,0 +1,25 @@
+{
+  "feature": "unreadable",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-09T16:40:36.555Z",
+  "digest": {
+    "v": 1,
+    "sha256": "4578440cc3a64643e7584112f545a28a405038fa0a1c51f682fb854d0fde264e",
+    "tier": "T3",
+    "items": {
+      "quote Q1": "d8ef1aa62eef",
+      "sources": "a6800b098d9c",
+      "rule named": "db360dfdaf09",
+      "rule not-missing": "52e29677c780",
+      "rule ignored": "ff1a0aeb39f2",
+      "sees R:ignored": "bfb4b575c99c",
+      "sees R:named": "b211e3291588",
+      "sees R:not-missing": "fd410314f3d6",
+      "sees X:elsewhere": "9328d04894c3",
+      "sees X:faked-proof": "5814f174f0ac",
+      "sees X:hostile-input": "2f5bbfb38cdd",
+      "sees X:partial-run": "6924d9498884",
+      "sees X:stale-proof": "dc35c69ecdbf"
+    }
+  }
+}

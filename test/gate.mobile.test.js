@@ -834,14 +834,14 @@ describe("spec cases and the coverage gate, with a mobile app's attest.json", ()
     it('does not fail a healthy spec whose feature name reads like an error', () => {
       writeSpec(
         baseSpec({
-          feature: 'UNCOVERED x',
+          feature: 'UNCOVERED-x',
           status: 'building',
           cases: covered(ALL_IDS),
         }),
       );
       expect(run('gate')).toEqual({
         status: 0,
-        lines: ['UNCOVERED x: 11 cases covered, 0 waived'],
+        lines: ['UNCOVERED-x: 11 cases covered, 0 waived'],
       });
     });
 
@@ -1059,7 +1059,7 @@ describe("spec cases and the coverage gate, with a mobile app's attest.json", ()
       [
         'a test ref that is not text',
         { cases: { 'R:R1': { sees: 'x', tests: [5] } } },
-        'case R:R1 tests must be a list of text',
+        'case R:R1 tests must be text or {test, needs}',
       ],
       [
         'a selector that is not text',

@@ -31,20 +31,20 @@
   ],
   "cases": {
     "R:dash-name": {
-      "sees": "a project whose price.spec.js holds the tests --tax is added to a price, -n a zero price is free and tax is added to a price, with a case tax is dropped (return amount * 1.1; becomes return amount;) naming --tax is added to a price, prints exactly caught: tax is dropped then 1 of 1 caught, exit 0; the same case naming -n a zero price is free, a test the break does not touch, prints exactly SURVIVED: tax is dropped then 0 of 1 caught, exit 1, even though two other tests in that file fail under the break; and before any change neither run prints BASELINE FAILED",
+      "sees": "a project whose price.spec.js holds the tests --tax is added to a price, -n a zero price is free and tax is added to a price, with a case tax is dropped (return amount * 1.1; becomes return amount;) naming --tax is added to a price, prints exactly 1 of 1 caught, exit 0; the same case naming -n a zero price is free, a test the break does not touch, prints exactly SURVIVED: tax is dropped then 0 of 1 caught, exit 1, even though two other tests in that file fail under the break; and before any change neither run prints BASELINE FAILED",
       "tests": [
         "test/dash-test-names.test.js > a sabotage case can name a test whose title starts with a dash > a case naming --tax is added to a price is caught when that test fails under the break",
         "test/dash-test-names.test.js > a sabotage case can name a test whose title starts with a dash > a case naming -n a zero price is free survives, though other tests in the file fail under the break"
       ]
     },
     "X:stale-proof": {
-      "sees": "running the case naming --tax is added to a price twice prints exactly caught: tax is dropped then 1 of 1 caught, exit 0, both times, and src/price.js afterwards is byte for byte what it was before",
+      "sees": "running the case naming --tax is added to a price twice prints exactly 1 of 1 caught, exit 0, both times, and src/price.js afterwards is byte for byte what it was before",
       "tests": [
         "test/dash-test-names.test.js > a sabotage case can name a test whose title starts with a dash > running the caught case twice prints the same lines and leaves the source as it was"
       ]
     },
     "X:hostile-input": {
-      "sees": "a test titled --tax (10%) is added to a price? named by the case is matched as plain text: caught: tax is dropped then 1 of 1 caught, exit 0",
+      "sees": "a test titled --tax (10%) is added to a price? named by the case is matched as plain text: 1 of 1 caught, exit 0",
       "tests": [
         "test/dash-test-names.test.js > a sabotage case can name a test whose title starts with a dash > a title with a dash and regex characters is matched as plain text"
       ]
@@ -56,13 +56,13 @@
       ]
     },
     "X:faked-proof": {
-      "sees": "a test titled --passWithNoTests named by the case is run as a test, never read as the jest option that would let a run with no tests pass: caught: tax is dropped then 1 of 1 caught, exit 0, and the same case with the break return amount === 0; becomes return amount === 1;, which fails only -n a zero price is free, prints SURVIVED: tax is dropped then 0 of 1 caught, exit 1",
+      "sees": "a test titled --passWithNoTests named by the case is run as a test, never read as the jest option that would let a run with no tests pass: 1 of 1 caught, exit 0, and the same case with the break return amount === 0; becomes return amount === 1;, which fails only -n a zero price is free, prints SURVIVED: tax is dropped then 0 of 1 caught, exit 1",
       "tests": [
         "test/dash-test-names.test.js > a sabotage case can name a test whose title starts with a dash > a title that is itself a jest option is run as a test name"
       ]
     },
     "X:elsewhere": {
-      "sees": "run from another folder with --root, the case naming --tax is added to a price prints the same caught: tax is dropped then 1 of 1 caught, exit 0",
+      "sees": "run from another folder with --root, the case naming --tax is added to a price prints the same 1 of 1 caught, exit 0",
       "tests": [
         "test/dash-test-names.test.js > a sabotage case can name a test whose title starts with a dash > a case naming --tax is added to a price is caught when that test fails under the break"
       ]

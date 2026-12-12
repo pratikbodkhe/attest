@@ -1,0 +1,79 @@
+{
+  "feature": "base-isolation",
+  "requirements": [
+    {
+      "id": "BI-1",
+      "requirement": "gate --base reads the repository's real history, never replace refs, grafts or inherited GIT_ settings",
+      "tier": "T3",
+      "impact": "a branch could forge a base with nothing loosened in it and the gate would pass it",
+      "blastRadius": "every pull request checked against a base",
+      "security": "a branch could hide a weakening behind a forged base commit",
+      "ui": "none, a CLI",
+      "devops": "CI goes green while the branch weakened the rules",
+      "tests": {
+        "positive": [
+          "test/base-isolation.test.js > a replace ref that swaps the base commit for one with no requireSabotage changes nothing",
+          "test/base-isolation.test.js > a grafts file that gives the branch an older parent changes nothing"
+        ],
+        "edge": [
+          "test/base-isolation.test.js > a branch that loosens nothing prints no WEAKENED line with the replace ref and grafts present"
+        ],
+        "negative": [
+          "test/base-isolation.test.js > the forged base does not pass with --accept-new"
+        ],
+        "persistence": [
+          "test/base-isolation.test.js > deleting the replace ref leaves the same lines"
+        ],
+        "failure": [
+          "test/base-isolation.test.js > run from another folder and with the base as a commit id the forged base changes nothing"
+        ],
+        "database": [
+          "test/base-isolation.test.js > GIT_DIR pointing at another repository is ignored",
+          "test/base-isolation.test.js > GIT_REPLACE_REF_BASE naming a forged replace is ignored"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "replace refs are honoured",
+      "requirement": "BI-1",
+      "file": "core/base.mjs",
+      "find": "'--no-replace-objects', ",
+      "replace": "",
+      "test": "test/base-isolation.test.js",
+      "testName": "a replace ref that swaps the base commit for one with no requireSabotage changes nothing",
+      "why": "a replace ref would let a branch hand the gate a base with nothing loosened in it"
+    },
+    {
+      "name": "inherited GIT_ settings are honoured",
+      "requirement": "BI-1",
+      "file": "core/base.mjs",
+      "find": "env: CLEAN",
+      "replace": "env: process.env",
+      "test": "test/base-isolation.test.js",
+      "testName": "GIT_DIR pointing at another repository is ignored",
+      "why": "an inherited GIT_DIR would point the base read at another repository"
+    },
+    {
+      "name": "grafts are honoured",
+      "requirement": "BI-1",
+      "file": "core/base.mjs",
+      "find": "GIT_GRAFT_FILE: devNull,",
+      "replace": "",
+      "test": "test/base-isolation.test.js",
+      "testName": "a grafts file that gives the branch an older parent changes nothing",
+      "why": "a grafts file would hide the commit where requireSabotage came from"
+    },
+    {
+      "name": "the trust page no longer says the base is read from the real history",
+      "requirement": "BI-1",
+      "file": "docs/trust.md",
+      "find": "it ignores git replace refs, grafts and GIT_ settings it inherits, so a branch cannot hand it a forged base.",
+      "replace": "it follows git replace refs.",
+      "test": "test/base-isolation.test.js",
+      "testName": "docs/trust.md says the base is read from the real history",
+      "why": "a person reading the trust page would not learn that a forged base is refused"
+    }
+  ]
+}

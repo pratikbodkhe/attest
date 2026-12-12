@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'fs';
 import { resolve, sep } from 'path';
 import receipts from './receipts.cjs';
 
-export const { invalid } = receipts;
+export const { cannotRead, invalid } = receipts;
 export const inside = (root, path) => {
   const full = resolve(root, path);
   return full.startsWith(root + sep) ? full : undefined;
@@ -16,7 +16,10 @@ export const readJson = (root, path) => {
   try {
     text = readFileSync(full, 'utf8');
   } catch (error) {
-    throw invalid(path, error.code === 'ENOENT' ? 'not found' : 'not JSON');
+    throw (
+      cannotRead(root, error) ??
+      invalid(path, error.code === 'ENOENT' ? 'not found' : 'not JSON')
+    );
   }
   try {
     return JSON.parse(text);
@@ -26,6 +29,15 @@ export const readJson = (root, path) => {
 };
 export const filled = (value) =>
   typeof value === 'string' && value.trim() !== '';
+
+// Release tags compare as three numbers, so v0.10.0 is newer than v0.9.0: below 0 when a is older.
+export const compareReleases = (a, b) => {
+  const [x, y] = [a, b].map((t) => t.replace(/^v/, '').split('.').map(Number));
+  const at = x.findIndex((n, i) => n !== y[i]);
+  return at === -1 ? 0 : x[at] - y[at];
+};
+export const isRelease = (tag) =>
+  typeof tag === 'string' && /^v\d+\.\d+\.\d+$/.test(tag);
 
 export const note = (line) => ({ line });
 export const problem = (code, line, feature = null, id = null, ref = null) => ({

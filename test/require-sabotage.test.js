@@ -123,10 +123,7 @@ describe('requireSabotage: a rule needs a sabotage case caught on its current co
     writeMap([taxCase()]);
     git(dir, 'add', '-A');
     jest();
-    expect(sabotage().lines).toEqual([
-      'caught: tax is dropped',
-      '1 of 1 caught',
-    ]);
+    expect(sabotage().lines).toEqual(['1 of 1 caught']);
     expect(gate()).toEqual({
       status: 0,
       lines: ['prices: 1 cases covered, 0 waived'],
@@ -215,7 +212,6 @@ if (!fs.readFileSync('src/price.js', 'utf8').includes('1.1')) { fs.writeSync(1, 
     git(dir, 'add', '-A');
     try {
       expect(sabotage({ ATTEST_RECEIPT_KEY_FILE: keyFile }).lines).toEqual([
-        'caught: tax is dropped',
         '1 of 1 caught',
       ]);
       expect(JSON.parse(readFileSync(seenFile, 'utf8'))).toEqual({
@@ -252,10 +248,7 @@ if (!fs.readFileSync('src/price.js', 'utf8').includes('1.1')) { fs.writeSync(1, 
     writeMap([taxCase({ cmd: ['node', 'probe.js'], expect: '^tax is wrong' })]);
     git(dir, 'add', '-A');
     jest();
-    expect(sabotage().lines).toEqual([
-      'caught: tax is dropped',
-      '1 of 1 caught',
-    ]);
+    expect(sabotage().lines).toEqual(['1 of 1 caught']);
     expect(gate().lines).toEqual([NOT_SABOTAGED]);
   });
 

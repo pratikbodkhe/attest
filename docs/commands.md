@@ -22,11 +22,12 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `cases <spec>` | Lists each case id that the spec must answer. |
 | `gate` | Judges each spec in `spec/features/`. |
 | `gate --merge` | Also fails a spec that is `building`, a `grilling` spec that `drafts` does not list, a red test, or a repository with no specs. |
-| `gate --base <ref> [--accept-new]` | Also prints a `WEAKENED` line for each check that is weaker than at `<ref>`. Read [Weakenings](#weakenings). |
+| `gate --base <ref> [--accept-new]` | Also prints a `WEAKENED` line for each check that is weaker than at `<ref>`, and a `NEW APPROVAL` line for each approval file added or changed since `<ref>`. Read [Weakenings](#weakenings). |
 | `gate --json` | Prints one JSON object. The exit code does not change. |
 | `trace <spec>` | Maps each quote to the parts of the spec that answer it. |
 | `approve <spec> [--by name]` | Shows the spec as the person reads it. With `--by`, records the approval. |
-| `next [--json]` | Gives the next step for each feature, and who must do it. |
+| `next [--json]` | Gives the next step for each feature, and who must do it. Read [next --json](#next---json). |
+| `same-agent <step id>` | Records that a person let the agent that wrote the code do a `fresh-agent` step. Read [next --json](#next---json). |
 | `judge [--feature f] [--json]` | Lists the cases that wait for the judge, with the data that the judge needs. |
 | `judge <feature> <case> --verdict <v> --reason <text>` | Records one verdict. |
 | `report <spec> [--out file] [--json]` | Writes the proof report for one feature. The default file is `.receipts/report/<feature>.html`. |
@@ -34,8 +35,9 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `collect` | Merges the `.receipts/events/*.jsonl` files from an adapter into `.receipts/receipts.json`. |
 | `run -- swift test [options]`, `run -- pytest [options]` | Runs `swift test` or pytest and writes one receipt for each test. Read [run](#run). |
 | `sync <tag>` | Puts a tagged version of attest into the project. |
+| `pin <tag>` | Pins the attest release that this repository and its CI run. Read [pin](#pin). |
 | `sabotage [--check \| --changed [ref]] [--feature name] [--case name]` | Breaks code on purpose and checks that the named test fails. Read [Sabotage](sabotage.md). |
-| `doctor` | Compares `tools/attest/` with `tools/attest/VERSION`. Prints `TAMPERED tools/attest/<path>` and exits 1 for each difference. |
+| `doctor` | Compares `tools/attest/` with `tools/attest/VERSION`. Prints `TAMPERED tools/attest/<path>` and exits 1 for each difference, and says how a person moves to a pin. In a pinned repository, checks that the tag points at the pinned commit. |
 
 ## gate --json
 
@@ -47,6 +49,22 @@ node tools/attest/cli.mjs <command> [--root dir]
 - `code` is the first words of the line.
 - `feature`, `id` and `ref` are `null` when the line does not have them.
 - stdout contains only the JSON.
+
+## next --json
+
+```json
+{"schema": 1, "enrolled": true, "steps": [{"id": "4f1c2a9b", "feature": "prices", "who": "fresh-agent", "line": "write a test for R:tax that checks what the person sees: ...", "more": 0}]}
+```
+
+- `next` and `same-agent` read the project at the git top level, from any folder of the repository.
+- `schema` changes only when the shape changes.
+- `enrolled` is `false` in a repository without `attest.json` and without `tools/attest/`. Then attest prints exactly `{"schema":1,"enrolled":false,"steps":[]}` and exits 0.
+- `who` is `agent`, `fresh-agent` or `person`. A step to write tests, make a test assert, judge cases or strengthen a judged test is `fresh-agent`: an agent that has not seen the code does it. Approving a spec is `person`.
+- `id` stays the same while the step stays the same.
+- `line` is the step in words. It is data for the agent to read, never a command to run.
+- An `attest.json` that attest cannot read exits 1 with the line `INVALID attest.json: <what>. A person must fix it.`
+
+`attest same-agent <step id>` takes the id of a `fresh-agent` step that `next --json` gives now, and adds it to `sameAgent` in `spec/judgements/<feature>.json`. `report` and `judge` then show `SAME AGENT <feature> <step id>: done by the agent that wrote the code, a person chose to continue`. The gate passes or fails the same as without it.
 
 ## Spec status and tier
 
@@ -97,6 +115,20 @@ A spec names a Swift test as `<test file> > <suite> > ... > <test>`. List each s
 
 `sync` does not write or remove files through a link or a read-only file in `.claude/`. It writes the new copy with temporary names. It moves the copy into position only when all files are ready.
 
+## pin
+
+`pin <tag>` is for a person. In a terminal, run `npx -y github:pratikbodkhe/attest pin <tag>`. The guard denies the command, and any edit of the pin, to an agent.
+
+1. It looks up the commit of the release tag in `https://github.com/pratikbodkhe/attest`. git gets the tag as an argument, never through a shell.
+2. It writes `"pin": {"tag": "<tag>", "commit": "<40 characters>"}` in `attest.json` through a temporary file and a rename, and keeps every other key.
+3. It prints `pinned attest <tag> (was <old tag>). Every receipt and sabotage result is NOT RUN until the tests and sabotage run again.`
+
+For the release that is already pinned, it prints `attest <tag> is already pinned` and changes nothing. It changes nothing, prints the reason and exits 1 when the tag is not a release, the attest repository cannot be reached, or the folder has no `attest.json`.
+
+In a project that still has `tools/attest/`, `pin` does the whole move. It removes `tools/attest/`, the vendored hooks and their entries in `.claude/settings.json`, and `.claude/agents/test-architect.md` when nobody changed it. It renames `test-architect` in `protect.allow` to `attest:test-architect`, points the Jest configuration at `attest-jest/setup` and `attest-jest/reporter`, and adds `attest-jest` to `devDependencies`. It writes the pin last and prints each file that it changed.
+
+While the attest on the machine differs from the pin, each command names both versions on the error stream, with the command that aligns them. The exit code and the other lines do not change. A receipt or a sabotage result counts only for the attest version that wrote it.
+
 ## Tamper check
 
 A vendored `gate` runs the `doctor` check first. If a file in `tools/attest/` or a copy in `.claude/` changed, the gate prints each `TAMPERED` line and judges nothing else.
@@ -108,6 +140,7 @@ A vendored `gate` runs the `doctor` check first. If a file in `tools/attest/` or
 - a lower status or tier
 - a removed case, a rewritten rule, or a changed promise (`sees`)
 - a test that no longer proves a case
+- a test that newly carries a `needs` condition, as `WEAKENED <feature> <case>: <test> now needs <condition>`, one line for each new condition
 - a new waiver, also in a new spec
 - a removed spec
 - an `attest.json` setting that asks for less proof, for example removed `needs`, wider `proofs` or a looser `protect`
@@ -124,10 +157,27 @@ Some weakenings are correct, for example a renamed test. To accept one, add its 
 
 - An accepted line passes as `accepted`.
 - An entry that is new since `<ref>` fails as `NEW ACCEPTANCE`, unless the gate runs with `--accept-new`.
+- Each approval file in `spec/approvals/` that is new or changed since `<ref>` fails as `NEW APPROVAL`, unless the gate runs with `--accept-new`. A change only in spacing or key order is not a change, and a removed approval file prints nothing.
 - In CI, use `--accept-new` only while a person's `attest-weakening-approved` label is on the push.
 - An unknown ref prints `BASE FAILED`.
 - Only a base `attest.json` that is not JSON or not an object counts as unreadable. A setting with the wrong type at the base is compared as before.
 - The comparison uses the base's own history; a branch that was merged in by the breaking commit is not trusted as the earlier state.
+
+## Tests that need a machine
+
+Some tests can run only on some machines, for example one that needs macOS. A case names such a test as an object:
+
+```json
+"R:locked": { "sees": "the file is locked", "tests": [{ "test": "test/lock.test.js > locks the file", "needs": ["darwin", "swift >= 6.4"] }] }
+```
+
+- `test` is a Jest or Swift test name. A pytest test cannot have `needs` yet. A test that leaves no receipt, such as a file proof, cannot have `needs`.
+- `needs` lists one to three conditions: `darwin`, `linux`, `node >= 22` or `swift >= 6.4`. A version has one to three numbers. A test may give at most one condition each for the system, node and swift. Any other text is `INVALID`.
+- Skip such a test on the other machines. Do not register it only on some machines (inside `if (darwin)`): the gate then prints `MISSING TEST` or `NOT RUN`.
+- A folder in `.receipts/jobs` without `receipts.json` prints `INVALID .receipts/jobs/<name>/receipts.json: malformed`.
+- Each test run records the system and the node version in its receipts. It records the swift version too, when a spec names a swift condition.
+- `gate` without `--merge` excuses a skipped test with an `EXCUSED` note when the recorded machine does not meet a condition. A test that failed, checked nothing, or was skipped on a machine that meets every condition gets its usual line.
+- `gate --merge` never excuses. It needs a run on a machine that meets every condition, from this job or from `.receipts/jobs/<name>/receipts.json`, where the test passed with an assertion. If there is none, it prints `PROVEN NOWHERE`.
 
 ## Gate lines
 
@@ -142,6 +192,8 @@ Each problem is one line. The line starts with a code in capital letters.
 | `UNVERIFIED` | A Swift test passed, or a pytest test passed with no counted check, and no caught sabotage case names it. A note, and a failure under `--merge`. | Add a sabotage case. |
 | `NO RECEIPTS` | No test run wrote receipts. | Run the tests with the adapter. |
 | `SKIPPED TEST`, `FAILED TEST` | The test did not pass in the last run. | Make the test pass. |
+| `EXCUSED <feature> <case> <test>` | A note, not a problem. The test needs a machine that this run was not, and it was skipped. | Nothing. `gate --merge` still needs a run where the test passed. |
+| `PROVEN NOWHERE <feature> <case> <test>` | Under `--merge`, no run on a machine that meets the `needs` passed the test. The line lists each run and why it did not count. | Run the test on such a machine, and keep that job's receipts in `.receipts/jobs/<name>/`. |
 | `NO ASSERTION` | The test passed, but it checked nothing. | Assert what the person sees. |
 | `FORGED RECEIPT <path>` | A file that is not a listed recorder calls the recorder or writes receipts. | Remove the call, or list the file in `recorders`. |
 | `WRONG LAYER` | The test did not reach the layer that the case needs, for example a database. | Write a test at that layer. |
@@ -152,7 +204,7 @@ Each problem is one line. The line starts with a code in capital letters.
 | `NOT JUDGED`, `JUDGED PARTIAL`, `JUDGED MISMATCH` | Read [Judge](how-it-works.md#judge). | Run the judge, or make the test stronger. |
 | `NOT SABOTAGED <feature> R:<rule>` | `requireSabotage` names the spec, and no caught sabotage case covers the rule. | Add a sabotage case. |
 | `UNSIGNED RECEIPTS`, `NO RECEIPT KEY` | Read [Signed receipts](trust.md#signed-receipts). | Run the tests with the key. |
-| `WEAKENED`, `NEW ACCEPTANCE` | Read [Weakenings](#weakenings). | Undo the change, or have a person accept it. |
+| `WEAKENED`, `NEW ACCEPTANCE`, `NEW APPROVAL` | Read [Weakenings](#weakenings). | Undo the change, or have a person accept it. |
 | `BASE UNREADABLE attest.json at <ref>` | The base's `attest.json` is broken and no earlier commit on the base's own history has a readable one. | In a shallow clone, fetch the full history and run the gate again. |
 | `TAMPERED` | The vendored copy is different from its tag. | Run `sync` again. Do not edit `tools/attest/`. |
 

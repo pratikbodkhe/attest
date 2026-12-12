@@ -1,9 +1,18 @@
 import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync } from 'fs';
+import { devNull } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { generateIds } from './spec.mjs';
-import { filled, invalid, note, problem } from './util.mjs';
+import { isDeepStrictEqual } from 'util';
+import { generateIds, refOf } from './spec.mjs';
+import {
+  compareReleases,
+  filled,
+  invalid,
+  isRelease,
+  note,
+  problem,
+} from './util.mjs';
 
 // gate --base <ref>: everything a model could loosen to make the gate pass is compared with the
 // base branch, and each loosening is its own WEAKENED line. Code cannot tell a person from a
@@ -21,8 +30,20 @@ const DEFAULT_PROTECT = [
   '.claude/',
 ];
 
+// Only the repository's real history counts: no replace refs, no grafts, nothing inherited from GIT_ variables.
+const CLEAN = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !/^GIT_/i.test(k)),
+  ),
+  GIT_GRAFT_FILE: devNull,
+};
 const git = (root, args) =>
-  spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
+  spawnSync('git', ['--no-replace-objects', ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+    env: CLEAN,
+  });
 
 const parse = (text) => {
   try {
@@ -153,6 +174,15 @@ function configWeakenings(before, after) {
     list(before.requireJudge),
   ))
     say(`requireJudge drops ${entry}`);
+  if (isRelease(before.pin?.tag))
+    if (!isRelease(after.pin?.tag)) say('removed');
+    else if (compareReleases(after.pin.tag, before.pin.tag) < 0)
+      lines.push(
+        problem(
+          'WEAKENED',
+          `WEAKENED attest.json pin: ${before.pin.tag} -> ${after.pin.tag}`,
+        ),
+      );
   if (before.signedReceipts === true && after.signedReceipts !== true)
     say('signedReceipts is turned off');
   if (
@@ -213,9 +243,17 @@ function specWeakenings(feature, before, after, axesBefore, axesAfter) {
     if (!was) continue;
     if (filled(was.sees) && entry?.sees !== was.sees)
       say('what the person sees changed', id);
-    for (const ref of list(was.tests))
-      if (!list(entry?.tests).includes(ref))
+    const tests = (c) => (Array.isArray(c?.tests) ? c.tests : []);
+    const refsNow = tests(entry).map(refOf);
+    for (const ref of tests(was).map(refOf))
+      if (typeof ref === 'string' && !refsNow.includes(ref))
         say(`no longer proven by ${ref}`, id);
+    for (const t of tests(entry)) {
+      const old = tests(was).find((w) => refOf(w) === refOf(t));
+      if (old)
+        for (const c of added(list(old.needs), list(t?.needs)))
+          say(`${refOf(t)} now needs ${c}`, id);
+    }
   }
   return lines;
 }
@@ -452,5 +490,30 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
           `NEW ACCEPTANCE ${a.line}: ${a.why}; a person approves this by adding the attest-weakening-approved label`,
         ),
       );
+  // Anyone can write an approval file, so a new or changed one passes only under the same label.
+  if (!acceptNew)
+    for (const name of listNow('spec/approvals').sort()) {
+      const path = `spec/approvals/${name}`;
+      const was = show(path);
+      const now = readNow(path);
+      if (was === now) continue;
+      try {
+        if (
+          was !== undefined &&
+          isDeepStrictEqual(JSON.parse(was), JSON.parse(now))
+        )
+          continue;
+      } catch {
+        // Text that differs on a side that is not JSON is a change.
+      }
+      const file = name.slice(0, -'.json'.length);
+      out.push(
+        problem(
+          'NEW APPROVAL',
+          `NEW APPROVAL ${file}: ${path} ${was === undefined ? 'added' : 'changed'}; a person approves this by adding the attest-weakening-approved label`,
+          file,
+        ),
+      );
+    }
   return out;
 }

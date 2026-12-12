@@ -35,6 +35,90 @@
     {
       "line": "WEAKENED unreadable-base R:none-readable: no longer proven by test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a shallow clone fails with BASE UNREADABLE until its history is fetched",
       "why": "a clone with partial history now stops earlier with BASE FAILED and the same advice to fetch the full history (ATT-064), because git can pick an older commit there and hide a loosening; the run still exits 1 and still passes after git fetch --unshallow; the full-clone BASE UNREADABLE case is unchanged"
+    },
+    {
+      "line": "WEAKENED sabotage confirm-timeout: case a slow confirming run is called flaky changed (find, replace)",
+      "why": "ATT-073 replaced the confirming-run line the case pointed at with again ?? FLAKY; the case now removes only the TIMEOUT verdict from that new line, and the TIMEOUT test still catches it"
+    },
+    {
+      "line": "WEAKENED pytest R:sabotage-pytest: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case; the promise now says so and every caught case is still recorded in .receipts/sabotage.json and proven by its verdict there"
+    },
+    {
+      "line": "WEAKENED pytest R:sabotage-pytest: no longer proven by test/pytest-sabotage.test.js > one line per case: caught, SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count",
+      "why": "ATT-039: the test was renamed to \"one line per case that is not caught: ...\" because caught cases print no line; it proves the same case"
+    },
+    {
+      "line": "WEAKENED sabotage R:caught-on-assertion: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case; the promise now says so and every caught case is still recorded in .receipts/sabotage.json and proven by its verdict there"
+    },
+    {
+      "line": "WEAKENED sabotage R:dash-name: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case; the promise now says so and every caught case is still recorded in .receipts/sabotage.json and proven by its verdict there"
+    },
+    {
+      "line": "WEAKENED swift-testing R:sabotage-swift: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case; the promise now says so and every caught case is still recorded in .receipts/sabotage.json and proven by its verdict there"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case a skipped test with the break survives changed (testName)",
+      "why": "ATT-039: the test was renamed to \"one line per case that is not caught: ...\" because caught cases print no line; it proves the same case"
+    },
+    {
+      "line": "WEAKENED pinned-run R:vendored-still-works: rule text changed",
+      "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
+    },
+    {
+      "line": "WEAKENED pinned-run R:stale-on-pin: what the person sees changed",
+      "why": "ATT-010: in a project without a pin, proof written before version stamps existed still counts; pinned projects and CI stay strict and read unstamped proof as NOT RUN"
+    },
+    {
+      "line": "WEAKENED pinned-run R:vendored-still-works: what the person sees changed",
+      "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
+    },
+    {
+      "line": "WEAKENED sabotage trust: case the stop hook never blocks changed (find, replace)",
+      "why": "ATT-012: the stop hook now lets the agent stop through answer(), which also shows notes once, instead of a bare exit; the case still turns the same check off so the hook never blocks, and the same test still catches it"
+    },
+    {
+      "line": "WEAKENED attest.json: recorders adds test/unreadable.test.js",
+      "why": "ATT-021: these tests lock the receipts folder to prove the INVALID cannot be read message; approved by Pratik on 2026-12-10"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case could not write hides the reason changed (file)",
+      "why": "ATT-055: the could not write text moved from core/pytest.mjs into the shared notWritten helper in core/adapter.mjs, so the case breaks it there; still caught; decided for the owner by the delegated approver on 2026-12-10"
+    },
+    {
+      "line": "WEAKENED sabotage attest: case a test with no assertion counts changed (find)",
+      "why": "the no-assertion check moved into assertsNothing so a test with needs is judged the same way; the case still deletes that check and the same test still catches it"
+    },
+    {
+      "line": "WEAKENED sabotage merge-base: case the CI checkout for gate --merge --base is shallow changed (find, replace)",
+      "why": "gate --merge --base moved into its own CI job, so the case now breaks the checkout of that job; the same test still catches it"
+    },
+    {
+      "line": "WEAKENED dash-test-names R:dash-name: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case, so the promise names only the count line; every caught case is still recorded in .receipts/sabotage.json"
+    },
+    {
+      "line": "WEAKENED dash-test-names X:stale-proof: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case, so the promise names only the count line; every caught case is still recorded in .receipts/sabotage.json"
+    },
+    {
+      "line": "WEAKENED dash-test-names X:hostile-input: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case, so the promise names only the count line; every caught case is still recorded in .receipts/sabotage.json"
+    },
+    {
+      "line": "WEAKENED dash-test-names X:faked-proof: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case, so the promise names only the count line; every caught case is still recorded in .receipts/sabotage.json"
+    },
+    {
+      "line": "WEAKENED dash-test-names X:elsewhere: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case, so the promise names only the count line; every caught case is still recorded in .receipts/sabotage.json"
+    },
+    {
+      "line": "WEAKENED gate-root R:top-folder: what the person sees changed",
+      "why": "ATT-013: next --json now also gives schema, enrolled and a step id; the promise quotes the fuller line and the test still compares it exactly from both folders"
     }
   ]
 }

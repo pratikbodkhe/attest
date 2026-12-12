@@ -1,9 +1,15 @@
 import { createHash } from 'crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'fs';
 import { dirname, join } from 'path';
 import { loadAxes } from './config.mjs';
 import { generateIds } from './spec.mjs';
-import { filled, inside, invalid, problem } from './util.mjs';
+import { cannotRead, filled, inside, invalid, problem } from './util.mjs';
 
 // The judge answers one question per case: does its test check what the spec says the person
 // sees? A model answers it, as the test-judge subagent in the project's own Claude Code session;
@@ -262,7 +268,7 @@ export function quotesOf(spec, id) {
 
 export function readJudgements(root, feature) {
   const file = join(root, judgementPath(feature));
-  if (!existsSync(file)) return { feature, cases: {} };
+  if (!statSync(file, { throwIfNoEntry: false })) return { feature, cases: {} };
   try {
     const parsed = JSON.parse(readFileSync(file, 'utf8'));
     // Every verdict is one attest knows, with its reason and the hash of what was judged.
@@ -275,10 +281,17 @@ export function readJudgements(root, feature) {
           VERDICTS.includes(v?.verdict) &&
           filled(v.reason) &&
           /^[0-9a-f]{40}$/.test(v.hash ?? ''),
-      )
+      ) &&
+      (parsed.sameAgent === undefined ||
+        (Array.isArray(parsed.sameAgent) &&
+          parsed.sameAgent.every(
+            (id) => typeof id === 'string' && /^\S+$/.test(id),
+          )))
     )
       return parsed;
-  } catch {}
+  } catch (error) {
+    if (cannotRead(root, error)) throw error;
+  }
   throw invalid(judgementPath(feature), 'malformed');
 }
 
@@ -355,6 +368,24 @@ export function recordVerdict(ctx, spec, id, verdict, reason) {
   writeFileSync(file, `${JSON.stringify(all, null, 2)}\n`);
   return [{ line: `recorded ${verdict} for ${spec.feature} ${id}` }];
 }
+
+/** attest same-agent <step id>: a person chose to let the agent that wrote the code do a fresh-agent step. */
+export function recordSameAgent(root, step) {
+  const all = readJudgements(root, step.feature);
+  all.sameAgent = [...new Set([...(all.sameAgent ?? []), step.id])].sort();
+  const file = join(root, judgementPath(step.feature));
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(all, null, 2)}\n`);
+  return [
+    { line: `recorded that the same agent does ${step.feature} ${step.id}` },
+  ];
+}
+
+export const sameAgentLines = (root, feature) =>
+  (readJudgements(root, feature).sameAgent ?? []).map(
+    (id) =>
+      `SAME AGENT ${feature} ${id}: done by the agent that wrote the code, a person chose to continue`,
+  );
 
 /** The tasks as the judge reads them. */
 export function taskLines(tasks) {

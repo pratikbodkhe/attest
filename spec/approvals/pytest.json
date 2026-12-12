@@ -1,10 +1,10 @@
 {
   "feature": "pytest",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-09T17:15:24.135Z",
+  "at": "2026-12-11T01:37:40.124Z",
   "digest": {
     "v": 1,
-    "sha256": "53bb1431f09f105feed49fa5965383c9a25fe1835dc70850c2202266b112ca4e",
+    "sha256": "c480f95facbccf2710c36af0be5cfe718c77742253602e695969266bb4b67eff",
     "tier": "T3",
     "items": {
       "quote Q1": "ea85888fd43a",
@@ -92,7 +92,7 @@
       "sees R:sabotage-copy": "eae69e9ec7d9",
       "sees R:sabotage-imported": "89f39576f209",
       "sees R:sabotage-name": "52f8619c60c3",
-      "sees R:sabotage-pytest": "648e724ac699",
+      "sees R:sabotage-pytest": "b3ab06e05c5b",
       "sees R:sabotage-python": "9cd2428438cf",
       "sees R:sabotage-test-code": "1f85d3fd2b7f",
       "sees R:signed": "5a56c30cef12",

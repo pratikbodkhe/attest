@@ -1,0 +1,85 @@
+{
+  "side": "against",
+  "findings": [
+    {
+      "axis": "faked-proof",
+      "scenario": "An R: case under requireSabotage has only one test, and that test needs darwin. On linux, attest sabotage runs the case; the test is skipped, nothing fails, and the case is not caught. The merge job never reads a job's sabotage.json, so NOT SABOTAGED stays forever.",
+      "missing": "How sabotage treats a case whose test has needs on a machine that does not meet them, and whether gate --merge reads per-job sabotage results.",
+      "severity": "high",
+      "routeTo": "fable",
+      "rules": ["R:proven-where-held", "R:job-receipts", "R:skip-excused"]
+    },
+    {
+      "axis": "stale-proof",
+      "scenario": "The 'last released attest also judges this change' step runs the previous release, whose loader rejects an object in tests with INVALID; the escape hatch greps only for an unknown attest.json key, so the step fails for the first pull request that uses needs.",
+      "missing": "What the older released attest does with a spec shape it predates, and whether the step treats it as 'cannot judge this change'.",
+      "severity": "high",
+      "routeTo": "fable",
+      "rules": ["R:needs-shape", "R:job-receipts"]
+    },
+    {
+      "axis": "elsewhere",
+      "scenario": "Every matrix job runs gate --merge today; with one darwin-only test every linux job prints PROVEN NOWHERE. The spec leaves open whether the merge job runs npm test, its OS, where --base, sabotage, DRAFT and NOT DONE run, and whether a matrix job that died before uploading is noticed.",
+      "missing": "A concrete CI contract this repo's own workflow passes with a darwin-only test.",
+      "severity": "high",
+      "routeTo": "fable",
+      "rules": ["R:job-receipts", "R:proven-where-held"]
+    },
+    {
+      "axis": "partial-run",
+      "scenario": "A test needs darwin; it failed in the macos node 22 job and passed in the macos node 24 job. Under --merge the job files are read only to find a pass, so the failure is ignored.",
+      "missing": "Whether a failure in any job receipt from a matching machine blocks --merge.",
+      "severity": "high",
+      "routeTo": "fable",
+      "rules": ["R:proven-where-held", "R:no-other-excuse", "R:job-receipts"]
+    },
+    {
+      "axis": "faked-proof",
+      "scenario": "base.mjs compares case tests as strings: changing a text ref to {test, needs} reads as 'no longer proven by', a removed object entry is invisible, and a raised version bound is undecided.",
+      "missing": "How a test is identified across base and head, that object entries take part in 'no longer proven by', and which condition edits are WEAKENED.",
+      "severity": "high",
+      "routeTo": "fable",
+      "rules": ["R:needs-weakens"]
+    },
+    {
+      "axis": "elsewhere",
+      "scenario": "No adapter records swift, so swift >= 6.4 is EXCUSED everywhere and PROVEN NOWHERE forever; needs on a file proof or a waiver test has no receipt at all.",
+      "missing": "Whether the loader rejects swift until something records it, rejects needs on a non-jest ref and on a waiver test, or the reporter probes swift.",
+      "severity": "high",
+      "routeTo": "fable",
+      "rules": ["R:needs-shape", "R:machine-recorded", "R:proven-where-held"]
+    },
+    {
+      "axis": "partial-run",
+      "scenario": "An older reporter records no machine; X:partial-run then excuses every skip with needs, so a mac whose darwin test skipped by mistake passes its job.",
+      "missing": "Whether an unknown machine fails closed.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "rules": ["R:skip-excused", "R:machine-recorded"]
+    },
+    {
+      "axis": "faked-proof",
+      "scenario": "If the reporter honours a platform override, a linux job can write a validly signed darwin receipt; a committed .receipts/jobs file is outside the tree.",
+      "missing": "A rule that the reporter reads only process.platform and process.versions.node, and what a git-tracked job file does.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "rules": ["R:machine-recorded", "R:job-receipts"]
+    },
+    {
+      "axis": "partial-run",
+      "scenario": "A skipped darwin test on linux records no layers, so WRONG LAYER fires; if EXCUSED is a line, downstream checks and the proven count are skipped; consumers of entry.tests may read an object as [object Object].",
+      "missing": "Which receipt supplies layers for an excused test, whether EXCUSED counts as proven, and one normalisation point for entry.tests.",
+      "severity": "medium",
+      "routeTo": "fable",
+      "rules": ["R:skip-excused", "R:proven-where-held", "R:needs-shape"]
+    },
+    {
+      "axis": "stale-proof",
+      "scenario": "PROVEN NOWHERE does not say why each run did not count, and 'needs' also means a layer in WRONG LAYER.",
+      "missing": "Whether PROVEN NOWHERE names the runs it read, and whether the condition word should differ from the layer word.",
+      "severity": "low",
+      "routeTo": "owner",
+      "rules": ["R:proven-where-held", "R:skip-excused"]
+    }
+  ]
+}

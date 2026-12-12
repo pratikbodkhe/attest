@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { existsSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { approvalProblems } from './approval.mjs';
@@ -10,10 +11,21 @@ import { generateIds, loadSpec } from './spec.mjs';
 import { filled } from './util.mjs';
 
 // attest next: the one thing to do next for each feature, worded as an instruction, and who does
-// it. An agent works the agent steps; a person step (approving a spec) means stop and ask. Code
+// it. An agent works the agent steps; a fresh-agent step (writing or judging tests) goes to an
+// agent that has not seen the code; a person step (approving a spec) means stop and ask. Code
 // picks the step from the same checks the gate runs, so following next is following the gate.
 
-const step = (feature, who, line, more = 0) => ({ feature, who, line, more });
+// The id stays the same while the step does, so an agent can tell it made no progress.
+const step = (feature, who, line, more = 0) => ({
+  id: createHash('sha1')
+    .update(JSON.stringify([feature, who, line]))
+    .digest('hex')
+    .slice(0, 8),
+  feature,
+  who,
+  line,
+  more,
+});
 
 // A gate problem turned into what to do about it.
 function instruction(problem, sees) {
@@ -60,7 +72,7 @@ export function nextSteps(ctx) {
   const { root } = ctx;
   const steps = [];
   const specDir = join(root, 'spec', 'features');
-  const names = existsSync(specDir)
+  const names = statSync(specDir, { throwIfNoEntry: false })
     ? readdirSync(specDir)
         .filter((n) => n.endsWith('.json'))
         .sort()
@@ -99,7 +111,13 @@ export function nextSteps(ctx) {
   const unsabotaged = ctx.config.requireSabotage.size
     ? gate(ctx, true).entries.filter((e) => e.code === 'NOT SABOTAGED')
     : [];
-  const global = judged.find((e) => !e.feature && e.code !== 'FORGED RECEIPT');
+  // A spec that cannot be read already has its own step.
+  const global = judged.find(
+    (e) =>
+      !e.feature &&
+      e.code !== 'FORGED RECEIPT' &&
+      !e.line.endsWith(': cannot be read'),
+  );
   const axes = loadAxes(ctx);
   for (const { rel, spec } of specs) {
     const { feature } = spec;
@@ -157,7 +175,7 @@ export function nextSteps(ctx) {
         steps.push(
           step(
             feature,
-            'agent',
+            'fresh-agent',
             'the person approved it: set status to building and write a failing test for each case (test-architect agent)',
           ),
         );
@@ -185,7 +203,9 @@ export function nextSteps(ctx) {
       steps.push(
         step(
           feature,
-          'agent',
+          ['UNCOVERED', 'NO ASSERTION'].includes(first.code)
+            ? 'fresh-agent'
+            : 'agent',
           instruction(first, sees),
           Math.max(own.length - 1, 0),
         ),
@@ -219,7 +239,7 @@ export function nextSteps(ctx) {
         steps.push(
           step(
             feature,
-            'agent',
+            'fresh-agent',
             `run the test-judge agent: ${pending.length} case${pending.length === 1 ? '' : 's'} to judge (attest judge --feature ${feature})`,
           ),
         );
@@ -233,7 +253,7 @@ export function nextSteps(ctx) {
         steps.push(
           step(
             feature,
-            'agent',
+            'fresh-agent',
             `the judge says the test for ${t.id} ${t.state === 'partial' ? 'checks only part of' : 'does not check'} what the person sees (${t.reason}); strengthen the test, or if the spec is wrong, ask the person`,
             wrong.length - 1,
           ),

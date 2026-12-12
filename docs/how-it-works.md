@@ -100,11 +100,11 @@ A spec with an `intent` block that is `building` or `done` needs an approval. Wi
 
 After the approval, the gate prints `CHANGED SINCE APPROVAL` for each quote, rule, fact, dependency, write or `sees` text added, changed or removed, and when the intent sources or the tier changed. Test names, waivers and the status are not part of the approval. A change to them needs no new approval. If only the whole fingerprint differs, the gate prints `CHANGED SINCE APPROVAL <feature>: the approved spec changed`.
 
-The fingerprint shows what changed; it is not a signature. Anyone who can edit the repository can edit the approval file, so review changes to `spec/approvals/` like code.
+The fingerprint shows what changed; it is not a signature. Anyone who can edit the repository can edit the approval file, so `gate --base` prints `NEW APPROVAL` for each approval file that is new or changed, and CI passes it only with a person's label on that push.
 
 ## Next
 
-`next` gives the next step for each feature. `next --json` gives the same steps as JSON. A step for the person starts with `ASK THE PERSON`.
+`next` gives the next step for each feature. `next --json` gives the same steps as JSON, for any coding agent. A step for the person starts with `ASK THE PERSON`. A step to write or judge tests is for a fresh agent, which has not seen the code. [Commands](commands.md#next---json) gives the JSON.
 
 The [stop hook](trust.md#claude-code-hooks) blocks the agent from stopping while it has steps of its own. When only a step for the person is left, the hook lets the agent stop.
 

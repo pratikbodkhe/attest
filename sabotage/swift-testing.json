@@ -1,0 +1,38 @@
+{
+  "feature": "swift-testing",
+  "requirements": [
+    {
+      "id": "SW-1",
+      "requirement": "A swift test run whose tracked files cannot be listed after swift test ended writes no receipts and says why in the could not write line",
+      "tier": "T2",
+      "impact": "the person would see a crash, or lose receipts without a reason, after a run that passed",
+      "blastRadius": "every Swift repository that runs attest run",
+      "security": "none beyond the receipts staying as they were",
+      "ui": "none, a CLI",
+      "devops": "a Ctrl-C that kills git on a CI runner reads as a crash",
+      "tests": {
+        "positive": [
+          "test/swift-stream.test.js > a receipts folder that cannot be written prints the could not write line with the reason, exit 1, although swift test passed"
+        ],
+        "negative": [
+          "test/swift-stream.test.js > a git that a signal kills every time after swift test ended leaves receipts.json as it was and prints the could not write line with git was stopped by SIGINT, exit 1"
+        ],
+        "edge": [
+          "test/swift-stream.test.js > Ctrl-C while attest reads the tree after swift test ended prints the stopped line, exits 130, writes no receipts and leaves no temporary folder"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a tree that cannot be listed after swift test ended stops the run with an error",
+      "requirement": "SW-1",
+      "file": "core/swift.mjs",
+      "find": "      after = await read();\n    } catch (failure) {\n      return notWritten(failure);",
+      "replace": "      after = await read();\n    } catch (failure) {\n      throw failure;",
+      "test": "test/swift-stream.test.js",
+      "testName": "a git that a signal kills every time after swift test ended leaves receipts.json as it was and prints the could not write line with git was stopped by SIGINT, exit 1",
+      "why": "the run would end with a crash instead of the could not write line and exit 1"
+    }
+  ]
+}

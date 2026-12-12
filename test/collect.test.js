@@ -11,6 +11,8 @@ const { join } = require('path');
 const { runCli, sha1, treeOf, write } = require('./support/repo');
 const { ALL_IDS, baseSpec, gateRepo, provenBy } = require('./support/gateRepo');
 
+const MACHINE = { os: process.platform, node: process.versions.node };
+
 const eventIn =
   (root) =>
   (file, names, extra = {}) => ({
@@ -103,6 +105,7 @@ describe('collecting receipts written by any runner', () => {
           [A]: {
             sha1: sha1(readFileSync(join(repo.dir, A))),
             tree: treeOf(repo.dir),
+            machine: MACHINE,
             tests: [
               {
                 title: 'last week shows',
@@ -125,6 +128,7 @@ describe('collecting receipts written by any runner', () => {
           [B]: {
             sha1: sha1(readFileSync(join(repo.dir, B))),
             tree: treeOf(repo.dir),
+            machine: MACHINE,
             tests: [
               {
                 title: 'b passes',
@@ -232,6 +236,7 @@ describe('collecting receipts written by any runner', () => {
           [C]: {
             sha1: sha1(readFileSync(join(repo.dir, C))),
             tree: treeOf(repo.dir),
+            machine: MACHINE,
             tests: [
               {
                 title: 'c',

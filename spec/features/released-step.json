@@ -1,0 +1,102 @@
+{
+  "feature": "released-step",
+  "tier": "T2",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/released-step/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/released-step/request.md",
+        "text": "the test.yml step that runs the last released attest now carries three excuses (unknown attest.json key, fingerprint approvals a release cannot read, stale verdicts from the 120-line cut)"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/released-step/request.md",
+        "text": "Give the step a spec with exact lines, tests that feed it recorded outputs, and delete the cut excuse once a release with whole-test hashing ships."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "fail-closed",
+      "from": ["Q1", "Q2"],
+      "ears": "WHEN the last released attest's merge gate fails on this change THE released step SHALL pass only if that gate exited with status 1, wrote nothing to its error output, and every problem line it printed is one an excuse covers, and SHALL otherwise end with that gate's own exit status and no notice"
+    },
+    {
+      "id": "unknown-key",
+      "from": ["Q1"],
+      "ears": "IF the released gate prints INVALID attest.json: unknown key THE released step SHALL pass with the notice that this release predates a key this attest.json uses"
+    },
+    {
+      "id": "fingerprint-approvals",
+      "from": ["Q1"],
+      "ears": "IF every problem line is a malformed fingerprint approval or an UNKNOWN NAME line in requireSabotage or requireJudge for one of those same features THE released step SHALL pass with the notice that this release cannot read an approval saved by a newer attest"
+    },
+    {
+      "id": "cut-tests",
+      "from": ["Q1", "Q2"],
+      "ears": "WHILE the release still cuts long tests IF every problem line is excused and at least one is a stale NOT JUDGED line THE released step SHALL pass with the notice that this release cuts long tests before it compares a verdict"
+    }
+  ],
+  "cases": {
+    "R:fail-closed": {
+      "sees": "a release whose gate prints one fingerprint approval line, its UNKNOWN NAME line and UNCOVERED x R:y, exit 1, ends the step with exit 1, the release's lines shown and no ::notice:: line",
+      "tests": [
+        "test/released-step.test.js > the released attest step in CI > an excused line beside an uncovered case fails with no notice"
+      ]
+    },
+    "R:unknown-key": {
+      "sees": "a release that prints INVALID attest.json: unknown key ATTEST_X and exits 1 ends the step with exit 0 and the line ::notice::attest v9.9.9 predates a key this attest.json uses; it cannot judge this change",
+      "tests": [
+        "test/released-step.test.js > the released attest step in CI > an unknown attest.json key passes with its notice"
+      ]
+    },
+    "R:fingerprint-approvals": {
+      "sees": "a release that prints INVALID spec/approvals/alpha.json: malformed and UNKNOWN NAME requireSabotage alpha: no tier T1 to T4 and no spec has this feature, so it requires nothing, exit 1, ends the step with exit 0 and exactly one notice, ::notice::attest v9.9.9 cannot read an approval saved by a newer attest; it cannot judge those specs; the same holds when the UNKNOWN NAME line is in requireJudge",
+      "tests": [
+        "test/released-step.test.js > the released attest step in CI > fingerprint approvals pass with one notice",
+        "test/released-step.test.js > the released attest step in CI > a fingerprint approval with its requireJudge line passes with one notice"
+      ]
+    },
+    "R:cut-tests": {
+      "sees": "a release that still cuts long tests and prints those approval lines plus NOT JUDGED harness R:a: the case or its test changed since the verdict; run the test-judge agent, exit 1, ends the step with exit 0 and both notices, the approvals one then ::notice::attest v9.9.9 cuts long tests before it compares a verdict; it cannot judge those cases; a cutting release that prints only that stale line ends the step with exit 0 and only the cut-tests notice",
+      "tests": [
+        "test/released-step.test.js > the released attest step in CI > stale verdicts from a cutting release pass with both notices",
+        "test/released-step.test.js > the released attest step in CI > a cutting release with only stale verdicts passes with only the cut notice"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "a release that no longer cuts long tests and prints one stale NOT JUDGED line ends the step with exit 1 and no notice",
+      "tests": [
+        "test/released-step.test.js > the released attest step in CI > a stale verdict from a release that no longer cuts fails"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "an excused line beside NOT JUDGED harness R:a: no verdict yet; run the test-judge agent, or beside UNKNOWN NAME requireSabotage beta for a feature with no malformed approval, ends the step with exit 1 and no notice",
+      "tests": [
+        "test/released-step.test.js > the released attest step in CI > an excused line beside another problem fails: no verdict yet",
+        "test/released-step.test.js > the released attest step in CI > an excused line beside another problem fails: no spec for the name"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a release that prints two fingerprint approval lines and then crashes ends the step with exit 1, shows the crash on the error output and no notice; one stopped by a signal ends the step with exit 143 and no notice",
+      "tests": [
+        "test/released-step.test.js > the released attest step in CI > a release that crashes after excused lines fails and shows the crash",
+        "test/released-step.test.js > the released attest step in CI > a release stopped by a signal after excused lines ends with its status"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a release that prints nothing and exits 1, or prints only excused lines and one line on its error output, ends the step with exit 1 and no notice",
+      "tests": [
+        "test/released-step.test.js > the released attest step in CI > a silent failure, or excused lines with an error line, fails"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "with no release tag the step prints no released attest yet and exits 0; a release whose gate passes ends the step with exit 0, its output shown and no notice; a warning from Node itself changes neither",
+      "tests": [
+        "test/released-step.test.js > the released attest step in CI > no tag passes with its line, a passing release passes with no notice, and Node warnings change neither"
+      ]
+    }
+  }
+}

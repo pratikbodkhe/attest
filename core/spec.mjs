@@ -2,10 +2,15 @@ import { spawnSync } from 'child_process';
 import { realpathSync, writeFileSync } from 'fs';
 import { join, relative, resolve, sep } from 'path';
 import { invalid, filled, readJson } from './util.mjs';
+import { isJestRef, isPytestRef } from './proof.mjs';
 
 const TIERS = ['T1', 'T2', 'T3', 'T4'];
 const EARS = /^(WHEN|IF|WHILE|WHERE|THE)\b/;
 const NAME = /^[A-Za-z0-9-]+$/;
+const V = '(?:0|[1-9]\\d*)(?:\\.(?:0|[1-9]\\d*)){0,2}';
+const CONDITION = new RegExp(`^(?:darwin|linux|(node|swift) >= ${V})$`);
+
+export const refOf = (t) => (typeof t === 'string' ? t : t?.test);
 
 export function loadSpec(root, rel) {
   const spec = readJson(root, rel) ?? {};
@@ -21,24 +26,21 @@ export function loadSpec(root, rel) {
       bad(`${key} must hold objects with an id`);
   for (const [id, entry] of Object.entries(spec.cases ?? {})) {
     const { tests, waiver } = entry ?? {};
-    if (
-      tests !== undefined &&
-      !(Array.isArray(tests) && tests.every((t) => typeof t === 'string'))
-    )
-      bad(`case ${id} tests must be a list of text`);
+    if (tests !== undefined) normalizeTests(entry, id, bad);
     if (waiver?.selector !== undefined && typeof waiver.selector !== 'string')
       bad(`case ${id} waiver selector must be text`);
     if (waiver?.test !== undefined && typeof waiver.test !== 'string')
       bad(`case ${id} waiver test must be text`);
   }
-  if (!filled(spec.feature)) bad('feature is missing');
-  if (!TIERS.includes(spec.tier)) bad('tier must be T1, T2, T3 or T4');
-  if (!['grilling', 'building', 'done'].includes(spec.status))
-    bad('status must be grilling, building or done');
   const plain = (value) => {
     if (typeof value !== 'string' || !NAME.test(value))
       bad(`${value} is not a plain name (letters, digits and dashes)`);
   };
+  if (!filled(spec.feature)) bad('feature is missing');
+  plain(spec.feature);
+  if (!TIERS.includes(spec.tier)) bad('tier must be T1, T2, T3 or T4');
+  if (!['grilling', 'building', 'done'].includes(spec.status))
+    bad('status must be grilling, building or done');
   const states = ({ id, states }) => {
     if (!Array.isArray(states) || states.length < 2)
       bad(`${id} needs at least two states`);
@@ -106,6 +108,48 @@ export function loadSpec(root, rel) {
       bad(`write ${id} store must be server, phone or device`);
   checkIntentShape(spec, bad);
   return spec;
+}
+
+// A test is text or {test, needs}.
+function normalizeTests(entry, id, bad) {
+  if (!Array.isArray(entry.tests))
+    bad(`case ${id} tests must be text or {test, needs}`);
+  entry.needs = Object.create(null);
+  entry.tests = entry.tests.map((t) => {
+    if (typeof t === 'string') return t;
+    if (
+      !t ||
+      typeof t !== 'object' ||
+      Object.keys(t).sort().join() !== 'needs,test' ||
+      typeof t.test !== 'string' ||
+      !Array.isArray(t.needs) ||
+      !t.needs.length ||
+      !t.needs.every((c) => typeof c === 'string')
+    )
+      bad(`case ${id} tests must be text or {test, needs}`);
+    const kinds = new Set();
+    for (const c of t.needs) {
+      const match = CONDITION.exec(c);
+      if (!match)
+        bad(
+          `case ${id} needs ${JSON.stringify(c)} is not a condition: use darwin, linux, node >= 22 or swift >= 6.4`,
+        );
+      const kind = match[1] ?? 'os';
+      if (kinds.has(kind))
+        bad(`case ${id} needs more than one condition on ${kind}`);
+      kinds.add(kind);
+    }
+    if (!isJestRef(t.test))
+      bad(
+        `case ${id} needs works only on a test that leaves a receipt, and ${t.test} is a file`,
+      );
+    if (isPytestRef(t.test))
+      bad(
+        `case ${id} needs does not work on a pytest test yet, and ${t.test} is one`,
+      );
+    entry.needs[t.test] = t.needs;
+    return t.test;
+  });
 }
 
 // The intent block quotes what was asked for; rules, facts, writes and cases cite quotes by id.

@@ -833,7 +833,7 @@
     {
       "name": "could not write hides the reason",
       "requirement": "PY-8",
-      "file": "core/pytest.mjs",
+      "file": "core/adapter.mjs",
       "find": "`attest run: could not write .receipts/receipts.json: ${failure.message}`,",
       "replace": "`attest run: could not write .receipts/receipts.json`,",
       "test": "test/pytest-ends.test.js",
@@ -927,7 +927,7 @@
       "find": "if (r.ran.some((t) => t.outcome === 'skipped'))",
       "replace": "if (false)",
       "test": "test/pytest-sabotage.test.js",
-      "testName": "one line per case: caught, SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count",
+      "testName": "one line per case that is not caught: SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count",
       "why": "a skip would read as survived"
     },
     {
@@ -1009,6 +1009,56 @@
       "test": "test/pytest-run.test.js",
       "testName": "editing another test module, one that replaces shared code when pytest imports it, prints NOT RUN for the tests of every test file until attest run runs again",
       "why": "an edit of shared code would keep old proof"
+    },
+    {
+      "name": "a killed git is not tried again",
+      "requirement": "PY-8",
+      "file": "core/receipts.cjs",
+      "find": "if (listed.signal) listed = list();",
+      "replace": "",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a git that Ctrl-C kills once while attest lists the files still gets its receipts written, with no attest line and pytest’s exit code",
+      "why": "a Ctrl-C that kills git once would lose the receipts of a run that passed"
+    },
+    {
+      "name": "a killed git is called a missing repository",
+      "requirement": "PY-8",
+      "file": "core/receipts.cjs",
+      "find": "`git was stopped by ${listed.signal}`",
+      "replace": "'not a git repository'",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a git that a signal kills every time leaves receipts.json as it was and prints the could not write line with git was stopped by SIGINT, exit 1",
+      "why": "the person would be told the folder is not a repository when git was stopped"
+    },
+    {
+      "name": "a tree that cannot be listed after the run stops the run with an error",
+      "requirement": "PY-8",
+      "file": "core/pytest.mjs",
+      "find": "      return notWritten(failure);\n    }\n    const changed = firstChange(before, after);",
+      "replace": "      throw failure;\n    }\n    const changed = firstChange(before, after);",
+      "test": "test/pytest-ends.test.js",
+      "testName": "a git that a signal kills every time leaves receipts.json as it was and prints the could not write line with git was stopped by SIGINT, exit 1",
+      "why": "the run would end with a crash instead of the could not write line and exit 1"
+    },
+    {
+      "name": "a Ctrl-C queued during the tree read is handled late",
+      "requirement": "PY-8",
+      "file": "core/adapter.mjs",
+      "find": "    return snapshot(top);\n  } finally {\n    await new Promise((done) => setImmediate(() => setImmediate(done)));",
+      "replace": "    return snapshot(top);\n  } finally {\n    await pause(5);",
+      "test": "test/stop-race.test.js",
+      "testName": "a Ctrl-C queued while attest reads the tree, or is about to print its line, stops the run with the stopped line and exit 130 even when attest is busy for 20 ms afterwards",
+      "why": "a busy attest would go on with the tree and ignore a Ctrl-C that was already pressed"
+    },
+    {
+      "name": "a Ctrl-C queued before the line is printed is handled late",
+      "requirement": "PY-7",
+      "file": "core/adapter.mjs",
+      "find": "  await new Promise((done) => setImmediate(() => setImmediate(done)));\n  return { lines: [], code: result.code };",
+      "replace": "  await pause(5);\n  return { lines: [], code: result.code };",
+      "test": "test/stop-race.test.js",
+      "testName": "a Ctrl-C queued while attest reads the tree, or is about to print its line, stops the run with the stopped line and exit 130 even when attest is busy for 20 ms afterwards",
+      "why": "a busy attest would print its line and exit instead of the stopped line and 130"
     },
     {
       "name": "a forged attest entry is kept in the receipt",

@@ -42,14 +42,36 @@
     {
       "id": "settings-checked",
       "ears": "IF attest.json has a sabotage setting attest does not know or of the wrong kind THE sabotage runner SHALL refuse it as INVALID"
+    },
+    {
+      "id": "second-verdict",
+      "ears": "WHEN a case is caught on the first broken run and the second run on the same broken code is not caught THE sabotage runner SHALL print the second run's own verdict line for a jest, pytest, swift or command case, print FLAKY only when that second run passed, not count the case as caught and exit 1"
+    },
+    {
+      "id": "plain-test-env",
+      "ears": "WHEN the sabotage runner runs a jest, pytest, swift or command test THE runner SHALL neither set nor remove FORCE_COLOR, so the test gets the value the person's environment has, or none"
+    },
+    {
+      "id": "dash-name",
+      "ears": "WHEN the sabotage runner runs a jest test whose name starts with a dash THE runner SHALL select it by its name, never read it as a jest option"
+    },
+    {
+      "id": "quiet-caught",
+      "ears": "THE sabotage runner SHALL print no line for a caught case, in a finished run and in a stopped run, and SHALL print every other line (SURVIVED, INVALID, FLAKY, TIMEOUT, REFUSED, BASELINE FAILED, ANCHOR MISSING, ANCHOR AMBIGUOUS, RESTORE FAILED, equivalent, the \"<caught> of <counted> caught\" summary, TOO MANY EQUIVALENT, NO MATCH, CHANGED FAILED, \"nothing changed that a case covers\" and every --check line) with the same text, order and exit status as before, and, after a finished run, SHALL record every case, caught ones included, in .receipts/sabotage.json"
     }
   ],
   "cases": {
     "R:caught-on-assertion": {
-      "sees": "caught: <case>, and N of N caught, exit 0",
+      "sees": "no line for the caught case, and N of N caught, exit 0",
       "tests": [
         "test/sabotage.test.js > the sabotage runner > what counts as caught > counts a case as caught when the named test fails on an assertion, and never touches the real file",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a jest case whose second broken run crashes prints INVALID for the crash, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a command case whose second broken run fails without the expected text prints INVALID, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a pytest case whose second broken run fails without an assert prints INVALID, never FLAKY, and is not counted",
         "test/sabotage.test.js > the sabotage runner > what counts as caught > counts a case only when the named test fails again on a second run of the broken code",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a test that fails once and then passes on the same broken code is FLAKY",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a second broken run that crashes or does not build prints INVALID for the run with the break, never FLAKY",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a second broken run that times out prints TIMEOUT, never FLAKY",
         "test/sabotage.test.js > the sabotage runner > what counts as caught > refuses to break anything when the test fails before the code is broken"
       ]
     },
@@ -155,6 +177,50 @@
       "tests": [
         "test/sabotage.test.js > the sabotage settings in attest.json > reads maps from its own folder, skips the ignored folders, keeps its work folder out of the copy and compares with its own base",
         "test/sabotage.test.js > the sabotage runner > what a case may touch > lets a case make a git repo of its own elsewhere, with no git setting leaking from the copy"
+      ]
+    },
+    "R:second-verdict": {
+      "sees": "a jest, pytest or command case whose second broken run times out prints \"TIMEOUT: <case> (after <ms> ms)\" and no FLAKY line; one whose second run fails another way prints that run's line, for jest \"INVALID: <case> (a different test failed: <title>)\" or \"INVALID: <case> (the test crashed instead of failing an assertion)\"; only a second run that passes prints \"FLAKY: <case> (failed once, then passed on the same broken code)\"; each exits 1 and the summary does not count the case as caught; a Swift case prints the same lines as before: FLAKY when the second run passes, else its own INVALID or TIMEOUT line",
+      "tests": [
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a jest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a jest case whose second broken run fails another test prints INVALID with that test, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a command case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a pytest case whose second broken run times out prints TIMEOUT, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a jest case whose second broken run crashes prints INVALID for the crash, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a command case whose second broken run fails without the expected text prints INVALID, never FLAKY, and is not counted",
+        "test/sabotage-verdicts.test.js > R:second-verdict: the second broken run prints its own verdict > a pytest case whose second broken run fails without an assert prints INVALID, never FLAKY, and is not counted",
+        "test/sabotage.test.js > the sabotage runner > what counts as caught > counts a case only when the named test fails again on a second run of the broken code",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a test that fails once and then passes on the same broken code is FLAKY",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a second broken run that crashes or does not build prints INVALID for the run with the break, never FLAKY",
+        "test/swift-sabotage.test.js > Swift sabotage with a fake swift > a second broken run that times out prints TIMEOUT, never FLAKY"
+      ]
+    },
+    "R:plain-test-env": {
+      "sees": "with FORCE_COLOR not set, a jest test that checks pytest output without color passes its baseline under attest sabotage as under plain npm test, never BASELINE FAILED; with FORCE_COLOR=1 set by the person the test sees 1 and a jest case is still caught",
+      "tests": [
+        "test/sabotage-verdicts.test.js > R:plain-test-env: the test gets the person's own FORCE_COLOR > with FORCE_COLOR not set the test sees none, passes its baseline and the case is caught",
+        "test/sabotage-verdicts.test.js > R:plain-test-env: the test gets the person's own FORCE_COLOR > with FORCE_COLOR=1 set by the person the test sees 1 and the case is still caught"
+      ]
+    },
+    "R:dash-name": {
+      "sees": "a case whose jest test is named \"-x drops tax\" prints exactly \"1 of 1 caught\" when broken and \"SURVIVED: <case>\" then \"0 of 1 caught\" when not, the same as a test without the dash, and no other test in the file runs",
+      "tests": [
+        "test/sabotage-verdicts.test.js > R:dash-name: a jest test named with a leading dash is selected by its name > a broken \"-x drops tax\" is caught and no other test in the file runs",
+        "test/sabotage-verdicts.test.js > R:dash-name: a jest test named with a leading dash is selected by its name > a \"-x drops tax\" whose break does nothing SURVIVED and no other test in the file runs"
+      ]
+    },
+    "R:quiet-caught": {
+      "sees": "a run of 3 cases that are all caught prints exactly \"3 of 3 caught\" and exits 0; a run of 3 cases where the second survives prints exactly \"SURVIVED: <name>\" then \"2 of 3 caught\" and exits 1; a map mixing a caught, a SURVIVED, a REFUSED, an ANCHOR MISSING, a BASELINE FAILED and an equivalent case prints the same lines as before minus the caught line, in map order; a run stopped with Ctrl-C after one caught case prints nothing and exits 1; --check, NO MATCH and \"nothing changed that a case covers\" print as before; after each finished run .receipts/sabotage.json holds every case that ran with its verdict, caught included; a stopped run writes no .receipts/sabotage.json",
+      "tests": [
+        "test/sabotage.test.js > the sabotage runner > R:quiet-caught: a caught case prints no line > prints only \"3 of 3 caught\" and exits 0 for three caught cases, and the receipts hold all three",
+        "test/sabotage.test.js > the sabotage runner > R:quiet-caught: a caught case prints no line > prints no empty line for a caught case: the whole output of three caught cases is \"3 of 3 caught\" and one newline",
+        "test/sabotage.test.js > the sabotage runner > R:quiet-caught: a caught case prints no line > prints only the SURVIVED line then \"2 of 3 caught\" and exits 1 when the second of three survives",
+        "test/sabotage.test.js > the sabotage runner > R:quiet-caught: a caught case prints no line > prints every other line of a mixed map as before, in map order, with no line for the caught cases",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > R:quiet-caught: a run stopped with Ctrl-C after one caught case prints nothing and exits 1",
+        "test/sabotage-workers.test.js > sabotage runs its cases on two workers > R:quiet-caught: a run stopped with Ctrl-C after one caught case and one survivor prints only the SURVIVED line and exits 1",
+        "test/sabotage.test.js > checks anchors without running any test",
+        "test/sabotage.test.js > fails when --case or --feature matches nothing, instead of reporting none caught",
+        "test/sabotage.test.js > with --changed runs only the cases whose code or test changed since the base"
       ]
     }
   }

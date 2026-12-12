@@ -302,7 +302,7 @@ function runProcess(
       cwd,
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: withEnv({ ...process.env, ...gitEnv, FORCE_COLOR: '0' }, drop),
+      env: withEnv({ ...process.env, ...gitEnv }, drop),
     });
     run.active = child;
     let text = '';
@@ -1031,7 +1031,7 @@ function finished(outcomes) {
   const lines = [];
   for (const o of outcomes) {
     if (!o) break;
-    lines.push(o.line);
+    if (o.line) lines.push(o.line);
     if (o.stop) break;
   }
   return lines;
@@ -1049,6 +1049,7 @@ function record(run, c, verdict) {
     support: c.pkg?.support,
     inputs: c.inputs,
     tree: run.tree,
+    attest: receipts.stampOf(run.root),
   });
 }
 
@@ -1235,9 +1236,8 @@ async function runCase(ctx, c, baselines) {
       const again = verdict(c, await runTest(ctx, c, base));
       if (again !== 'caught')
         result =
-          (isSwift(c) || again?.startsWith('TIMEOUT: ')) && again !== null
-            ? again
-            : `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
+          again ??
+          `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
     }
   } finally {
     if (inPlace) failure = restore();
@@ -1250,8 +1250,7 @@ async function runCase(ctx, c, baselines) {
       counted: 0,
       excused: 1,
     });
-  if (result === 'caught')
-    return one(`caught: ${c.name}`, 'caught', { caught: 1 });
+  if (result === 'caught') return one(null, 'caught', { caught: 1 });
   return one(
     result ?? `SURVIVED: ${c.name}`,
     result === null ? 'survived' : result.split(':')[0].toLowerCase(),
@@ -1316,7 +1315,7 @@ async function runCases(run, selected, workers, say) {
   for (const [k, o] of outcomes.entries()) {
     if (!o) break;
     if (o.verdict) record(run, selected[k], o.verdict);
-    say(o.line);
+    if (o.line) say(o.line);
     caught += o.caught;
     counted += o.counted;
     excused += o.excused;
