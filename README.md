@@ -69,7 +69,17 @@ On Codex, Cursor, Gemini CLI or another coding agent, read [Other coding agents]
 
 You need Node 22 or newer and git. Your project can use any language.
 
-1. Add attest to your repository. Run this command from the repository root:
+1. Add attest to your repository.
+
+   attest is on npm as attest-cli, and the command it installs is attest. Run this from the repository root; it writes attest.json and .claude/settings.json:
+
+   ```bash
+   npx attest-cli init
+   ```
+
+   The steps below show a copy committed to `tools/attest/`. With the npm package, run `npm install --save-dev attest-cli`, then use `node_modules/attest-cli/` where a step says `tools/attest/`, and `npx attest` where it says `node tools/attest/cli.mjs`.
+
+   To commit a copy of attest into the repository instead, pinned to a release tag:
 
    ```bash
    npx github:pratikbodkhe/attest#v0.5.0 sync v0.5.0

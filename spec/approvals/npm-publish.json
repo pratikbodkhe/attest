@@ -1,0 +1,32 @@
+{
+  "feature": "npm-publish",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-10T08:44:37.824Z",
+  "digest": {
+    "v": 1,
+    "sha256": "004ac5d339821ab8ef4a18c51ce8e5ad0951cec6840c99775808a10adfd7e769",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "2b2f4e7124c1",
+      "quote Q2": "75c29d7737e5",
+      "quote Q3": "1dd29bdac301",
+      "quote Q4": "54aa92364e33",
+      "quote Q5": "082012b120f4",
+      "quote Q6": "3adfa74c809a",
+      "sources": "cfb90fb186cd",
+      "rule package-surface": "85dd66a999a6",
+      "rule runs-installed": "86ed711541a9",
+      "rule version-agrees": "bcbbdd36aade",
+      "rule readme-install": "2ab477d60cce",
+      "sees R:package-surface": "6a68372100d9",
+      "sees R:readme-install": "97166b6363ee",
+      "sees R:runs-installed": "a67949c0fd54",
+      "sees R:version-agrees": "c4704e6ad9ae",
+      "sees X:elsewhere": "b6d086c4784a",
+      "sees X:faked-proof": "d586ff263b59",
+      "sees X:hostile-input": "e4cb91271414",
+      "sees X:partial-run": "6c0c19373ba9",
+      "sees X:stale-proof": "a35fd5a769c2"
+    }
+  }
+}

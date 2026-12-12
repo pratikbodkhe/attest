@@ -35,7 +35,8 @@
     "unreadable",
     "portable",
     "guard-closed",
-    "pin-bash"
+    "pin-bash",
+    "npm-publish"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],
