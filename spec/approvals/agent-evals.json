@@ -1,10 +1,10 @@
 {
   "feature": "agent-evals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-10T16:15:40.980Z",
+  "at": "2026-12-12T04:30:08.388Z",
   "digest": {
     "v": 1,
-    "sha256": "aaffbfb9731ccec7b37ae8bdcb5f88fec47b91f76e82aaa00d18d8551256d640",
+    "sha256": "bf625eff45855e6686b9295e972e0b3ac426169ba5beb9b9bac5a2f33434bebe",
     "tier": "T2",
     "items": {
       "quote Q1": "6b0102783b08",
@@ -67,7 +67,7 @@
       "sees R:case-file": "2ee7ba781eea",
       "sees R:case-repo": "6df572d1a445",
       "sees R:changed-only": "6339d25c3430",
-      "sees R:ci-gates": "afd53ede880c",
+      "sees R:ci-gates": "48624bd37387",
       "sees R:config-evals": "41b8092a1c58",
       "sees R:eval-exit": "1c704e35701b",
       "sees R:eval-key": "3169f6d2de57",
@@ -86,7 +86,7 @@
       "sees R:stamp": "2d6028c20398",
       "sees R:stop-signal": "87168620e11e",
       "sees R:suite-file": "27b54e68b393",
-      "sees R:three-suites": "5425436fc3b3",
+      "sees R:three-suites": "afde56fb54b5",
       "sees R:toolchain": "129242891c54",
       "sees R:untouched-files": "4bec78f2c37f",
       "sees R:usage": "23b57e9b0f9a",
