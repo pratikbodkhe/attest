@@ -64,6 +64,16 @@
       "test": "test/base-isolation.test.js",
       "testName": "a grafts file that gives the branch an older parent changes nothing",
       "why": "a grafts file would hide the commit where requireSabotage came from"
+    },
+    {
+      "name": "the trust page no longer says the base is read from the real history",
+      "requirement": "BI-1",
+      "file": "docs/trust.md",
+      "find": "it ignores git replace refs, grafts and GIT_ settings it inherits, so a branch cannot hand it a forged base.",
+      "replace": "it follows git replace refs.",
+      "test": "test/base-isolation.test.js",
+      "testName": "docs/trust.md says the base is read from the real history",
+      "why": "a person reading the trust page would not learn that a forged base is refused"
     }
   ]
 }

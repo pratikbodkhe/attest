@@ -99,6 +99,26 @@
       "test": "test/released-step.test.js",
       "testName": "no tag passes with its line, a passing release passes with no notice, and Node warnings change neither",
       "why": "without silencing Node's own warnings, a deprecation warning on the error output makes an excusable release fail the step"
+    },
+    {
+      "name": "a stale verdict from a cutting release is never excused",
+      "requirement": "RS-1",
+      "file": ".github/workflows/test.yml",
+      "find": "grep -q 'more lines in' \"$RUNNER_TEMP/released/core/judge.mjs\" && cut=$(echo \"$out\" | grep -cE \"$stale\" || true)",
+      "replace": "true",
+      "test": "test/released-step.test.js",
+      "testName": "a cutting release with only stale verdicts passes with only the cut notice",
+      "why": "every pull request would stay red on a verdict the merge gate already judged on the whole test"
+    },
+    {
+      "name": "a requireJudge line for a fingerprint approval is not excused",
+      "requirement": "RS-1",
+      "file": ".github/workflows/test.yml",
+      "find": "^UNKNOWN NAME (requireSabotage|requireJudge) (",
+      "replace": "^UNKNOWN NAME (requireSabotage) (",
+      "test": "test/released-step.test.js",
+      "testName": "a fingerprint approval with its requireJudge line passes with one notice",
+      "why": "a release that cannot read a newer approval would fail the step for a feature listed in requireJudge"
     }
   ]
 }
