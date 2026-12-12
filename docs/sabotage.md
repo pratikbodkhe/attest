@@ -100,7 +100,6 @@ Each case has `name`, `requirement`, `file`, `find`, `replace`, `test`, `testNam
 
 | Line                  | Meaning                                                                                                                 |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `caught`              | The named test failed an assertion on the broken code, two times.                                                       |
 | `SURVIVED`            | The named test still passes. Make it stronger.                                                                          |
 | `INVALID`             | The file did not run, the test crashed, or a different test failed.                                                     |
 | `FLAKY`               | The test failed one time, then passed on the same broken code.                                                          |
@@ -112,6 +111,8 @@ Each case has `name`, `requirement`, `file`, `find`, `replace`, `test`, `testNam
 | `NO MATCH`            | `--case` or `--feature` names nothing.                                                                                  |
 | `REFUSED`             | The case points outside the repository, through a link, or into `node_modules`, or breaks a test file or a test target. |
 | `TOO MANY EQUIVALENT` | More than one case in five is excused.                                                                                  |
+
+A caught case prints no line. `.receipts/sabotage.json` lists every case, caught ones included.
 
 `--check` reports map errors as `MAP: <feature> <id>: <what is missing>`.
 

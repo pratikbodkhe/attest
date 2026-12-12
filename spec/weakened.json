@@ -39,6 +39,30 @@
     {
       "line": "WEAKENED sabotage confirm-timeout: case a slow confirming run is called flaky changed (find, replace)",
       "why": "ATT-073 replaced the confirming-run line the case pointed at with again ?? FLAKY; the case now removes only the TIMEOUT verdict from that new line, and the TIMEOUT test still catches it"
+    },
+    {
+      "line": "WEAKENED pytest R:sabotage-pytest: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case; the promise now says so and every caught case is still recorded in .receipts/sabotage.json and proven by its verdict there"
+    },
+    {
+      "line": "WEAKENED pytest R:sabotage-pytest: no longer proven by test/pytest-sabotage.test.js > one line per case: caught, SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count",
+      "why": "ATT-039: the test was renamed to \"one line per case that is not caught: ...\" because caught cases print no line; it proves the same case"
+    },
+    {
+      "line": "WEAKENED sabotage R:caught-on-assertion: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case; the promise now says so and every caught case is still recorded in .receipts/sabotage.json and proven by its verdict there"
+    },
+    {
+      "line": "WEAKENED sabotage R:dash-name: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case; the promise now says so and every caught case is still recorded in .receipts/sabotage.json and proven by its verdict there"
+    },
+    {
+      "line": "WEAKENED swift-testing R:sabotage-swift: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case; the promise now says so and every caught case is still recorded in .receipts/sabotage.json and proven by its verdict there"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case a skipped test with the break survives changed (testName)",
+      "why": "ATT-039: the test was renamed to \"one line per case that is not caught: ...\" because caught cases print no line; it proves the same case"
     }
   ]
 }

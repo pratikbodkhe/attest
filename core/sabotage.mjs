@@ -302,7 +302,7 @@ function runProcess(
       cwd,
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: withEnv({ ...process.env, ...gitEnv, FORCE_COLOR: '0' }, drop),
+      env: withEnv({ ...process.env, ...gitEnv }, drop),
     });
     run.active = child;
     let text = '';
@@ -1031,7 +1031,7 @@ function finished(outcomes) {
   const lines = [];
   for (const o of outcomes) {
     if (!o) break;
-    lines.push(o.line);
+    if (o.line) lines.push(o.line);
     if (o.stop) break;
   }
   return lines;
@@ -1249,8 +1249,7 @@ async function runCase(ctx, c, baselines) {
       counted: 0,
       excused: 1,
     });
-  if (result === 'caught')
-    return one(`caught: ${c.name}`, 'caught', { caught: 1 });
+  if (result === 'caught') return one(null, 'caught', { caught: 1 });
   return one(
     result ?? `SURVIVED: ${c.name}`,
     result === null ? 'survived' : result.split(':')[0].toLowerCase(),
@@ -1315,7 +1314,7 @@ async function runCases(run, selected, workers, say) {
   for (const [k, o] of outcomes.entries()) {
     if (!o) break;
     if (o.verdict) record(run, selected[k], o.verdict);
-    say(o.line);
+    if (o.line) say(o.line);
     caught += o.caught;
     counted += o.counted;
     excused += o.excused;

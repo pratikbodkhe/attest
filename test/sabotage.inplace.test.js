@@ -160,11 +160,7 @@ describe('device cases that break the real file in place', () => {
         deviceCase({ name: 'tax is doubled', replace: 'return amount * 2;' }),
       ]);
       const result = run();
-      expect(result.lines).toEqual([
-        'caught: tax is dropped',
-        'caught: tax is doubled',
-        '2 of 2 caught',
-      ]);
+      expect(result.lines).toEqual(['2 of 2 caught']);
       expect(result.status).toBe(0);
       expect(readFileSync(price)).toEqual(original);
       expect(git(dir, 'status', '--porcelain', '--', 'src')).toBe('');
@@ -188,10 +184,7 @@ if (!fs.readFileSync('src/price.js', 'utf8').includes('amount * 1.1')) {
       ]);
       try {
         const result = run();
-        expect(result.lines).toEqual([
-          'caught: tax is dropped',
-          '1 of 1 caught',
-        ]);
+        expect(result.lines).toEqual(['1 of 1 caught']);
         expect(readFileSync(cwdLog, 'utf8').trim().split('\n')).toEqual([
           dir,
           dir,
@@ -214,7 +207,7 @@ if (!fs.readFileSync('src/price.js', 'utf8').includes('amount * 1.1')) {
       git(dir, 'commit', '-q', '-am', 'odd bytes');
       writeFeature([deviceCase()]);
       const result = run();
-      expect(result.lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(result.lines).toEqual(['1 of 1 caught']);
       expect(result.status).toBe(0);
       expect(readFileSync(price)).toEqual(odd);
       // Only sabotage's results folder is new; no tracked file changed. Split so the forgery
@@ -300,7 +293,7 @@ if (fs.readFileSync(${JSON.stringify(price)}, 'utf8').includes('amount * 1.1 + 0
       writeFileSync(join(dir, 'check.js'), edited);
       writeFeature([deviceCase()]);
       const result = run();
-      expect(result.lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(result.lines).toEqual(['1 of 1 caught']);
       expect(readFileSync(join(dir, 'check.js'), 'utf8')).toBe(edited);
       expect(readFileSync(price)).toEqual(original);
     });
@@ -528,11 +521,7 @@ if (fs.readFileSync(${JSON.stringify(price)}, 'utf8').includes('amount * 1.1 + 0
       ]);
       try {
         const result = run();
-        expect(result.lines).toEqual([
-          'caught: tax is dropped',
-          'caught: tax is doubled',
-          '2 of 2 caught',
-        ]);
+        expect(result.lines).toEqual(['2 of 2 caught']);
         expect(firstWait(settled)).toBeGreaterThanOrEqual(1990);
         expect(firstWait(prompt)).toBeLessThan(2000);
         expect(readFileSync(price)).toEqual(original);
@@ -709,10 +698,7 @@ if (!fs.readFileSync('src/price.js', 'utf8').includes('amount * 1.1')) {
         writeFeature(order.map((name) => cases[name]));
         try {
           const result = run();
-          expect(result.lines).toEqual([
-            ...order.map((name) => `caught: ${name}`),
-            '2 of 2 caught',
-          ]);
+          expect(result.lines).toEqual(['2 of 2 caught']);
           expect(
             readFileSync(log, 'utf8').trim().split('\n').map(where),
           ).toEqual(
@@ -760,10 +746,7 @@ if (!raw.toString('utf8').includes(${JSON.stringify(find)})) {
         ]);
         try {
           const result = run();
-          expect(result.lines).toEqual([
-            'caught: tax is dropped',
-            '1 of 1 caught',
-          ]);
+          expect(result.lines).toEqual(['1 of 1 caught']);
           expect(
             Buffer.from(
               readFileSync(seen, 'utf8').trim().split('\n')[0],
@@ -869,10 +852,7 @@ const t = setInterval(() => {
       ]);
       try {
         const result = run();
-        expect(result.lines).toEqual([
-          'caught: tax is dropped',
-          '1 of 1 caught',
-        ]);
+        expect(result.lines).toEqual(['1 of 1 caught']);
         const brokenInode = Number(
           readFileSync(inodes, 'utf8').trim().split('\n').pop(),
         );
@@ -999,7 +979,7 @@ const t = setInterval(() => {
         }),
       ]);
       const result = run();
-      expect(result.lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(result.lines).toEqual(['1 of 1 caught']);
       expect(result.status).toBe(0);
       expect(readFileSync(target, 'utf8')).toBe(route);
       expect(readFileSync(join(dir, 'app', 'd.tsx'), 'utf8')).toBe(
@@ -1115,10 +1095,7 @@ const t = setInterval(() => {
       ]);
       try {
         const result = run();
-        expect(result.lines).toEqual([
-          'caught: tax is dropped',
-          '1 of 1 caught',
-        ]);
+        expect(result.lines).toEqual(['1 of 1 caught']);
         expect(result.status).toBe(0);
         expect(readFileSync(price)).toEqual(original);
       } finally {
@@ -1186,7 +1163,7 @@ const t = setInterval(() => {
         }),
       ]);
       const result = run();
-      expect(result.lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(result.lines).toEqual(['1 of 1 caught']);
       expect(result.status).toBe(0);
       expect(readFileSync(price)).toEqual(original);
       const left = readdirSync(join(dir, 'src')).filter(
@@ -1208,7 +1185,7 @@ const t = setInterval(() => {
         }),
       ]);
       const result = run();
-      expect(result.lines).toEqual(['caught: tax is dropped', '1 of 1 caught']);
+      expect(result.lines).toEqual(['1 of 1 caught']);
       expect(result.status).toBe(0);
       expect(readFileSync(price)).toEqual(original);
       const left = readdirSync(join(dir, 'src')).filter(
