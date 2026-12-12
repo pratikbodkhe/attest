@@ -207,14 +207,6 @@ try {
 } catch {
   parsed.wrong ??= `NO FOLDER ${option('--root')}`;
 }
-// Any agent runs these from whatever folder of the repository it is in.
-if (root && ['next', 'same-agent'].includes(command)) {
-  const top = spawnSync('git', ['rev-parse', '--show-toplevel'], {
-    cwd: root,
-    encoding: 'utf8',
-  });
-  if (top.status === 0) root = top.stdout.trim();
-}
 
 const here = dirname(fileURLToPath(import.meta.url));
 const NO_VERSION = 'NO VERSION tools/attest: run sync';
