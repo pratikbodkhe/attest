@@ -43,6 +43,14 @@ flowchart LR
 
 The agent writes the spec, the tests and the code. attest is code, and it gives every pass or fail. The person decides what to build and when to merge. [How it works](docs/how-it-works.md) has the details.
 
+## What a person still does
+
+> An agent wrote the spec, the tests and the code. Who checks the agent?
+
+You do, at the two points that need judgment: you approve the spec before the build, and you read the report before you merge. What you can stop doing is checking the implementation again by hand. attest checks that each case in the spec has a test that ran on the current code, and sabotage checks that the test fails when the code is broken.
+
+attest cannot tell whether you asked for the right thing. If you approve a wrong spec, it proves the wrong spec. That is why the approval is recorded, and why it stops counting when the spec changes.
+
 ## How it differs
 
 | If you use         | It helps you                                 | attest adds                                                                    |
@@ -68,6 +76,8 @@ On Codex, Cursor, Gemini CLI or another coding agent, read [Other coding agents]
 ## Quick start
 
 You need Node 22 or newer and git. Your project can use any language.
+
+> The npm package is not published yet. It comes with the release after v0.5.0. Until then, do not install `attest-cli` from npm: use the pinned command in step 1.
 
 1. Add attest to your repository.
 
