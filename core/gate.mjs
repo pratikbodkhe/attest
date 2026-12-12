@@ -14,6 +14,7 @@ import {
   isSwiftRef,
   layerNeeds,
   layersOf,
+  loadJobs,
   lookup,
   refProblem,
   waiverError,
@@ -113,6 +114,7 @@ function gateSpec(ctx, spec, ids, merge) {
     };
   }
   const lines = [];
+  const excused = [];
   const proven = new Set();
   let provenCases = 0;
   for (const id of ids) {
@@ -135,9 +137,14 @@ function gateSpec(ctx, spec, ids, merge) {
         );
     } else {
       const before = lines.length;
+      const skipped = new Set();
       for (const ref of entry.tests) {
         const found = refProblem(ctx, spec, id, ref);
-        if (found) lines.push(problem(found[0], found[1], feature, id, ref));
+        if (found?.[0] === 'EXCUSED') {
+          excused.push(note(found[1]));
+          skipped.add(ref);
+        } else if (found)
+          lines.push(problem(found[0], found[1], feature, id, ref));
         else if (unproven(ctx, ref)) {
           // Swift Testing reports no passing checks, so only a caught sabotage case proves a passing test.
           const line = `UNVERIFIED ${feature} ${id} ${ref}: passed, but nothing shows it fails when the code is broken. Add a sabotage case.`;
@@ -151,11 +158,12 @@ function gateSpec(ctx, spec, ids, merge) {
       if (!filled(entry.sees))
         lines.push(problem('NO SEES', `NO SEES ${feature} ${id}`, feature, id));
       if (lines.length === before) {
+        const live = entry.tests.filter((ref) => !skipped.has(ref));
         const layers = new Set(
-          entry.tests.flatMap((ref) => layersOf(ctx, ref)),
+          live.flatMap((ref) => layersOf(ctx, ref, entry.needs?.[ref])),
         );
         layers.forEach((l) => proven.add(l));
-        if (spec.tier !== 'T1')
+        if (spec.tier !== 'T1' && !skipped.size)
           for (const { layers: any, text } of layerNeeds(ctx, spec, id))
             if (!any.some((l) => layers.has(l)))
               lines.push(
@@ -168,7 +176,7 @@ function gateSpec(ctx, spec, ids, merge) {
               );
         const red =
           (spec.status === 'done' || merge) &&
-          entry.tests.find((ref) => isFailing(ctx, ref));
+          live.find((ref) => isFailing(ctx, ref, entry.needs?.[ref]));
         if (red)
           lines.push(
             problem(
@@ -227,7 +235,8 @@ function gateSpec(ctx, spec, ids, merge) {
           id,
         ),
       );
-  if (lines.length) return { entries: lines, proven: provenCases, waived };
+  if (lines.length)
+    return { entries: [...lines, ...excused], proven: provenCases, waived };
   if (waived / ids.length > WASTE_SHARE)
     return {
       entries: [
@@ -236,6 +245,7 @@ function gateSpec(ctx, spec, ids, merge) {
           `TOO MANY WAIVERS ${feature}: ${waived} of ${ids.length} cases waived (over ${Math.round(WASTE_SHARE * 100)}%)`,
           feature,
         ),
+        ...excused,
       ],
       proven: provenCases,
       waived,
@@ -245,6 +255,7 @@ function gateSpec(ctx, spec, ids, merge) {
       merge && spec.status === 'building'
         ? []
         : [
+            ...excused,
             note(
               `${feature}: ${ids.length - waived} cases covered, ${waived} waived`,
             ),
@@ -285,6 +296,7 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
   // receipts fails outright without the key, so a CI that lost its secret cannot pass quietly.
   const key = receipts.signingKey();
   ctx.key = key;
+  ctx.merge = merge;
   if (merge && ctx.config.signedReceipts && !key)
     return {
       entries: [
@@ -311,6 +323,8 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
     for (const name of Object.keys(ctx.receipts.files))
       if (!fromThisAttest(ctx, writers[name])) delete ctx.receipts.files[name];
   }
+  const jobs = merge ? loadJobs(ctx) : { jobs: [], problems: [] };
+  ctx.jobs = jobs.jobs;
   ctx.sabotage = loadSabotage(ctx);
   // A verdict counts while the case, its code and its test are as they were when it ran.
   const mapped = new Map(
@@ -415,6 +429,7 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
             `UNKNOWN NAME ${key} ${name}: no tier T1 to T4 and no spec has this feature, so it requires nothing`,
           ),
         );
+  entries.push(...jobs.problems);
   for (const rel of forgeries(ctx))
     entries.push(problem('FORGED RECEIPT', `FORGED RECEIPT ${rel}`));
   if (base) entries.push(...weakenings(root, base, { acceptNew }));

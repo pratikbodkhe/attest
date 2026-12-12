@@ -211,6 +211,32 @@ const signed = (key, record, field) => {
   return want.length === got.length && timingSafeEqual(want, got);
 };
 
+// Where a test ran, so the gate judges a needs condition by the machine that ran the test.
+// swift is probed only when a spec names a swift condition: null means no swift, no key means
+// swift did not answer.
+const machineOf = (root) => {
+  const machine = { os: process.platform, node: process.versions.node };
+  const specs = join(root, 'spec', 'features');
+  const wanted = (
+    existsSync(specs) ? readdirSync(specs, { withFileTypes: true }) : []
+  ).some(
+    (d) =>
+      d.isFile() &&
+      d.name.endsWith('.json') &&
+      readFileSync(join(specs, d.name), 'utf8').includes('"swift >='),
+  );
+  if (!wanted) return machine;
+  const probe = spawnSync('swift', ['--version'], {
+    timeout: 10000,
+    encoding: 'utf8',
+  });
+  if (probe.error?.code === 'ENOENT') return { ...machine, swift: null };
+  const version =
+    probe.status === 0 &&
+    /Swift version (\d+(?:\.\d+){0,2})/.exec(probe.stdout + probe.stderr)?.[1];
+  return version ? { ...machine, swift: version } : machine;
+};
+
 const sleep = (ms) =>
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -282,7 +308,7 @@ const withLock = (root, write, wait = 10000) => {
 
 // A partial merge (a Swift run) replaces only the tests it ran. A Swift test is the same test across runs by
 // its suites and function name, never by the position in its id, and all fresh receipts with one key replace
-// all kept ones with that key. Kept tests whose test file or tree changed stay in the file marked stale, which
+// all kept ones with that key. Kept tests whose test file or tree changed, or that ran on another machine, stay in the file marked stale, which
 // the gate reads as not run, unless the run ran every test (`full`): then none of them is left, nor any kept receipt already marked stale in a
 // file it ran, since a test that did not run in it is gone. With `after`, the stamps come from the snapshot taken when the tests ended,
 // and the first path that differs now is returned: nothing is written.
@@ -300,8 +326,9 @@ const mergeReceipts = (
     skipped = [],
     lockWait,
   } = {},
-) =>
-  withLock(
+) => {
+  const machine = machineOf(root);
+  return withLock(
     root,
     (dir) => {
       const now = shas(root);
@@ -322,7 +349,15 @@ const mergeReceipts = (
         for (const [name, entry] of Object.entries(files)) {
           const gone = !isFile(join(root, name));
           if (gone && !fresh[name]) delete files[name];
-          else if (gone || entry.tree !== tree || entry.sha1 !== shaOf(name))
+          else if (
+            gone ||
+            entry.tree !== tree ||
+            entry.sha1 !== shaOf(name) ||
+            (entry.machine &&
+              ['os', 'node', 'swift'].some(
+                (k) => entry.machine[k] !== machine[k],
+              ))
+          )
             stale.add(name);
         }
       for (const [name, tests] of Object.entries(fresh)) {
@@ -330,6 +365,7 @@ const mergeReceipts = (
         files[name] = {
           sha1: shaOf(name),
           tree: tree,
+          machine,
           tests: partial
             ? [
                 ...(replace || (full && stale.has(name))
@@ -348,6 +384,7 @@ const mergeReceipts = (
         files[name] = {
           sha1: shaOf(name),
           tree: tree,
+          machine,
           tests: [],
           skipped: true,
         };
@@ -373,6 +410,7 @@ const mergeReceipts = (
     },
     lockWait,
   );
+};
 
 module.exports = {
   stampOf,

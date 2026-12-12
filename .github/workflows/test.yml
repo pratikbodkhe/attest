@@ -49,7 +49,7 @@ jobs:
       # Set the ATTEST_RECEIPT_KEY repository secret to sign receipts. Forks get no secrets, so
       # their runs are unsigned; attest.json turns on signedReceipts once the secret exists.
       HAS_KEY: ${{ secrets.ATTEST_RECEIPT_KEY != '' }}
-      # Every machine runs the tests; one machine runs sabotage and judges the change.
+      # Every machine runs the tests; one machine runs sabotage, and the merge job judges the change.
       JUDGE: ${{ matrix.os == 'ubuntu-latest' && matrix.node == 22 }}
     steps:
       # The runner context is not available in job-level env, so the key path is set here.
@@ -78,6 +78,8 @@ jobs:
         run: printf '%s' "$KEY" > "$ATTEST_RECEIPT_KEY_FILE"
         env:
           KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
+      # npm test ends with the plain gate (posttest), so each job still fails on its own skipped,
+      # failed or stale tests; only the checks that need every job's receipts move to the merge job.
       - run: npm test
       - name: Sabotage verdicts of the latest run on main
         id: verdicts
@@ -114,8 +116,53 @@ jobs:
         with:
           path: .receipts/sabotage.json
           key: attest-sabotage-${{ github.sha }}-${{ github.run_id }}
+      # The merge job judges every job's receipts together, so a test that can run only on some
+      # machines must have passed on one of them. Only the receipts travel, plus the sabotage
+      # verdicts from the one job that runs sabotage.
+      - name: Keep this job's receipts for the merge gate
+        uses: actions/upload-artifact@v4
+        with:
+          name: receipts-${{ matrix.os }}-node${{ matrix.node }}
+          path: |
+            .receipts/receipts.json
+            ${{ env.JUDGE == 'true' && '.receipts/sabotage.json' || '!.receipts/sabotage.json' }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 5
+  merge:
+    needs: test
+    runs-on: ubuntu-latest
+    name: merge gate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # A pull request can commit files under .receipts; only this run's artifacts may count.
+      - name: Only this run's receipts count
+        run: rm -rf .receipts
+      # The judge job's receipts and sabotage verdicts are this job's own; the other jobs' are where
+      # a test that needs another machine can show it passed. A missing artifact fails the download.
+      - uses: actions/download-artifact@v4
+        with:
+          name: receipts-ubuntu-latest-node22
+          path: .receipts
+      - uses: actions/download-artifact@v4
+        with:
+          name: receipts-ubuntu-latest-node24
+          path: .receipts/jobs/ubuntu-latest-node24
+      - uses: actions/download-artifact@v4
+        with:
+          name: receipts-macos-latest-node22
+          path: .receipts/jobs/macos-latest-node22
+      - uses: actions/download-artifact@v4
+        with:
+          name: receipts-macos-latest-node24
+          path: .receipts/jobs/macos-latest-node24
       - name: Merge gate
-        if: env.JUDGE == 'true'
         run: node cli.mjs gate --merge
         env:
           ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
@@ -124,14 +171,13 @@ jobs:
       # person's attest-weakening-approved label is on the pull request, and every new push drops
       # the label, so an approval covers exactly the lines the person read.
       - name: Nothing loosened since the base branch
-        if: env.JUDGE == 'true' && github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request'
         run: node cli.mjs gate --merge --base "origin/$BASE" $ACCEPT
         env:
           BASE: ${{ github.base_ref }}
           ACCEPT: ${{ (contains(github.event.pull_request.labels.*.name, 'attest-weakening-approved') && github.event.action != 'synchronize') && '--accept-new' || '' }}
           ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
       - name: The last released attest also judges this change
-        if: env.JUDGE == 'true'
         run: |
           tag=$(git describe --tags --abbrev=0 origin/main 2>/dev/null || true)
           if [ -z "$tag" ]; then echo "no released attest yet"; exit 0; fi

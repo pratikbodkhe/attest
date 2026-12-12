@@ -26,6 +26,20 @@ Receipts are files. A process in the CI job can write a receipt manually. With a
 
 The reporter reads the key when it starts. Code that Jest runs before the reporter can read the key file. This includes `jest.config.js`, `globalSetup`, `setupFiles` and npm `pretest` scripts. Add those files and `package.json` to `protect.paths`, so that an agent cannot change them without a review.
 
+### The machine in receipts
+
+Each file entry in `.receipts/receipts.json` records the system and the node version of the run. It records the swift version too, when a spec names a swift condition. The signature covers the machine, so editing it gives `UNSIGNED RECEIPTS`. The gate judges a `needs` condition by this record, never by the machine that runs the gate.
+
+### Receipts from other CI jobs
+
+A test that needs another machine can pass only in the job that runs on that machine. `gate --merge` reads `.receipts/jobs/<name>/receipts.json` for each folder `<name>` in that place, and uses it only to find a pass of a test with `needs`.
+
+- The plain `gate` never reads these files.
+- With a receipt key set, each file must be signed with it. An unsigned file gives `UNSIGNED RECEIPTS`, and the gate takes no pass from it.
+- A file that is not JSON, or has no `files`, or a folder with no `receipts.json` at all, gives `INVALID ... malformed`.
+- A pass counts only for the current code and the current test file, on a machine that meets every condition.
+- In CI, the merge job downloads the receipts of each matrix job into one folder each, and the sabotage verdicts of the one job that runs sabotage into `.receipts`. The workflow of this repository does this.
+
 ### In CI
 
 1. Keep the key in a secret.

@@ -87,6 +87,10 @@
     {
       "line": "WEAKENED sabotage pytest: case could not write hides the reason changed (file)",
       "why": "ATT-055: the could not write text moved from core/pytest.mjs into the shared notWritten helper in core/adapter.mjs, so the case breaks it there; still caught; decided for the owner by the delegated approver on 2026-12-10"
+    },
+    {
+      "line": "WEAKENED sabotage attest: case a test with no assertion counts changed (find)",
+      "why": "the no-assertion check moved into assertsNothing so a test with needs is judged the same way; the case still deletes that check and the same test still catches it"
     }
   ]
 }

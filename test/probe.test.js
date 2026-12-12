@@ -315,6 +315,7 @@ describe('where a real jest run leaves its receipts', () => {
         'home.test.js': {
           sha1: expect.stringMatching(/^[0-9a-f]{40}$/),
           tree: expect.stringMatching(/^[0-9a-f]{40}$/),
+          machine: { os: process.platform, node: process.versions.node },
           tests: [passed('last week shows', 2, { layers: ['screen'] })],
         },
       },

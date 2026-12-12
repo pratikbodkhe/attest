@@ -1,0 +1,38 @@
+{
+  "feature": "needs",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-09T12:51:37.136Z",
+  "digest": {
+    "v": 1,
+    "sha256": "75c84686d1bbae975ffba995d059dbfcce4d251c2592e4cef8bb815ee9c8abd6",
+    "tier": "T3",
+    "items": {
+      "quote Q1": "f15d2f604073",
+      "quote Q2": "6f32e08cc3c1",
+      "quote Q3": "72d2607bbc1a",
+      "quote Q4": "197aaa26617e",
+      "quote Q5": "8e95d45c575a",
+      "quote Q6": "0f727c7fcb24",
+      "sources": "72928da31bd3",
+      "rule needs-shape": "3b6a0c08eaba",
+      "rule machine-recorded": "5327e34a1e0a",
+      "rule skip-excused": "493758fd8724",
+      "rule no-other-excuse": "4f29edc5fb0c",
+      "rule proven-where-held": "b5ca13febb76",
+      "rule job-receipts": "b586058637fb",
+      "rule needs-weakens": "8243c8538f83",
+      "sees R:job-receipts": "48e7ca733ef9",
+      "sees R:machine-recorded": "b1042e56d5e5",
+      "sees R:needs-shape": "27b03a8e9f12",
+      "sees R:needs-weakens": "41b286baf8c9",
+      "sees R:no-other-excuse": "a0f9b6e5af0b",
+      "sees R:proven-where-held": "480483ecebb4",
+      "sees R:skip-excused": "f554efdfa423",
+      "sees X:elsewhere": "279d809d6bf4",
+      "sees X:faked-proof": "85ee160cf0ce",
+      "sees X:hostile-input": "f9daa070cd04",
+      "sees X:partial-run": "e346594a68f5",
+      "sees X:stale-proof": "9f89360caa02"
+    }
+  }
+}

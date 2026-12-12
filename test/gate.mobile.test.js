@@ -1059,7 +1059,7 @@ describe("spec cases and the coverage gate, with a mobile app's attest.json", ()
       [
         'a test ref that is not text',
         { cases: { 'R:R1': { sees: 'x', tests: [5] } } },
-        'case R:R1 tests must be a list of text',
+        'case R:R1 tests must be text or {test, needs}',
       ],
       [
         'a selector that is not text',
