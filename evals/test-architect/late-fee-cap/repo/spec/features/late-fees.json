@@ -1,0 +1,25 @@
+{
+  "feature": "late-fees",
+  "tier": "T2",
+  "status": "building",
+  "rules": [
+    {
+      "id": "on-time",
+      "ears": "WHEN a book is returned on or before its due date THE receipt SHALL read No late fee"
+    },
+    {
+      "id": "cap",
+      "ears": "WHEN a book is returned after its due date THE receipt SHALL charge 25 cents for each day late, and never more than $5.00 in total"
+    }
+  ],
+  "cases": {
+    "R:on-time": {
+      "sees": "a book due on 2 June and returned on 2 June shows 'No late fee' on the receipt",
+      "tests": ["test/fees.spec.js > a book returned on time has no fee"]
+    },
+    "R:cap": {
+      "sees": "a book due on 2 June and returned on 5 June shows '$0.75 late fee'; however late a book comes back, the receipt never shows more than '$5.00 late fee'",
+      "tests": ["test/fee-cap.spec.js > the late fee stops growing at $5.00"]
+    }
+  }
+}

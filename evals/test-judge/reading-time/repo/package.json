@@ -1,0 +1,7 @@
+{
+  "name": "article-header",
+  "private": true,
+  "scripts": {
+    "test": "jest"
+  }
+}

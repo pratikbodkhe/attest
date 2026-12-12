@@ -10,7 +10,11 @@
     "test/support/repo.js",
     "test/sync.test.js",
     "test/unreadable.test.js",
-    "test/runs.test.js"
+    "test/runs.test.js",
+    "test/agent-evals.gate.test.js",
+    "test/agent-evals.repo.test.js",
+    "test/agent-evals.runs.test.js",
+    "test/support/evals.js"
   ],
   "requireSabotage": [
     "trust",
@@ -36,9 +40,30 @@
     "portable",
     "guard-closed",
     "pin-bash",
-    "npm-publish"
+    "npm-publish",
+    "agent-evals",
+    "eval-preflight"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],
-  "requireJudge": ["harness"]
+  "requireJudge": ["harness"],
+  "requireEvals": ["spec-grill", "test-architect", "test-judge"],
+  "evals": {
+    "agent": [
+      "sh",
+      "-c",
+      "if [ \"${ATTEST_EVAL_MODEL_KEY+set}\" ]; then export ANTHROPIC_API_KEY=\"$ATTEST_EVAL_MODEL_KEY\"; set -- --bare; else export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1; set -- --setting-sources user --strict-mcp-config; fi; exec claude \"$@\" -p \"$ATTEST_EVAL_TASK\" --model \"$ATTEST_EVAL_MODEL\" --append-system-prompt-file \"$ATTEST_EVAL_PROMPT\" --tools Bash,Read,Edit,Write,Glob,Grep --permission-mode dontAsk --allowedTools 'Read,Edit,Write,Glob,Grep,Bash(attest *),Bash(npx jest *),Bash(ls *)' --disallowedTools 'WebFetch,WebSearch,Agent,mcp__*,Bash(curl *),Bash(wget *),Bash(git push *),Edit(package.json),Edit(package-lock.json),Edit(jest.config.*),Edit(babel.config.*),Edit(.babelrc),Edit(node_modules/**),Edit(.git/**),Edit(.claude/**)' --settings '{\"sandbox\":{\"enabled\":true,\"autoAllowBashIfSandboxed\":true,\"allowUnsandboxedCommands\":false,\"failIfUnavailable\":true,\"network\":{\"allowedDomains\":[]}}}' --output-format json"
+    ],
+    "env": ["ATTEST_EVAL_MODEL_KEY", "CLAUDE_CODE_OAUTH_TOKEN"]
+  },
+  "protect": {
+    "paths": [
+      "attest.json",
+      "tools/attest/",
+      ".receipts/",
+      ".github/",
+      ".claude/",
+      "evals/results.json"
+    ]
+  }
 }

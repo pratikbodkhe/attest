@@ -162,6 +162,8 @@ jobs:
         with:
           name: receipts-macos-latest-node24
           path: .receipts/jobs/macos-latest-node24
+      # The merge gate checks evals/results.json from the checkout, signed at the owner's Mac (docs/evals.md),
+      # against evals.publicKey in attest.json. No step holds an eval key.
       - name: Merge gate
         run: node cli.mjs gate --merge
         env:

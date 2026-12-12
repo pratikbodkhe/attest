@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
 import { approvalProblems } from './approval.mjs';
 import { weakenings } from './base.mjs';
+import { evalGateLines } from './eval.mjs';
 import { intentProblems } from './intent.mjs';
 import { judgeProblems } from './judge.mjs';
 import { loadAxes } from './config.mjs';
@@ -430,6 +431,7 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
           ),
         );
   entries.push(...jobs.problems);
+  entries.push(...evalGateLines(root, ctx.config, merge));
   for (const rel of forgeries(ctx))
     entries.push(problem('FORGED RECEIPT', `FORGED RECEIPT ${rel}`));
   if (base) entries.push(...weakenings(root, base, { acceptNew }));

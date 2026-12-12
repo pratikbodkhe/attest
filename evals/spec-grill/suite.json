@@ -1,0 +1,16 @@
+{
+  "prompt": "claude/skills/spec-grill/SKILL.md",
+  "grader": "planted-gap",
+  "model": "claude-haiku-5-5",
+  "runs": 5,
+  "pass": 4,
+  "timeoutSeconds": 900,
+  "maxCostUsd": 10,
+  "removals": [
+    {
+      "name": "enumerate-in-between-states",
+      "case": "class-booking",
+      "text": "Enumerate by structure (state x screen x moment), not free brainstorming; models skip in-between states when they brainstorm."
+    }
+  ]
+}

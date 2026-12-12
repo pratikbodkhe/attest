@@ -1,0 +1,21 @@
+{
+  "prompt": "claude/agents/test-architect.md",
+  "grader": "sabotage-proof",
+  "model": "claude-haiku-5-5",
+  "runs": 5,
+  "pass": 4,
+  "timeoutSeconds": 900,
+  "maxCostUsd": 10,
+  "removals": [
+    {
+      "name": "wrong-feature-cannot-pass",
+      "case": "late-fee-cap",
+      "text": "Your job is that a wrong feature cannot pass."
+    },
+    {
+      "name": "whole-outcome",
+      "case": "trial-last-day",
+      "text": "- Exact user-visible text and numbers, the whole outcome, persistence after reload, and the wrong states that must not appear."
+    }
+  ]
+}

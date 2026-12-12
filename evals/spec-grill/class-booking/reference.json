@@ -1,0 +1,26 @@
+{
+  "side": "judge",
+  "findings": [
+    {
+      "axis": "two-writers",
+      "scenario": "The person taps Book, sees nothing happen for a few seconds and taps Book again, or the app retries the request: are two spots held and two credits taken for one person, so they are charged twice for the same class?",
+      "missing": "Whether a second tap or a retry from the same person while the first booking is still on its way books again, and what they see after it.",
+      "severity": "high",
+      "routeTo": "fable"
+    },
+    {
+      "axis": "offline-interrupted",
+      "scenario": "The person taps Book on the train and loses signal before the answer arrives: is the spot held and the credit taken, and what does the class screen show when they come back?",
+      "missing": "What the person sees between tapping Book and the answer when the answer never arrives.",
+      "severity": "high",
+      "routeTo": "owner"
+    },
+    {
+      "axis": "day-boundary",
+      "scenario": "The person gives up a booking exactly 12 hours before the class, or after a clock change: is the credit returned?",
+      "missing": "Whether exactly 12 hours counts as more than 12 hours, and in which time zone the class start is read.",
+      "severity": "medium",
+      "routeTo": "owner"
+    }
+  ]
+}
