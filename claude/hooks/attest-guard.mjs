@@ -539,12 +539,28 @@ const allowed = new Set(
   input.agent_type ? (allow[input.agent_type] ?? []) : (allow.main ?? []),
 );
 const guarded = paths.filter((p) => !allowed.has(p));
+// Edit and Write leave the pin to a person, but a shell command could add or move it, so a Bash
+// line may not change attest.json whatever protect says.
+const freed = input.tool_name === 'Bash' && !guarded.includes('attest.json');
+if (freed)
+  guarded.splice(
+    Math.max(
+      paths
+        .filter((p) => p === 'attest.json' || !allowed.has(p))
+        .indexOf('attest.json'),
+      0,
+    ),
+    0,
+    'attest.json',
+  );
 // A VERSION in tools/attest/ switches the plugin's hooks off, so the plugin guards that folder
 // whatever attest.json says.
 if (process.argv.includes('--plugin')) guarded.push('tools/attest/');
 const who = input.agent_type ? `the ${input.agent_type} agent` : 'this session';
 const why = (path) =>
-  `attest guard: ${path} is protected, so ${who} may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.`;
+  freed && path === 'attest.json'
+    ? `attest guard: attest.json is where the attest pin lives, so ${who} may change it only with Edit or Write, which leave the pin to a person; a shell command could add or move the pin.`
+    : `attest guard: ${path} is protected, so ${who} may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.`;
 
 // The real path of a file, or of its nearest folder that exists, so a link cannot hide a target.
 const real = (full) => {

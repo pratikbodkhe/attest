@@ -34,7 +34,8 @@
     "pinned-run",
     "unreadable",
     "portable",
-    "guard-closed"
+    "guard-closed",
+    "pin-bash"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],

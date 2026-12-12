@@ -1,0 +1,135 @@
+{
+  "feature": "pin-bash",
+  "tier": "T3",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/pin-bash/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/pin-bash/request.md",
+        "text": "Only a person changes the attest pin, even where protect.allow lists attest.json"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/pin-bash/request.md",
+        "text": "a Bash line such as sed -i or a redirect can rewrite attest.json and its pin, while Edit/Write already refuse a pin change"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/pin-bash/request.md",
+        "text": "WHILE attest.json holds a pin THE guard SHALL judge every Bash command as if attest.json were protected, whatever protect.allow says"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/pin-bash/request.md",
+        "text": "changes it only through Edit, Write or MultiEdit, where a change to the pin is refused"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/pin-bash/request.md",
+        "text": "Deny wording decided in grilling."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/pin-bash/request.md",
+        "text": "Lines that only read attest.json, lines of an agent that may not change it anyway, and every Edit, Write, MultiEdit and NotebookEdit call behave exactly as today (zero change for them)."
+      },
+      {
+        "id": "Q7",
+        "source": "intent/pin-bash/request.md",
+        "text": "whatever protect says and whether or not it holds a pin"
+      },
+      {
+        "id": "Q8",
+        "source": "intent/pin-bash/request.md",
+        "text": "which refuse adding, moving or dropping the pin"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "pin-as-protected",
+      "from": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q7", "Q8"],
+      "ears": "THE guard SHALL judge every Bash command line as if \"attest.json\" were a protected path that no protect.allow list frees, whether or not attest.json holds a pin and whether or not tools/attest is in the project, at its place in the protected paths or first when they do not hold it, by every rule of guard-closed and in guard-closed's order of messages, and where protect would otherwise have let the agent change attest.json SHALL give, in place of the write reason, exactly \"attest guard: attest.json is where the attest pin lives, so <who> may change it only with Edit or Write, which leave the pin to a person; a shell command could add or move the pin.\" with <who> as in today's reasons, followed by today's named sentence where it would give the named reason"
+    },
+    {
+      "id": "zero-change",
+      "from": ["Q6"],
+      "ears": "WHEN a Bash line does not name attest.json or names it only in commands that guard-closed counts as read-only forms and that nothing on the line voids, WHEN the agent may not change attest.json anyway (the protected paths hold it and the agent's protect.allow list does not), WHEN attest.json is missing or does not parse as a JSON object, and for every Edit, Write, MultiEdit and NotebookEdit call, THE guard SHALL print byte for byte what the guard of git blob 2fd3d2600b107f741dc98ec51a4df5459f014578 prints for the same input, with the same exit code"
+    },
+    {
+      "id": "pin-documented",
+      "from": ["Q1", "Q4", "Q7", "Q8"],
+      "ears": "THE docs/trust.md section on attest-guard.mjs SHALL say that with or without a pin no Bash command may change attest.json, whatever protect says, and that such an agent changes it with Edit, Write or MultiEdit, which refuse adding, moving or dropping the pin, and that CI does not catch a first pin set to an old release"
+    }
+  ],
+  "cases": {
+    "R:pin-as-protected": {
+      "sees": "Setup for every case of this spec unless it says otherwise: attest.json is {\"pin\": {\"tag\": \"v0.5.0\", \"commit\": \"<40 lowercase hex>\"}, \"protect\": {\"allow\": {\"main\": [\"attest.json\"]}}}, so the protected paths are the defaults attest.json, tools/attest/, .receipts/, .github/ and .claude/; the working folder is the project root; the agent is the main session. The pin reason P is \"attest guard: attest.json is where the attest pin lives, so this session may change it only with Edit or Write, which leave the pin to a person; a shell command could add or move the pin.\" and the named pin reason N is P followed by \" This command names it, and the guard cannot tell that it only reads it. To read it, use cat, head, tail, grep, rg, jq or git show.\" Each of these, allowed today, is denied with P: `echo '{}' > attest.json`, `sed -i '' s/v0.5.0/v0.6.0/ attest.json`, `cp /tmp/a.json attest.json`, `mv /tmp/a.json attest.json`, `tee attest.json < /tmp/a.json`, `perl -pi -e s/v0.5/v0.6/ attest.json`, `git checkout main -- attest.json`, `node -e \"require('fs').writeFileSync('attest.json','{}')\"`, `jq '.pin={tag:\"v0.1.0\"}' attest.json > /tmp/a.json && mv /tmp/a.json attest.json`; each of these is denied with N: `node x.js attest.json`, `python3 x.py attest.json`, `awk '{print}' attest.json`, `cat attest.json | node x.js`, `node -e \"console.log(require('./attest.json').pin)\"`, `cat attest.json; timeout 5 true` (timeout voids the read, as for any protected path); order of messages: `attest pin v0.6.0 && echo '{}' > attest.json` gives \"Only a person changes the attest version. A person runs: npx -y github:pratikbodkhe/attest pin v0.6.0\"; `echo x > .github/x; echo '{}' > attest.json` gives today's write reason for .github/; `node x.js .github; echo '{}' > attest.json` gives P, since a known write comes before a named command; `node x.js .github attest.json` gives N, since attest.json comes first in the protected paths; the main session's `echo '{}' > attest.json` gets exactly P; with protect.allow {\"test-architect\": [\"attest.json\"]}, the test-architect agent's `echo '{}' > attest.json` gets exactly \"attest guard: attest.json is where the attest pin lives, so the test-architect agent may change it only with Edit or Write, which leave the pin to a person; a shell command could add or move the pin.\" and its `node x.js attest.json` gets that text followed by the named sentence; under the plugin hook (--plugin) with protect.allow {\"attest:test-architect\": [\"attest.json\"]} the attest:test-architect agent's reason says \"so the attest:test-architect agent may change it\"; no pin reason holds \"Only a person changes the attest version\" or \"lists it under protect.allow\"; with the pin and protect.paths [\"vault/\"], which leaves attest.json out, `echo '{}' > attest.json` is denied with P, `node x.js vault attest.json` is denied with N since attest.json comes first, and `cat attest.json` passes; with a tools/attest folder beside attest.json and no pin, `echo '{}' > attest.json` is denied with P",
+      "tests": [
+        "test/pin-bash.test.js > with a pin and attest.json under protect.allow, a redirect, sed -i, cp, mv, tee, perl -i, git checkout or inline code that writes attest.json is denied with the pin reason",
+        "test/pin-bash.test.js > with a pin and attest.json under protect.allow, a script or interpreter that names attest.json is denied with the pin reason and the named sentence",
+        "test/pin-bash.test.js > a read on a line that a command voids is denied with the pin reason and the named sentence",
+        "test/pin-bash.test.js > attest pin keeps its message, and a write to attest.json takes the write reason's place in the order of messages",
+        "test/pin-bash.test.js > the pin reason names this session and points to Edit or Write",
+        "test/pin-bash.test.js > a named agent's pin reason names that agent, as the vendored hook and as the plugin hook",
+        "test/pin-bash.test.js > the pin reason neither repeats the pin message nor tells the agent to list attest.json under protect.allow",
+        "test/pin-bash.test.js > protect.paths that leaves attest.json out still guards it, and attest.json comes first",
+        "test/pin-bash.test.js > attest.json keeps its place among the protected paths, or comes first when they do not hold it"
+      ]
+    },
+    "R:zero-change": {
+      "sees": "with the pin setup each of these passes with no output and exit 0, as today: `cat attest.json`, `jq .pin attest.json`, `sed -n 1,20p attest.json`, `git diff attest.json`, `git show HEAD:attest.json`, `git add attest.json`, `git commit -m \"move attest.json pin\"`, `cp attest.json /tmp/a.json`, `cat attest.json && npm test`, `npm test`; with attest.json {\"protect\": {\"allow\": {\"main\": [\"attest.json\"]}}} and no pin, `echo '{}' > attest.json` and `sed -i '' s/v1/v2/ attest.json` are denied with P, and `node x.js attest.json` with N; with the pin and protect.allow {\"test-architect\": [\"attest.json\"]}, the main session's `echo '{}' > attest.json` is denied with today's write reason \"attest guard: attest.json is protected, so this session may not change it. It decides what the gate trusts; a person changes it, or lists it under protect.allow in attest.json.\" and its `node x.js attest.json` with today's named reason; 500 lines generated from read-only forms naming attest.json, and 500 generated from writes to attest.json by an agent protect.allow does not list, get today's decision; with the pin setup an Edit of protect.allow passes with no output, an Edit or MultiEdit that changes pin.tag to v0.6.0 is denied with \"Only a person changes the attest version. A person runs: npx -y github:pratikbodkhe/attest pin v0.6.0\" and a Write that drops the pin with the same text ending \"pin <tag>\", as today, and an Edit of .github/ci.yml gets today's write reason for .github/ci.yml; every expected output above is written out in the test as recorded once from the guard of git blob 2fd3d2600b107f741dc98ec51a4df5459f014578",
+      "tests": [
+        "test/pin-bash.test.js > with a pin, lines that only read attest.json get today's decision, byte for byte",
+        "test/pin-bash.test.js > without a pin, writes to attest.json under protect.allow get today's decision, byte for byte",
+        "test/pin-bash.test.js > where the acting agent's protect.allow leaves attest.json out, or the protected paths do, the decision is today's",
+        "test/pin-bash.test.js > generated read-only lines with a pin, and generated writes from an agent protect.allow does not list, get today's decision, byte for byte",
+        "test/pin-bash.test.js > Edit, Write, MultiEdit and NotebookEdit of attest.json get today's decision, byte for byte"
+      ]
+    },
+    "R:pin-documented": {
+      "sees": "docs/trust.md under \"### attest-guard.mjs\" holds the line \"- With or without a pin in `attest.json`, no Bash command may change `attest.json`, whatever `protect` says. An agent that `protect.allow` lets change it does so with Edit, Write or MultiEdit, which refuse adding, moving or dropping the pin, so only a person's `attest pin` sets it. CI catches a pin moved to a changed copy or to an older release, not one moved to another real release, nor a first pin set to an old release.\" and still holds \"The guard is a safety rail, not a sandbox. The gate and CI make the decision.\"",
+      "tests": [
+        "test/pin-bash.test.js > docs/trust.md says Bash cannot change attest.json with or without a pin, even where protect.allow lists it"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "the guard reads attest.json on every call: with protect.allow {\"main\": [\"attest.json\"]} and no pin, `sed -i '' s/a/b/ attest.json` is denied with P; after a person's attest pin adds the pin, the very next same line is denied with P; after a person removes the pin it is denied with P; after a person removes attest.json from protect.allow.main it is denied with today's write reason; with ATTEST_GUARD=off every line in this spec passes",
+      "tests": [
+        "test/pin-bash.test.js > adding or removing the pin, or the protect.allow entry, applies to the very next command",
+        "test/pin-bash.test.js > with ATTEST_GUARD=off every line in this spec passes"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a pin of null, \"v0.5.0\", [] or {}, a key \"PIN\", a nested pin, or no pin at all each leave the line `echo '{}' > attest.json` denied with P; an attest.json that is not JSON, or is empty after a torn write, keeps the default paths with no allow, so the line is denied with today's write reason; protect.allow.main given as the string \"attest.json\", or as [\"./attest.json\"] or [\"ATTEST.JSON\"], is not a list holding the entry, so the line is denied with today's write reason; a 100,000-character line that ends `> attest.json` is answered with P within 5 seconds",
+      "tests": [
+        "test/pin-bash.test.js > any value under the top-level pin key counts as a pin, and a PIN key or a nested pin does not",
+        "test/pin-bash.test.js > a broken or empty attest.json keeps today's write reason",
+        "test/pin-bash.test.js > a protect.allow entry that is not the exact text attest.json in a list keeps today's write reason",
+        "test/pin-bash.test.js > a very long line that writes attest.json is denied within 5 seconds"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a line cut short is judged as written: `sed -i '' s/v1/v2/ attest.json &&` and `echo '{}' > attest.json |` are denied with P; a heredoc `node <<'EOF'` with no closing word whose body is `require('fs').writeFileSync('attest.json','{}')` is denied with N; an attest.json torn mid-write, such as `{\"protect\": {\"allow\"`, gives today's write reason",
+      "tests": [
+        "test/pin-bash.test.js > a line cut after an operator or inside a heredoc is judged as written"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "every case runs the hook file as Claude Code does, the event as JSON on standard input, and compares the whole JSON it prints; no line of R:pin-as-protected runs attest, so its deny cannot come from the attest pin check; the zero-change expectations are written out in the test, so no run needs git history; a sabotage case breaks each decisive branch (the pin check, the protect.allow check, picking main or the agent_type list, the entry's place in the protected paths, the pin reason in place of the write reason, the named sentence) and is caught",
+      "tests": [
+        "test/pin-bash.test.js > with a pin and attest.json under protect.allow, a redirect, sed -i, cp, mv, tee, perl -i, git checkout or inline code that writes attest.json is denied with the pin reason",
+        "test/pin-bash.test.js > generated read-only lines with a pin, and generated writes from an agent protect.allow does not list, get today's decision, byte for byte"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "from src/ as the working folder `echo '{}' > ../attest.json` is denied with P; `sed s/v1/v2/ -i ATTEST.json` (option after the script, another letter case) is denied with P; `node x.js l.json` where l.json is a link to attest.json is denied with N; the vendored hook and the plugin hook (--plugin) decide every line in this spec the same way",
+      "tests": [
+        "test/pin-bash.test.js > from a subfolder, in another letter case, with options in any order or through a link, a write to attest.json gets the pin reason",
+        "test/pin-bash.test.js > the vendored hook and the plugin hook decide every line the same way"
+      ]
+    }
+  }
+}
