@@ -74,6 +74,16 @@
       "test": "test/base-isolation.test.js",
       "testName": "docs/trust.md says the base is read from the real history",
       "why": "a person reading the trust page would not learn that a forged base is refused"
+    },
+    {
+      "name": "eval suites at the base are read with plain git",
+      "requirement": "BI-1",
+      "file": "core/base.mjs",
+      "find": "evalWeakenings(root, git, sha,",
+      "replace": "evalWeakenings(root, (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8' }), sha,",
+      "test": "test/base-isolation.test.js",
+      "testName": "a replace ref that swaps the base commit for one without an eval case does not hide the deleted case",
+      "why": "a replace ref would hide an eval case that a branch deleted"
     }
   ]
 }

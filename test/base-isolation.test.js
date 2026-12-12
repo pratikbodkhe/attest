@@ -128,6 +128,31 @@ describe('gate --base reads the real history, never a forged one', () => {
     });
   });
 
+  it('a replace ref that swaps the base commit for one without an eval case does not hide the deleted case', () => {
+    seed();
+    put('evals/s/suite.json', {
+      prompt: 'prompt.md',
+      grader: 'planted-gap',
+      model: 'm',
+      runs: 5,
+      pass: 4,
+      timeoutSeconds: 60,
+      maxCostUsd: 1,
+      removals: [],
+    });
+    put('evals/s/one/case.json', { task: 't' });
+    put('evals/s/two/case.json', { task: 't' });
+    const base = commit('add eval cases');
+    branch();
+    rmSync(join(dir, 'evals', 's', 'two'), { recursive: true });
+    commit('drop the case');
+    git(dir, 'replace', base, forged());
+    expect(seen('--base', 'main')).toEqual({
+      status: 1,
+      lines: ['WEAKENED evals s: case two removed'],
+    });
+  });
+
   it('run from another folder and with the base as a commit id the forged base changes nothing', () => {
     const base = loosened();
     git(dir, 'replace', base, forged());

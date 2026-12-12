@@ -70,8 +70,8 @@
       "name": "next runs from the folder it is in",
       "requirement": "PO-1",
       "file": "cli.mjs",
-      "find": "if (root && ['next', 'same-agent'].includes(command)) {",
-      "replace": "if (false) {",
+      "find": "top?.status === 0 ? top.stdout.replace(/\\n$/, '') : process.cwd()",
+      "replace": "process.cwd()",
       "test": "test/portable.test.js",
       "testName": "attest next --json run from apps/web reads the project at the git top-level",
       "why": "an agent in a subfolder would read the wrong project"

@@ -1,4 +1,3 @@
-import { spawnSync } from 'child_process';
 import { createHash, createPublicKey, sign, verify } from 'crypto';
 import {
   existsSync,

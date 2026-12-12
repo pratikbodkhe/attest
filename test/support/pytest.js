@@ -124,7 +124,7 @@ const pythonWith = ({ python: version = null, packages }) => {
   // Kept in this checkout, never a shared temp folder another user could plant, and outside node_modules: the
   // eval tests link it into their repos and fail a run that sees it change. A sabotage copy links node_modules, so
   // the link leads back to the checkout and its envs are used, not built again.
-  const root =
+  const configured =
     process.env.ATTEST_PY_ENVS ||
     join(
       realpathSync(join(__dirname, '..', '..', 'node_modules')),
@@ -132,6 +132,9 @@ const pythonWith = ({ python: version = null, packages }) => {
       '.cache',
       'attest-py-envs',
     );
+  mkdirSync(configured, { recursive: true });
+  // Real path: a venv built through a link names the link in its shebangs.
+  const root = realpathSync(configured);
   const dir = join(
     root,
     sha1(JSON.stringify({ version, packages })).slice(0, 12),
