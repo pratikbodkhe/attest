@@ -933,7 +933,7 @@ describe('writing the receipts file', () => {
       }).toEqual({
         oldStillWhole: true,
         newWritten: 11,
-        inFolder: ['receipts.json'],
+        inFolder: ['attest-versions.json', 'receipts.json'],
       });
     } finally {
       rmSync(holder, { recursive: true, force: true });
@@ -1058,7 +1058,7 @@ describe('writing the receipts file', () => {
       fed: true,
       hung: false,
       lock: false,
-      others: [],
+      others: ['attest-versions.json'],
     });
   }, 200000);
 
@@ -1090,7 +1090,7 @@ describe('writing the receipts file', () => {
       lines: ['attest run: stopped after the receipts were written.'],
       written: 11,
       lock: false,
-      others: [],
+      others: ['attest-versions.json'],
     });
   }, 200000);
 

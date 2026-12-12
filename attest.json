@@ -29,9 +29,10 @@
     "confirm-timeout",
     "base-isolation",
     "released-step",
-    "confirm-invalid"
+    "confirm-invalid",
+    "pinned-run"
   ],
   "signedReceipts": true,
-  "drafts": ["plugin", "pinned-run", "portable"],
+  "drafts": ["plugin", "portable"],
   "requireJudge": ["harness"]
 }

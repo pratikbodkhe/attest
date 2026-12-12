@@ -28,6 +28,42 @@ const DEFAULT_TREE = {
 const invalid = (path, reason) =>
   Object.assign(new Error(reason), { invalidPath: path });
 
+// The attest this code belongs to: the tag of a vendored copy, else the package version. Proof
+// written by another version does not count, since what a check means can change between them.
+const ATTEST = (() => {
+  const at = join(__dirname, '..');
+  try {
+    return JSON.parse(readFileSync(join(at, 'VERSION'), 'utf8')).tag.replace(
+      /^v/,
+      '',
+    );
+  } catch {}
+  try {
+    return JSON.parse(readFileSync(join(at, 'package.json'), 'utf8')).version;
+  } catch {
+    return 'unknown';
+  }
+})();
+// What wrote a receipt or a sabotage result: this attest's version and the commit attest.json
+// pins, so a new version or a moved pin makes the proof NOT RUN even when the tree leaves
+// attest.json out. Receipts keep theirs beside receipts.json, so that file keeps its shape.
+const stampOf = (root) => {
+  let pinned;
+  try {
+    pinned = JSON.parse(readFileSync(join(root, 'attest.json'), 'utf8')).pin
+      ?.commit;
+  } catch {}
+  return pinned ? `${ATTEST} ${pinned}` : ATTEST;
+};
+const WRITERS = 'attest-versions.json';
+const writersOf = (root) => {
+  try {
+    return JSON.parse(readFileSync(join(root, '.receipts', WRITERS), 'utf8'));
+  } catch {
+    return {};
+  }
+};
+
 const sha1 = (bytes) => createHash('sha1').update(bytes).digest('hex');
 
 const readTree = (root) => {
@@ -289,6 +325,9 @@ const mergeReceipts = (
           tests: [],
           skipped: true,
         };
+      const writers = writersOf(root);
+      for (const name of [...Object.keys(fresh), ...skipped])
+        writers[name] = stampOf(root);
       const temp = join(dir, `receipts.json.${process.pid}.tmp`);
       try {
         writeFileSync(
@@ -298,6 +337,9 @@ const mergeReceipts = (
           ),
         );
         renameSync(temp, join(dir, 'receipts.json'));
+        // Stamped only after the receipts landed, so a failed write never marks old receipts current.
+        writeFileSync(temp, JSON.stringify(writers));
+        renameSync(temp, join(dir, WRITERS));
       } catch (error) {
         rmSync(temp, { force: true });
         throw error;
@@ -307,6 +349,8 @@ const mergeReceipts = (
   );
 
 module.exports = {
+  stampOf,
+  writersOf,
   signatureOf,
   signed,
   signingKey,

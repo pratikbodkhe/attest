@@ -1049,6 +1049,7 @@ function record(run, c, verdict) {
     support: c.pkg?.support,
     inputs: c.inputs,
     tree: run.tree,
+    attest: receipts.stampOf(run.root),
   });
 }
 

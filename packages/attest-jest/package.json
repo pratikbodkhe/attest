@@ -1,0 +1,18 @@
+{
+  "name": "attest-jest",
+  "version": "0.1.0",
+  "description": "Loads the attest Jest adapter from the attest on this machine, or from the commit CI fetched, so Jest runs write attest receipts.",
+  "license": "MIT",
+  "author": "Pratik Bodkhe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pratikbodkhe/attest.git",
+    "directory": "packages/attest-jest"
+  },
+  "type": "commonjs",
+  "files": [
+    "home.js",
+    "setup.js",
+    "reporter.js"
+  ]
+}

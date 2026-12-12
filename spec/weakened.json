@@ -63,6 +63,22 @@
     {
       "line": "WEAKENED sabotage pytest: case a skipped test with the break survives changed (testName)",
       "why": "ATT-039: the test was renamed to \"one line per case that is not caught: ...\" because caught cases print no line; it proves the same case"
+    },
+    {
+      "line": "WEAKENED pinned-run R:vendored-still-works: rule text changed",
+      "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
+    },
+    {
+      "line": "WEAKENED pinned-run R:stale-on-pin: what the person sees changed",
+      "why": "ATT-010: in a project without a pin, proof written before version stamps existed still counts; pinned projects and CI stay strict and read unstamped proof as NOT RUN"
+    },
+    {
+      "line": "WEAKENED pinned-run R:vendored-still-works: what the person sees changed",
+      "why": "ATT-012: the plugin's hooks now stand down only when tools/attest is also in the project's last commit, which is stricter; an agent-made copy no longer switches the plugin's guard off"
+    },
+    {
+      "line": "WEAKENED sabotage trust: case the stop hook never blocks changed (find, replace)",
+      "why": "ATT-012: the stop hook now lets the agent stop through answer(), which also shows notes once, instead of a bare exit; the case still turns the same check off so the hook never blocks, and the same test still catches it"
     }
   ]
 }
