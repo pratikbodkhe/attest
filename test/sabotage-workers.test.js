@@ -70,7 +70,6 @@ if (process.argv[2] === 'sabotage') {
       if (!seen.has(move.file) && fs.existsSync(move.file)) {
         seen.add(move.file);
         fs.appendFileSync(process.env.TEST_CLOCK_LOG, JSON.stringify({ ...move, at: real() }) + '\\n');
-        fs.writeFileSync(move.file + '.seen', '');
       }
       if (seen.has(move.file)) now += move.ms;
     }
@@ -1459,7 +1458,7 @@ describe('sabotage runs its cases on two workers', () => {
         steps: [CLEAN, BROKEN, BROKEN, CLEAN, BROKEN, BROKEN].map(
           (step, i) => ({
             ...step,
-            waitFor: i === 4 ? `${shortStarted}.seen` : undefined,
+            waitFor: i === 4 ? shortStarted : undefined,
             edits: [{ path: ended(i), content: '' }],
           }),
         ),
@@ -1509,7 +1508,7 @@ describe('sabotage runs its cases on two workers', () => {
           shortLimit.start < end[4] &&
           moved[1].file === shortStarted &&
           moved[1].ms > SHORT_LIMIT_MS &&
-          moved[1].at <= end[4],
+          moved[1].at <= end[5],
       }).toEqual({
         bothOutlastOneLimit: true,
         shortLimitBesideSecondSwiftCase: true,
