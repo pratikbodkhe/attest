@@ -75,7 +75,7 @@ On Codex, Cursor, Gemini CLI or another coding agent, read [Other coding agents]
 
 ## Quick start
 
-You need Node 22 or newer and git. Your project can use any language.
+You need Node 22 or newer and git. Your project can use any language. With Jest, you need Jest 30 or newer. On Node 23, npm installs Jest 29 unless you ask for `jest@30`.
 
 1. Add attest to your repository.
 
