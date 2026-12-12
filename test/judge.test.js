@@ -74,6 +74,11 @@ describe('the test judge: does each test check what the person sees?', () => {
       '    | });',
       '  record: attest judge daily-recap R:R1 --verdict match|partial|mismatch --reason "<what it checks and misses>"',
     ]);
+    expect(
+      tasks().map((t) => [t.id, t.sees, t.tests.map((x) => x.ref)]),
+    ).toEqual(
+      ALL_IDS.map((id) => [id, `what the person sees for ${id}`, [UNIT]]),
+    );
   });
 
   it('records a verdict with what was judged, and asks again once the test or the promise changes', () => {
@@ -343,6 +348,28 @@ describe('the test judge: does each test check what the person sees?', () => {
     ]);
   });
 
+  it('shows the whole source of a long test, never a shortened one', () => {
+    const body = Array.from(
+      { length: 150 },
+      (_, i) => `  expect(${i}).toBe(${i});`,
+    ).join('\n');
+    const long = `test('long', () => {\n${body}\n});`;
+    repo.put('home.test.ts', `${SOURCE}\n${long}\n`, [
+      { title: TITLE },
+      { title: 'another' },
+      { title: 'long' },
+    ]);
+    const spec = baseSpec({
+      status: 'building',
+      cases: provenBy(ALL_IDS, [UNIT]),
+    });
+    spec.cases['R:R1'].tests = ['home.test.ts > long'];
+    repo.writeSpec(spec);
+    expect(tasks()[0].tests).toEqual([
+      { ref: 'home.test.ts > long', source: long },
+    ]);
+  });
+
   it('fails a merge again when the promise behind a judged case changes', () => {
     repo.writeSpec(
       baseSpec({ status: 'done', cases: provenBy(ALL_IDS, [UNIT]) }),
@@ -418,9 +445,16 @@ describe('the test judge: does each test check what the person sees?', () => {
     spec.cases['X:two-writers'] = {
       waiver: { selector: 'lib/a.ts#a', why: 'read only' },
     };
+    spec.cases['W:snoozeForToday:refused'] = {
+      ...spec.cases['W:snoozeForToday:refused'],
+      waiver: { selector: 'lib/a.ts#a', why: 'read only' },
+    };
     repo.writeSpec(spec);
     expect(tasks().map((t) => t.id)).toEqual(
-      ALL_IDS.filter((id) => !['R:R1', 'X:two-writers'].includes(id)),
+      ALL_IDS.filter(
+        (id) =>
+          !['R:R1', 'X:two-writers', 'W:snoozeForToday:refused'].includes(id),
+      ),
     );
   });
 });

@@ -12,7 +12,8 @@ node tools/attest/cli.mjs <command> [--root dir]
 - An option can come before or after the command. `--option=value` is the same as `--option value`.
 - `--help` (or `-h`) prints the usage. `--version` prints the vendored tag or the package version. Both exit 0.
 - An error without a file name prints `FAILED <command>: <reason>`.
-- `--root <dir>` runs the command on a different folder. The default is the current folder.
+- attest treats the top folder of the git repository as the project, from any folder inside it. A package with its own attest.json passes `--root <folder>`. Outside a git repository the current folder is the project.
+- File paths you give a command, such as a spec or `--out`, are written from the top folder. `--work` and `--from` are read from the current folder.
 
 ## Command list
 
@@ -113,6 +114,8 @@ A vendored `gate` runs the `doctor` check first. If a file in `tools/attest/` or
 - a sabotage case that is removed, changed or newly excused
 - a proof that changed to pending
 
+`--base <ref>` compares with the commit where your branch left `<ref>`, so what `<ref>` gained later is never counted against you.
+
 Some weakenings are correct, for example a renamed test. To accept one, add its exact line to `spec/weakened.json`, with a reason:
 
 ```json
@@ -153,5 +156,7 @@ Each problem is one line. The line starts with a code in capital letters.
 | `WEAKENED`, `NEW ACCEPTANCE`, `NEW APPROVAL` | Read [Weakenings](#weakenings). | Undo the change, or have a person accept it. |
 | `BASE UNREADABLE attest.json at <ref>` | The base's `attest.json` is broken and no earlier commit on the base's own history has a readable one. | In a shallow clone, fetch the full history and run the gate again. |
 | `TAMPERED` | The vendored copy is different from its tag. | Run `sync` again. Do not edit `tools/attest/`. |
+
+verified against <N> human-approved specs: how many specs match an approval on file, shown when at least one does. attest records the name given to attest approve and cannot tell who typed it.
 
 [Sabotage](sabotage.md#sabotage-lines) lists the lines that `sabotage` prints.

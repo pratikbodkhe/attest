@@ -6,7 +6,7 @@
 const { spawnSync } = require('child_process');
 const { existsSync, readdirSync, readFileSync, rmSync } = require('fs');
 const { basename, join } = require('path');
-const { REPO } = require('./support/repo');
+const { REPO, holds } = require('./support/repo');
 const {
   attest,
   docFiles,
@@ -43,18 +43,6 @@ const NOT_SET_UP =
   'attest is not set up in this repository. A person can run: attest init';
 const SAME_AGENT = (feature, id) =>
   `SAME AGENT ${feature} ${id}: done by the agent that wrote the code, a person chose to continue`;
-
-// A sentence counts as written in a file only as a whole: nothing but a line edge, a space,
-// a quote or a backtick on either side of it.
-const holds = (text, sentence) => {
-  const at = (from) => text.indexOf(sentence, from);
-  for (let i = at(0); i !== -1; i = at(i + 1)) {
-    const before = i === 0 ? '\n' : text[i - 1];
-    const after = text[i + sentence.length] ?? '\n';
-    if (/[\s"'`>*]/.test(before) && /[\s"'`<*]/.test(after)) return true;
-  }
-  return false;
-};
 
 // A phrase counts as said only between non-word characters, so a longer word or a glued prefix
 // does not count. For agent-facing words the spec gives as a phrase, not a whole sentence.

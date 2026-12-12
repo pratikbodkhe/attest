@@ -1,0 +1,22 @@
+{
+  "feature": "confirm-invalid",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-11T15:49:28.672Z",
+  "digest": {
+    "v": 1,
+    "sha256": "efbf1fc22cf3b9277ac61b3a57700178bb032da4649b3e6321afed07e4485a4b",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "bccb7711fd95",
+      "quote Q2": "1be208dc5061",
+      "sources": "029a798607a4",
+      "rule own-verdict": "498eb1d9b6d0",
+      "sees R:own-verdict": "2b3eedb3474f",
+      "sees X:elsewhere": "c56931d5a5ac",
+      "sees X:faked-proof": "109e24db094b",
+      "sees X:hostile-input": "98f26841faab",
+      "sees X:partial-run": "f2ccfe49d622",
+      "sees X:stale-proof": "99214b832264"
+    }
+  }
+}

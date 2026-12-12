@@ -20,8 +20,18 @@
     "sabotage-workers",
     "lean-grill",
     "unreadable-base",
-    "label-approvals"
+    "label-approvals",
+    "approved-count",
+    "merge-base",
+    "gate-root",
+    "dash-test-names",
+    "git-signal",
+    "confirm-timeout",
+    "base-isolation",
+    "released-step",
+    "confirm-invalid"
   ],
   "signedReceipts": true,
-  "drafts": ["plugin", "pinned-run", "portable"]
+  "drafts": ["plugin", "pinned-run", "portable"],
+  "requireJudge": ["harness"]
 }

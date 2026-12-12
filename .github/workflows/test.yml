@@ -128,10 +128,13 @@ jobs:
           if [ -z "$tag" ]; then echo "no released attest yet"; exit 0; fi
           git worktree add -q "$RUNNER_TEMP/released" "$tag"
           set +e
-          out=$(node "$RUNNER_TEMP/released/cli.mjs" gate --merge --root "$PWD")
+          out=$(NODE_NO_WARNINGS=1 node "$RUNNER_TEMP/released/cli.mjs" gate --merge --root "$PWD" 2>"$RUNNER_TEMP/released.err")
           code=$?
           set -e
           echo "$out"
+          cat "$RUNNER_TEMP/released.err" >&2
+          # Only a gate that ended by itself with problems can be excused below: a crash or a kill writes to stderr or exits with another code.
+          if [ "$code" -ne 1 ] || [ -s "$RUNNER_TEMP/released.err" ]; then exit "$code"; fi
           if echo "$out" | grep -q '^INVALID attest.json: unknown key'; then
             echo "::notice::attest $tag predates a key this attest.json uses; it cannot judge this change"
             exit 0
@@ -140,8 +143,15 @@ jobs:
           # finds no spec for that feature in requireSabotage or requireJudge. Only those lines are excused.
           approvals='^INVALID spec/approvals/[^ ]*: malformed$'
           names=$(echo "$out" | sed -n 's#^INVALID spec/approvals/\(.*\)\.json: malformed$#\1#p' | paste -sd'|' -)
-          if [ -n "$names" ] && ! echo "$out" | grep -E '^[A-Z]{2,}' | grep -vE "$approvals|^UNKNOWN NAME (requireSabotage|requireJudge) ($names):" | grep -q .; then
-            echo "::notice::attest $tag cannot read an approval saved by a newer attest; it cannot judge those specs"
+          # A release that still cuts a long test at 120 lines hashes less of it than the attest that recorded the
+          # verdict, so it reads that verdict as stale. The merge gate above already judged it on the whole test.
+          stale='^NOT JUDGED [^ ]+ [^ ]+: the case or its test changed since the verdict; run the test-judge agent$'
+          cut=0
+          grep -q 'more lines in' "$RUNNER_TEMP/released/core/judge.mjs" && cut=$(echo "$out" | grep -cE "$stale" || true)
+          [ "$cut" -gt 0 ] || stale='a^'
+          if { [ -n "$names" ] || [ "$cut" -gt 0 ]; } && ! echo "$out" | grep -E '^[A-Z]{2,}' | grep -vE "$approvals|$stale|^UNKNOWN NAME (requireSabotage|requireJudge) (${names:-^}):" | grep -q .; then
+            [ -n "$names" ] && echo "::notice::attest $tag cannot read an approval saved by a newer attest; it cannot judge those specs"
+            [ "$cut" -gt 0 ] && echo "::notice::attest $tag cuts long tests before it compares a verdict; it cannot judge those cases"
             exit 0
           fi
           exit $code

@@ -100,6 +100,10 @@ The `test-architect` agent runs the stop hook from its own settings. It cannot r
 
 The hooks protect files that a diff does not show well: receipts, the vendored tool, `attest.json`, CI and `.claude/`. `gate --base` covers specs and sabotage maps.
 
+gate --base reads the base from the repository's real history: it ignores git replace refs, grafts and GIT_ settings it inherits, so a branch cannot hand it a forged base.
+
+A branch combined with commits main gained later is covered only by main's own full run after merge.
+
 ## Threat model
 
 attest expects that a person reviews the files that it trusts. An agent that can write all of those files can make the gate pass without proof. Each control below makes that gap smaller.

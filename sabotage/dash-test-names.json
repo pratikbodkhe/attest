@@ -1,0 +1,40 @@
+{
+  "feature": "dash-test-names",
+  "requirements": [
+    {
+      "id": "D-1",
+      "requirement": "A jest sabotage case can name a test whose title starts with a dash",
+      "tier": "T2",
+      "impact": "a case naming such a test fails before any break, so the requirement it guards goes unproven",
+      "blastRadius": "every jest project whose test titles start with a dash",
+      "security": "none",
+      "ui": "none, a CLI",
+      "devops": "a sabotage CI step fails for a reason unrelated to the code",
+      "tests": {
+        "positive": [
+          "test/dash-test-names.test.js > a case naming --tax is added to a price is caught when that test fails under the break",
+          "test/dash-test-names.test.js > running the caught case twice prints the same lines and leaves the source as it was"
+        ],
+        "edge": [
+          "test/dash-test-names.test.js > a title with a dash and regex characters is matched as plain text",
+          "test/dash-test-names.test.js > a title that is itself a jest option is run as a test name"
+        ],
+        "negative": [
+          "test/dash-test-names.test.js > a case naming -n a zero price is free survives, though other tests in the file fail under the break"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a dash title is read as an option",
+      "requirement": "D-1",
+      "file": "core/sabotage.mjs",
+      "find": "`--testNamePattern=${escapeRegExp(c.testName)}`",
+      "replace": "'-t', escapeRegExp(c.testName)",
+      "test": "test/dash-test-names.test.js",
+      "testName": "a case naming --tax is added to a price is caught when that test fails under the break",
+      "why": "jest reads the title as an option and the case fails before any break"
+    }
+  ]
+}

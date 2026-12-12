@@ -1,0 +1,28 @@
+{
+  "feature": "released-step",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-11T18:26:28.266Z",
+  "digest": {
+    "v": 1,
+    "sha256": "4d06aca8dc0326529cd6cf4f8bd642b27d01c6a3e5276e76c0896755308e6ecf",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "70d88d66f0cc",
+      "quote Q2": "af62e0fe11e2",
+      "sources": "3d621437462e",
+      "rule fail-closed": "f50168f2220c",
+      "rule unknown-key": "1a92697bffaa",
+      "rule fingerprint-approvals": "7617a084ac12",
+      "rule cut-tests": "a6be8eadaa25",
+      "sees R:cut-tests": "d71eb6aa1943",
+      "sees R:fail-closed": "59eef9cab6a8",
+      "sees R:fingerprint-approvals": "e41e9a0643e8",
+      "sees R:unknown-key": "1768b0bf132c",
+      "sees X:elsewhere": "324212b98a0b",
+      "sees X:faked-proof": "9a2b8f397b45",
+      "sees X:hostile-input": "c0ca7981f73d",
+      "sees X:partial-run": "9ea9271ea49f",
+      "sees X:stale-proof": "482d042b620b"
+    }
+  }
+}

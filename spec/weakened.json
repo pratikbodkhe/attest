@@ -17,12 +17,28 @@
       "why": "the portable spec is new and still grilling; a draft lets the spec merge for review before any test or code exists, and the gate still fails it if its status moves to building without tests"
     },
     {
+      "line": "WEAKENED lean-approval R:legacy-works: what the person sees changed",
+      "why": "ATT-044: names the two approval problem lines, since a passing gate now ends with the count line"
+    },
+    {
       "line": "WEAKENED attest.json: recorders adds test/runs.test.js",
       "why": "test/runs.test.js starts real jest runs in throwaway repos and reads and writes their .receipts files to prove each run keeps its own counts; it never writes this repository's receipts, and the forged-receipt check still covers every other test file"
     },
     {
       "line": "WEAKENED jest-adapter X:partial-run: what the person sees changed",
       "why": "the old words said a new run starts with no events left, which stopped being true once each run keeps its own folder for up to 24 hours; the promise is now exact: a new run's receipts hold no counts from any earlier run, and a run that never started says so and leaves receipts as they were"
+    },
+    {
+      "line": "WEAKENED unreadable-base R:none-readable: what the person sees changed",
+      "why": "a clone with partial history now stops earlier with BASE FAILED and the same advice to fetch the full history (ATT-064), because git can pick an older commit there and hide a loosening; the run still exits 1 and still passes after git fetch --unshallow; the full-clone BASE UNREADABLE case is unchanged"
+    },
+    {
+      "line": "WEAKENED unreadable-base R:none-readable: no longer proven by test/unreadable-base.test.js > gate --base compares with the last readable attest.json when the base's is broken > a shallow clone fails with BASE UNREADABLE until its history is fetched",
+      "why": "a clone with partial history now stops earlier with BASE FAILED and the same advice to fetch the full history (ATT-064), because git can pick an older commit there and hide a loosening; the run still exits 1 and still passes after git fetch --unshallow; the full-clone BASE UNREADABLE case is unchanged"
+    },
+    {
+      "line": "WEAKENED sabotage confirm-timeout: case a slow confirming run is called flaky changed (find, replace)",
+      "why": "ATT-073 replaced the confirming-run line the case pointed at with again ?? FLAKY; the case now removes only the TIMEOUT verdict from that new line, and the TIMEOUT test still catches it"
     }
   ]
 }

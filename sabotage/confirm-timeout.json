@@ -1,0 +1,39 @@
+{
+  "feature": "confirm-timeout",
+  "requirements": [
+    {
+      "id": "CT-1",
+      "requirement": "A sabotage case whose confirming run goes over its time limit prints TIMEOUT, never FLAKY, and is not counted",
+      "tier": "T2",
+      "impact": "a case whose confirming run times out is reported FLAKY, so a broken-code verdict the person should act on is wrong",
+      "blastRadius": "every command case whose confirming run is slow or hangs",
+      "security": "none",
+      "ui": "none, a CLI",
+      "devops": "a sabotage CI step reports a flaky catch that is not flaky and exits 1 either way; the person misreads the run",
+      "tests": {
+        "positive": [
+          "test/confirm-timeout.test.js > a confirming run over the limit prints TIMEOUT and is not counted"
+        ],
+        "edge": [
+          "test/confirm-timeout.test.js > no process of the slow confirming run is left running",
+          "test/confirm-timeout.test.js > a first broken run over the limit still prints TIMEOUT"
+        ],
+        "negative": [
+          "test/confirm-timeout.test.js > a confirming run that passes at once still prints FLAKY"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a slow confirming run is called flaky",
+      "requirement": "CT-1",
+      "file": "core/sabotage.mjs",
+      "find": "again ?? `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;",
+      "replace": "(again?.startsWith('TIMEOUT: ') ? null : again) ?? `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;",
+      "test": "test/confirm-timeout.test.js",
+      "testName": "a confirming run over the limit prints TIMEOUT and is not counted",
+      "why": "the confirming run's TIMEOUT verdict is dropped, so a case whose second run hung is reported FLAKY"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
 import { fileURLToPath } from 'url';
@@ -149,8 +150,40 @@ const option = (name) =>
 const flag = (name) => parsed.options?.[name] !== undefined;
 const { command, target } = parsed;
 let root;
+const clean = { ...process.env, LC_ALL: 'C' };
+delete clean.GIT_DIR;
+delete clean.GIT_WORK_TREE;
+const top =
+  option('--root') ||
+  parsed.help ||
+  parsed.version ||
+  parsed.wrong ||
+  command === 'run'
+    ? undefined
+    : spawnSync('git', ['rev-parse', '--show-toplevel'], {
+        encoding: 'utf8',
+        env: clean,
+      });
+if (
+  top &&
+  top.status !== 0 &&
+  top.error?.code !== 'ENOENT' &&
+  !top.stderr?.includes('not a git repository (or any')
+) {
+  console.log(
+    `NO PROJECT: git could not name the top folder (${
+      top.stderr?.split('\n')[0] || top.error?.message || 'git said nothing'
+    }); fix that or pass --root <folder>`,
+  );
+  process.exit(1);
+}
 try {
-  root = realpathSync(resolve(option('--root') ?? process.cwd()));
+  root = realpathSync(
+    resolve(
+      option('--root') ??
+        (top?.status === 0 ? top.stdout.replace(/\n$/, '') : process.cwd()),
+    ),
+  );
 } catch {
   parsed.wrong ??= `NO FOLDER ${option('--root')}`;
 }
@@ -195,6 +228,7 @@ const judgedSpecs = (ctx) => {
     .filter((spec) => isJudged(ctx.config, spec));
 };
 let specs = [];
+let approved;
 let failed = false;
 let runCode;
 try {
@@ -231,12 +265,18 @@ try {
         : [];
     if (bad.length) entries = bad;
     else {
-      ({ entries, specs } = gate(
+      ({ entries, specs, approved } = gate(
         { root, config: loadConfig(root) },
         flag('--merge'),
         option('--base'),
         { acceptNew: flag('--accept-new') },
       ));
+      if (approved && !entries.some((e) => e.code))
+        entries.push(
+          note(
+            `verified against ${approved} human-approved spec${approved === 1 ? '' : 's'}`,
+          ),
+        );
     }
   } else if (command === 'trace') {
     const spec = loadSpec(root, target);
@@ -350,7 +390,12 @@ else if (problems.length || failed) process.exitCode = 1;
 if (command !== 'run' || entries.length)
   console.log(
     flag('--json') && command === 'gate'
-      ? JSON.stringify({ ok: !problems.length, problems, specs })
+      ? JSON.stringify({
+          ok: !problems.length,
+          problems,
+          specs,
+          approved: approved || undefined,
+        })
       : flag('--json') && command === 'next' && nextResult
         ? JSON.stringify({ steps: nextResult })
         : flag('--json') && command === 'report' && reportResult

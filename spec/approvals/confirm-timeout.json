@@ -1,0 +1,22 @@
+{
+  "feature": "confirm-timeout",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-11T15:08:22.314Z",
+  "digest": {
+    "v": 1,
+    "sha256": "53cfdbc8f926efded0db45b6a028b16c6206840d28228e5932656a91f0bdb35b",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "2b84dac5de1e",
+      "quote Q2": "b7d94d2fb630",
+      "sources": "ad7b7d97d8dc",
+      "rule confirm-timeout": "81bb9bdf3bb9",
+      "sees R:confirm-timeout": "9698597c3467",
+      "sees X:elsewhere": "7759bdebe665",
+      "sees X:faked-proof": "c98a94b15b64",
+      "sees X:hostile-input": "e7a8d1bfb0b8",
+      "sees X:partial-run": "09e62fe9a42f",
+      "sees X:stale-proof": "4ad41f625a91"
+    }
+  }
+}
