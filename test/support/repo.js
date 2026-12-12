@@ -202,6 +202,18 @@ const write = (root, file, source) => {
   return join(root, file);
 };
 
+// A sentence counts as written in a file only as a whole: nothing but a line edge, a space,
+// a quote or a backtick on either side of it.
+const holds = (text, sentence) => {
+  const at = (from) => text.indexOf(sentence, from);
+  for (let i = at(0); i !== -1; i = at(i + 1)) {
+    const before = i === 0 ? '\n' : text[i - 1];
+    const after = text[i + sentence.length] ?? '\n';
+    if (/[\s"'`>*]/.test(before) && /[\s"'`<*]/.test(after)) return true;
+  }
+  return false;
+};
+
 const RUNTIME = ['cli.mjs', 'core', 'adapters', 'defaults', 'claude'];
 
 // The files a project vendors: everything attest ships, never its tests or docs.
@@ -230,6 +242,7 @@ module.exports = {
   git,
   gitRepo,
   gitWith,
+  holds,
   runCli,
   sha1,
   sha256,

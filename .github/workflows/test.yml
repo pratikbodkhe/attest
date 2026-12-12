@@ -128,10 +128,13 @@ jobs:
           if [ -z "$tag" ]; then echo "no released attest yet"; exit 0; fi
           git worktree add -q "$RUNNER_TEMP/released" "$tag"
           set +e
-          out=$(node "$RUNNER_TEMP/released/cli.mjs" gate --merge --root "$PWD")
+          out=$(NODE_NO_WARNINGS=1 node "$RUNNER_TEMP/released/cli.mjs" gate --merge --root "$PWD" 2>"$RUNNER_TEMP/released.err")
           code=$?
           set -e
           echo "$out"
+          cat "$RUNNER_TEMP/released.err" >&2
+          # Only a gate that ended by itself with problems can be excused below: a crash or a kill writes to stderr or exits with another code.
+          if [ "$code" -ne 1 ] || [ -s "$RUNNER_TEMP/released.err" ]; then exit "$code"; fi
           if echo "$out" | grep -q '^INVALID attest.json: unknown key'; then
             echo "::notice::attest $tag predates a key this attest.json uses; it cannot judge this change"
             exit 0

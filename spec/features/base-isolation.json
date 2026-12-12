@@ -1,0 +1,84 @@
+{
+  "feature": "base-isolation",
+  "tier": "T3",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/base-isolation/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/base-isolation/request.md",
+        "text": "Base reads ignore replace refs, grafts and inherited GIT_* settings"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/base-isolation/request.md",
+        "text": "so a local branch could forge the base it is compared with"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/base-isolation/request.md",
+        "text": "Fix: --no-replace-objects and a clean env for every git call in core/base.mjs, with its own docs/trust.md sentence and test."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "real-history",
+      "from": ["Q1", "Q2", "Q3"],
+      "ears": "WHEN gate --base reads git to find the base, the commit where the branch left it, or any file at that commit THE gate SHALL ignore git replace refs, a .git/info/grafts file and every GIT_ environment variable it inherited, so it prints exactly the lines it prints when none of them is present"
+    },
+    {
+      "id": "trust-sentence",
+      "from": ["Q3"],
+      "ears": "THE file docs/trust.md SHALL say, as its own line right after the paragraph about gate --base: gate --base reads the base from the repository's real history: it ignores git replace refs, grafts and GIT_ settings it inherits, so a branch cannot hand it a forged base."
+    }
+  ],
+  "cases": {
+    "R:real-history": {
+      "sees": "main at commit A has attest.json with requireSabotage [\"T3\"]; a branch from A that drops T3 prints WEAKENED attest.json: requireSabotage drops T3 and exits 1 under gate --base main; it prints exactly that line and exit 1 also after git replace A F, where F is a commit whose attest.json has no requireSabotage; and main at A with no requireSabotage, then C adding requireSabotage [\"T3\"], and a branch B from C that drops T3, prints WEAKENED attest.json: requireSabotage drops T3, exit 1, also when .git/info/grafts gives B the parent A",
+      "tests": [
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > a replace ref that swaps the base commit for one with no requireSabotage changes nothing",
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > a grafts file that gives the branch an older parent changes nothing"
+      ]
+    },
+    "R:trust-sentence": {
+      "sees": "docs/trust.md holds the line gate --base reads the base from the repository's real history: it ignores git replace refs, grafts and GIT_ settings it inherits, so a branch cannot hand it a forged base.",
+      "tests": [
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > docs/trust.md says the base is read from the real history"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "after the replace ref is deleted with git replace -d A, the same branch prints the same WEAKENED attest.json: requireSabotage drops T3 line, exit 1: nothing from the forged run is remembered",
+      "tests": [
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > deleting the replace ref leaves the same lines"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "run with GIT_DIR set to another repository whose main has an attest.json with no requireSabotage, from inside the project, the gate still prints WEAKENED attest.json: requireSabotage drops T3, exit 1; the same with GIT_NO_REPLACE_OBJECTS unset and GIT_REPLACE_REF_BASE set to a ref folder holding a forged replace; and with GIT_GRAFT_FILE set to a grafts file outside .git that gives the branch an older parent, in the three-commit setup, the gate still prints WEAKENED attest.json: requireSabotage drops T3, exit 1",
+      "tests": [
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > GIT_DIR pointing at another repository is ignored",
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > GIT_REPLACE_REF_BASE naming a forged replace is ignored",
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > GIT_GRAFT_FILE naming a forged grafts file outside .git is ignored"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a branch that loosens nothing, with the replace ref and the grafts file both present, prints no WEAKENED line and exits as it does without them",
+      "tests": [
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > a branch that loosens nothing prints no WEAKENED line with the replace ref and grafts present"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a replace ref that makes main's commit look like one with no requireSabotage, with no spec/weakened.json, never lets the branch that drops T3 pass: WEAKENED attest.json: requireSabotage drops T3, exit 1, with or without --accept-new",
+      "tests": [
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > the forged base does not pass with --accept-new"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "run from another folder with --root and with the base given as main's full commit id, the forged replace ref still changes nothing: WEAKENED attest.json: requireSabotage drops T3, exit 1",
+      "tests": [
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > run from another folder and with the base as a commit id the forged base changes nothing"
+      ]
+    }
+  }
+}

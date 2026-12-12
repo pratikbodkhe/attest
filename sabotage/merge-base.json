@@ -1,0 +1,209 @@
+{
+  "feature": "merge-base",
+  "requirements": [
+    {
+      "id": "M-1",
+      "requirement": "gate --base compares with the commit where the branch left the base, never with the base's newest commit, and reads every base file there",
+      "tier": "T3",
+      "impact": "a branch behind main fails for work it never touched and loses its approval label on every catch-up push, or a loosening hides behind what main gained",
+      "blastRadius": "every pull request checked against a base while main moves on",
+      "security": "a branch could pick an older comparison commit to hide a loosening",
+      "ui": "none, a CLI",
+      "devops": "CI goes red for every open pull request after each merge to main",
+      "tests": {
+        "positive": [
+          "test/merge-base.test.js > a branch behind main that changes only README.txt prints no WEAKENED line for the spec, map, setting or approval main gained since it left",
+          "test/merge-base.test.js > a branch from P that drops T3 from requireSabotage prints only that WEAKENED line, whether or not main moved on"
+        ],
+        "edge": [
+          "test/merge-base.test.js > a branch that left a broken main walks back for a readable attest.json from where it left, not from the fixed newest commit",
+          "test/merge-base.test.js > the merge commit CI checks out, main's commit at merge time first and the branch second, while main moved on again, prints no line for what main gained and names what the merge dropped"
+        ],
+        "negative": [
+          "test/merge-base.test.js > after merging main the branch prints no WEAKENED line, and deleting the spec main gained is named spec removed"
+        ],
+        "persistence": [
+          "test/merge-base.test.js > an entry main removed from spec/weakened.json after the branch left is not a NEW ACCEPTANCE on the branch that keeps it"
+        ],
+        "failure": [
+          "test/merge-base.test.js > run with --root from another folder and the base as a full commit id, a branch behind main prints the same lines"
+        ],
+        "database": [
+          "test/merge-base.test.js > a branch that left a broken main walks back for a readable attest.json from where it left, not from the fixed newest commit"
+        ]
+      }
+    },
+    {
+      "id": "M-2",
+      "requirement": "With no commit where the branch left the base, or more than one, the gate prints BASE FAILED, compares nothing and fails",
+      "tier": "T3",
+      "impact": "a loosening passes unnoticed when the comparison commit is unknown or ambiguous",
+      "blastRadius": "every pull request checked from a shallow clone, an orphan branch or a criss-cross history",
+      "security": "a crafted history could make the gate compare with a commit that hides a loosening",
+      "ui": "none, a CLI",
+      "devops": "a CI checkout without full history would pass or fail for the wrong reason",
+      "tests": {
+        "positive": [
+          "test/merge-base.test.js > a shallow clone of a branch behind main prints the no-common-commit BASE FAILED line and fails, then passes once the full history is fetched"
+        ],
+        "edge": [
+          "test/merge-base.test.js > a criss-cross history with two merge points prints the more-than-one BASE FAILED line, compares nothing and fails, then passes once main is merged in"
+        ],
+        "negative": [
+          "test/merge-base.test.js > a branch made with git checkout --orphan, before and after its first commit, prints the no-common-commit BASE FAILED line, compares nothing and fails"
+        ],
+        "persistence": [
+          "test/merge-base.test.js > under --json each BASE FAILED line is among the problems and ok is false"
+        ],
+        "failure": [
+          "test/merge-base.test.js > a shallow clone of a branch behind main prints the no-common-commit BASE FAILED line and fails, then passes once the full history is fetched"
+        ],
+        "database": [
+          "test/merge-base.test.js > a criss-cross history with two merge points prints the more-than-one BASE FAILED line, compares nothing and fails, then passes once main is merged in"
+        ]
+      }
+    },
+    {
+      "id": "M-3",
+      "requirement": "CI checks out the full history for gate --merge --base, and the docs say what --base compares with and what it leaves to main's own run",
+      "tier": "T3",
+      "impact": "CI fails every pull request with BASE FAILED, or a person trusts --base for commits it never saw",
+      "blastRadius": "every pull request in CI",
+      "security": "none beyond M-1",
+      "ui": "none, a CLI",
+      "devops": "a shallow checkout in the CI job that runs gate --merge --base",
+      "tests": {
+        "positive": [
+          "test/merge-base.test.js > docs/commands.md says --base compares with the commit where your branch left the base"
+        ],
+        "edge": [
+          "test/merge-base.test.js > docs/trust.md says a branch combined with main's later commits is covered only by main's own full run after merge"
+        ],
+        "negative": [
+          "test/merge-base.test.js > the CI job that runs gate --merge --base checks out the full history"
+        ],
+        "persistence": [
+          "test/merge-base.test.js > the CI job that runs gate --merge --base checks out the full history"
+        ],
+        "failure": [
+          "test/merge-base.test.js > the CI job that runs gate --merge --base checks out the full history"
+        ],
+        "database": [
+          "test/merge-base.test.js > docs/trust.md says a branch combined with main's later commits is covered only by main's own full run after merge"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "the gate compares with the base's newest commit again",
+      "requirement": "M-1",
+      "file": "core/base.mjs",
+      "find": "const [sha] = points;",
+      "replace": "const sha = commit.stdout.trim();",
+      "test": "test/merge-base.test.js",
+      "testName": "a branch behind main that changes only README.txt prints no WEAKENED line for the spec, map, setting or approval main gained since it left",
+      "why": "every branch behind main would fail for work main gained after it left"
+    },
+    {
+      "name": "the walk back for a readable attest.json starts at the base's newest commit",
+      "requirement": "M-1",
+      "file": "core/base.mjs",
+      "find": "'--format=%H', sha,",
+      "replace": "'--format=%H', commit.stdout.trim(),",
+      "test": "test/merge-base.test.js",
+      "testName": "a branch that left a broken main walks back for a readable attest.json from where it left, not from the fixed newest commit",
+      "why": "a branch from a broken main would be compared with settings it never saw"
+    },
+    {
+      "name": "accepted weakenings are read at the base's newest commit",
+      "requirement": "M-1",
+      "file": "core/base.mjs",
+      "find": "acceptedFrom(show(ACCEPTED_PATH))",
+      "replace": "acceptedFrom(show(ACCEPTED_PATH, commit.stdout.trim()))",
+      "test": "test/merge-base.test.js",
+      "testName": "an entry main removed from spec/weakened.json after the branch left is not a NEW ACCEPTANCE on the branch that keeps it",
+      "why": "an entry main dropped later would fail the branch as a new acceptance"
+    },
+    {
+      "name": "the merge point is looked up outside the --root folder",
+      "requirement": "M-1",
+      "file": "core/base.mjs",
+      "find": "git(root, ['merge-base', '--all',",
+      "replace": "git(process.cwd(), ['merge-base', '--all',",
+      "test": "test/merge-base.test.js",
+      "testName": "run with --root from another folder and the base as a full commit id, a branch behind main prints the same lines",
+      "why": "CI or a person running the gate for another folder would get the wrong verdict"
+    },
+    {
+      "name": "no merge point compares with nothing and passes",
+      "requirement": "M-2",
+      "file": "core/base.mjs",
+      "find": "if (points.length !== 1)",
+      "replace": "if (points.length > 1)",
+      "test": "test/merge-base.test.js",
+      "testName": "a branch made with git checkout --orphan, before and after its first commit, prints the no-common-commit BASE FAILED line, compares nothing and fails",
+      "why": "a branch with no shared history would pass every loosening"
+    },
+    {
+      "name": "the no-merge-point line drops the fetch advice",
+      "requirement": "M-2",
+      "file": "core/base.mjs",
+      "find": "git finds no commit where this branch left it; fetch the full history, never skip the check",
+      "replace": "git finds no commit where this branch left it",
+      "test": "test/merge-base.test.js",
+      "testName": "a shallow clone of a branch behind main prints the no-common-commit BASE FAILED line and fails, then passes once the full history is fetched",
+      "why": "a person in a shallow clone would not know to fetch the full history"
+    },
+    {
+      "name": "more than one merge point picks one of them",
+      "requirement": "M-2",
+      "file": "core/base.mjs",
+      "find": "if (points.length !== 1)",
+      "replace": "if (points.length === 0)",
+      "test": "test/merge-base.test.js",
+      "testName": "a criss-cross history with two merge points prints the more-than-one BASE FAILED line, compares nothing and fails, then passes once main is merged in",
+      "why": "a crafted history could choose the comparison commit that hides a loosening"
+    },
+    {
+      "name": "the CI checkout for gate --merge --base is shallow",
+      "requirement": "M-3",
+      "file": ".github/workflows/test.yml",
+      "find": "fetch-depth: 0",
+      "replace": "fetch-depth: 1",
+      "test": "test/merge-base.test.js",
+      "testName": "the CI job that runs gate --merge --base checks out the full history",
+      "why": "every pull request would fail with BASE FAILED in CI"
+    },
+    {
+      "name": "the commands doc loses what --base compares with",
+      "requirement": "M-3",
+      "file": "docs/commands.md",
+      "find": "so what `<ref>` gained later is never counted against you.",
+      "replace": "so what `<ref>` gained later is not counted.",
+      "test": "test/merge-base.test.js",
+      "testName": "docs/commands.md says --base compares with the commit where your branch left the base",
+      "why": "a person would not know a branch behind main is judged only on its own changes"
+    },
+    {
+      "name": "the trust doc loses the limit of --base",
+      "requirement": "M-3",
+      "file": "docs/trust.md",
+      "find": "is covered only by main's own full run after merge.",
+      "replace": "is covered by --base.",
+      "test": "test/merge-base.test.js",
+      "testName": "docs/trust.md says a branch combined with main's later commits is covered only by main's own full run after merge",
+      "why": "a person would trust --base for the combination it never saw"
+    },
+    {
+      "name": "a partial clone is compared with an older commit",
+      "requirement": "M-2",
+      "file": "core/base.mjs",
+      "find": "'--is-shallow-repository'",
+      "replace": "'--is-bare-repository'",
+      "test": "test/merge-base.test.js",
+      "testName": "a clone with partial history fails closed instead of comparing with an older commit",
+      "why": "a partial clone is trusted again"
+    }
+  ]
+}

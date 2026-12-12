@@ -1,0 +1,25 @@
+{
+  "feature": "base-isolation",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-11T13:24:44.873Z",
+  "digest": {
+    "v": 1,
+    "sha256": "b5084a896171aeb30c7a374596686a7746e4bbf4f9cc8e448f399d387bb095a6",
+    "tier": "T3",
+    "items": {
+      "quote Q1": "caeffdbe23ec",
+      "quote Q2": "e6ff9a164e52",
+      "quote Q3": "42afe6cd58c0",
+      "sources": "852e61e50017",
+      "rule real-history": "c00bbfe3da66",
+      "rule trust-sentence": "b69d42bc9808",
+      "sees R:real-history": "a51e8b554cb3",
+      "sees R:trust-sentence": "145e0b97c58a",
+      "sees X:elsewhere": "017e2719ff87",
+      "sees X:faked-proof": "a4d5766527d9",
+      "sees X:hostile-input": "fac06469ec3c",
+      "sees X:partial-run": "f93d48eebb5a",
+      "sees X:stale-proof": "5e00fd1ab273"
+    }
+  }
+}

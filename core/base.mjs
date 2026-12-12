@@ -1,5 +1,6 @@
 import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync } from 'fs';
+import { devNull } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { generateIds } from './spec.mjs';
@@ -21,8 +22,20 @@ const DEFAULT_PROTECT = [
   '.claude/',
 ];
 
+// Only the repository's real history counts: no replace refs, no grafts, nothing inherited from GIT_ variables.
+const CLEAN = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !/^GIT_/i.test(k)),
+  ),
+  GIT_GRAFT_FILE: devNull,
+};
 const git = (root, args) =>
-  spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
+  spawnSync('git', ['--no-replace-objects', ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+    env: CLEAN,
+  });
 
 const parse = (text) => {
   try {
@@ -304,7 +317,24 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
         `BASE FAILED ${base}: git does not know it; fetch it, never skip the check`,
       ),
     ];
-  const sha = commit.stdout.trim();
+  const shallow =
+    git(root, ['rev-parse', '--is-shallow-repository']).stdout.trim() ===
+    'true';
+  const points = shallow
+    ? []
+    : git(root, ['merge-base', '--all', commit.stdout.trim(), 'HEAD'])
+        .stdout.split('\n')
+        .filter(Boolean);
+  if (points.length !== 1)
+    return [
+      problem(
+        'BASE FAILED',
+        points.length
+          ? `BASE FAILED ${base}: this branch left it at more than one commit; merge ${base} into the branch, never skip the check`
+          : `BASE FAILED ${base}: git finds no commit where this branch left it; fetch the full history, never skip the check`,
+      ),
+    ];
+  const [sha] = points;
   const show = (path, at = sha) => {
     const out = git(root, ['show', `${at}:${path}`]);
     return out.status === 0 ? out.stdout : undefined;
