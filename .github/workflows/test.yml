@@ -28,6 +28,15 @@ jobs:
       - run: npm install -g @anthropic-ai/claude-code@2.1.332
       - name: The marketplace and the plugin pass strict validation
         run: claude plugin validate --strict .
+      - uses: astral-sh/setup-uv@v6
+      # The Agent Skills reference validator is published only as source (the skills-ref on PyPI is
+      # another build without the skills-ref command), so it runs from one exact commit, changed
+      # only by a pull request.
+      - name: Every skill passes the Agent Skills reference validator
+        run: |
+          for dir in skills/*/ claude/skills/*/; do
+            uvx --from "skills-ref @ git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref" skills-ref validate "$dir"
+          done
   test:
     strategy:
       fail-fast: false

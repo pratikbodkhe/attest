@@ -104,7 +104,7 @@ The fingerprint shows what changed; it is not a signature. Anyone who can edit t
 
 ## Next
 
-`next` gives the next step for each feature. `next --json` gives the same steps as JSON. A step for the person starts with `ASK THE PERSON`.
+`next` gives the next step for each feature. `next --json` gives the same steps as JSON, for any coding agent. A step for the person starts with `ASK THE PERSON`. A step to write or judge tests is for a fresh agent, which has not seen the code. [Commands](commands.md#next---json) gives the JSON.
 
 The [stop hook](trust.md#claude-code-hooks) blocks the agent from stopping while it has steps of its own. When only a step for the person is left, the hook lets the agent stop.
 

@@ -16,7 +16,9 @@ import {
   VERDICTS,
   judged as isJudged,
   judgeTasks,
+  recordSameAgent,
   recordVerdict,
+  sameAgentLines,
   taskLines,
 } from './core/judge.mjs';
 import { nextLines, nextSteps } from './core/next.mjs';
@@ -26,7 +28,7 @@ import { gate } from './core/gate.mjs';
 import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
-import { init, releaseCommit } from './core/init.mjs';
+import { init, invalid as invalidConfig, releaseCommit } from './core/init.mjs';
 import { pin } from './core/pin.mjs';
 import {
   cannotRead,
@@ -70,6 +72,7 @@ const OPTIONS = {
   trace: {},
   approve: { '--by': VALUE },
   next: { '--json': false },
+  'same-agent': {},
   report: { '--out': VALUE, '--json': false },
   judge: {
     '--json': false,
@@ -87,6 +90,7 @@ const TARGETS = {
   approve: 1,
   judge: 2,
   report: 1,
+  'same-agent': 1,
 };
 
 // Options may come before the command, so the command is the first word that is not an option's value.
@@ -203,6 +207,14 @@ try {
 } catch {
   parsed.wrong ??= `NO FOLDER ${option('--root')}`;
 }
+// Any agent runs these from whatever folder of the repository it is in.
+if (root && ['next', 'same-agent'].includes(command)) {
+  const top = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  if (top.status === 0) root = top.stdout.trim();
+}
 
 const here = dirname(fileURLToPath(import.meta.url));
 const NO_VERSION = 'NO VERSION tools/attest: run sync';
@@ -222,6 +234,7 @@ const tamperedProblems = (dir) =>
 
 let entries = [];
 let nextResult;
+let enrolled = true;
 let judgeResult;
 let reportResult;
 // Specs the judge looks at, skipping any that do not load (the gate names those).
@@ -255,7 +268,15 @@ try {
   } else if (parsed.wrong) {
     entries = [problem('USAGE', parsed.wrong), note(USAGE)];
   } else if (
-    ['pin', 'cases', 'findings', 'sync', 'trace', 'approve'].includes(
+    [
+      'pin',
+      'cases',
+      'findings',
+      'sync',
+      'trace',
+      'approve',
+      'same-agent',
+    ].includes(
       command,
     ) &&
     !target
@@ -346,7 +367,14 @@ try {
         )
         .flatMap((s) => judgeTasks(ctx, s))
         .filter((t) => !VERDICTS.includes(t.state));
-      entries = taskLines(judgeResult).map(note);
+      entries = [
+        ...taskLines(judgeResult),
+        ...specs
+          .filter(
+            (s) => !option('--feature') || s.feature === option('--feature'),
+          )
+          .flatMap((s) => sameAgentLines(root, s.feature)),
+      ].map(note);
     }
   } else if (command === 'report') {
     const spec = loadSpec(root, target);
@@ -359,8 +387,34 @@ try {
     reportResult = data;
     entries = [note(`wrote ${relative(root, file) || file}`)];
   } else if (command === 'next') {
-    nextResult = nextSteps({ root, config: loadConfig(root) });
-    entries = nextLines(nextResult).map(note);
+    enrolled =
+      existsSync(join(root, 'attest.json')) ||
+      existsSync(join(root, 'tools', 'attest'));
+    if (!enrolled && flag('--json')) nextResult = [];
+    else {
+      let config;
+      try {
+        config = loadConfig(root);
+      } catch (error) {
+        entries = invalidConfig(error.message);
+      }
+      if (config) {
+        nextResult = nextSteps({ root, config });
+        entries = nextLines(nextResult).map(note);
+      }
+    }
+  } else if (command === 'same-agent') {
+    const step = nextSteps({ root, config: loadConfig(root) }).find(
+      (s) => s.id === target && s.who === 'fresh-agent',
+    );
+    entries = step
+      ? recordSameAgent(root, step)
+      : [
+          problem(
+            'SAME AGENT REFUSED',
+            `SAME AGENT REFUSED ${target}: attest next --json gives no fresh-agent step with this id now`,
+          ),
+        ];
   } else if (command === 'collect') {
     entries = collect(root, loadConfig(root)).map(note);
   } else if (command === 'run') {
@@ -448,7 +502,7 @@ if (command !== 'run' || entries.length)
           approved: approved || undefined,
         })
       : flag('--json') && command === 'next' && nextResult
-        ? JSON.stringify({ steps: nextResult })
+        ? JSON.stringify({ schema: 1, enrolled, steps: nextResult })
         : flag('--json') && command === 'report' && reportResult
           ? JSON.stringify(reportResult)
           : flag('--json') && command === 'judge' && judgeResult

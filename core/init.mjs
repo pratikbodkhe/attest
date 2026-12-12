@@ -74,7 +74,7 @@ const notRelease = (tag) =>
   refuse(
     `attest init: plugin ${tag} is not a release. Update the attest plugin and run init again.`,
   );
-const invalid = (why) => [
+export const invalid = (why) => [
   problem('INVALID', `INVALID attest.json: ${why}. A person must fix it.`),
 ];
 

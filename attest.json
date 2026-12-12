@@ -32,9 +32,10 @@
     "released-step",
     "confirm-invalid",
     "pinned-run",
-    "unreadable"
+    "unreadable",
+    "portable"
   ],
   "signedReceipts": true,
-  "drafts": ["plugin", "portable"],
+  "drafts": ["plugin"],
   "requireJudge": ["harness"]
 }
