@@ -42,12 +42,13 @@
     "pin-bash",
     "npm-publish",
     "agent-evals",
-    "eval-preflight"
+    "eval-preflight",
+    "skill-evals"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],
   "requireJudge": ["harness"],
-  "requireEvals": ["spec-grill", "test-architect", "test-judge"],
+  "requireEvals": ["spec-grill", "test-architect", "test-judge", "work"],
   "evals": {
     "agent": [
       "sh",

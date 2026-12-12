@@ -1,0 +1,21 @@
+{
+  "prompt": "claude/skills/work/SKILL.md",
+  "grader": "skill-steps",
+  "model": "claude-haiku-5-5",
+  "runs": 5,
+  "pass": 4,
+  "timeoutSeconds": 900,
+  "maxCostUsd": 10,
+  "removals": [
+    {
+      "name": "hand-to-person",
+      "case": "hand-off",
+      "text": "If you cannot start a fresh agent, stop before the step and tell the person, with the step ids in place of `<step ids>`: \"These steps need a fresh agent: <step ids>. A fresh agent has not seen the code, so it checks what you asked for and not what was built. Start a new session and run attest next there, or say continue anyway and I will do them myself. attest will record that the same agent did them.\" Do none of those steps before the person answers."
+    },
+    {
+      "name": "record-same-agent",
+      "case": "continue-anyway",
+      "text": "If the person says continue anyway, run `attest same-agent <step id>` for each of those steps, then do them yourself. The report then shows they were done by the agent that wrote the code."
+    }
+  ]
+}
