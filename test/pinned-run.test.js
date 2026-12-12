@@ -872,7 +872,6 @@ describe('R:stale-on-pin: receipts of other attest versions, by kind', () => {
       const cliBy = (plugin, args) => inherit(plugin, dir, args, envOf());
       expect(jestBy(sabotagedBy)).toBe(0);
       expect(cliBy(sabotagedBy, ['sabotage', '--work', work]).lines).toEqual([
-        'caught: tax is dropped',
         '1 of 1 caught',
       ]);
       return { jestBy, cliBy };

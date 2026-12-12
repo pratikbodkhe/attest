@@ -488,7 +488,7 @@ describe('gate --base names every new or changed approval file until a person la
       acceptReadsASecret: /secrets/.test(accept),
     }).toEqual({
       writesPullRequests: false,
-      checkouts: [false, false],
+      checkouts: [false, false, false],
       acceptReadsASecret: false,
     });
   });

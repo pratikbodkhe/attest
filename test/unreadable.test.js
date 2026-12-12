@@ -391,6 +391,7 @@ describe('R:not-missing: a path that cannot be opened is never called missing or
     expect(both.run('gate').lines).toEqual([
       PASSING,
       'total: 8 cases covered, 0 waived',
+      'verified against 1 human-approved spec',
     ]);
     const paths = [
       'intent/sum',

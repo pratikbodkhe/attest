@@ -187,7 +187,7 @@ describe('attest takes the git top folder as the project from any folder inside 
       'next --json': {
         status: 0,
         lines: [
-          '{"steps":[{"feature":"demo","who":"agent","line":"run the whole test suite, then ask again","more":0}]}',
+          '{"schema":1,"enrolled":true,"steps":[{"id":"9406ebf5","feature":"demo","who":"agent","line":"run the whole test suite, then ask again","more":0}]}',
         ],
       },
       'findings notes/findings.json': {
@@ -285,7 +285,7 @@ describe('attest takes the git top folder as the project from any folder inside 
       ran: cwds.length > 0,
       outsideTheWorkFolder: cwds.filter((c) => !c.startsWith(work + sep)),
     }).toEqual({
-      out: { status: 0, lines: ['caught: tax is dropped', '1 of 1 caught'] },
+      out: { status: 0, lines: ['1 of 1 caught'] },
       ran: true,
       outsideTheWorkFolder: [],
     });
@@ -971,7 +971,13 @@ describe('a copy synced into tools/attest, used from a subfolder', () => {
       }).toEqual({
         synced: atTop,
         version: true,
-        doctor: { status: 0, lines: ['tools/attest matches v0.1.0'] },
+        doctor: {
+          status: 0,
+          lines: [
+            'tools/attest matches v0.1.0',
+            `MOVE TO PIN: a person runs npx -y github:pratikbodkhe/attest pin v${VERSION}`,
+          ],
+        },
         leftInSubfolder: [],
       });
       expect(atTop.status).toBe(0);

@@ -863,7 +863,7 @@ describe('R:limits-documented', () => {
     const start = doc.indexOf('### attest-guard.mjs');
     const section = doc.slice(start, doc.indexOf('\n### ', start + 1));
     const lines = section.split('\n');
-    const all = doc.split('\n');
+    const all = doc.split('\n').map((l) => l.replace(/ +/g, ' '));
     expect({
       readOnly: lines.includes(
         "- For Bash, a command that names a protected path is denied unless it is a read-only form: cd, cat, head, tail, grep, rg, ls, wc, stat, file, diff, pwd, echo, jq, the sha and md5 sums, find without -delete, sed -n with line numbers, git status, diff, show, log, add and commit, a copy out with cp, and attest's own commands.",

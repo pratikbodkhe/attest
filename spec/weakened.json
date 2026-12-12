@@ -95,6 +95,30 @@
     {
       "line": "WEAKENED sabotage merge-base: case the CI checkout for gate --merge --base is shallow changed (find, replace)",
       "why": "gate --merge --base moved into its own CI job, so the case now breaks the checkout of that job; the same test still catches it"
+    },
+    {
+      "line": "WEAKENED dash-test-names R:dash-name: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case, so the promise names only the count line; every caught case is still recorded in .receipts/sabotage.json"
+    },
+    {
+      "line": "WEAKENED dash-test-names X:stale-proof: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case, so the promise names only the count line; every caught case is still recorded in .receipts/sabotage.json"
+    },
+    {
+      "line": "WEAKENED dash-test-names X:hostile-input: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case, so the promise names only the count line; every caught case is still recorded in .receipts/sabotage.json"
+    },
+    {
+      "line": "WEAKENED dash-test-names X:faked-proof: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case, so the promise names only the count line; every caught case is still recorded in .receipts/sabotage.json"
+    },
+    {
+      "line": "WEAKENED dash-test-names X:elsewhere: what the person sees changed",
+      "why": "ATT-039: sabotage prints no line for a caught case, so the promise names only the count line; every caught case is still recorded in .receipts/sabotage.json"
+    },
+    {
+      "line": "WEAKENED gate-root R:top-folder: what the person sees changed",
+      "why": "ATT-013: next --json now also gives schema, enrolled and a step id; the promise quotes the fuller line and the test still compares it exactly from both folders"
     }
   ]
 }

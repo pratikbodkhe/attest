@@ -276,9 +276,7 @@ try {
       'trace',
       'approve',
       'same-agent',
-    ].includes(
-      command,
-    ) &&
+    ].includes(command) &&
     !target
   ) {
     entries = [problem('USAGE', USAGE)];
@@ -396,6 +394,7 @@ try {
       try {
         config = loadConfig(root);
       } catch (error) {
+        if (error.message === 'cannot be read') throw error;
         entries = invalidConfig(error.message);
       }
       if (config) {

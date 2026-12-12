@@ -127,7 +127,7 @@ describe('a sabotage case can name a test whose title starts with a dash', () =>
     writeFeature([taxCase()]);
     expect(run()).toEqual({
       status: 0,
-      lines: ['caught: tax is dropped', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
     });
   });
 
@@ -154,7 +154,7 @@ describe('a sabotage case can name a test whose title starts with a dash', () =>
     );
     expect(run()).toEqual({
       status: 0,
-      lines: ['caught: tax is dropped', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
     });
   });
 
@@ -173,7 +173,7 @@ describe('a sabotage case can name a test whose title starts with a dash', () =>
     );
     expect(run()).toEqual({
       status: 0,
-      lines: ['caught: tax is dropped', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
     });
     rmSync(dir, { recursive: true, force: true });
     rmSync(work, { recursive: true, force: true });
@@ -211,7 +211,7 @@ describe('a sabotage case can name a test whose title starts with a dash', () =>
     const priceAfter = readFileSync(pricePath, 'utf8');
     const expected = {
       status: 0,
-      lines: ['caught: tax is dropped', '1 of 1 caught'],
+      lines: ['1 of 1 caught'],
     };
     expect([first, second, priceAfter]).toEqual([
       expected,

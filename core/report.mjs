@@ -3,12 +3,7 @@ import { dirname, join } from 'path';
 import { approvalProblems, readApproval } from './approval.mjs';
 import { loadAxes } from './config.mjs';
 import { gate } from './gate.mjs';
-import {
-  caseText,
-  judgeTasks,
-  quotesOf,
-  sameAgentLines,
-} from './judge.mjs';
+import { caseText, judgeTasks, quotesOf, sameAgentLines } from './judge.mjs';
 import { isJestRef, lookup } from './proof.mjs';
 import receipts from './receipts.cjs';
 import { generateIds } from './spec.mjs';
@@ -229,8 +224,7 @@ ul{margin:4px 0 0;padding-left:18px}
 <div class="stat"><span>Cases proven</span><b>${proven} of ${data.cases.length}</b></div>
 <div class="stat"><span>Judge: test checks the promise</span><b>${matched} of ${judgedCount}</b></div>
 </div>
-${data.problems.length ? `<div class="row"><h4>Gate</h4>${data.problems.map((p) => `<p class="problem">${esc(p)}</p>`).join('')}</div>` : ''}
-${data.sameAgent ? `<div class="row"><h4>Done without a fresh agent</h4>${data.sameAgent.map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}
+${data.problems.length ? `<div class="row"><h4>Gate</h4>${data.problems.map((p) => `<p class="problem">${esc(p)}</p>`).join('')}</div>` : ''}${data.sameAgent ? `<div class="row"><h4>Done without a fresh agent</h4>${data.sameAgent.map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}
 ${data.cases.map(card).join('\n')}
 ${data.out.length ? `<div class="row"><h4>Left out on purpose</h4><ul>${data.out.map((q) => `<li><em>${esc(q.text)}</em>: ${esc(q.out)}</li>`).join('')}</ul></div>` : ''}
 <p><small>Built by attest from the spec, the test receipts and the judge's verdicts. Pass or fail is decided by code; only the judge's reasons are written by a model.</small></p>
