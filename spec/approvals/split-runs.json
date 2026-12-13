@@ -1,0 +1,38 @@
+{
+  "feature": "split-runs",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-13T16:21:26.056Z",
+  "digest": {
+    "v": 1,
+    "sha256": "9a125607070bab05d31b2858997651f603215eaebc4a036a4619cd45bc7a29bb",
+    "tier": "T3",
+    "items": {
+      "quote Q1": "d1f31c608834",
+      "quote Q2": "355441bf8cc2",
+      "quote Q3": "5a0b6253ed02",
+      "quote Q4": "0fcf0fa21f0c",
+      "quote Q5": "efc83786716e",
+      "quote Q6": "7ec8e3529121",
+      "sources": "4b9a91699aee",
+      "rule share": "9b8f9bbdb064",
+      "rule bad-share": "e2fb1ac281f4",
+      "rule join": "8a9f06764ee1",
+      "rule join-refuses": "346054b1c0da",
+      "rule ci-split": "8f6c4730831c",
+      "rule ci-label": "e60aeb75a104",
+      "rule ci-docs": "3f039777a278",
+      "sees R:bad-share": "ca8946d48ca1",
+      "sees R:ci-docs": "351d74c86d7e",
+      "sees R:ci-label": "6f9f347534aa",
+      "sees R:ci-split": "2484d3befdf0",
+      "sees R:join": "1014d4cba583",
+      "sees R:join-refuses": "5694cd74e2a0",
+      "sees R:share": "e945ecb331ee",
+      "sees X:elsewhere": "e773ba8e2c8d",
+      "sees X:faked-proof": "a44cc7be197c",
+      "sees X:hostile-input": "fe22420ac610",
+      "sees X:partial-run": "78802c75a180",
+      "sees X:stale-proof": "18fe7d4db6b5"
+    }
+  }
+}
