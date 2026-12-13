@@ -381,6 +381,7 @@ const protectedReason = (path, who = 'this session') =>
 
 const NOT_SHIPPED = new Set([
   '.git',
+  '.claude',
   'node_modules',
   'test',
   RECEIPTS,
