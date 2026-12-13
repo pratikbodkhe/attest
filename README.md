@@ -75,9 +75,7 @@ On Codex, Cursor, Gemini CLI or another coding agent, read [Other coding agents]
 
 ## Quick start
 
-You need Node 22 or newer and git. Your project can use any language.
-
-> The npm package is not published yet. It comes with the release after v0.5.0. Until then, do not install `attest-cli` from npm: use the pinned command in step 1.
+You need Node 22 or newer and git. Your project can use any language. With Jest, you need Jest 30 or newer. On Node 23, npm installs Jest 29 unless you ask for `jest@30`.
 
 1. Add attest to your repository.
 
@@ -92,7 +90,7 @@ You need Node 22 or newer and git. Your project can use any language.
    To commit a copy of attest into the repository instead, pinned to a release tag:
 
    ```bash
-   npx github:pratikbodkhe/attest#v0.5.0 sync v0.5.0
+   npx github:pratikbodkhe/attest#v0.6.0 sync v0.6.0
    ```
 
    The command writes attest to `tools/attest/` and the agents to `.claude/`. Commit both folders.
