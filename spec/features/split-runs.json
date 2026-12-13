@@ -1,7 +1,7 @@
 {
   "feature": "split-runs",
   "tier": "T3",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/split-runs/request.md"],
     "quotes": [
