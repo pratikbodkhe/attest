@@ -170,6 +170,8 @@ Code cannot tell an edit by a person from an edit by a model. Thus the controls 
 
 The label proves a person only as far as the account that adds it: any token with write access can add it, including an agent using your GitHub login on your machine.
 
+The label approves the newest push at the moment it is added, so check that no commit is newer than the run you read. Re-running an old labeled run repeats its approval for that same commit only.
+
 ## Provenance
 
 `tools/attest/VERSION` records the tag, the commit and the sha256 of each vendored file. `doctor` and the vendored `gate` fail when someone changes, adds or deletes a file.

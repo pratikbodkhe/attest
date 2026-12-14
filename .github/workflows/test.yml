@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 # Only a new push to a pull request stops its older run. Runs on main always finish, so each one keeps its verdicts.
-# The approval label is dropped by approval-reset.yml, which nothing cancels.
+# approval-reset.yml takes the approval label off, and nothing cancels it. No approval depends on that.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
@@ -233,15 +233,15 @@ jobs:
         env:
           ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
       # Anything that asks for less proof than the base branch fails here, line by line. A meant
-      # weakening is listed in spec/weakened.json with why; a newly listed one passes only while a
-      # person's attest-weakening-approved label is on the pull request, and every new push drops
-      # the label, so an approval covers exactly the lines the person read.
+      # weakening is listed in spec/weakened.json with why; a newly listed one passes only in the run
+      # a person starts by adding the attest-weakening-approved label. A label that is already on
+      # the pull request approves nothing, so an old one never covers a newer push.
       - name: Nothing loosened since the base branch
         if: github.event_name == 'pull_request'
         run: node cli.mjs gate --merge --base "origin/$BASE" $ACCEPT
         env:
           BASE: ${{ github.base_ref }}
-          ACCEPT: ${{ (contains(github.event.pull_request.labels.*.name, 'attest-weakening-approved') && github.event.action != 'synchronize') && '--accept-new' || '' }}
+          ACCEPT: ${{ github.event.action == 'labeled' && github.event.label.name == 'attest-weakening-approved' && '--accept-new' || '' }}
           ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
       - name: The last released attest also judges this change
         run: |

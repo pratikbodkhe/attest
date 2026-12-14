@@ -11,6 +11,7 @@ const {
 const { tmpdir } = require('os');
 const { join } = require('path');
 const yaml = require('js-yaml');
+const { evaluate } = require('./support/expression');
 const { REPO, git, gitRepo, sha1, treeOf, write } = require('./support/repo');
 
 jest.setTimeout(120000);
@@ -67,40 +68,6 @@ const needsOf = (proven, result = 'success') => ({
   plan: { outputs: { proven } },
   test: { result },
 });
-
-const contains = (haystack, needle) =>
-  Array.isArray(haystack)
-    ? haystack.includes(needle)
-    : String(haystack).includes(String(needle));
-
-const evaluate = (
-  expression,
-  { github = {}, needs = {}, cancelled = false },
-) => {
-  const body = String(expression ?? '')
-    .replace(/^\s*\$\{\{/, '')
-    .replace(/\}\}\s*$/, '')
-    .trim();
-  const run = Function(
-    'github',
-    'needs',
-    'cancelled',
-    'contains',
-    'fromJSON',
-    'startsWith',
-    'endsWith',
-    `return (${body});`,
-  );
-  return run(
-    github,
-    needs,
-    () => cancelled,
-    contains,
-    JSON.parse,
-    (value, prefix) => String(value).startsWith(prefix),
-    (value, suffix) => String(value).endsWith(suffix),
-  );
-};
 
 const workflow = () => yaml.safeLoad(readFileSync(WORKFLOW, 'utf8'));
 

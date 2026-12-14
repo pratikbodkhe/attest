@@ -60,7 +60,7 @@ node cli.mjs gate --merge             # every spec done, approved where it must 
 node cli.mjs gate --base origin/main  # nothing loosened since main
 ```
 
-`--base` prints a `WEAKENED` line for every rule, case or proof that got weaker than on main. If a weakening is meant (a test renamed, a rule reworded), add the exact line to `spec/weakened.json` with a true reason. A maintainer accepts it with the `attest-weakening-approved` label. CI removes the label on each new push, so a person examines each push again.
+`--base` prints a `WEAKENED` line for every rule, case or proof that got weaker than on main. If a weakening is meant (a test renamed, a rule reworded), add the exact line to `spec/weakened.json` with a true reason. A maintainer accepts it with the `attest-weakening-approved` label. The label counts only in the run that starts when a maintainer adds it. After a new push, a maintainer adds it again; on a pull request from a fork, they remove it first.
 
 ## 6. Open a pull request
 
