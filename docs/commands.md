@@ -159,7 +159,7 @@ Some weakenings are correct, for example a renamed test. To accept one, add its 
 - An accepted line passes as `accepted`.
 - An entry that is new since `<ref>` fails as `NEW ACCEPTANCE`, unless the gate runs with `--accept-new`.
 - Each approval file in `spec/approvals/` that is new or changed since `<ref>` fails as `NEW APPROVAL`, unless the gate runs with `--accept-new`. A change only in spacing or key order is not a change, and a removed approval file prints nothing.
-- In CI, use `--accept-new` only while a person's `attest-weakening-approved` label is on the push.
+- In CI, use `--accept-new` only in the run a person starts by adding the `attest-weakening-approved` label.
 - An unknown ref prints `BASE FAILED`.
 - Only a base `attest.json` that is not JSON or not an object counts as unreadable. A setting with the wrong type at the base is compared as before.
 - The comparison uses the base's own history; a branch that was merged in by the breaking commit is not trusted as the earlier state.

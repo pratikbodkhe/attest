@@ -36,13 +36,13 @@
     },
     {
       "id": "LA-2",
-      "requirement": "--accept-new, passed by CI only for a labelled pull request on an event that is not a new push, clears every NEW APPROVAL line and nothing else",
+      "requirement": "--accept-new, passed by CI only in the run that adding the approval label starts, clears every NEW APPROVAL line and nothing else",
       "tier": "T3",
       "impact": "an agent approves a spec without the owner, or the owner cannot pass his own approval",
       "blastRadius": "every pull request that adds or changes a spec approval",
       "security": "an agent with repo write access could forge the owner approval by writing the file or running attest approve",
       "ui": "none, a CLI line and a CI check",
-      "devops": "CI passes --accept-new on a new push, or never",
+      "devops": "CI passes --accept-new for a label left from before a push, or never",
       "tests": {
         "positive": [
           "test/label-approvals.test.js > with --accept-new the new approval file prints nothing and passes"
@@ -51,7 +51,8 @@
           "test/label-approvals.test.js > one label on that push makes CI pass --accept-new, which clears one NEW ACCEPTANCE and two NEW APPROVAL lines at once"
         ],
         "negative": [
-          "test/label-approvals.test.js > with --accept-new an unlisted WEAKENED line still prints and fails"
+          "test/label-approvals.test.js > with --accept-new an unlisted WEAKENED line still prints and fails",
+          "test/label-approvals.test.js > only adding the approval label passes --accept-new: a new push, a reopen, a removed label or another label passes none while the old label is still on"
         ],
         "persistence": [
           "test/label-approvals.test.js > a new push that changes the approval again fails until the label is added again, and a change put back or merged on main prints nothing"
@@ -156,19 +157,19 @@
     },
     {
       "id": "LA-6",
-      "requirement": "The approval reset drops the label on every new push, forks included, with only pull-requests write and no checkout, and fails when it cannot; the tests workflow keeps no token that can add the label",
+      "requirement": "The approval reset removes the label on every new push, with only pull-requests write and no checkout, and fails when it cannot; no approval depends on it, and the tests workflow keeps no token that can add the label",
       "tier": "T3",
       "impact": "an agent approves a spec without the owner, or the owner cannot pass his own approval",
       "blastRadius": "every pull request that adds or changes a spec approval",
       "security": "an agent with repo write access could forge the owner approval by writing the file or running attest approve",
       "ui": "none, a CLI line and a CI check",
-      "devops": "a fork push keeps a stale label, or pull request code adds the label itself",
+      "devops": "a stale label approves a newer push, or pull request code adds the label itself",
       "tests": {
         "positive": [
-          "test/label-approvals.test.js > the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it"
+          "test/label-approvals.test.js > the approval reset removes the label on pull_request synchronize, and pull request code gets no token that can add it"
         ],
         "edge": [
-          "test/label-approvals.test.js > the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it"
+          "test/label-approvals.test.js > the approval reset removes the label on pull_request synchronize, and pull request code gets no token that can add it"
         ],
         "negative": [
           "test/label-approvals.test.js > when the label cannot be removed the reset job fails with the gh error instead of passing quietly"
@@ -348,14 +349,24 @@
       "why": "a label for one approval would pass every loosened check"
     },
     {
-      "name": "CI passes --accept-new on a new push",
+      "name": "removing the approval label counts as adding it",
       "requirement": "LA-2",
       "file": ".github/workflows/test.yml",
-      "find": "&& github.event.action != 'synchronize')",
-      "replace": ")",
+      "find": "github.event.action == 'labeled' && github.event.label.name == 'attest-weakening-approved' && '--accept-new'",
+      "replace": "(github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name == 'attest-weakening-approved' && '--accept-new'",
       "test": "test/label-approvals.test.js",
-      "testName": "one label on that push makes CI pass --accept-new, which clears one NEW ACCEPTANCE and two NEW APPROVAL lines at once",
-      "why": "a push after the label would pass without the owner seeing it"
+      "testName": "only adding the approval label passes --accept-new: a new push, a reopen, a removed label or another label passes none while the old label is still on",
+      "why": "taking the approval back would approve the push"
+    },
+    {
+      "name": "adding any label approves",
+      "requirement": "LA-2",
+      "file": ".github/workflows/test.yml",
+      "find": "github.event.action == 'labeled' && github.event.label.name == 'attest-weakening-approved' && '--accept-new'",
+      "replace": "github.event.action == 'labeled' && '--accept-new'",
+      "test": "test/label-approvals.test.js",
+      "testName": "only adding the approval label passes --accept-new: a new push, a reopen, a removed label or another label passes none while the old label is still on",
+      "why": "an unrelated label would approve lines the owner never read"
     },
     {
       "name": "a reformatted approval counts as changed",
@@ -418,14 +429,14 @@
       "why": "a spec approved again would still show CHANGED SINCE APPROVAL"
     },
     {
-      "name": "the reset runs on pull_request, which a fork token cannot write",
+      "name": "the reset runs on pull_request_target, which GitHub does not start here",
       "requirement": "LA-6",
       "file": ".github/workflows/approval-reset.yml",
-      "find": "pull_request_target:",
-      "replace": "pull_request:",
+      "find": "pull_request:",
+      "replace": "pull_request_target:",
       "test": "test/label-approvals.test.js",
-      "testName": "the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it",
-      "why": "a fork push would keep a stale label"
+      "testName": "the approval reset removes the label on pull_request synchronize, and pull request code gets no token that can add it",
+      "why": "the label would stay on after a push and look like a fresh approval"
     },
     {
       "name": "the reset may write contents",
@@ -434,7 +445,7 @@
       "find": "permissions:\n  pull-requests: write",
       "replace": "permissions:\n  contents: write\n  pull-requests: write",
       "test": "test/label-approvals.test.js",
-      "testName": "the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it",
+      "testName": "the approval reset removes the label on pull_request synchronize, and pull request code gets no token that can add it",
       "why": "a reset job with more access than it needs"
     },
     {
@@ -445,7 +456,7 @@
       "find": "persist-credentials: false",
       "replace": "persist-credentials: true",
       "test": "test/label-approvals.test.js",
-      "testName": "the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it",
+      "testName": "the approval reset removes the label on pull_request synchronize, and pull request code gets no token that can add it",
       "why": "pull request code could add the label with the saved token"
     },
     {
@@ -456,7 +467,7 @@
       "find": "permissions:\n  contents: read",
       "replace": "permissions:\n  contents: read\n  pull-requests: write",
       "test": "test/label-approvals.test.js",
-      "testName": "the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it",
+      "testName": "the approval reset removes the label on pull_request synchronize, and pull request code gets no token that can add it",
       "why": "pull request code could add the label itself"
     },
     {
