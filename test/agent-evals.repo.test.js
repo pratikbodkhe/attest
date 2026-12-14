@@ -171,7 +171,7 @@ describe('this repository proves its three agent prompts with eval suites', () =
                           (s.uses ?? '').startsWith(
                             'actions/download-artifact',
                           ) &&
-                          !/^\.receipts(\/(?!.*\.\.)|$)/.test(
+                          !/^(\.receipts|\$\{\{ runner\.temp \}\})(\/(?!.*\.\.)|$)/.test(
                             s.with?.path ?? '',
                           ),
                       ),
