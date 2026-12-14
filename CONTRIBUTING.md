@@ -65,7 +65,7 @@ node cli.mjs gate --base origin/main  # nothing loosened since main
 ## 6. Open a pull request
 
 - Keep one change per pull request.
-- Fill in the template. CI runs the tests, the sabotage cases and the gates on Ubuntu and macOS with Node 22 and 24.
+- Fill in the template. CI runs the tests, the sabotage cases and the gates on Ubuntu and macOS with Node 22 and 24. A pull request that changes only documents runs on Ubuntu with Node 22 only.
 - Specs with an `intent` block need a person's approval (`spec/approvals/`), and the maintainer gives it. Don't approve a spec in your own PR.
 
 ## Style

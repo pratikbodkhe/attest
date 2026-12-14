@@ -36,7 +36,8 @@
     "portable",
     "guard-closed",
     "pin-bash",
-    "npm-publish"
+    "npm-publish",
+    "split-runs"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],

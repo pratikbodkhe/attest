@@ -1,0 +1,362 @@
+{
+  "feature": "split-runs",
+  "requirements": [
+    {
+      "id": "SR-1",
+      "requirement": "Every sabotage case runs in exactly one part and each part keeps only its own verdicts",
+      "tier": "T2",
+      "impact": "a case no machine ran reads as proved, or one case counts twice",
+      "blastRadius": "every pull request of a project that splits its run",
+      "security": "a result nobody proved could be joined, signed and then read as proof",
+      "ui": "none, a CLI and its CI",
+      "devops": "the workflow decides what runs, so a wrong condition quietly runs less",
+      "tests": {
+        "positive": [
+          "test/split-runs.test.js > two parts run every case once, with the cases of one test in the same part",
+          "test/split-runs.test.js > --changed with --shard runs a changed case in exactly one part and the parts together hold every verdict once"
+        ],
+        "edge": [
+          "test/split-runs.test.js > a part with no case passes and writes an empty verdict file",
+          "test/split-runs.test.js > --changed with --shard keeps only the earlier verdicts of its own part",
+          "test/split-runs.test.js > --shard shares out only the cases of --feature, wherever it is written"
+        ],
+        "negative": [
+          "test/split-runs.test.js > a --shard value that is not a part of a number of parts runs nothing and keeps the key file"
+        ]
+      }
+    },
+    {
+      "id": "SR-2",
+      "requirement": "join puts checked parts together as their machines recorded them and refuses the rest",
+      "tier": "T2",
+      "impact": "an edited, unsigned, stale or missing result turns into signed proof",
+      "blastRadius": "every pull request of a project that splits its run",
+      "security": "a result nobody proved could be joined, signed and then read as proof",
+      "ui": "none, a CLI and its CI",
+      "devops": "the workflow decides what runs, so a wrong condition quietly runs less",
+      "tests": {
+        "positive": [
+          "test/split-runs.test.js > join puts the receipts and verdicts of two folders together exactly as each machine recorded them",
+          "test/split-runs.test.js > join with the receipt key signs what it writes and the signed merge gate accepts it",
+          "test/split-runs.test.js > join given only receipts leaves the earlier sabotage verdicts alone",
+          "test/split-runs.test.js > in a pinned project the attest version of each machine travels with its receipts, and a missing one is NOT RUN"
+        ],
+        "edge": [
+          "test/split-runs.test.js > join prints every problem of one call",
+          "test/split-runs.test.js > a receipt that was out of date before the join is still NOT RUN after it",
+          "test/split-runs.test.js > a verdict whose code changed before the join is still NOT SABOTAGED after it",
+          "test/split-runs.test.js > a part that is left out of the join shows as NOT SABOTAGED in the merge gate",
+          "test/split-runs.test.js > join from a subfolder reads folders from there and writes at the top of the project"
+        ],
+        "negative": [
+          "test/split-runs.test.js > join refuses a folder with neither file and a malformed file, and changes nothing",
+          "test/split-runs.test.js > join with the receipt key refuses an unsigned and an edited file, and changes nothing",
+          "test/split-runs.test.js > join with the receipt key refuses unsigned verdicts beside signed receipts",
+          "test/split-runs.test.js > join refuses a test file or a case that two folders hold, and changes nothing",
+          "test/split-runs.test.js > join with no folder, a missing folder and wrong shapes prints one plain line each and exits 1",
+          "test/split-runs.test.js > join never signs receipts signed with another key or edited after they were signed"
+        ]
+      }
+    },
+    {
+      "id": "SR-3",
+      "requirement": "CI runs every part, joins them per machine and is red when any is missing or failed",
+      "tier": "T2",
+      "impact": "a pull request merges on a green check while a machine or a part never passed",
+      "blastRadius": "every pull request of a project that splits its run",
+      "security": "a result nobody proved could be joined, signed and then read as proof",
+      "ui": "none, a CLI and its CI",
+      "devops": "the workflow decides what runs, so a wrong condition quietly runs less",
+      "tests": {
+        "positive": [
+          "test/split-ci.test.js > the tests run in 2 parts on each of four machines and the cases in 4 parts",
+          "test/split-ci.test.js > each part starts jest or sabotage with its own share",
+          "test/split-ci.test.js > the join step puts every machine where the merge gate reads it"
+        ],
+        "edge": [
+          "test/split-ci.test.js > the join step fails when a whole machine is missing, and passes a documents plan with one machine"
+        ],
+        "negative": [
+          "test/split-ci.test.js > the join step fails when one machine skipped a test that passed on the others",
+          "test/split-ci.test.js > the join step fails when the results of one part are missing",
+          "test/split-ci.test.js > the merge gate fails and is never skipped when the plan or a part did not pass, and keeps its three checks"
+        ]
+      }
+    },
+    {
+      "id": "SR-4",
+      "requirement": "CI runs less only for a label on the same merge commit or a pull request of documents",
+      "tier": "T2",
+      "impact": "code merges that the tests never ran on",
+      "blastRadius": "every pull request of a project that splits its run",
+      "security": "a result nobody proved could be joined, signed and then read as proof",
+      "ui": "none, a CLI and its CI",
+      "devops": "the workflow decides what runs, so a wrong condition quietly runs less",
+      "tests": {
+        "positive": [
+          "test/split-ci.test.js > found results are judged by the same steps without running the parts",
+          "test/split-ci.test.js > a pull request that changes only documents runs the tests on ubuntu node 22 only"
+        ],
+        "edge": [
+          "test/split-ci.test.js > results are saved for the exact merge commit before any gate step"
+        ],
+        "negative": [
+          "test/split-ci.test.js > only a label event looks for earlier results, and only for the same merge commit",
+          "test/split-ci.test.js > any other file, a rename out of the code, no listed file and a push run all four machines"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a part runs the cases of the next part",
+      "requirement": "SR-1",
+      "file": "core/sabotage.mjs",
+      "find": "% parts === part - 1",
+      "replace": "% parts === part % parts",
+      "test": "test/split-runs.test.js",
+      "testName": "two parts run every case once, with the cases of one test in the same part",
+      "why": "part 1 would run what part 2 runs on the other machine"
+    },
+    {
+      "name": "cases of one test land in different parts",
+      "requirement": "SR-1",
+      "file": "core/sabotage.mjs",
+      "find": "(c) => groups.indexOf(groupOf(c)) % parts",
+      "replace": "(c) => cases.indexOf(c) % parts",
+      "test": "test/split-runs.test.js",
+      "testName": "two parts run every case once, with the cases of one test in the same part",
+      "why": "the same baseline would run on several machines"
+    },
+    {
+      "name": "a part keeps the verdicts of the other parts",
+      "requirement": "SR-1",
+      "file": "core/sabotage.mjs",
+      "find": "(run.share?.has(idOf(r)) ?? true)",
+      "replace": "true",
+      "test": "test/split-runs.test.js",
+      "testName": "--changed with --shard keeps only the earlier verdicts of its own part",
+      "why": "two parts would hold the same case, one of them out of date"
+    },
+    {
+      "name": "nothing changed leaves the old verdict file of every part",
+      "requirement": "SR-1",
+      "file": "core/sabotage.mjs",
+      "find": "if (run.share) writeResults(run);",
+      "replace": "",
+      "test": "test/split-runs.test.js",
+      "testName": "--changed with --shard keeps only the earlier verdicts of its own part",
+      "why": "each part would upload every verdict and the join would refuse them"
+    },
+    {
+      "name": "a part is cut from the changed cases only",
+      "requirement": "SR-1",
+      "file": "core/sabotage.mjs",
+      "find": "selected = selected.filter((c) => {\n      if (isPytest(c)) {",
+      "replace": "selected = cases.filter((c) => {\n      if (isPytest(c)) {",
+      "test": "test/split-runs.test.js",
+      "testName": "--changed with --shard runs a changed case in exactly one part and the parts together hold every verdict once",
+      "why": "a changed case would run in every part"
+    },
+    {
+      "name": "part 0 and part 3 of 2 are accepted",
+      "requirement": "SR-1",
+      "file": "cli.mjs",
+      "find": "part >= 1 && part <= parts ?",
+      "replace": "parts ?",
+      "test": "test/split-runs.test.js",
+      "testName": "a --shard value that is not a part of a number of parts runs nothing and keeps the key file",
+      "why": "a typo in CI would run no case and pass"
+    },
+    {
+      "name": "a wrong part runs every case",
+      "requirement": "SR-1",
+      "file": "cli.mjs",
+      "find": "command === 'sabotage' && flag('--shard') && !shard",
+      "replace": "false",
+      "test": "test/split-runs.test.js",
+      "testName": "a --shard value that is not a part of a number of parts runs nothing and keeps the key file",
+      "why": "a wrong value would be ignored without a word"
+    },
+    {
+      "name": "an unsigned part is joined and signed",
+      "requirement": "SR-2",
+      "file": "core/join.mjs",
+      "find": "if (key && !receipts.signed(key, part, field)) {",
+      "replace": "if (false) {",
+      "test": "test/split-runs.test.js",
+      "testName": "join with the receipt key refuses an unsigned and an edited file, and changes nothing",
+      "why": "a result written by hand would come out signed"
+    },
+    {
+      "name": "only receipts need a signature",
+      "requirement": "SR-2",
+      "file": "core/join.mjs",
+      "find": "if (key && !receipts.signed(key, part, field)) {",
+      "replace": "if (key && field === 'files' && !receipts.signed(key, part, field)) {",
+      "test": "test/split-runs.test.js",
+      "testName": "join with the receipt key refuses unsigned verdicts beside signed receipts",
+      "why": "hand-written verdicts would come out signed"
+    },
+    {
+      "name": "another key is accepted",
+      "requirement": "SR-2",
+      "file": "core/join.mjs",
+      "find": "if (key && !receipts.signed(key, part, field)) {",
+      "replace": "if (key && !part.sig) {",
+      "test": "test/split-runs.test.js",
+      "testName": "join never signs receipts signed with another key or edited after they were signed",
+      "why": "any signature would do"
+    },
+    {
+      "name": "two folders with the same test file are joined",
+      "requirement": "SR-2",
+      "file": "core/join.mjs",
+      "find": "if (from.has(name))",
+      "replace": "if (false)",
+      "test": "test/split-runs.test.js",
+      "testName": "join refuses a test file or a case that two folders hold, and changes nothing",
+      "why": "a second result would replace the first without a word"
+    },
+    {
+      "name": "a folder with no results is skipped",
+      "requirement": "SR-2",
+      "file": "core/join.mjs",
+      "find": "if (!KINDS.some(({ file }) => isFile(resolve(folder, file))))",
+      "replace": "if (false)",
+      "test": "test/split-runs.test.js",
+      "testName": "join refuses a folder with neither file and a malformed file, and changes nothing",
+      "why": "a lost part would go unnoticed"
+    },
+    {
+      "name": "the joined file is not signed",
+      "requirement": "SR-2",
+      "file": "core/join.mjs",
+      "find": "...(key && { sig: receipts.signatureOf(key, body) }),",
+      "replace": "",
+      "test": "test/split-runs.test.js",
+      "testName": "join with the receipt key signs what it writes and the signed merge gate accepts it",
+      "why": "the merge gate would refuse every split run"
+    },
+    {
+      "name": "a problem still writes the joined files",
+      "requirement": "SR-2",
+      "file": "core/join.mjs",
+      "find": "  if (problems.length) return problems;\n\n",
+      "replace": "\n",
+      "test": "test/split-runs.test.js",
+      "testName": "join refuses a folder with neither file and a malformed file, and changes nothing",
+      "why": "a refused join would replace good results"
+    },
+    {
+      "name": "the attest version of each machine is dropped",
+      "requirement": "SR-2",
+      "file": "core/join.mjs",
+      "find": "save(VERSIONS, Object.fromEntries(versions));",
+      "replace": "",
+      "test": "test/split-runs.test.js",
+      "testName": "in a pinned project the attest version of each machine travels with its receipts, and a missing one is NOT RUN",
+      "why": "a pinned project would read receipts with the stamps of this machine"
+    },
+    {
+      "name": "receipts of a joined run take the verdicts away",
+      "requirement": "SR-2",
+      "file": "core/join.mjs",
+      "find": "  if (cases)\n    save(",
+      "replace": "  if (true)\n    save(",
+      "test": "test/split-runs.test.js",
+      "testName": "join given only receipts leaves the earlier sabotage verdicts alone",
+      "why": "joining receipts would remove earlier verdicts"
+    },
+    {
+      "name": "the merge gate is skipped when a part failed",
+      "requirement": "SR-3",
+      "file": ".github/workflows/test.yml",
+      "find": "if: ${{ !cancelled() }}",
+      "replace": "if: ${{ cancelled() }}",
+      "test": "test/split-ci.test.js",
+      "testName": "the merge gate fails and is never skipped when the plan or a part did not pass, and keeps its three checks",
+      "why": "a skipped check is not red"
+    },
+    {
+      "name": "a failed part does not fail the merge gate",
+      "requirement": "SR-3",
+      "file": ".github/workflows/test.yml",
+      "find": "needs.test.result != 'success' && !(",
+      "replace": "needs.test.result == 'cancelled' && !(",
+      "test": "test/split-ci.test.js",
+      "testName": "the merge gate fails and is never skipped when the plan or a part did not pass, and keeps its three checks",
+      "why": "the gate would judge whatever arrived"
+    },
+    {
+      "name": "a skipped machine is not judged on its own",
+      "requirement": "SR-3",
+      "file": ".github/workflows/test.yml",
+      "find": "node cli.mjs gate\n              mkdir",
+      "replace": "mkdir",
+      "test": "test/split-ci.test.js",
+      "testName": "the join step fails when one machine skipped a test that passed on the others",
+      "why": "a test skipped on one machine would pass because another ran it"
+    },
+    {
+      "name": "one Mac part is not joined",
+      "requirement": "SR-3",
+      "file": ".github/workflows/test.yml",
+      "find": "\"$parts-$machine-tests-1-of-2\" \"$parts-$machine-tests-2-of-2\"",
+      "replace": "\"$parts-$machine-tests-1-of-2\"",
+      "test": "test/split-ci.test.js",
+      "testName": "the join step fails when the results of one part are missing",
+      "why": "half the tests of a machine would never be judged"
+    },
+    {
+      "name": "the sabotage job runs the same part on every machine",
+      "requirement": "SR-3",
+      "file": ".github/workflows/test.yml",
+      "find": "sabotage \"$@\" --shard \"${part/-of-//}\"",
+      "replace": "sabotage \"$@\" --shard 1/4",
+      "test": "test/split-ci.test.js",
+      "testName": "each part starts jest or sabotage with its own share",
+      "why": "three quarters of the cases would never run"
+    },
+    {
+      "name": "every event reuses earlier results",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "if: github.event.action == 'labeled' || github.event.action == 'unlabeled'",
+      "replace": "if: github.event_name == 'pull_request'",
+      "test": "test/split-ci.test.js",
+      "testName": "only a label event looks for earlier results, and only for the same merge commit",
+      "why": "a new event could skip the tests"
+    },
+    {
+      "name": "any earlier result will do",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "key: proof-${{ github.sha }}\n          lookup-only: true",
+      "replace": "key: proof-${{ github.sha }}\n          restore-keys: proof-\n          lookup-only: true",
+      "test": "test/split-ci.test.js",
+      "testName": "only a label event looks for earlier results, and only for the same merge commit",
+      "why": "results of other code would be judged"
+    },
+    {
+      "name": "a push to main counts as documents",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "if [ \"$EVENT\" = pull_request ] && changed=",
+      "replace": "if changed=",
+      "test": "test/split-ci.test.js",
+      "testName": "any other file, a rename out of the code, no listed file and a push run all four machines",
+      "why": "main would no longer run every machine"
+    },
+    {
+      "name": "a rename out of the code counts as a document",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "changed=$(git diff --name-only --no-renames HEAD^1 HEAD)",
+      "replace": "changed=$(git diff --name-only -M HEAD^1 HEAD)",
+      "test": "test/split-ci.test.js",
+      "testName": "any other file, a rename out of the code, no listed file and a push run all four machines",
+      "why": "removing a source file would run one machine only"
+    }
+  ]
+}

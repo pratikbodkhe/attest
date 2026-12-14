@@ -29,6 +29,7 @@ import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
 import { init, invalid as invalidConfig, releaseCommit } from './core/init.mjs';
+import { join as joinParts } from './core/join.mjs';
 import { pin } from './core/pin.mjs';
 import {
   cannotRead,
@@ -41,7 +42,7 @@ import {
 import { DEFAULT_SOURCE, readVersion, sync, tampered } from './core/vendor.mjs';
 
 const USAGE =
-  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | pin <tag> | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
+  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | pin <tag> | join <folder>... | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] [--shard <part>/<parts>] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
 
 // Every option a command takes, and whether it is followed by a value. An option a command
 // does not take is refused, so a typo such as --mrege can never quietly run a weaker gate.
@@ -59,6 +60,7 @@ const OPTIONS = {
   },
   findings: {},
   collect: {},
+  join: {},
   run: {},
   sync: { '--from': VALUE },
   sabotage: {
@@ -66,6 +68,7 @@ const OPTIONS = {
     '--changed': OPTIONAL,
     '--feature': VALUE,
     '--case': VALUE,
+    '--shard': VALUE,
     '--work': VALUE,
   },
   doctor: {},
@@ -82,6 +85,7 @@ const OPTIONS = {
   },
 };
 const TARGETS = {
+  join: Infinity,
   pin: 1,
   cases: 1,
   findings: 1,
@@ -169,6 +173,10 @@ const option = (name) =>
   typeof parsed.options?.[name] === 'string' ? parsed.options[name] : undefined;
 const flag = (name) => parsed.options?.[name] !== undefined;
 const { command, target } = parsed;
+const [, part, parts] = (
+  /^(\d+)\/(\d+)$/.exec(option('--shard') ?? '') ?? []
+).map(Number);
+const shard = part >= 1 && part <= parts ? { part, parts } : undefined;
 let root;
 const clean = { ...process.env, LC_ALL: 'C' };
 delete clean.GIT_DIR;
@@ -408,6 +416,8 @@ try {
         ];
   } else if (command === 'collect') {
     entries = collect(root, loadConfig(root)).map(note);
+  } else if (command === 'join' && target) {
+    entries = joinParts(root, parsed.positional);
   } else if (command === 'run') {
     const result = await run(parsed.rest);
     entries = result.lines.map(note);
@@ -419,12 +429,20 @@ try {
       option('--from') ?? DEFAULT_SOURCE,
     );
     entries = failed ? [problem('SYNC FAILED', failed)] : lines.map(note);
+  } else if (command === 'sabotage' && flag('--shard') && !shard) {
+    entries = [
+      problem(
+        'BAD SHARD',
+        `BAD SHARD ${option('--shard')}: give a part and a number of parts, such as 1/4`,
+      ),
+    ];
   } else if (command === 'sabotage') {
     const result = await sabotage(root, loadConfig(root), {
       check: flag('--check'),
       feature: option('--feature'),
       case: option('--case'),
       work: option('--work'),
+      shard,
       changed: flag('--changed') ? (option('--changed') ?? true) : undefined,
     });
     entries = result.lines.map(note);

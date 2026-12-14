@@ -804,6 +804,7 @@ export async function sabotage(root, config, opts = {}) {
     work: resolve(opts.work ?? config.sabotage.workDir),
     active: null,
     restore: null,
+    results: [],
     gitEnv: {},
   };
   const out = [];
@@ -895,6 +896,14 @@ export async function sabotage(root, config, opts = {}) {
   }
 
   let selected = cases;
+  if (opts.shard) {
+    const { part, parts } = opts.shard;
+    const groups = [...new Set(cases.map(groupOf))];
+    selected = cases.filter(
+      (c) => groups.indexOf(groupOf(c)) % parts === part - 1,
+    );
+    run.share = new Set(selected.map(idOf));
+  }
   if (opts.changed !== undefined) {
     const base = opts.changed === true ? run.config.base : opts.changed;
     const changed = changedFiles(root, base);
@@ -908,7 +917,7 @@ export async function sabotage(root, config, opts = {}) {
         readFileSync(join(root, '.receipts', 'sabotage.json'), 'utf8'),
       ).cases;
     } catch {}
-    selected = cases.filter((c) => {
+    selected = selected.filter((c) => {
       if (isPytest(c)) {
         const last = verdicts.find(
           (r) => r.feature === c.feature && r.name === c.name,
@@ -945,11 +954,11 @@ export async function sabotage(root, config, opts = {}) {
     });
     if (!selected.length) {
       say('nothing changed that a case covers');
+      if (run.share) writeResults(run);
       return done(0);
     }
   }
 
-  run.results = [];
   // Hashed before the copy is made, so an edit of the repository while the copy is made or a case runs
   // leaves the recorded inputs different from the current ones.
   for (const c of selected) {
@@ -1017,6 +1026,8 @@ export async function sabotage(root, config, opts = {}) {
   }
 }
 
+const idOf = (c) => JSON.stringify([c.feature, c.name]);
+
 // Cases that share a baseline, and Swift cases of one package, run on one worker: the baseline runs
 // once and the package builds in one copy.
 const groupOf = (c) =>
@@ -1065,11 +1076,11 @@ function writeResults(run) {
     (!run.key || receipts.signed(run.key, old, 'cases'))
       ? old.cases
       : [];
-  const ran = new Set(
-    run.results.map((r) => JSON.stringify([r.feature, r.name])),
-  );
+  const ran = new Set(run.results.map(idOf));
   const cases = [
-    ...kept.filter((r) => !ran.has(JSON.stringify([r.feature, r.name]))),
+    ...kept.filter(
+      (r) => !ran.has(idOf(r)) && (run.share?.has(idOf(r)) ?? true),
+    ),
     ...run.results,
   ];
   mkdirSync(dirname(file), { recursive: true });

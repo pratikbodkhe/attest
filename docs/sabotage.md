@@ -12,10 +12,12 @@ attest sabotage                    # all cases
 attest sabotage --check            # maps and anchors only. Runs no tests.
 attest sabotage --feature prices   # all cases of one feature
 attest sabotage --case "tax is dropped"
+attest sabotage --shard 1/4        # the first of four parts, for four machines at once
 ```
 
 - `--changed` accepts a ref (`--changed main`). Without a ref, it uses `sabotage.base`.
 - `--work <dir>` sets the work folder for one run.
+- `--shard <part>/<parts>` runs one part of the cases. Every case is in exactly one part, and the parts are the same on every machine. `.receipts/sabotage.json` then holds only the verdicts of that part, and the limit on equivalent cases counts within the part. Put the parts together with [`attest join`](trust.md#split-a-run-over-machines).
 - The exit code is 0 only when each selected case is caught.
 
 ### Two cases at once
