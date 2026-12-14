@@ -38,7 +38,22 @@ A test that needs another machine can pass only in the job that runs on that mac
 - With a receipt key set, each file must be signed with it. An unsigned file gives `UNSIGNED RECEIPTS`, and the gate takes no pass from it.
 - A file that is not JSON, or has no `files`, or a folder with no `receipts.json` at all, gives `INVALID ... malformed`.
 - A pass counts only for the current code and the current test file, on a machine that meets every condition.
-- In CI, the merge job downloads the receipts of each matrix job into one folder each, and the sabotage verdicts of the one job that runs sabotage into `.receipts`. The workflow of this repository does this.
+- In CI, the merge job puts the receipts of each machine into one folder each. The workflow of this repository does this.
+
+### Split a run over machines
+
+`attest join <folder>...` puts the parts of one run together. Each folder holds the `receipts.json`, the `sabotage.json` or both that one machine wrote, from `jest --shard` or `attest sabotage --shard`.
+
+```bash
+attest join part-1 part-2
+attest gate
+```
+
+- Each entry stays exactly as its machine recorded it, so a result that was out of date before the join is out of date after it. When a folder holds `attest-versions.json`, the attest version of each test file travels too. A pinned project needs that file.
+- `join` writes `.receipts/receipts.json` only when a folder holds receipts, and `.receipts/sabotage.json` only when a folder holds verdicts.
+- With a receipt key set, every file must be signed with it, and `join` signs what it writes. An unsigned or edited file gives `UNSIGNED RECEIPTS`.
+- A folder with neither file, a malformed file, or a test file or case that two folders hold gives `INVALID`. `join` then changes nothing and exits 1.
+- `join` cannot know how many parts there should be. Name every part in the command, so a missing one fails.
 
 ### In CI
 
@@ -47,6 +62,8 @@ A test that needs another machine can pass only in the job that runs on that mac
 3. Give the key to `gate --merge` as `ATTEST_RECEIPT_KEY`.
 
 The workflow of this repository, [`.github/workflows/test.yml`](https://github.com/pratikbodkhe/attest/blob/main/.github/workflows/test.yml), shows the steps.
+
+That workflow splits the tests of each machine over 2 jobs and the sabotage cases over 4, joins the parts, and runs the plain gate for each machine before `gate --merge`. Adding or removing a label changes no code, so it judges the results of the same merge commit again and runs no test. When a pull request changes only documents, specs, intent files or sabotage maps, the tests run on Ubuntu with Node 22 only. Every push to main runs every machine.
 
 On a pull request that workflow reuses the verdicts of the latest run on main only when every changed file is a document, a spec, an intent file or a sabotage map, and then runs again only the cases those files touch. Any other change runs every case, because a stamp covers a case's own files, not the code they import. Every push to main runs every case. A test that reads a document or spec file that no case names is caught by the next run on main, not on the pull request.
 
@@ -159,6 +176,8 @@ An independent review of v0.2.0 found each bypass below. A test now covers each 
 Code cannot tell an edit by a person from an edit by a model. Thus the controls make a weakening visible and give the decision to a person. They do not make a weakening impossible.
 
 The label proves a person only as far as the account that adds it: any token with write access can add it, including an agent using your GitHub login on your machine.
+
+The label approves the newest push at the moment it is added, so check that no commit is newer than the run you read. Re-running an old labeled run repeats its approval for that same commit only.
 
 ## Provenance
 

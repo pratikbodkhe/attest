@@ -139,6 +139,54 @@
     {
       "line": "WEAKENED base-isolation X:hostile-input: what the person sees changed",
       "why": "ATT-068: the promise gained a sentence, that a forged base cannot hide a deleted eval case; everything it said before is still there and tested"
+    },
+    {
+      "line": "WEAKENED sabotage npm-publish: case the plugin manifest names another version changed (find, replace)",
+      "why": "The case no longer names a release, so a version bump does not change it. It still breaks the plugin version and the same test still catches it."
+    },
+    {
+      "line": "WEAKENED label-approvals R:label-approves: rule text changed",
+      "why": "ATT-079: stricter: the label counts only in the run that adding it starts, never because it is still on"
+    },
+    {
+      "line": "WEAKENED label-approvals R:fork-reset: rule text changed",
+      "why": "ATT-079: GitHub blocks pull_request_target here, so the reset never ran; an approval no longer depends on it"
+    },
+    {
+      "line": "WEAKENED label-approvals R:label-approves: what the person sees changed",
+      "why": "ATT-079: stricter: the label counts only in the run that adding it starts, never because it is still on"
+    },
+    {
+      "line": "WEAKENED label-approvals R:fork-reset: what the person sees changed",
+      "why": "ATT-079: GitHub blocks pull_request_target here, so the reset never ran; an approval no longer depends on it"
+    },
+    {
+      "line": "WEAKENED label-approvals R:fork-reset: no longer proven by test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it",
+      "why": "ATT-079: the test is renamed, because GitHub does not start the fork reset here; the same checks run under the new name"
+    },
+    {
+      "line": "WEAKENED label-approvals X:stale-proof: what the person sees changed",
+      "why": "ATT-079: stricter: the label counts only in the run that adding it starts, never because it is still on"
+    },
+    {
+      "line": "WEAKENED sabotage label-approvals: case CI passes --accept-new on a new push removed",
+      "why": "ATT-079: replaced by two stricter cases, one for each half of the new condition"
+    },
+    {
+      "line": "WEAKENED sabotage label-approvals: case the reset runs on pull_request, which a fork token cannot write removed",
+      "why": "ATT-079: the reset runs on pull_request again, so the case now breaks it the other way round"
+    },
+    {
+      "line": "WEAKENED sabotage label-approvals: case the reset may write contents changed (testName)",
+      "why": "ATT-079: the case breaks the same line and is caught by the same test under its new name"
+    },
+    {
+      "line": "WEAKENED sabotage label-approvals: case the test checkout keeps its token changed (testName)",
+      "why": "ATT-079: the case breaks the same line and is caught by the same test under its new name"
+    },
+    {
+      "line": "WEAKENED sabotage label-approvals: case the tests workflow may write pull requests changed (testName)",
+      "why": "ATT-079: the case breaks the same line and is caught by the same test under its new name"
     }
   ]
 }

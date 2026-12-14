@@ -1,0 +1,172 @@
+{
+  "feature": "split-runs",
+  "tier": "T3",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/split-runs/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/split-runs/request.md",
+        "text": "Save some time."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/split-runs/request.md",
+        "text": "Adding a label repeats only the final check, not the whole run"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/split-runs/request.md",
+        "text": "Break-it cases run on 4 machines, and the slow test runs are split too"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/split-runs/request.md",
+        "text": "tests run on one machine type instead of four, which is your idea where it's safe"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/split-runs/request.md",
+        "text": "Every push to main still runs everything, and releases come only from a fully green run."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/split-runs/request.md",
+        "text": "so the final check can combine results from several machines"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "share",
+      "from": ["Q1", "Q3"],
+      "ears": "WHEN sabotage runs with --shard <part>/<parts> THE command SHALL run only the cases of that part, SHALL put every case in exactly one part, with the cases that share one test run in the same part and the choice the same on every machine, and SHALL leave in .receipts/sabotage.json only verdicts of that part, also with --changed, when nothing changed, and when the part has no case"
+    },
+    {
+      "id": "bad-share",
+      "from": ["Q3"],
+      "ears": "IF the value of --shard is not two whole numbers <part>/<parts> with part from 1 to parts THE command SHALL print BAD SHARD <value>: give a part and a number of parts, such as 1/4, SHALL exit 1 and SHALL run no case, write no file and leave the receipt key file in place"
+    },
+    {
+      "id": "join",
+      "from": ["Q3", "Q6"],
+      "ears": "WHEN a person or a CI job runs attest join <folder>... THE command SHALL put the test receipts of every receipts.json and the verdicts of every sabotage.json in those folders into one .receipts/receipts.json and one .receipts/sabotage.json, each entry exactly as its machine recorded it and with the attest version that machine recorded beside it, SHALL replace only the kind of file it was given, SHALL sign both when a receipt key is set, and SHALL print joined <n> tests from <m> files and <k> sabotage verdicts"
+    },
+    {
+      "id": "join-refuses",
+      "from": ["Q6"],
+      "ears": "IF a folder holds neither file, a file is malformed, a receipt key is set and a file is not signed with it, or two folders hold the same test file or the same sabotage case THE join command SHALL print one line for each such problem, SHALL exit 1 and SHALL change no file in .receipts"
+    },
+    {
+      "id": "ci-split",
+      "from": ["Q1", "Q3", "Q5"],
+      "ears": "THE tests workflow SHALL run the tests of each of the four machines in 2 parts and the sabotage cases in 4 parts, all at the same time, SHALL fail the merge gate, never skip it, unless every part passed or the plan found the results of this same merge commit, SHALL take the parts it expects from the plan and not from the results that arrived, SHALL join the parts of each machine and run the plain gate on them, so a test skipped or left out on one machine still fails, and SHALL then judge the joined receipts and verdicts with the three checks it has today, unchanged"
+    },
+    {
+      "id": "ci-label",
+      "from": ["Q2"],
+      "ears": "WHEN a label is added to or removed from a pull request and every part already passed for the same merge commit THE tests workflow SHALL skip the parts and judge the results of that run again, and otherwise SHALL run every part, so a moved main, a new push, a failed part or lost results always run the tests again, and SHALL judge found results with the same steps as new ones"
+    },
+    {
+      "id": "ci-docs",
+      "from": ["Q1", "Q4", "Q5"],
+      "ears": "WHEN every file a pull request changes is in docs/, spec/, intent/ or sabotage/ or ends in .md THE tests workflow SHALL run the tests on ubuntu with node 22 only, and SHALL run them on all four machines for any other change, when the changed files cannot be listed, and on every push to main"
+    }
+  ],
+  "cases": {
+    "R:share": {
+      "sees": "in a project with the sabotage cases a1 and a2 on test A, b on test B and c on test C, sabotage --shard 1/2 prints 3 of 3 caught and --shard 2/2 prints 1 of 1 caught, the two sabotage.json files together hold a1, a2, b and c once each, and a1 and a2 are in the same one; with --shard 4/4 the command prints 0 of 0 caught, exits 0 and writes a sabotage.json with no cases; with a full sabotage.json from an earlier run in place, --changed HEAD --shard 1/2 with nothing changed prints nothing changed that a case covers and leaves only the verdicts of part 1 in the file, unchanged; after only the test file of b changed, --changed HEAD --shard 1/2 and 2/2 from that same full file run b in exactly one of them, and the two files together hold every case once",
+      "tests": [
+        "test/split-runs.test.js > two parts run every case once, with the cases of one test in the same part",
+        "test/split-runs.test.js > a part with no case passes and writes an empty verdict file",
+        "test/split-runs.test.js > --changed with --shard keeps only the earlier verdicts of its own part",
+        "test/split-runs.test.js > --changed with --shard runs a changed case in exactly one part and the parts together hold every verdict once"
+      ]
+    },
+    "R:bad-share": {
+      "sees": "sabotage --shard with 0/2, 3/2, 1, 1/0, a/b, 1.5/2, -1/2 or 1/2/3 prints exactly BAD SHARD <value>: give a part and a number of parts, such as 1/4, exits 1, writes no .receipts/sabotage.json and leaves the file named by ATTEST_RECEIPT_KEY_FILE where it was",
+      "tests": [
+        "test/split-runs.test.js > a --shard value that is not a part of a number of parts runs nothing and keeps the key file"
+      ]
+    },
+    "R:join": {
+      "sees": "with one test file in folder one, another in folder two and one sabotage verdict in each, attest join one two prints joined 3 tests from 2 files and 2 sabotage verdicts, exits 0, .receipts/receipts.json holds both files with the sha1, tree, machine and tests each folder had, and .receipts/sabotage.json holds both verdicts as they were; with a receipt key and signed folders both written files pass the signed gate; joining only receipts prints joined 3 tests from 2 files and 0 sabotage verdicts and leaves an earlier .receipts/sabotage.json as it was; in a project whose attest.json pins a release, folders that hold attest-versions.json join into receipts the gate accepts, and a folder without it, joined over an earlier .receipts of this machine, prints NOT RUN",
+      "tests": [
+        "test/split-runs.test.js > join puts the receipts and verdicts of two folders together exactly as each machine recorded them",
+        "test/split-runs.test.js > join with the receipt key signs what it writes and the signed merge gate accepts it",
+        "test/split-runs.test.js > join given only receipts leaves the earlier sabotage verdicts alone",
+        "test/split-runs.test.js > in a pinned project the attest version of each machine travels with its receipts, and a missing one is NOT RUN"
+      ]
+    },
+    "R:join-refuses": {
+      "sees": "a folder with neither file prints INVALID <folder>: holds no receipts.json and no sabotage.json; a file that is not JSON or has no files or cases prints INVALID <folder>/receipts.json: malformed or INVALID <folder>/sabotage.json: malformed; with a receipt key an unsigned or edited file, also a sabotage.json beside a signed receipts.json, prints UNSIGNED RECEIPTS <folder>/<file>: not signed with the receipt key, so a test run did not write it; the same test file in two folders prints INVALID <second folder>/receipts.json: test/a.test.js is also in <first folder>; the same case in two folders prints INVALID <second folder>/sabotage.json: prices > tax is dropped is also in <first folder>; each exits 1, all problems of one call are printed together, and the files in .receipts are as they were",
+      "tests": [
+        "test/split-runs.test.js > join refuses a folder with neither file and a malformed file, and changes nothing",
+        "test/split-runs.test.js > join with the receipt key refuses an unsigned and an edited file, and changes nothing",
+        "test/split-runs.test.js > join with the receipt key refuses unsigned verdicts beside signed receipts",
+        "test/split-runs.test.js > join refuses a test file or a case that two folders hold, and changes nothing",
+        "test/split-runs.test.js > join prints every problem of one call"
+      ]
+    },
+    "R:ci-split": {
+      "sees": "the test job has the rows ubuntu-latest and macos-latest with node 22 and 24, each for tests-1-of-2 and tests-2-of-2, and ubuntu-latest node 22 for cases-1-of-4 to cases-4-of-4; its tests step run with WORK tests-2-of-2 starts jest with --shard=2/2 and its cases step run with WORK cases-3-of-4 starts sabotage with --shard 3/4; the join step run on real part folders prints the gate lines of each machine, fails when one machine skipped a test that has passed on the others, fails when the folder of one part is missing, and otherwise leaves the ubuntu node 22 receipts and all verdicts in .receipts and each machine in .receipts/jobs; fails when a four-machine plan has no results at all for both Macs, and passes when a documents plan has only the two ubuntu node 22 test parts and the four cases parts; the merge job runs whenever the run is not cancelled, and its first step fails it unless the test job passed, or was skipped with results found, so a failed plan, a failed part and a cancelled part are all red and never skipped; its three gate steps run the same commands as before",
+      "tests": [
+        "test/split-ci.test.js > the tests run in 2 parts on each of four machines and the cases in 4 parts",
+        "test/split-ci.test.js > each part starts jest or sabotage with its own share",
+        "test/split-ci.test.js > the join step puts every machine where the merge gate reads it",
+        "test/split-ci.test.js > the join step fails when one machine skipped a test that passed on the others",
+        "test/split-ci.test.js > the join step fails when the results of one part are missing",
+        "test/split-ci.test.js > the join step fails when a whole machine is missing, and passes a documents plan with one machine",
+        "test/split-ci.test.js > the merge gate fails and is never skipped when the plan or a part did not pass, and keeps its three checks"
+      ]
+    },
+    "R:ci-label": {
+      "sees": "the results of a pull request run are saved under proof-<merge commit> only after every part passed and before any gate step, so a run that fails only for the label leaves them; on a labeled or unlabeled event the plan job looks for exactly that name, with no shorter name to fall back to; when it is found the test job is skipped and the merge job restores it, fails if it is gone, and then runs the same join step and gate steps, which have no condition of their own; on every other event the plan job does not look, so the parts run; the plugin manifests job runs on every event",
+      "tests": [
+        "test/split-ci.test.js > results are saved for the exact merge commit before any gate step",
+        "test/split-ci.test.js > only a label event looks for earlier results, and only for the same merge commit",
+        "test/split-ci.test.js > found results are judged by the same steps without running the parts"
+      ]
+    },
+    "R:ci-docs": {
+      "sees": "the plan step run in a real repository on a pull request merge that changes docs/a.md, spec/b.json, intent/c, sabotage/d.json and README.md gives [\"ubuntu-latest\"] and [22]; a pull request that also changes core/a.mjs, package.json, docs.js, test/docs/a.js or removes a source file, one that renames core/a.mjs to docs/a.md, one that changes no file, a commit whose parent is not there, and any push give [\"ubuntu-latest\",\"macos-latest\"] and [22,24]",
+      "tests": [
+        "test/split-ci.test.js > a pull request that changes only documents runs the tests on ubuntu node 22 only",
+        "test/split-ci.test.js > any other file, a rename out of the code, no listed file and a push run all four machines"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "a joined receipt whose test file changed after it ran prints NOT RUN in the gate, as before the join; join writes the old sha1 and tree as they were and never the current ones; a joined verdict whose broken file changed after it ran still gives NOT SABOTAGED in gate --merge",
+      "tests": [
+        "test/split-runs.test.js > a receipt that was out of date before the join is still NOT RUN after it",
+        "test/split-runs.test.js > a verdict whose code changed before the join is still NOT SABOTAGED after it"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "attest join with no folder prints the usage line and exits 1; a folder that does not exist prints INVALID <folder>: holds no receipts.json and no sabotage.json; a receipts.json whose files is a list, or whose entry has no tests list, prints malformed; a test file named __proto__ is joined as a name like any other",
+      "tests": [
+        "test/split-runs.test.js > join with no folder, a missing folder and wrong shapes prints one plain line each and exits 1"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "joining parts 1 and 2 of 3 leaves the rules whose only case was in part 3 as NOT SABOTAGED in gate --merge",
+      "tests": [
+        "test/split-runs.test.js > a part that is left out of the join shows as NOT SABOTAGED in the merge gate"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "with a receipt key, a folder whose receipts were signed with another key, or whose signed receipts had one skipped test changed to passed, is refused with the UNSIGNED RECEIPTS line and nothing is signed",
+      "tests": [
+        "test/split-runs.test.js > join never signs receipts signed with another key or edited after they were signed"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "run from a subfolder of the project, attest join reads the folders from where the person is and writes .receipts at the top of the project; sabotage --shard 1/2 --feature prices picks from the cases of that feature only, and --shard before or after the command name does the same",
+      "tests": [
+        "test/split-runs.test.js > join from a subfolder reads folders from there and writes at the top of the project",
+        "test/split-runs.test.js > --shard shares out only the cases of --feature, wherever it is written"
+      ]
+    }
+  }
+}

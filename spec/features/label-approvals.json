@@ -46,7 +46,7 @@
     {
       "id": "label-approves",
       "from": ["Q3", "Q4", "Q5"],
-      "ears": "WHEN the gate runs with --base and --accept-new THE gate SHALL print no NEW APPROVAL line and leave every other line as it is, and CI SHALL pass --accept-new with the expression it uses today, the attest-weakening-approved label on the pull request and an event that is not a new push, so one label a person adds on that push approves every NEW ACCEPTANCE and NEW APPROVAL line its run printed, with no second label, flag or workflow"
+      "ears": "WHEN the gate runs with --base and --accept-new THE gate SHALL print no NEW APPROVAL line and leave every other line as it is, and CI SHALL pass --accept-new only in the run started by adding the attest-weakening-approved label itself, never because the label is already on the pull request, so one label a person adds on that push approves every NEW ACCEPTANCE and NEW APPROVAL line its run printed, with no second label, flag or workflow"
     },
     {
       "id": "formatting-only",
@@ -66,7 +66,7 @@
     {
       "id": "fork-reset",
       "from": ["Q4"],
-      "ears": "WHEN a new push reaches a pull request that has the attest-weakening-approved label, from a fork or from the same repository THE approval reset workflow SHALL remove the label, running on pull_request_target with types [synchronize] so its token can write to a pull request from a fork, with only the pull-requests: write permission, no checkout and no step that reads a file of the pull request, the decision to pass --accept-new SHALL read no secret, the tests workflow SHALL grant no pull-requests: write and both its checkouts SHALL set persist-credentials false, so pull request code cannot add the label, and IF removing the label fails THE reset job SHALL fail"
+      "ears": "WHEN a new push reaches a pull request that has the attest-weakening-approved label THE approval reset workflow SHALL remove the label, running on pull_request with types [synchronize], with only the pull-requests: write permission, no checkout and no step that reads a file of the pull request, and IF removing the label fails, as on a pull request from a fork, whose token cannot write THE reset job SHALL fail; the approval SHALL never depend on that removal: the decision to pass --accept-new SHALL read only the event that started the run and no secret, the tests workflow SHALL grant no pull-requests: write and every one of its checkouts SHALL set persist-credentials false, so pull request code cannot add the label"
     },
     {
       "id": "guard-and-docs",
@@ -99,11 +99,12 @@
       ]
     },
     "R:label-approves": {
-      "sees": "the branch that adds spec/approvals/stock.json, under gate --base main --accept-new, prints no NEW APPROVAL line and exit 0 when nothing else fails; the same branch with an unlisted WEAKENED prices: tier T3 -> T1 still prints that line, exit 1; .github/workflows/test.yml passes --accept-new to the base step only when the pull request has the attest-weakening-approved label and the event action is not synchronize, the same expression as before this change; a pull request whose run printed one NEW ACCEPTANCE and two NEW APPROVAL lines gets, after a person adds that one label, a run that prints none of the three",
+      "sees": "the branch that adds spec/approvals/stock.json, under gate --base main --accept-new, prints no NEW APPROVAL line and exit 0 when nothing else fails; the same branch with an unlisted WEAKENED prices: tier T3 -> T1 still prints that line, exit 1; .github/workflows/test.yml passes --accept-new to the base step only when the event action is labeled and the label just added is attest-weakening-approved; a run started by opened, synchronize, reopened, unlabeled or another label being added, and a run started by removing attest-weakening-approved itself, passes none, even while attest-weakening-approved is on the pull request, so a label from before the latest push approves nothing; a pull request whose run printed one NEW ACCEPTANCE and two NEW APPROVAL lines gets, after a person adds that one label, a run that prints none of the three",
       "tests": [
         "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > with --accept-new the new approval file prints nothing and passes",
         "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > with --accept-new an unlisted WEAKENED line still prints and fails",
-        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > one label on that push makes CI pass --accept-new, which clears one NEW ACCEPTANCE and two NEW APPROVAL lines at once"
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > one label on that push makes CI pass --accept-new, which clears one NEW ACCEPTANCE and two NEW APPROVAL lines at once",
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > only adding the approval label passes --accept-new: a new push, a reopen, a removed label or another label passes none while the old label is still on"
       ]
     },
     "R:formatting-only": {
@@ -129,10 +130,11 @@
       ]
     },
     "R:fork-reset": {
-      "sees": ".github/workflows/approval-reset.yml runs on pull_request_target with types [synchronize], has permissions pull-requests: write and no other, has no actions/checkout step and no step that reads a file of the pull request, and its one step runs gh pr edit with --remove-label attest-weakening-approved; on a pull request from a fork that a person labelled, a new push from the fork removes the label, so a later labeled, unlabeled or reopened run of the tests passes no --accept-new and prints the NEW APPROVAL line again; the --accept-new expression in .github/workflows/test.yml names no secrets value, so a fork's run, which gets no secrets, decides it the same way; .github/workflows/test.yml grants pull-requests: write nowhere, at the top or in any job, and every one of its actions/checkout steps sets persist-credentials: false, so code from the pull request has no token that can add the label; the remove step in approval-reset.yml has no || true, so when gh pr edit cannot remove the label the reset job fails with gh's error and shows as a failed check on the pull request",
+      "sees": ".github/workflows/approval-reset.yml runs on pull_request with types [synchronize], has permissions pull-requests: write and no other, has no actions/checkout step and no step that reads a file of the pull request, and its one step runs gh pr edit with --remove-label attest-weakening-approved; when the label stays after a new push, because the reset failed or never started, a reopened run, an unlabeled run and a run started by another label all pass no --accept-new and print the NEW APPROVAL line again, until a person removes the label and adds it again; the --accept-new expression in .github/workflows/test.yml names only github.event.action and github.event.label.name, no secrets value and not the labels on the pull request, so a run from a fork, which gets no secrets, decides it the same way; .github/workflows/test.yml grants pull-requests: write nowhere, at the top or in any job, and every one of its actions/checkout steps sets persist-credentials: false, so code from the pull request has no token that can add the label; the remove step in approval-reset.yml has no || true, so when gh pr edit cannot remove the label the reset job fails with the error of gh and shows as a failed check on the pull request",
       "tests": [
-        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it",
-        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > when the label cannot be removed the reset job fails with the gh error instead of passing quietly"
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > the approval reset removes the label on pull_request synchronize, and pull request code gets no token that can add it",
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > when the label cannot be removed the reset job fails with the gh error instead of passing quietly",
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > only adding the approval label passes --accept-new: a new push, a reopen, a removed label or another label passes none while the old label is still on"
       ]
     },
     "R:guard-and-docs": {
@@ -143,9 +145,10 @@
       ]
     },
     "X:stale-proof": {
-      "sees": "a person labels the pull request after its run printed NEW APPROVAL prices: spec/approvals/prices.json changed; a person approves this by adding the attest-weakening-approved label, and the labeled run passes; a new push that changes spec/approvals/prices.json again runs with event synchronize, passes no --accept-new, prints the changed line again and fails, and approval-reset removes the label; the person adds the label again and that run passes; after main merges another pull request that changed spec/approvals/stock.json, this branch rebased on main prints no line for stock; a branch whose two commits change spec/approvals/prices.json and then put back main's text prints no NEW APPROVAL line",
+      "sees": "a person labels the pull request after its run printed NEW APPROVAL prices: spec/approvals/prices.json changed; a person approves this by adding the attest-weakening-approved label, and the labeled run passes; a new push that changes spec/approvals/prices.json again runs with event synchronize, passes no --accept-new, prints the changed line again and fails, and approval-reset removes the label; with or without that removal, reopening the pull request passes no --accept-new and prints the changed line again; the person adds the label again and that run passes; after main merges another pull request that changed spec/approvals/stock.json, this branch rebased on main prints no line for stock; a branch whose two commits change spec/approvals/prices.json and then put back main's text prints no NEW APPROVAL line",
       "tests": [
-        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > a new push that changes the approval again fails until the label is added again, and a change put back or merged on main prints nothing"
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > a new push that changes the approval again fails until the label is added again, and a change put back or merged on main prints nothing",
+        "test/label-approvals.test.js > gate --base names every new or changed approval file until a person labels that push > only adding the approval label passes --accept-new: a new push, a reopen, a removed label or another label passes none while the old label is still on"
       ]
     },
     "X:hostile-input": {

@@ -154,8 +154,8 @@
       "name": "the plugin manifest names another version",
       "requirement": "N-3",
       "file": ".claude-plugin/plugin.json",
-      "find": "\"version\": \"0.5.0\",",
-      "replace": "\"version\": \"0.5.1\",",
+      "find": "\"version\": \"",
+      "replace": "\"version\": \"9.",
       "test": "test/npm-publish.test.js",
       "testName": "package.json, the plugin manifest and any marketplace version carry one version, and a difference names each file and version",
       "why": "a plugin and a package of one release carry different versions"

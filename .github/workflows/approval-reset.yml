@@ -1,9 +1,10 @@
 name: approval reset
-# Every new push drops the attest-weakening-approved label, so an approval covers exactly the lines the person read.
+# A new push takes the attest-weakening-approved label off, so the page shows that a fresh approval is needed.
+# No approval depends on this: test.yml counts the label only in the run that adding it starts.
 # This has no concurrency group, so no later run of the tests can cancel it before the label is gone.
-# pull_request_target gives a token that can remove the label from a fork's pull request; it checks out and reads nothing from it.
+# It fails on a pull request from a fork, whose token cannot remove a label.
 on:
-  pull_request_target:
+  pull_request:
     types: [synchronize]
 permissions:
   pull-requests: write

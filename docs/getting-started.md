@@ -15,7 +15,7 @@ The project can use any language. attest has no runtime dependencies.
 Run this command from the repository root:
 
 ```bash
-npx github:pratikbodkhe/attest#v0.5.0 sync v0.5.0
+npx github:pratikbodkhe/attest#v0.6.0 sync v0.6.0
 ```
 
 `npx` gets the tag from GitHub and runs its `sync` command. Nothing comes from the npm registry. Use the newest tag from the [releases](https://github.com/pratikbodkhe/attest/releases).
@@ -56,6 +56,8 @@ setupFilesAfterEnv: ['<rootDir>/tools/attest/adapters/jest/setup.js', '<rootDir>
 reporters: ['default', '<rootDir>/tools/attest/adapters/jest/reporter.cjs'],
 testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tools/'],
 ```
+
+> `attest-jest` is not on npm yet. Until this note is gone, do not install it from npm.
 
 In a repository that pins attest (it uses the plugin and has no `tools/attest/`), install the small loader instead: `npm i -D attest-jest`. It has no dependencies and holds no checks. It loads the adapter of the attest on the machine (`ATTEST_HOME`, then the plugin's install folder, then an `attest` on the `PATH`), or of the pinned commit in CI:
 

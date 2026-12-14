@@ -1,6 +1,6 @@
 {
   "name": "attest-cli",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Specs and runtime proof that AI-written code does what the person asked: intent, approval, receipts, sabotage and a test judge.",
   "license": "MIT",
   "author": "Pratik Bodkhe",

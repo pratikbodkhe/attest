@@ -4,6 +4,7 @@ const { tmpdir } = require('os');
 const { join } = require('path');
 const yaml = require('js-yaml');
 const { gateRepo } = require('./support/gateRepo');
+const { evaluate } = require('./support/expression');
 const {
   REPO,
   SPEC_ONLY_TREE,
@@ -22,7 +23,6 @@ const acceptance = (line, why) =>
   `NEW ACCEPTANCE ${line}: ${why}; a person approves this by adding the ${LABEL} label`;
 const NOT_APPROVED =
   'NOT APPROVED prices: a person approves the spec before it is built; show it with attest approve spec/features/prices.json';
-const ACCEPT_EXPRESSION = `\${{ (contains(github.event.pull_request.labels.*.name, '${LABEL}') && github.event.action != 'synchronize') && '--accept-new' || '' }}`;
 
 const QUOTE = 'Add tax to every price.';
 const TAX = { id: 'tax', from: ['Q1'], ears: 'THE app SHALL add tax' };
@@ -246,10 +246,20 @@ describe('gate --base names every new or changed approval file until a person la
 
   it('one label on that push makes CI pass --accept-new, which clears one NEW ACCEPTANCE and two NEW APPROVAL lines at once', () => {
     const { step } = baseStep(workflow('test.yml'));
-    expect({ run: step.run, accept: step.env.ACCEPT }).toEqual({
-      run: 'node cli.mjs gate --merge --base "origin/$BASE" $ACCEPT',
-      accept: ACCEPT_EXPRESSION,
-    });
+    expect(step.run).toBe(
+      'node cli.mjs gate --merge --base "origin/$BASE" $ACCEPT',
+    );
+    expect(
+      evaluate(step.env.ACCEPT, {
+        github: {
+          event: {
+            action: 'labeled',
+            label: { name: LABEL },
+            pull_request: { labels: [{ name: LABEL }] },
+          },
+        },
+      }),
+    ).toBe('--accept-new');
     main();
     const line = 'WEAKENED stock: spec removed';
     put('spec/weakened.json', { accepted: [{ line, why: 'stock moved out' }] });
@@ -443,7 +453,7 @@ describe('gate --base names every new or changed approval file until a person la
     });
   });
 
-  it('the approval reset removes the label from fork pull requests too, and pull request code gets no token that can add it', () => {
+  it('the approval reset removes the label on pull_request synchronize, and pull request code gets no token that can add it', () => {
     const reset = workflow('approval-reset.yml');
     const jobs = Object.values(reset.jobs);
     const steps = jobs.flatMap((j) => j.steps);
@@ -455,7 +465,7 @@ describe('gate --base names every new or changed approval file until a person la
       steps: steps.length,
       run: steps[0].run.trim().split(/\s+/),
     }).toEqual({
-      on: { pull_request_target: { types: ['synchronize'] } },
+      on: { pull_request: { types: ['synchronize'] } },
       permissions: { 'pull-requests': 'write' },
       jobPermissions: [null],
       uses: [],
@@ -486,10 +496,68 @@ describe('gate --base names every new or changed approval file until a person la
       ),
       checkouts: checkouts.map((s) => s.with?.['persist-credentials']),
       acceptReadsASecret: /secrets/.test(accept),
+      acceptNames: [...new Set(accept.match(/github\.[\w.]+/g) ?? [])],
     }).toEqual({
       writesPullRequests: false,
-      checkouts: [false, false, false],
+      checkouts: [false, false, false, false],
       acceptReadsASecret: false,
+      acceptNames: ['github.event.action', 'github.event.label.name'],
+    });
+  });
+
+  it('only adding the approval label passes --accept-new: a new push, a reopen, a removed label or another label passes none while the old label is still on', () => {
+    const { step } = baseStep(workflow('test.yml'));
+    const labels = [{ name: LABEL }];
+    const events = {
+      opened: { action: 'opened', pull_request: { labels } },
+      synchronize: { action: 'synchronize', pull_request: { labels } },
+      reopened: { action: 'reopened', pull_request: { labels } },
+      'the approval label removed': {
+        action: 'unlabeled',
+        label: { name: LABEL },
+        pull_request: { labels },
+      },
+      'another label removed': {
+        action: 'unlabeled',
+        label: { name: 'docs' },
+        pull_request: { labels },
+      },
+      'another label added': {
+        action: 'labeled',
+        label: { name: 'docs' },
+        pull_request: { labels },
+      },
+      'the approval label added': {
+        action: 'labeled',
+        label: { name: LABEL },
+        pull_request: { labels },
+      },
+    };
+    const accept = (event) => evaluate(step.env.ACCEPT, { github: { event } });
+    expect(
+      Object.entries(events).map(([name, event]) => [name, accept(event)]),
+    ).toEqual([
+      ['opened', ''],
+      ['synchronize', ''],
+      ['reopened', ''],
+      ['the approval label removed', ''],
+      ['another label removed', ''],
+      ['another label added', ''],
+      ['the approval label added', '--accept-new'],
+    ]);
+    main();
+    approve();
+    const run = (name) => {
+      const flag = accept(events[name]);
+      return seen('--base', 'main', ...(flag ? [flag] : []));
+    };
+    expect(run('reopened')).toEqual({
+      status: 1,
+      lines: [COVERED, changed('prices')],
+    });
+    expect(run('the approval label added')).toEqual({
+      status: 0,
+      lines: [COVERED, VERIFIED],
     });
   });
 

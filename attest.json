@@ -41,6 +41,7 @@
     "guard-closed",
     "pin-bash",
     "npm-publish",
+    "split-runs",
     "agent-evals",
     "eval-preflight",
     "skill-evals"

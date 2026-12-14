@@ -160,7 +160,7 @@ const facts = (machine, condition) => {
 
 const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
-const wellFormed = (files) =>
+export const wellFormed = (files) =>
   isObject(files) &&
   Object.values(files).every(
     (entry) =>
