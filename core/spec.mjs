@@ -2,7 +2,7 @@ import { spawnSync } from 'child_process';
 import { realpathSync, writeFileSync } from 'fs';
 import { join, relative, resolve, sep } from 'path';
 import { invalid, filled, readJson } from './util.mjs';
-import { isJestRef, isPytestRef } from './proof.mjs';
+import { isClassRef, isJestRef, isPytestRef } from './proof.mjs';
 
 const TIERS = ['T1', 'T2', 'T3', 'T4'];
 const EARS = /^(WHEN|IF|WHILE|WHERE|THE)\b/;
@@ -143,9 +143,9 @@ function normalizeTests(entry, id, bad) {
       bad(
         `case ${id} needs works only on a test that leaves a receipt, and ${t.test} is a file`,
       );
-    if (isPytestRef(t.test))
+    if (isClassRef(t.test))
       bad(
-        `case ${id} needs does not work on a pytest test yet, and ${t.test} is one`,
+        `case ${id} needs does not work on a ${isPytestRef(t.test) ? 'pytest' : 'JUnit'} test yet, and ${t.test} is one`,
       );
     entry.needs[t.test] = t.needs;
     return t.test;

@@ -49,6 +49,7 @@ import {
   swiftPackage,
 } from './swift.mjs';
 import { invalid, readJson } from './util.mjs';
+import { isJunitCase, isJunitTestCode } from './junit.mjs';
 
 const KINDS = [
   'positive',
@@ -89,7 +90,8 @@ function testExists(root, ref, { printed = false } = {}) {
   if (!existsSync(path)) return false;
   const title = name.join(' > ');
   if (!title) return /\.(ya?ml|sql)$/.test(file);
-  if (file.endsWith('.swift') || file.endsWith('.py')) return true;
+  if (['.swift', '.py', '.kt', '.java'].some((ext) => file.endsWith(ext)))
+    return true;
   return testTitles(path).some(
     (t) =>
       t.title === title ||
@@ -203,6 +205,10 @@ function refusal(root, c, testFiles = new Set(), guardRoots = []) {
   if (isPytest(c) && pytestTestCode(c.file)) return 'the break is in test code';
   if (breaksATest(c, testFiles, guardRoots))
     return 'file is a test: break the code it checks, not the test';
+  if (isJunitCase(c) && c.cmd === undefined)
+    return 'a JUnit case needs a cmd, such as a Gradle run';
+  if (isJunitCase(c) && isJunitTestCode(c.file))
+    return 'the break is in test code';
   if (c.cmd === undefined && !c.test) return 'needs a test or a cmd';
   if (c.cmd === undefined && !c.testName)
     return 'a jest case needs the name of the test that must fail';

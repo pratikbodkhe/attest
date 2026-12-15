@@ -9,13 +9,13 @@ attest has two parts:
 
 | Area | Supported now | Planned |
 |---|---|---|
-| Test runners | Jest, Swift Testing (`attest run -- swift test`) and pytest (`attest run -- pytest`), with the built-in adapters. Any runner that writes [receipt events](#adapter-contract). | A reader for JUnit XML reports from go test, cargo, Gradle, Maven, RSpec, PHPUnit and dotnet test. |
-| Languages | Any language for specs, the gate, and `sabotage` with `cmd`. | Receipts for any language, through JUnit XML. |
+| Test runners | Jest, Swift Testing (`attest run -- swift test`), pytest (`attest run -- pytest`) and Gradle (`attest run -- ./gradlew <test task>`), with the built-in adapters. Any runner that writes [receipt events](#adapter-contract). | A reader for JUnit XML reports from go test, cargo, Maven, RSpec, PHPUnit and dotnet test. |
+| Languages | Any language for specs, the gate, and `sabotage` with `cmd`. Receipts for Kotlin and Java tests through the JUnit XML reports of Gradle. | Receipts for any language, through JUnit XML. |
 | AI agents | Claude Code: the test-judge and test-architect agents, the spec-grill and work skills, the guard hook and the stop hook. Any agent: `attest next --json`, the [Agent Skills](https://agentskills.io) installed once on the machine and an [`AGENTS.md` section](getting-started.md#the-agentsmd-section). | Plugins for other agents. |
 | CI | Any CI that runs a command and reads its exit code. | |
 | Operating systems | macOS and Linux | Windows |
 
-Some runners, such as `go test` and Swift Testing, do not count passing checks. For those runners, attest accepts a caught sabotage case as proof that a test checks something. [The plan for any language](https://github.com/pratikbodkhe/attest/blob/main/docs/design/universal-plan.md) describes this work.
+Some runners, such as `go test`, Swift Testing and Gradle, do not count passing checks. For those runners, attest accepts a caught sabotage case as proof that a test checks something. [The plan for any language](https://github.com/pratikbodkhe/attest/blob/main/docs/design/universal-plan.md) describes this work.
 
 ## Adapter contract
 
@@ -69,6 +69,22 @@ It prints one `dropped <n> events: <reason>` line for each reason.
 
 The run ends with at most one line of its own: `attest run: stopped. No receipts written.`, `attest run cannot run with <option> switched on. Remove it from the command, PYTEST_ADDOPTS or the pytest config.`, `attest run needs pytest 8.0 or newer. This is pytest <version>.`, `attest run: pytest stopped before any test ran. Its output above says why.`, `STALE RUN`, `UNREADABLE RUN`, `attest run: pytest hit an internal error. Its output above says why.`, `attest run: pytest could not collect <path>. Its output above says why.`, `attest run: pytest stopped before the run ended. Its output above says why.`, `attest run: no pytest test ran`, `attest run: could not write .receipts/receipts.json: <reason>` or `attest run: pytest could not count asserts in this run (assertion rewriting is off), so each passing test needs a caught sabotage case.` A run that ends with one of the first nine writes no receipts.
 
+## The Gradle adapter
+
+`attest run -- ./gradlew <test task> [options]` runs Gradle, then reads the JUnit XML reports that Gradle wrote in this run. It writes one receipt for each test case to `.receipts/receipts.json` at the git top level. Gradle shows its own output, and the run exits the way Gradle exits. `gradle` works in place of `./gradlew`.
+
+- attest reads the reports under `<module>/build/test-results/`. A module is a folder with a tracked `build.gradle` or `build.gradle.kts`. attest reads only `TEST-*.xml` files that are new or changed since Gradle started, never a report from an earlier run. If Gradle reports the test task as UP-TO-DATE, it writes no report: add `--rerun`.
+- The `classname` of a test case gives its test file: `<module>/src/<source set>/<java or kotlin>/<package path>/<outermost class>.kt` (or `.java`), in the module whose build folder holds the report. A class without exactly one such tracked file gets no receipt, and the run prints `attest run: no test file in a source set for <classname>, so its tests get no receipt`.
+- A receipt has the classes from the outermost in (`Outer$Inner` gives `Outer`, `Inner`), the name of the test case, the outcome and `assertions: null`. attest removes the `()` that JUnit 5 and Robolectric add at the end of a name. JUnit XML has no count of checks, and attest never makes one.
+- A `failure` or `error` element gives `failed`, and `skipped` gives `skipped`. A test case in two reports, such as the debug and the release unit tests, keeps the worse outcome.
+- A spec names a test as `<test file> > <class> > ... > <test>`, with the test as JUnit prints it. A name without `[...]` also names each parameter set of that test.
+- A test that passed counts as proven only when a [sabotage case with `cmd`](sabotage.md) caught on the current code and test names it: set `test` to the test file and `testName` to `<class> > <test>`. Without that case the gate prints `UNVERIFIED`, and `gate --merge` fails. Let `expect` match the line where Gradle names the failed test, so that the case shows that this test failed.
+- A run without `--tests` replaces all receipts of each test file in its reports, so a test that did not run, for example because its class did not start, keeps no old pass. A run with `--tests` keeps the receipts of the tests it left out while their test file and the tree are unchanged.
+- attest refuses `-a` and `--no-rebuild`, because the tests could then run a build of older code. A test task that Gradle takes from the build cache gives receipts as if it ran, because the cache key holds its inputs.
+- A class gets no receipt when its file name differs from the class, or when its folder leaves out the package path. The run prints a line for each such class.
+
+The run ends with at most one line of its own, or one line for each class without a test file: `attest run: Gradle wrote no JUnit XML report in this run. If its test task was UP-TO-DATE, run it again with --rerun.`, `STALE RUN`, `UNREADABLE RUN: <report> is not JUnit XML`, `UNREADABLE RUN: <report> has a testcase without a classname or a name`, `attest run cannot use <option>, because the tests could run a build of older code. Remove <option>.` or `attest run: could not write .receipts/receipts.json: <reason>`. A run whose reports name no class with a test file writes no receipts and exits 1. A run that ends with one of these lines writes no receipts.
+
 ## Requirements
 
 - Receipts need a git repository, because the tree hash comes from `git ls-files`. Outside a repository, `collect`, the reporter and the gate print `INVALID <root>: not a git repository`.
@@ -76,4 +92,4 @@ The run ends with at most one line of its own: `attest run: stopped. No receipts
 - attest runs on macOS and Linux, with Node 22 or newer and git. It runs tests as root or as another user.
 - attest refuses unknown keys in `attest.json` with `INVALID attest.json: unknown key <path>`.
 
-Adapters for Playwright, Vitest, XCTest and node:test, a JUnit XML reader, and Windows support are not available yet.
+Adapters for Playwright, Vitest, XCTest and node:test, a JUnit XML reader for runners other than Gradle, and Windows support are not available yet.
