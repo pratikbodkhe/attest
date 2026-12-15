@@ -322,7 +322,7 @@ describe('the test judge: does each test check what the person sees?', () => {
     expect({
       name: /^name: (.+)$/m.exec(front)?.[1],
       tools: /^tools: (.+)$/m.exec(front)?.[1].split(', '),
-      records: text.includes('cli.mjs judge <feature> <case> --verdict'),
+      records: text.includes('attest judge <feature> <case> --verdict'),
     }).toEqual({
       name: 'test-judge',
       tools: ['Read', 'Grep', 'Glob', 'Bash'],

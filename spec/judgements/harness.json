@@ -39,9 +39,9 @@
     },
     "R:judge-subagent": {
       "verdict": "match",
-      "reason": "checks the front matter names test-judge with exactly Read, Grep, Glob and Bash and the file records verdicts through the attest judge command",
-      "hash": "a069679f62e1afbba70583223cf12d6c33710887",
-      "at": "2026-12-14T22:01:55.245Z"
+      "reason": "reads the shipped claude/agents/test-judge.md and compares its name with test-judge and its whole tools list with exactly Read, Grep, Glob and Bash, so an added Write or Edit fails, and it also checks the prompt records through the attest judge command",
+      "hash": "488f39c7b4017bd72141e459cb1083d5990ae9fd",
+      "at": "2026-12-15T17:06:23.186Z"
     },
     "R:judge-tasks": {
       "verdict": "match",
