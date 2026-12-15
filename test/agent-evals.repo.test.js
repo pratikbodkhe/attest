@@ -275,7 +275,7 @@ describe('this repository proves its three agent prompts with eval suites', () =
     });
   });
 
-  test('docs/evals.md gives the one owner command with the key read from the Keychain through process substitution, then the setup line and its password prompt sentences, the Mac, re-run and token exposure sentences exactly, and never says the receipt key signs the results or that an actions cache holds them', () => {
+  test('docs/evals.md gives the one owner command with the key read from the Keychain through process substitution, then the setup line and its Keychain window sentences, the Mac, re-run and token exposure sentences exactly, and never says the receipt key signs the results or that an actions cache holds them', () => {
     const doc = readFileSync(join(REPO, 'docs', 'evals.md'), 'utf8');
     const COMMAND =
       'CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE=<(security find-generic-password -s attest-eval-key -w) node cli.mjs eval --changed && CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE=<(security find-generic-password -s attest-eval-key -w) node cli.mjs eval --sabotage --changed';
@@ -303,13 +303,17 @@ describe('this repository proves its three agent prompts with eval suites', () =
       .split(/(?<=\.) /)
       .map((x) => x.trim());
     const SETUP_SENTENCE =
-      "One-time setup, yours only: create the Keychain item with `-T ''` so no program may read it without asking, and when macOS asks, enter your password and choose Allow, never Always Allow.";
+      "One-time setup, yours only: create the Keychain item with `-T ''` so no program may read it without asking, and when macOS asks, choose Allow, never Always Allow.";
     const SENTENCES = [
       'Run it at your Mac, not over Remote Control.',
       "Every change to a prompt, a file under evals/<suite>/, evals in attest.json or attest's eval code needs this command again.",
       SETUP_SENTENCE,
-      'macOS asks for your password before the key is printed.',
-      'If it does not ask, stop: the item is readable without you, so delete it and run the line again.',
+      'macOS shows a window with Deny, Allow and Always Allow before the key is printed.',
+      'The window may have no password field, so one click on Allow is enough.',
+      'If no window shows, stop: the item is readable without you, so delete it and run the line again.',
+      'Always Allow lets every program that runs security read the key without asking from then on.',
+      'If you chose it, treat the key as open: delete the item with `security delete-generic-password -s attest-eval-key`, run the setup line again, put the new line in attest.json and sign every suite again.',
+      'This is a limit: attest cannot check which button was chosen, or who clicked it.',
       'Put the printed line in attest.json as evals.publicKey.',
       'Run claude setup-token once and save its token as a Keychain item with service attest-eval-agent.',
       'The agent under eval can read CLAUDE_CODE_OAUTH_TOKEN in its own environment, the same exposure ATTEST_EVAL_MODEL_KEY has today.',

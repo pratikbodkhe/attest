@@ -495,8 +495,18 @@
       "find": "Run it at your Mac, not over Remote Control. ",
       "replace": "",
       "test": "test/agent-evals.repo.test.js",
-      "testName": "docs/evals.md gives the one owner command with the key read from the Keychain through process substitution, then the setup line and its password prompt sentences, the Mac, re-run and token exposure sentences exactly, and never says the receipt key signs the results or that an actions cache holds them",
+      "testName": "docs/evals.md gives the one owner command with the key read from the Keychain through process substitution, then the setup line and its Keychain window sentences, the Mac, re-run and token exposure sentences exactly, and never says the receipt key signs the results or that an actions cache holds them",
       "why": "the owner would run it where the key cannot be read"
+    },
+    {
+      "name": "the guide stops saying that Always Allow leaves the key open",
+      "requirement": "A-5",
+      "file": "docs/evals.md",
+      "find": "Always Allow lets every program that runs security read the key without asking from then on. ",
+      "replace": "",
+      "test": "test/agent-evals.repo.test.js",
+      "testName": "docs/evals.md gives the one owner command with the key read from the Keychain through process substitution, then the setup line and its Keychain window sentences, the Mac, re-run and token exposure sentences exactly, and never says the receipt key signs the results or that an actions cache holds them",
+      "why": "the owner would keep signing with a key that other programs can read"
     },
     {
       "name": "a replayed signed results file passes the repository check",

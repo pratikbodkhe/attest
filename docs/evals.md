@@ -133,13 +133,13 @@ Then commit evals/results.json. Run it at your Mac, not over Remote Control. Run
 
 The setup makes an Ed25519 key pair. The private half goes only into the Keychain item attest-eval-key, passed to security on stdin, never in a command argument or a file. The line prints only the public half, derived from what the Keychain item holds.
 
-One-time setup, yours only: create the Keychain item with `-T ''` so no program may read it without asking, and when macOS asks, enter your password and choose Allow, never Always Allow.
+One-time setup, yours only: create the Keychain item with `-T ''` so no program may read it without asking, and when macOS asks, choose Allow, never Always Allow.
 
 ```sh
 node -e 'const {generateKeyPairSync:g}=require("crypto");console.log("add-generic-password -a attest -s attest-eval-key -T \"\" -w "+g("ed25519").privateKey.export({type:"pkcs8",format:"der"}).toString("base64"))' | security -q -i; security find-generic-password -s attest-eval-key -w | node -e 'const c=require("crypto");let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(c.createPublicKey(c.createPrivateKey({key:Buffer.from(s.trim(),"base64"),format:"der",type:"pkcs8"})).export({type:"spki",format:"der"}).toString("base64")))'
 ```
 
-Human check, not a gate. macOS asks for your password before the key is printed. If it does not ask, stop: the item is readable without you, so delete it and run the line again.
+Human check, not a gate. macOS shows a window with Deny, Allow and Always Allow before the key is printed. The window may have no password field, so one click on Allow is enough. If no window shows, stop: the item is readable without you, so delete it and run the line again. Always Allow lets every program that runs security read the key without asking from then on. If you chose it, treat the key as open: delete the item with `security delete-generic-password -s attest-eval-key`, run the setup line again, put the new line in attest.json and sign every suite again. This is a limit: attest cannot check which button was chosen, or who clicked it.
 
 Put the printed line in attest.json as evals.publicKey. Run claude setup-token once and save its token as a Keychain item with service attest-eval-agent.
 
