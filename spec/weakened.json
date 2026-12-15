@@ -187,6 +187,10 @@
     {
       "line": "WEAKENED sabotage label-approvals: case the tests workflow may write pull requests changed (testName)",
       "why": "ATT-079: the case breaks the same line and is caught by the same test under its new name"
+    },
+    {
+      "line": "WEAKENED attest.json: evals.publicKey changed",
+      "why": "the first eval key: main names none, so no signed eval result could pass before; the private half was made on the Mac of the owner and stays in the Keychain there, and the results in evals/results.json check against this public half"
     }
   ]
 }
