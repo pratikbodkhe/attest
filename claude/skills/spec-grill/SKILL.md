@@ -7,12 +7,19 @@ description: Use before writing tests for any feature, and whenever a spec chang
 
 Reviewers used to find the missing rules after the code was written. This skill finds them while the spec is still a file.
 
-Commands here start with `attest`. If the project keeps a copy in `tools/attest`, run `node tools/attest/cli.mjs` in its place.
+Commands here start with `attest`. If the project keeps a copy in `tools/attest`, run `node tools/attest/cli.mjs` in its place. Run each one alone, with nothing joined to it, such as `; echo $?`: a joined command can be refused, and what attest prints already says if it failed.
 
 ## Inputs
 
 - `spec/features/<feature>.json` in `grilling` status: rules in EARS form, facts with their states and screens, dependencies, writes. Format and checks: `attest cases spec/features/<feature>.json`.
-- `spec/hostile-axes.json` (or the attest default): the axes every spec is attacked on. Each escape found later adds an axis here. Layer rules per axis live in `attest.json`.
+- `spec/hostile-axes.json`: the axes every spec is attacked on, each with the question it asks. Each escape found later adds an axis here. Layer rules per axis live in `attest.json`. A project without this file uses the attest default:
+  - `unknown-state`: What does the person see on every screen while each value this feature reads has not loaded, failed, or was never set?
+  - `many-screens`: Which other screens, reads, pushes or shares show the same fact, and do they all say the same thing in every state?
+  - `day-boundary`: What happens across local midnight, a time zone change, a phone zone that differs from the profile zone, a late entry, 29 Feb and month ends?
+  - `two-writers`: What happens when two phones, two screens or a retry write the same thing at once, or a screen shows data older than the last save?
+  - `not-stored`: For every save: what does the person see when it is refused, accepted but no row changed, or the app closes before it lands?
+  - `offline-interrupted`: What does the person see and keep when they go offline, cancel, background the app or get a call halfway through?
+  - `release-config`: What differs in the release build: fixtures, seed data, keys, flags, prompts, permissions or a missing migration?
 - The feature plan the spec came from.
 
 ## Round 1: with and against (parallel, fresh agents, no code)

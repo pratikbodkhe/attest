@@ -8,9 +8,9 @@
   "maxCostUsd": 10,
   "removals": [
     {
-      "name": "enumerate-in-between-states",
-      "case": "class-booking",
-      "text": "Enumerate by structure (state x screen x moment), not free brainstorming; models skip in-between states when they brainstorm."
+      "name": "findings-file-shape",
+      "case": "monthly-billing",
+      "text": "```json\n{\n  \"side\": \"for, against or judge\",\n  \"findings\": [\n    {\n      \"axis\": \"the id of one axis: an X: line of attest cases, without the X:\",\n      \"scenario\": \"who, which screen, what moment, what they would see\",\n      \"missing\": \"the decision nobody made\",\n      \"severity\": \"high, medium or low\",\n      \"routeTo\": \"owner or fable\"\n    }\n  ]\n}\n```"
     }
   ]
 }

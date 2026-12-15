@@ -111,6 +111,16 @@ describe('this repository proves its three agent prompts with eval suites', () =
     });
   });
 
+  test('the spec-grill skill lists exactly the axes of defaults/hostile-axes.json, each with its question word for word', () => {
+    const listed = readFileSync(
+      join(REPO, SUITES['spec-grill'].prompt),
+      'utf8',
+    ).matchAll(/^ {2}- `([a-z-]+)`: (.+)$/gm);
+    expect([...listed].map(([, id, question]) => ({ id, question }))).toEqual(
+      readJson('defaults/hostile-axes.json'),
+    );
+  });
+
   test('CI starts no eval agent: no workflow holds a job evals, a step that runs attest eval, installs bubblewrap or socat, lifts the AppArmor rule, caches eval results, writes an eval key file or moves eval-results, and no step names an eval key and every gate --merge step reads the checkout with no download over it', () => {
     const yaml = require('js-yaml');
     const dir = join(REPO, '.github', 'workflows');

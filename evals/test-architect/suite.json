@@ -8,14 +8,9 @@
   "maxCostUsd": 10,
   "removals": [
     {
-      "name": "wrong-feature-cannot-pass",
-      "case": "late-fee-cap",
-      "text": "Your job is that a wrong feature cannot pass."
-    },
-    {
-      "name": "whole-outcome",
-      "case": "trial-last-day",
-      "text": "- Exact user-visible text and numbers, the whole outcome, persistence after reload, and the wrong states that must not appear."
+      "name": "opens-it-again",
+      "case": "added-note",
+      "text": "- When the feature saves something, the same test also opens it again from what was saved, as after a reload, and checks the person still sees it, even when `sees` names only the first screen."
     }
   ]
 }

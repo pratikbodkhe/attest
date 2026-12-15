@@ -10,7 +10,7 @@
     {
       "name": "what-makes-a-mismatch",
       "case": "inbox-badge",
-      "text": "| `mismatch` | The test checks something else, checks only that something exists or does not throw, mocks the thing it should check, or would pass with the behaviour `sees` rules out. |"
+      "text": "| `mismatch` | The test checks something else, checks only that something exists or does not throw, mocks the thing it should check, or would pass with the behaviour `sees` rules out. |\n\nBe strict. \"Renders without crashing\", `toBeTruthy()` on a value the person reads, a snapshot nobody can read, or a check on a mock is never a `match` for a promise about what the person sees. When `sees` itself is vague, say so in the reason: that goes back to the person, not to the test."
     }
   ]
 }

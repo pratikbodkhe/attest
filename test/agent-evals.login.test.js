@@ -48,6 +48,7 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
   args: process.argv.slice(2),
   token: process.env.CLAUDE_CODE_OAUTH_TOKEN ?? null,
   apiKey: process.env.ANTHROPIC_API_KEY ?? null,
+  path: process.env.PATH.split(':'),
   home,
   homeHolds: fs.existsSync(home) ? fs.readdirSync(home) : null,
   found: ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'].filter((n) => fs.existsSync(n)),
@@ -97,7 +98,7 @@ const build = () => {
     repo.run(['eval'], {
       signed: true,
       env: {
-        PATH: `${claude.bin}:${process.env.PATH}`,
+        PATH: `${claude.bin}:/Users/someone/bin:/Volumes/disk/bin:/opt/tools/bin:${process.env.PATH}`,
         CLAUDE_CODE_OAUTH_TOKEN: undefined,
         ATTEST_EVAL_KEY: 'env-eval-key',
         ATTEST_RECEIPT_KEY_FILE: repo.keyFile(KEY),
@@ -108,7 +109,7 @@ const build = () => {
 };
 
 describe('the eval agent logs in with a setup token, never with the owner Claude Code', () => {
-  test('with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied, reads under /Users and /Volumes denied to its file tools and its shell, and no API key, and no key variable or key value in its environment', () => {
+  test('with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied, reads under /Users and /Volumes denied to its file tools and its shell, no folder under either on its PATH, and no API key, and no key variable or key value in its environment', () => {
     const { claude, run } = build();
     run({ CLAUDE_CODE_OAUTH_TOKEN: LOGIN });
     const starts = claude.starts();
@@ -132,6 +133,8 @@ describe('the eval agent logs in with a setup token, never with the owner Claude
           shell: JSON.parse(s.args[s.args.indexOf('--settings') + 1]).sandbox
             .filesystem?.denyRead,
         },
+        blockedOnPath: s.path.filter((p) => /^\/(Users|Volumes)\//.test(p)),
+        keepsOtherFolders: s.path.includes('/opt/tools/bin'),
         found: s.found,
         keyVars: s.keyVars,
         keyValues: s.keyValues,
@@ -150,6 +153,8 @@ describe('the eval agent logs in with a setup token, never with the owner Claude
           files: ['Read(//Users/**)', 'Read(//Volumes/**)'],
           shell: ['/Users', '/Volumes'],
         },
+        blockedOnPath: [],
+        keepsOtherFolders: true,
         found: [],
         keyVars: [],
         keyValues: [],
