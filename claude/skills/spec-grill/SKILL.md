@@ -7,22 +7,39 @@ description: Use before writing tests for any feature, and whenever a spec chang
 
 Reviewers used to find the missing rules after the code was written. This skill finds them while the spec is still a file.
 
+Commands here start with `attest`. If the project keeps a copy in `tools/attest`, run `node tools/attest/cli.mjs` in its place.
+
 ## Inputs
 
-- `spec/features/<feature>.json` in `grilling` status: rules in EARS form, facts with their states and screens, dependencies, writes. Format and checks: `node tools/attest/cli.mjs cases spec/features/<feature>.json`.
+- `spec/features/<feature>.json` in `grilling` status: rules in EARS form, facts with their states and screens, dependencies, writes. Format and checks: `attest cases spec/features/<feature>.json`.
 - `spec/hostile-axes.json` (or the attest default): the axes every spec is attacked on. Each escape found later adds an axis here. Layer rules per axis live in `attest.json`.
 - The feature plan the spec came from.
 
 ## Round 1: with and against (parallel, fresh agents, no code)
 
-Give both agents the spec, the case list from `node tools/attest/cli.mjs cases`, the axes file and the plan. Never the code: they judge the spec, not the build.
+Give both agents the spec, the case list from `attest cases`, the axes file and the plan. Never the code: they judge the spec, not the build.
 
 If you cannot start fresh agents, hand this step to the person.
 
 - **For (advocate, mid-tier model):** argue the spec is complete. For every axis, cite the rule id or case id that answers it. Where nothing can be cited, concede the gap as a finding. Write `spec/grill/<feature>.for.findings.json`.
 - **Against (adversary, strongest model you have):** for each axis, walk every fact state, dependency state and write failure and name a concrete scenario the spec does not decide: who, which screen, what moment, what they would see under each reading. Enumerate by structure (state x screen x moment), not free brainstorming; models skip in-between states when they brainstorm. Write `spec/grill/<feature>.against.findings.json`.
 
-Both files must pass `node tools/attest/cli.mjs findings <file>`. A finding has `axis`, `scenario`, `missing` (the decision nobody made), `severity`, `routeTo`.
+Every findings file, the judge's too, has this shape and must pass `attest findings <file>`. Run it after you write the file, fix the line it prints, and run it again until it prints `<n> findings valid`:
+
+```json
+{
+  "side": "for, against or judge",
+  "findings": [
+    {
+      "axis": "the id of one axis: an X: line of attest cases, without the X:",
+      "scenario": "who, which screen, what moment, what they would see",
+      "missing": "the decision nobody made",
+      "severity": "high, medium or low",
+      "routeTo": "owner or fable"
+    }
+  ]
+}
+```
 
 Grill notes stay on the machine that ran the grill. The first `findings` check makes git ignore `spec/grill/`, so the notes never reach a PR. If it prints that a file is in git or not ignored, follow the command it gives.
 
@@ -43,8 +60,8 @@ Write every answer back into the spec as a rule (EARS) or a `cases` entry with `
 ## Done
 
 - Every generated case has `sees`, or a waiver naming the selector whose type makes it impossible, or the test proving it unreachable.
-- Hand the spec to the `test-architect` agent (`.claude/agents/test-architect.md`): it writes the tests from the cases (each `tests` entry is `"path > exact test title"`) before any code, sets `status` to `building` and gets `node tools/attest/cli.mjs gate` passing; the implementer sets `done` once no named test is still `.failing`. Implementers never write those tests.
-- The project's test run passes, then `node tools/attest/cli.mjs gate`, which reads what each test recorded while it ran.
+- Hand the spec to the `test-architect` agent (`.claude/agents/test-architect.md`): it writes the tests from the cases (each `tests` entry is `"path > exact test title"`) before any code, sets `status` to `building` and gets `attest gate` passing; the implementer sets `done` once no named test is still `.failing`. Implementers never write those tests.
+- The project's test run passes, then `attest gate`, which reads what each test recorded while it ran.
 - Put one counts line in the PR description: findings per side, kept by the judge, questions asked, how many went to the owner. The notes themselves stay out of the repository.
 
 ## Kill check

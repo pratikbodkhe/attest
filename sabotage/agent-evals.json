@@ -455,7 +455,7 @@
       "find": "if [ \\\"${ATTEST_EVAL_MODEL_KEY+set}\\\" ]; then",
       "replace": "if true; then",
       "test": "test/agent-evals.login.test.js",
-      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment",
+      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied, reads under /Users and /Volumes denied to its file tools and its shell, and no API key, and no key variable or key value in its environment",
       "why": "the setup token would be ignored by the agent"
     },
     {
@@ -555,7 +555,7 @@
       "find": "--setting-sources user --strict-mcp-config",
       "replace": "--strict-mcp-config",
       "test": "test/agent-evals.login.test.js",
-      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment",
+      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied, reads under /Users and /Volumes denied to its file tools and its shell, and no API key, and no key variable or key value in its environment",
       "why": "the run folder settings and hooks would reach the agent"
     },
     {
@@ -565,7 +565,7 @@
       "find": "--setting-sources user --strict-mcp-config",
       "replace": "--setting-sources user",
       "test": "test/agent-evals.login.test.js",
-      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment",
+      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied, reads under /Users and /Volumes denied to its file tools and its shell, and no API key, and no key variable or key value in its environment",
       "why": "a run folder .mcp.json would start servers for the agent"
     },
     {
@@ -575,8 +575,28 @@
       "find": ",Edit(.claude/**)",
       "replace": "",
       "test": "test/agent-evals.login.test.js",
-      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment",
+      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied, reads under /Users and /Volumes denied to its file tools and its shell, and no API key, and no key variable or key value in its environment",
       "why": "the agent could plant a hook for its next start"
+    },
+    {
+      "name": "the agent file tools may read the case answers",
+      "requirement": "A-2",
+      "file": "attest.json",
+      "find": ",Read(//Users/**),Read(//Volumes/**)",
+      "replace": "",
+      "test": "test/agent-evals.login.test.js",
+      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied, reads under /Users and /Volumes denied to its file tools and its shell, and no API key, and no key variable or key value in its environment",
+      "why": "an agent could find the planted answer on the disk and pass without doing the task"
+    },
+    {
+      "name": "the agent shell may read the case answers",
+      "requirement": "A-2",
+      "file": "attest.json",
+      "find": ",\\\"filesystem\\\":{\\\"denyRead\\\":[\\\"/Users\\\",\\\"/Volumes\\\"]}",
+      "replace": "",
+      "test": "test/agent-evals.login.test.js",
+      "testName": "with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied, reads under /Users and /Volumes denied to its file tools and its shell, and no API key, and no key variable or key value in its environment",
+      "why": "an agent could find the planted answer on the disk and pass without doing the task"
     },
     {
       "name": "key variables stay in the environment of attest's own git calls",

@@ -108,7 +108,7 @@ const build = () => {
 };
 
 describe('the eval agent logs in with a setup token, never with the owner Claude Code', () => {
-  test('with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied and no API key, and no key variable or key value in its environment', () => {
+  test('with CLAUDE_CODE_OAUTH_TOKEN set and no model key, every agent starts without --bare, with the token, an empty home folder, setting sources limited to user, strict MCP, no .claude, CLAUDE.md or CLAUDE.local.md in its folder, Edit(.claude/**) denied, reads under /Users and /Volumes denied to its file tools and its shell, and no API key, and no key variable or key value in its environment', () => {
     const { claude, run } = build();
     run({ CLAUDE_CODE_OAUTH_TOKEN: LOGIN });
     const starts = claude.starts();
@@ -125,6 +125,13 @@ describe('the eval agent logs in with a setup token, never with the owner Claude
         noEditClaude: s.args[s.args.indexOf('--disallowedTools') + 1]
           ?.split(',')
           .includes('Edit(.claude/**)'),
+        noRead: {
+          files: s.args[s.args.indexOf('--disallowedTools') + 1]
+            ?.split(',')
+            .filter((rule) => rule.startsWith('Read(')),
+          shell: JSON.parse(s.args[s.args.indexOf('--settings') + 1]).sandbox
+            .filesystem?.denyRead,
+        },
         found: s.found,
         keyVars: s.keyVars,
         keyValues: s.keyValues,
@@ -139,6 +146,10 @@ describe('the eval agent logs in with a setup token, never with the owner Claude
         settingSources: 'user',
         strictMcp: true,
         noEditClaude: true,
+        noRead: {
+          files: ['Read(//Users/**)', 'Read(//Volumes/**)'],
+          shell: ['/Users', '/Volumes'],
+        },
         found: [],
         keyVars: [],
         keyValues: [],
