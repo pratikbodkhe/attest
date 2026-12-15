@@ -42,6 +42,10 @@
     {
       "id": "names-checked",
       "ears": "IF requireSabotage or requireJudge names neither a tier nor a spec's feature THE gate SHALL name it as UNKNOWN NAME"
+    },
+    {
+      "id": "key-limit",
+      "ears": "THE file docs/trust.md SHALL say under Signed receipts that a branch of the same repository can read the receipt key in CI by changing the workflow or a file that runs before the reporter, that a key read once signs forged receipts until it is replaced, and when to replace it, and its table of bypasses SHALL call that gap open"
     }
   ],
   "cases": {
@@ -162,6 +166,12 @@
       "sees": "UNKNOWN NAME requireSabotage price: no tier T1 to T4 and no spec has this feature, so it requires nothing",
       "tests": [
         "test/require-sabotage.test.js > requireSabotage: a rule needs a sabotage case caught on its current code and test > names a requireSabotage or requireJudge entry that matches no tier and no spec"
+      ]
+    },
+    "R:key-limit": {
+      "sees": "docs/trust.md under \"## Signed receipts\" holds the line \"A branch of the same repository can read a key that CI gives to its runs. The branch brings its own workflow file, and it can change a file that runs before the reporter. A key that was read once signs forged receipts until you replace it. If a branch that you do not trust ran in CI, replace the secret.\", and the table row \"Code reads the receipt key before the reporter takes it.\" reads \"**Open** for a branch of the same repository, which can also change the workflow. Replace the key after a branch that you do not trust ran. Against an agent on your machine, protect `jest.config.js`, `globalSetup` files and `package.json` with `protect.paths`.\" with the condition \"the project lists them\"",
+      "tests": [
+        "test/signing.test.js > docs/trust.md says a branch of the same repository can read the key, and when to replace it"
       ]
     }
   }

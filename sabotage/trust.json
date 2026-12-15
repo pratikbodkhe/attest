@@ -278,6 +278,26 @@
       "test": "test/require-sabotage.test.js",
       "testName": "refuses a case that breaks a test instead of the code, and never counts a command case",
       "why": "breaking the test proves nothing about the code"
+    },
+    {
+      "name": "the page says a branch cannot read the key",
+      "requirement": "T-3",
+      "file": "docs/trust.md",
+      "find": "A branch of the same repository can read a key that CI gives to its runs.",
+      "replace": "A branch of the same repository cannot read a key that CI gives to its runs.",
+      "test": "test/signing.test.js",
+      "testName": "docs/trust.md says a branch of the same repository can read the key, and when to replace it",
+      "why": "an owner would trust signed receipts after a hostile branch ran"
+    },
+    {
+      "name": "the table calls the gap closed",
+      "requirement": "T-3",
+      "file": "docs/trust.md",
+      "find": "**Open** for a branch of the same repository, which can also change the workflow.",
+      "replace": "Closed for a branch of the same repository.",
+      "test": "test/signing.test.js",
+      "testName": "docs/trust.md says a branch of the same repository can read the key, and when to replace it",
+      "why": "an owner who reads only the table would never replace a stolen key"
     }
   ]
 }
