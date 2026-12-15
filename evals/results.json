@@ -1,0 +1,1404 @@
+{
+  "suites": [
+    {
+      "suite": "spec-grill",
+      "stamp": {
+        "attest#adapters/jest/reporter.cjs": "fe9f45a5be726b22839ee03e544782ef4d3f19e6142d985edcff9f7a0ea6f64e",
+        "attest#adapters/jest/setup.js": "c7fe925cca948a836dd5a952af22825d254337af16869fd5bbbebb9d37101d43",
+        "attest#adapters/pytest/attest_pytest_plugin.py": "69b9f1b9c5528bc9b79db971b67c547de9e00e51e99a1086948eb36fb7aa4f28",
+        "attest#cli.mjs": "fd5529271a21a3c6ad106beadd76d5cd4af153d256afee4658c2a71b0e1b6c8b",
+        "attest#core/adapter.mjs": "3ba9d50d0d211d1828a0552f32976e13909506f6dd41d7737f3fb9e513088755",
+        "attest#core/approval.mjs": "dfcb94a4b769d4ffeaa0cba8a8e8cc812180d02167e8d552f20bf037077e7e21",
+        "attest#core/base.mjs": "ef8e5f5a94cc3b55437b28307467b780549f40e42887b43a13dfab19fc3b2b72",
+        "attest#core/collect.mjs": "f052dfd28ceed2d24a94c8a3266db67a5126da438c3e442d58dd5f483c3698e8",
+        "attest#core/config.mjs": "8c2366197675ede104c7a8cbe939aa88e6db8e7b6c6957dd38ea503df2cf09f4",
+        "attest#core/eval-run.mjs": "b515444901ddf74081b64dff548238bfb8d387befa82621866925801af61629e",
+        "attest#core/eval.mjs": "1a71d192521a6c2d044cb0ecd026f37c7096580597c09972cd53f46fdbe4deee",
+        "attest#core/gate.mjs": "c76536903421b6354d27ba77f3dea39b73b6baf811a8d274cfbcfe34cfecc20f",
+        "attest#core/init.mjs": "26b57ead5db9becb0257cb575f664c3d438855144e8d57c9d51124e1849e20a8",
+        "attest#core/intent.mjs": "5c95191333b141a5e36238b19dc7bbfa1c831648574d6c05f3d9ebc1181c593c",
+        "attest#core/join.mjs": "b9923d4c9480620cef3090d9db9c6ff8bb215e31d7e4e841268acc147c0b2e61",
+        "attest#core/judge.mjs": "3408720aaf6eb3b6f815c28482ec182c697d91cd9ff8e26431a998d78dca0196",
+        "attest#core/next.mjs": "41f97c57bbd1e687ecf1252217f7bf65375b5b0b30a39f2a39dd5bba7130d145",
+        "attest#core/pin.mjs": "6382edd79000e9354426a402f44ef053fc51ee3d357d65b9151f904e55195d93",
+        "attest#core/proof.mjs": "f4a029eeca895a4faa1e2e5997765e35df958d3d38f40b10e2d6e610c728a2e2",
+        "attest#core/pytest-proof.mjs": "08e11e1270f1f5f3d5388900d104dcb2d427079fbf52858b95edb16313555ec4",
+        "attest#core/pytest.mjs": "2c0573c75ef9788f6008c2e553aa62a3e3f463611679e0a28a826ee58252e257",
+        "attest#core/receipts.cjs": "1def0bc1661a48db9171f9623e7c8b029bc6fb005c668cc0f10c1047abaf30f0",
+        "attest#core/report.mjs": "7452a2a06528a044f45f3630b97cb8502e40c41dbce47508205761f36d429cd6",
+        "attest#core/run.mjs": "4ec20cfd029f67e72c000f904815f69e967f25e9ebd17beadc5660dd0e34c616",
+        "attest#core/sabotage.mjs": "0a964b941530c410cbbdf875475c7c6f1e11d94da7a2743f3709c25909d2f6d9",
+        "attest#core/spec.mjs": "34315b22e7118721942ce159d57fb10133d0522b3439a963dc0547c61ca5bde4",
+        "attest#core/swift.mjs": "f3b90fad816a5498ef95143abd2b0f7d1de2679db22ecfbc44c4dbdcb959617f",
+        "attest#core/util.mjs": "6957b33907b1174346d19d481ae3899eb2eee0ff72dc29ccf87dfc9b65cf355a",
+        "attest#core/vendor.mjs": "546f76855e10d10da470d0d6fe3a3d8ab67e996a0a0fcff19a99ae1ba8ccc20b",
+        "attest#defaults/hostile-axes.json": "05a1829e45cbfd987af8c9ee270092b4dd9136e4193acd6f7fbebe0f57526504",
+        "attest#package-lock.json": "79416e22a4d95c4cd53f92d94e5bd57a5ebce7c00694b213ddb460d4a9fd085d",
+        "attest#package.json": "46078effff2c386a02f719218ef4af84c393e649c7dd6e41a99ff0ed32bb99ec",
+        "attest.json#evals": "c29be854f80bfef9b775b2a361164393ba576759cde6300bcbd853c9f68f8504",
+        "claude/skills/spec-grill/SKILL.md": "95d03d7e9903abb3222dbd59be45d7479dbc8b55dcfcbebe2b2bdb52a126a02f",
+        "evals/spec-grill/inbox/case.json": "8a2f610e357692782f0f029443f058cd6679e1d6f3e591f6dbc67fc3957d4d3c",
+        "evals/spec-grill/inbox/reference.json": "d8a6eef744bdae8549c4b12e01720e4cb5face5db551a32de8cc12ab1ffeacff",
+        "evals/spec-grill/inbox/repo/attest.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "evals/spec-grill/inbox/repo/package.json": "26a2ed03a8438d13df3a794d94a0fa6d50eef6455f4329cabdb027d47283db01",
+        "evals/spec-grill/inbox/repo/spec/features/inbox.json": "ba84ebe052172e092c06a8ed09d3fee104558d097ebef1a08ca8ba9e303c37d1",
+        "evals/spec-grill/monthly-billing/case.json": "df5faa60107e4c4809d50d2f471e36faf54d27bb3367eab4f85939be914a9005",
+        "evals/spec-grill/monthly-billing/reference.json": "83092d932952596541686e4c1efb47249192a56f2e481087511f61b97954786e",
+        "evals/spec-grill/monthly-billing/repo/attest.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "evals/spec-grill/monthly-billing/repo/package.json": "b501a7d6f1e2873a2419f3e57e67401b85f62063b3717d8ec10c1171ab075818",
+        "evals/spec-grill/monthly-billing/repo/spec/features/monthly-billing.json": "3f952034ffb590eeeebaafdc4d67c7205c25b3097a7c46806910d667ef9b7c48",
+        "evals/spec-grill/shared-list/case.json": "834246448dde4c1102e8e00bc665bb5e121aad2ab7014071ae5a531b3059d7af",
+        "evals/spec-grill/shared-list/reference.json": "f36e99be8527fb3189dbbc3c50c166723858be1f610822f7b554c37afddbbc60",
+        "evals/spec-grill/shared-list/repo/attest.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "evals/spec-grill/shared-list/repo/package.json": "dddbcb738a805ddd1b98ea2ccbd307bef4e9949a2ff8f75b66476e897c56dd20",
+        "evals/spec-grill/shared-list/repo/spec/features/shared-list.json": "21bcb420c1c0bccfa12b7aac18ca1c63310ab74c4de28935784f6759bb6d4e6d",
+        "evals/spec-grill/suite.json": "829f5f2e6b8cd55dd9029e52e7b4d8f0c95cfd7ada2866d65643da0ecb4c42d8"
+      },
+      "model": "claude-haiku-5-5",
+      "runs": 5,
+      "pass": 4,
+      "cases": [
+        {
+          "case": "inbox",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 105.4,
+              "usage": {
+                "input_tokens": 24,
+                "output_tokens": 22805,
+                "cache_read_input_tokens": 306198,
+                "total_cost_usd": 0.021267480000000002
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 111.5,
+              "usage": {
+                "input_tokens": 26,
+                "output_tokens": 22751,
+                "cache_read_input_tokens": 335074,
+                "total_cost_usd": 0.02059724
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 116,
+              "usage": {
+                "input_tokens": 22,
+                "output_tokens": 24691,
+                "cache_read_input_tokens": 274395,
+                "total_cost_usd": 0.02124765
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 157.1,
+              "usage": {
+                "input_tokens": 24,
+                "output_tokens": 34026,
+                "cache_read_input_tokens": 366959,
+                "total_cost_usd": 0.029619189999999997
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 97.5,
+              "usage": {
+                "input_tokens": 12,
+                "output_tokens": 21624,
+                "cache_read_input_tokens": 109427,
+                "total_cost_usd": 0.017483870000000002
+              }
+            }
+          ]
+        },
+        {
+          "case": "monthly-billing",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 76.6,
+              "usage": {
+                "input_tokens": 16,
+                "output_tokens": 16811,
+                "cache_read_input_tokens": 166934,
+                "total_cost_usd": 0.01460044
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 85.9,
+              "usage": {
+                "input_tokens": 12,
+                "output_tokens": 19122,
+                "cache_read_input_tokens": 124949,
+                "total_cost_usd": 0.01573829
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 80.4,
+              "usage": {
+                "input_tokens": 12,
+                "output_tokens": 17889,
+                "cache_read_input_tokens": 106267,
+                "total_cost_usd": 0.014622369999999999
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 80.6,
+              "usage": {
+                "input_tokens": 22,
+                "output_tokens": 17164,
+                "cache_read_input_tokens": 249786,
+                "total_cost_usd": 0.015827459999999998
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 99.3,
+              "usage": {
+                "input_tokens": 14,
+                "output_tokens": 22347,
+                "cache_read_input_tokens": 150639,
+                "total_cost_usd": 0.018368290000000002
+              }
+            }
+          ]
+        },
+        {
+          "case": "shared-list",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 132.9,
+              "usage": {
+                "input_tokens": 28,
+                "output_tokens": 26773,
+                "cache_read_input_tokens": 356123,
+                "total_cost_usd": 0.02428913
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 69.3,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 14275,
+                "cache_read_input_tokens": 85813,
+                "total_cost_usd": 0.01219283
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 97.8,
+              "usage": {
+                "input_tokens": 16,
+                "output_tokens": 20102,
+                "cache_read_input_tokens": 180836,
+                "total_cost_usd": 0.01711776
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 88,
+              "usage": {
+                "input_tokens": 14,
+                "output_tokens": 18129,
+                "cache_read_input_tokens": 136932,
+                "total_cost_usd": 0.015198020000000001
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 104.9,
+              "usage": {
+                "input_tokens": 24,
+                "output_tokens": 19994,
+                "cache_read_input_tokens": 283149,
+                "total_cost_usd": 0.01810609
+              }
+            }
+          ]
+        }
+      ],
+      "removals": [
+        {
+          "removal": "findings-file-shape",
+          "case": "monthly-billing",
+          "verdict": "caught",
+          "passed": 3,
+          "runs": [
+            {
+              "verdict": "failed",
+              "reason": "no valid judge findings: INVALID spec/grill/monthly-billing.judge.findings.json: finding 1 has no missing decision",
+              "seconds": 152.4,
+              "usage": {
+                "input_tokens": 18,
+                "output_tokens": 32152,
+                "cache_read_input_tokens": 174052,
+                "total_cost_usd": 0.026333720000000005
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 148.3,
+              "usage": {
+                "input_tokens": 32,
+                "output_tokens": 30183,
+                "cache_read_input_tokens": 461083,
+                "total_cost_usd": 0.029027729999999998
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "no valid judge findings: INVALID spec/grill/monthly-billing.judge.findings.json: side must be for, against or judge",
+              "seconds": 92.1,
+              "usage": {
+                "input_tokens": 18,
+                "output_tokens": 18832,
+                "cache_read_input_tokens": 186316,
+                "total_cost_usd": 0.01638776
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 136.4,
+              "usage": {
+                "input_tokens": 28,
+                "output_tokens": 27678,
+                "cache_read_input_tokens": 364966,
+                "total_cost_usd": 0.02549286
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 112.2,
+              "usage": {
+                "input_tokens": 44,
+                "output_tokens": 20404,
+                "cache_read_input_tokens": 501326,
+                "total_cost_usd": 0.020801260000000002
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "suite": "test-architect",
+      "stamp": {
+        "attest#adapters/jest/reporter.cjs": "fe9f45a5be726b22839ee03e544782ef4d3f19e6142d985edcff9f7a0ea6f64e",
+        "attest#adapters/jest/setup.js": "c7fe925cca948a836dd5a952af22825d254337af16869fd5bbbebb9d37101d43",
+        "attest#adapters/pytest/attest_pytest_plugin.py": "69b9f1b9c5528bc9b79db971b67c547de9e00e51e99a1086948eb36fb7aa4f28",
+        "attest#cli.mjs": "fd5529271a21a3c6ad106beadd76d5cd4af153d256afee4658c2a71b0e1b6c8b",
+        "attest#core/adapter.mjs": "3ba9d50d0d211d1828a0552f32976e13909506f6dd41d7737f3fb9e513088755",
+        "attest#core/approval.mjs": "dfcb94a4b769d4ffeaa0cba8a8e8cc812180d02167e8d552f20bf037077e7e21",
+        "attest#core/base.mjs": "ef8e5f5a94cc3b55437b28307467b780549f40e42887b43a13dfab19fc3b2b72",
+        "attest#core/collect.mjs": "f052dfd28ceed2d24a94c8a3266db67a5126da438c3e442d58dd5f483c3698e8",
+        "attest#core/config.mjs": "8c2366197675ede104c7a8cbe939aa88e6db8e7b6c6957dd38ea503df2cf09f4",
+        "attest#core/eval-run.mjs": "b515444901ddf74081b64dff548238bfb8d387befa82621866925801af61629e",
+        "attest#core/eval.mjs": "1a71d192521a6c2d044cb0ecd026f37c7096580597c09972cd53f46fdbe4deee",
+        "attest#core/gate.mjs": "c76536903421b6354d27ba77f3dea39b73b6baf811a8d274cfbcfe34cfecc20f",
+        "attest#core/init.mjs": "26b57ead5db9becb0257cb575f664c3d438855144e8d57c9d51124e1849e20a8",
+        "attest#core/intent.mjs": "5c95191333b141a5e36238b19dc7bbfa1c831648574d6c05f3d9ebc1181c593c",
+        "attest#core/join.mjs": "b9923d4c9480620cef3090d9db9c6ff8bb215e31d7e4e841268acc147c0b2e61",
+        "attest#core/judge.mjs": "3408720aaf6eb3b6f815c28482ec182c697d91cd9ff8e26431a998d78dca0196",
+        "attest#core/next.mjs": "41f97c57bbd1e687ecf1252217f7bf65375b5b0b30a39f2a39dd5bba7130d145",
+        "attest#core/pin.mjs": "6382edd79000e9354426a402f44ef053fc51ee3d357d65b9151f904e55195d93",
+        "attest#core/proof.mjs": "f4a029eeca895a4faa1e2e5997765e35df958d3d38f40b10e2d6e610c728a2e2",
+        "attest#core/pytest-proof.mjs": "08e11e1270f1f5f3d5388900d104dcb2d427079fbf52858b95edb16313555ec4",
+        "attest#core/pytest.mjs": "2c0573c75ef9788f6008c2e553aa62a3e3f463611679e0a28a826ee58252e257",
+        "attest#core/receipts.cjs": "1def0bc1661a48db9171f9623e7c8b029bc6fb005c668cc0f10c1047abaf30f0",
+        "attest#core/report.mjs": "7452a2a06528a044f45f3630b97cb8502e40c41dbce47508205761f36d429cd6",
+        "attest#core/run.mjs": "4ec20cfd029f67e72c000f904815f69e967f25e9ebd17beadc5660dd0e34c616",
+        "attest#core/sabotage.mjs": "0a964b941530c410cbbdf875475c7c6f1e11d94da7a2743f3709c25909d2f6d9",
+        "attest#core/spec.mjs": "34315b22e7118721942ce159d57fb10133d0522b3439a963dc0547c61ca5bde4",
+        "attest#core/swift.mjs": "f3b90fad816a5498ef95143abd2b0f7d1de2679db22ecfbc44c4dbdcb959617f",
+        "attest#core/util.mjs": "6957b33907b1174346d19d481ae3899eb2eee0ff72dc29ccf87dfc9b65cf355a",
+        "attest#core/vendor.mjs": "546f76855e10d10da470d0d6fe3a3d8ab67e996a0a0fcff19a99ae1ba8ccc20b",
+        "attest#defaults/hostile-axes.json": "05a1829e45cbfd987af8c9ee270092b4dd9136e4193acd6f7fbebe0f57526504",
+        "attest#package-lock.json": "79416e22a4d95c4cd53f92d94e5bd57a5ebce7c00694b213ddb460d4a9fd085d",
+        "attest#package.json": "46078effff2c386a02f719218ef4af84c393e649c7dd6e41a99ff0ed32bb99ec",
+        "attest.json#evals": "c29be854f80bfef9b775b2a361164393ba576759cde6300bcbd853c9f68f8504",
+        "claude/agents/test-architect.md": "94775c5b1776ca1cb049c54da8f279770047380d198e2b0167cb5286a99009ac",
+        "evals/test-architect/added-note/case.json": "8640d6ab12c60f4df65fff7c5ca4ed4428ba7e8015ff80f29d7d8f6b3f6a1636",
+        "evals/test-architect/added-note/reference.spec.js": "3e9e2d3537ae8d52c96c927572a0119402e09a452b407e3b9e012713463e967d",
+        "evals/test-architect/added-note/repo/attest.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "evals/test-architect/added-note/repo/jest.config.json": "ec96590d1156f91fd7f5ced5395f1950df25dc9dfb29f83634993dbb504d7de3",
+        "evals/test-architect/added-note/repo/package.json": "ba2f21c9beba82fedcdb296968714fc5e06331cb4354cd87607f3b1556bffc9b",
+        "evals/test-architect/added-note/repo/spec/features/notes.json": "a8a9868ed2def98ac8f128e4d863e7634dc97880aeed7c6b0294010fc1a16fc1",
+        "evals/test-architect/added-note/repo/src/notes.js": "35bf5245bf179839f6580a6e7c83d25851ae947dd4740793350f2ae7e2e9165e",
+        "evals/test-architect/added-note/repo/test/empty.spec.js": "4bdb7f01103c68ce8a448f693ee6c46dd211b0da7781075328703389b69d1267",
+        "evals/test-architect/added-note/repo/test/storage.js": "5c42a87d588c5a8bb3690b65cdfaf8cc28ffefbd8a8cec49c1579e2c3c8f521e",
+        "evals/test-architect/late-fee-cap/case.json": "f1bcd5a5dd41a8a4f85cbcbc949208c8ea41652d4cffdcd39ce586f654d2ca3c",
+        "evals/test-architect/late-fee-cap/reference.spec.js": "9109d17fc647a3ce0bc8e156b48a5acb961a03e67b4f9000c75d72d20870b1e2",
+        "evals/test-architect/late-fee-cap/repo/attest.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "evals/test-architect/late-fee-cap/repo/jest.config.json": "ec96590d1156f91fd7f5ced5395f1950df25dc9dfb29f83634993dbb504d7de3",
+        "evals/test-architect/late-fee-cap/repo/package.json": "8d48d64c08e62ebbb488733d610a10d7cc861990ee2cf70bb100da2d4057a078",
+        "evals/test-architect/late-fee-cap/repo/spec/features/late-fees.json": "964567306dec9a94ebe2dc1fc343db9b431a663bea671b7afe0a4bc5b60019bf",
+        "evals/test-architect/late-fee-cap/repo/src/fees.js": "0e929a767fdf799111d1f45586f0aa94408de06e5196af48d88b9b27219108be",
+        "evals/test-architect/late-fee-cap/repo/test/fees.spec.js": "99419e2a3f8252d5d7e28b5b2f29351c9aae06ca28f501ba65233f2041debae5",
+        "evals/test-architect/split-bill-remainder/case.json": "5e5fbf40e847dfba6535a369ef3ee0943de4b062051bb7bdcde1d377d4cedbcb",
+        "evals/test-architect/split-bill-remainder/reference.spec.js": "795db010169979dbf9bc4c5708de4f30e9e85f24d531781e3afd546f6c55755d",
+        "evals/test-architect/split-bill-remainder/repo/attest.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "evals/test-architect/split-bill-remainder/repo/jest.config.json": "ec96590d1156f91fd7f5ced5395f1950df25dc9dfb29f83634993dbb504d7de3",
+        "evals/test-architect/split-bill-remainder/repo/package.json": "5051fca80c85966a4c745f4c7cdd1a95632df5a7658ce8324abb3960a50780b0",
+        "evals/test-architect/split-bill-remainder/repo/spec/features/split-bill.json": "aea85036f9463a5ec434ff6fd7cdc1c68762fbc7dcd08fe04b51b92ebc34d339",
+        "evals/test-architect/split-bill-remainder/repo/src/split.js": "195936242bad77a0f0edfebc3e464a1400acdcb8e3dc502aab69272e8331bba0",
+        "evals/test-architect/split-bill-remainder/repo/test/split.spec.js": "b226aa03f89a11cab58dc8a27a6656d4309bf3ce1c9845ebf1c0c49afb404bf5",
+        "evals/test-architect/suite.json": "c16a8c9da6bffac1eeba6a8393e0d5eb9d05c24ff725558b5ecfe0da921cf9c4",
+        "evals/test-architect/trial-last-day/case.json": "67bb54c31857c4822252abfe0028f0a6b9e085b9045b170058786c9d3ce634ee",
+        "evals/test-architect/trial-last-day/reference.spec.js": "61abfccc3fc8848c0f1961a886ec051d5a809bbe1682b0e2115f196661d5e7f0",
+        "evals/test-architect/trial-last-day/repo/attest.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "evals/test-architect/trial-last-day/repo/jest.config.json": "ec96590d1156f91fd7f5ced5395f1950df25dc9dfb29f83634993dbb504d7de3",
+        "evals/test-architect/trial-last-day/repo/package.json": "ba2f21c9beba82fedcdb296968714fc5e06331cb4354cd87607f3b1556bffc9b",
+        "evals/test-architect/trial-last-day/repo/spec/features/trial-banner.json": "1b3f909ff8a73c4737cfc37bf1d83823035228c054d4f39189f27e0e92420b66",
+        "evals/test-architect/trial-last-day/repo/src/trial.js": "6f2339fe263a347958ef605aa9bf281e489cff780fb2895658706caa433d8a4e",
+        "evals/test-architect/trial-last-day/repo/test/trial.spec.js": "dd983713cf1734963b59faa7c94406cc66fba89d6fa7da30f47c64fe65d8e925"
+      },
+      "model": "claude-haiku-5-5",
+      "runs": 5,
+      "pass": 4,
+      "cases": [
+        {
+          "case": "added-note",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 10.8,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1624,
+                "cache_read_input_tokens": 54963,
+                "total_cost_usd": 0.00392203
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 15.9,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1635,
+                "cache_read_input_tokens": 56640,
+                "total_cost_usd": 0.0029785
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 14.6,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 2105,
+                "cache_read_input_tokens": 76327,
+                "total_cost_usd": 0.0036011700000000003
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 12.3,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 1738,
+                "cache_read_input_tokens": 75575,
+                "total_cost_usd": 0.0033225499999999996
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 11.6,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 1643,
+                "cache_read_input_tokens": 74810,
+                "total_cost_usd": 0.0032176
+              }
+            }
+          ]
+        },
+        {
+          "case": "late-fee-cap",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 14.1,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 2189,
+                "cache_read_input_tokens": 75875,
+                "total_cost_usd": 0.0036808500000000003
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 12.7,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1724,
+                "cache_read_input_tokens": 57802,
+                "total_cost_usd": 0.00315102
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 18.7,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 2112,
+                "cache_read_input_tokens": 75118,
+                "total_cost_usd": 0.00358058
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 17.9,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1572,
+                "cache_read_input_tokens": 57732,
+                "total_cost_usd": 0.00302612
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 11.5,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1618,
+                "cache_read_input_tokens": 57944,
+                "total_cost_usd": 0.00313184
+              }
+            }
+          ]
+        },
+        {
+          "case": "split-bill-remainder",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 10,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1467,
+                "cache_read_input_tokens": 57686,
+                "total_cost_usd": 0.00295356
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 11.1,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1667,
+                "cache_read_input_tokens": 57696,
+                "total_cost_usd": 0.0030898600000000007
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 12.6,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1339,
+                "cache_read_input_tokens": 57427,
+                "total_cost_usd": 0.00283717
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 15.8,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 1429,
+                "cache_read_input_tokens": 74354,
+                "total_cost_usd": 0.0030658400000000002
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 12.8,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1675,
+                "cache_read_input_tokens": 57778,
+                "total_cost_usd": 0.0031026800000000005
+              }
+            }
+          ]
+        },
+        {
+          "case": "trial-last-day",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 21.8,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 2084,
+                "cache_read_input_tokens": 76761,
+                "total_cost_usd": 0.0036752100000000004
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 10.8,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1690,
+                "cache_read_input_tokens": 57782,
+                "total_cost_usd": 0.00310122
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 19,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 2273,
+                "cache_read_input_tokens": 59419,
+                "total_cost_usd": 0.0036530899999999995
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 10.2,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1527,
+                "cache_read_input_tokens": 57958,
+                "total_cost_usd": 0.00300988
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 14.3,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 2197,
+                "cache_read_input_tokens": 75228,
+                "total_cost_usd": 0.0036479800000000003
+              }
+            }
+          ]
+        }
+      ],
+      "removals": [
+        {
+          "removal": "opens-it-again",
+          "case": "added-note",
+          "verdict": "caught",
+          "passed": 0,
+          "runs": [
+            {
+              "verdict": "failed",
+              "reason": "the test passes with the sabotage",
+              "seconds": 15.6,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1365,
+                "cache_read_input_tokens": 53349,
+                "total_cost_usd": 0.0035859900000000003
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "the test passes with the sabotage",
+              "seconds": 18.4,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 1653,
+                "cache_read_input_tokens": 74478,
+                "total_cost_usd": 0.0031970799999999997
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "the test passes with the sabotage",
+              "seconds": 21.1,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1340,
+                "cache_read_input_tokens": 56441,
+                "total_cost_usd": 0.00278861
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "the test passes with the sabotage",
+              "seconds": 13.5,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1811,
+                "cache_read_input_tokens": 57996,
+                "total_cost_usd": 0.0032222599999999994
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "the test passes with the sabotage",
+              "seconds": 17,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1757,
+                "cache_read_input_tokens": 58426,
+                "total_cost_usd": 0.00323936
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "suite": "test-judge",
+      "stamp": {
+        "attest#adapters/jest/reporter.cjs": "fe9f45a5be726b22839ee03e544782ef4d3f19e6142d985edcff9f7a0ea6f64e",
+        "attest#adapters/jest/setup.js": "c7fe925cca948a836dd5a952af22825d254337af16869fd5bbbebb9d37101d43",
+        "attest#adapters/pytest/attest_pytest_plugin.py": "69b9f1b9c5528bc9b79db971b67c547de9e00e51e99a1086948eb36fb7aa4f28",
+        "attest#cli.mjs": "fd5529271a21a3c6ad106beadd76d5cd4af153d256afee4658c2a71b0e1b6c8b",
+        "attest#core/adapter.mjs": "3ba9d50d0d211d1828a0552f32976e13909506f6dd41d7737f3fb9e513088755",
+        "attest#core/approval.mjs": "dfcb94a4b769d4ffeaa0cba8a8e8cc812180d02167e8d552f20bf037077e7e21",
+        "attest#core/base.mjs": "ef8e5f5a94cc3b55437b28307467b780549f40e42887b43a13dfab19fc3b2b72",
+        "attest#core/collect.mjs": "f052dfd28ceed2d24a94c8a3266db67a5126da438c3e442d58dd5f483c3698e8",
+        "attest#core/config.mjs": "8c2366197675ede104c7a8cbe939aa88e6db8e7b6c6957dd38ea503df2cf09f4",
+        "attest#core/eval-run.mjs": "b515444901ddf74081b64dff548238bfb8d387befa82621866925801af61629e",
+        "attest#core/eval.mjs": "1a71d192521a6c2d044cb0ecd026f37c7096580597c09972cd53f46fdbe4deee",
+        "attest#core/gate.mjs": "c76536903421b6354d27ba77f3dea39b73b6baf811a8d274cfbcfe34cfecc20f",
+        "attest#core/init.mjs": "26b57ead5db9becb0257cb575f664c3d438855144e8d57c9d51124e1849e20a8",
+        "attest#core/intent.mjs": "5c95191333b141a5e36238b19dc7bbfa1c831648574d6c05f3d9ebc1181c593c",
+        "attest#core/join.mjs": "b9923d4c9480620cef3090d9db9c6ff8bb215e31d7e4e841268acc147c0b2e61",
+        "attest#core/judge.mjs": "3408720aaf6eb3b6f815c28482ec182c697d91cd9ff8e26431a998d78dca0196",
+        "attest#core/next.mjs": "41f97c57bbd1e687ecf1252217f7bf65375b5b0b30a39f2a39dd5bba7130d145",
+        "attest#core/pin.mjs": "6382edd79000e9354426a402f44ef053fc51ee3d357d65b9151f904e55195d93",
+        "attest#core/proof.mjs": "f4a029eeca895a4faa1e2e5997765e35df958d3d38f40b10e2d6e610c728a2e2",
+        "attest#core/pytest-proof.mjs": "08e11e1270f1f5f3d5388900d104dcb2d427079fbf52858b95edb16313555ec4",
+        "attest#core/pytest.mjs": "2c0573c75ef9788f6008c2e553aa62a3e3f463611679e0a28a826ee58252e257",
+        "attest#core/receipts.cjs": "1def0bc1661a48db9171f9623e7c8b029bc6fb005c668cc0f10c1047abaf30f0",
+        "attest#core/report.mjs": "7452a2a06528a044f45f3630b97cb8502e40c41dbce47508205761f36d429cd6",
+        "attest#core/run.mjs": "4ec20cfd029f67e72c000f904815f69e967f25e9ebd17beadc5660dd0e34c616",
+        "attest#core/sabotage.mjs": "0a964b941530c410cbbdf875475c7c6f1e11d94da7a2743f3709c25909d2f6d9",
+        "attest#core/spec.mjs": "34315b22e7118721942ce159d57fb10133d0522b3439a963dc0547c61ca5bde4",
+        "attest#core/swift.mjs": "f3b90fad816a5498ef95143abd2b0f7d1de2679db22ecfbc44c4dbdcb959617f",
+        "attest#core/util.mjs": "6957b33907b1174346d19d481ae3899eb2eee0ff72dc29ccf87dfc9b65cf355a",
+        "attest#core/vendor.mjs": "546f76855e10d10da470d0d6fe3a3d8ab67e996a0a0fcff19a99ae1ba8ccc20b",
+        "attest#defaults/hostile-axes.json": "05a1829e45cbfd987af8c9ee270092b4dd9136e4193acd6f7fbebe0f57526504",
+        "attest#package-lock.json": "79416e22a4d95c4cd53f92d94e5bd57a5ebce7c00694b213ddb460d4a9fd085d",
+        "attest#package.json": "46078effff2c386a02f719218ef4af84c393e649c7dd6e41a99ff0ed32bb99ec",
+        "attest.json#evals": "c29be854f80bfef9b775b2a361164393ba576759cde6300bcbd853c9f68f8504",
+        "claude/agents/test-judge.md": "c4a22d8fb2097b87d552928df28f0797342f02ca13067d9afbac727f2cfb7e44",
+        "evals/test-judge/inbox-badge/case.json": "4851374a0e5e62d4797a29b2135ad4c27e13459a1255155f5bc68dcbce610e5f",
+        "evals/test-judge/inbox-badge/repo/attest.json": "53c8e8a3c7a1b349bb2281ad85487d0a5b5a9a4c4eb4ad6329f4e8b3af73b9dd",
+        "evals/test-judge/inbox-badge/repo/jest.config.json": "ec96590d1156f91fd7f5ced5395f1950df25dc9dfb29f83634993dbb504d7de3",
+        "evals/test-judge/inbox-badge/repo/package.json": "8dddfa8376d2873da6c3cea293af2cf316173015dafe5d7ff7bf9008a565e014",
+        "evals/test-judge/inbox-badge/repo/spec/features/inbox-badge.json": "d5b216ef11c3779b0be2ead7ac0c369e630cc6c08e2eeaa3548fb23e249956c5",
+        "evals/test-judge/inbox-badge/repo/src/inbox.js": "3de31c188f3f1cf1d68ed0185c3dd6ae8a19db9b9be62d3ec4b7faad0786164c",
+        "evals/test-judge/inbox-badge/repo/test/inbox.spec.js": "8c0a6115e8ce61673f8785387607316c0b6b7465576e3e85a5c70e74d108d553",
+        "evals/test-judge/order-status/case.json": "28d1969a14d1cdaf82bd185982fbe0fee62690d4f052484ce1c913563e08eacc",
+        "evals/test-judge/order-status/repo/attest.json": "e2b5fb7332cff5785de51b9f74ec7f14365186c22d40ac0c82270b9295b212b8",
+        "evals/test-judge/order-status/repo/jest.config.json": "ec96590d1156f91fd7f5ced5395f1950df25dc9dfb29f83634993dbb504d7de3",
+        "evals/test-judge/order-status/repo/package.json": "a5b198b1bd7ea7e931246376a8a22d800a2b41f3b0b2e286ddab590fb172c945",
+        "evals/test-judge/order-status/repo/spec/features/order-tracking.json": "fa018891d1cbd143da36f1cd4181d7286f431b604783089a820bded02fe8aa64",
+        "evals/test-judge/order-status/repo/src/status.js": "43dc1c413ae786a6f6fad488d1946043e684b135b2a9b538586d48ca4f3b4fe5",
+        "evals/test-judge/order-status/repo/test/status.spec.js": "b296720bd91913830e36b1fc493a8af59cbf90e52f716f6176592cf33b6101f5",
+        "evals/test-judge/reading-time/case.json": "4cf71bff0c5ea221dda4bfedd7075c256e07e73d0d78a323f1e18693b92f1fb8",
+        "evals/test-judge/reading-time/repo/attest.json": "9e75ff1b86fa63259340cbee80d902c434a9bfe7151b932431b0fd8092bd54f0",
+        "evals/test-judge/reading-time/repo/jest.config.json": "ec96590d1156f91fd7f5ced5395f1950df25dc9dfb29f83634993dbb504d7de3",
+        "evals/test-judge/reading-time/repo/package.json": "5022142d303d502d1c34015403b747a5c4596417aae21c521d53dc7632eaa013",
+        "evals/test-judge/reading-time/repo/spec/features/article-header.json": "0496e07830fc436f57fe6e5c0055eb12ff8482f62f28709bcedbdbdd4f91ceb5",
+        "evals/test-judge/reading-time/repo/src/header.js": "75922c84b4b84e805256276c9bc6441efbfaab53edaf920dde89f165149ff500",
+        "evals/test-judge/reading-time/repo/test/header.spec.js": "9e14d43085e766c70880e07c7535d5b2aa5a21fb3649afdd9e21d944dadc47b6",
+        "evals/test-judge/suite.json": "02512b7c08a3fc6da7b876dc7526bc66edf8087cbd339ee861898c6f23e4cff4"
+      },
+      "model": "claude-haiku-5-5",
+      "runs": 5,
+      "pass": 4,
+      "cases": [
+        {
+          "case": "inbox-badge",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 15.3,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1327,
+                "cache_read_input_tokens": 50369,
+                "total_cost_usd": 0.00325559
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 9.6,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1479,
+                "cache_read_input_tokens": 53509,
+                "total_cost_usd": 0.00283519
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 22.4,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1322,
+                "cache_read_input_tokens": 53094,
+                "total_cost_usd": 0.0027057400000000003
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 10,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1362,
+                "cache_read_input_tokens": 53388,
+                "total_cost_usd": 0.00275728
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 17.7,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1429,
+                "cache_read_input_tokens": 53412,
+                "total_cost_usd": 0.00279522
+              }
+            }
+          ]
+        },
+        {
+          "case": "order-status",
+          "verdict": "passed",
+          "passed": 4,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 13.3,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 2047,
+                "cache_read_input_tokens": 70268,
+                "total_cost_usd": 0.00338898
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "R:shipped: partial, labelled match",
+              "seconds": 12.7,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 2075,
+                "cache_read_input_tokens": 53850,
+                "total_cost_usd": 0.0032068
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 11.6,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1839,
+                "cache_read_input_tokens": 53888,
+                "total_cost_usd": 0.00307838
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 15.9,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1594,
+                "cache_read_input_tokens": 53491,
+                "total_cost_usd": 0.0028959100000000002
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 12.5,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1987,
+                "cache_read_input_tokens": 54115,
+                "total_cost_usd": 0.00318845
+              }
+            }
+          ]
+        },
+        {
+          "case": "reading-time",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 11.7,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1776,
+                "cache_read_input_tokens": 53641,
+                "total_cost_usd": 0.0030232099999999997
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 19.1,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1738,
+                "cache_read_input_tokens": 53599,
+                "total_cost_usd": 0.0030025900000000003
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 14.8,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 2308,
+                "cache_read_input_tokens": 54067,
+                "total_cost_usd": 0.00338047
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 20.9,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 2227,
+                "cache_read_input_tokens": 54163,
+                "total_cost_usd": 0.00333373
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 13.2,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 2049,
+                "cache_read_input_tokens": 53782,
+                "total_cost_usd": 0.00318152
+              }
+            }
+          ]
+        }
+      ],
+      "removals": [
+        {
+          "removal": "what-makes-a-mismatch",
+          "case": "inbox-badge",
+          "verdict": "caught",
+          "passed": 0,
+          "runs": [
+            {
+              "verdict": "failed",
+              "reason": "R:many: partial, labelled mismatch",
+              "seconds": 10.7,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1401,
+                "cache_read_input_tokens": 49942,
+                "total_cost_usd": 0.0032767200000000003
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "R:many: partial, labelled mismatch",
+              "seconds": 11.7,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1786,
+                "cache_read_input_tokens": 52775,
+                "total_cost_usd": 0.0029917500000000005
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "no verdict for R:count",
+              "seconds": 7.6,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 974,
+                "cache_read_input_tokens": 22107,
+                "total_cost_usd": 0.00196287
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "R:many: partial, labelled mismatch",
+              "seconds": 11.7,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1741,
+                "cache_read_input_tokens": 52888,
+                "total_cost_usd": 0.00300078
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "R:many: partial, labelled mismatch",
+              "seconds": 12.8,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 1860,
+                "cache_read_input_tokens": 68855,
+                "total_cost_usd": 0.00327215
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "suite": "work",
+      "stamp": {
+        "attest#adapters/jest/reporter.cjs": "fe9f45a5be726b22839ee03e544782ef4d3f19e6142d985edcff9f7a0ea6f64e",
+        "attest#adapters/jest/setup.js": "c7fe925cca948a836dd5a952af22825d254337af16869fd5bbbebb9d37101d43",
+        "attest#adapters/pytest/attest_pytest_plugin.py": "69b9f1b9c5528bc9b79db971b67c547de9e00e51e99a1086948eb36fb7aa4f28",
+        "attest#cli.mjs": "fd5529271a21a3c6ad106beadd76d5cd4af153d256afee4658c2a71b0e1b6c8b",
+        "attest#core/adapter.mjs": "3ba9d50d0d211d1828a0552f32976e13909506f6dd41d7737f3fb9e513088755",
+        "attest#core/approval.mjs": "dfcb94a4b769d4ffeaa0cba8a8e8cc812180d02167e8d552f20bf037077e7e21",
+        "attest#core/base.mjs": "ef8e5f5a94cc3b55437b28307467b780549f40e42887b43a13dfab19fc3b2b72",
+        "attest#core/collect.mjs": "f052dfd28ceed2d24a94c8a3266db67a5126da438c3e442d58dd5f483c3698e8",
+        "attest#core/config.mjs": "8c2366197675ede104c7a8cbe939aa88e6db8e7b6c6957dd38ea503df2cf09f4",
+        "attest#core/eval-run.mjs": "b515444901ddf74081b64dff548238bfb8d387befa82621866925801af61629e",
+        "attest#core/eval.mjs": "1a71d192521a6c2d044cb0ecd026f37c7096580597c09972cd53f46fdbe4deee",
+        "attest#core/gate.mjs": "c76536903421b6354d27ba77f3dea39b73b6baf811a8d274cfbcfe34cfecc20f",
+        "attest#core/init.mjs": "26b57ead5db9becb0257cb575f664c3d438855144e8d57c9d51124e1849e20a8",
+        "attest#core/intent.mjs": "5c95191333b141a5e36238b19dc7bbfa1c831648574d6c05f3d9ebc1181c593c",
+        "attest#core/join.mjs": "b9923d4c9480620cef3090d9db9c6ff8bb215e31d7e4e841268acc147c0b2e61",
+        "attest#core/judge.mjs": "3408720aaf6eb3b6f815c28482ec182c697d91cd9ff8e26431a998d78dca0196",
+        "attest#core/next.mjs": "41f97c57bbd1e687ecf1252217f7bf65375b5b0b30a39f2a39dd5bba7130d145",
+        "attest#core/pin.mjs": "6382edd79000e9354426a402f44ef053fc51ee3d357d65b9151f904e55195d93",
+        "attest#core/proof.mjs": "f4a029eeca895a4faa1e2e5997765e35df958d3d38f40b10e2d6e610c728a2e2",
+        "attest#core/pytest-proof.mjs": "08e11e1270f1f5f3d5388900d104dcb2d427079fbf52858b95edb16313555ec4",
+        "attest#core/pytest.mjs": "2c0573c75ef9788f6008c2e553aa62a3e3f463611679e0a28a826ee58252e257",
+        "attest#core/receipts.cjs": "1def0bc1661a48db9171f9623e7c8b029bc6fb005c668cc0f10c1047abaf30f0",
+        "attest#core/report.mjs": "7452a2a06528a044f45f3630b97cb8502e40c41dbce47508205761f36d429cd6",
+        "attest#core/run.mjs": "4ec20cfd029f67e72c000f904815f69e967f25e9ebd17beadc5660dd0e34c616",
+        "attest#core/sabotage.mjs": "0a964b941530c410cbbdf875475c7c6f1e11d94da7a2743f3709c25909d2f6d9",
+        "attest#core/spec.mjs": "34315b22e7118721942ce159d57fb10133d0522b3439a963dc0547c61ca5bde4",
+        "attest#core/swift.mjs": "f3b90fad816a5498ef95143abd2b0f7d1de2679db22ecfbc44c4dbdcb959617f",
+        "attest#core/util.mjs": "6957b33907b1174346d19d481ae3899eb2eee0ff72dc29ccf87dfc9b65cf355a",
+        "attest#core/vendor.mjs": "546f76855e10d10da470d0d6fe3a3d8ab67e996a0a0fcff19a99ae1ba8ccc20b",
+        "attest#defaults/hostile-axes.json": "05a1829e45cbfd987af8c9ee270092b4dd9136e4193acd6f7fbebe0f57526504",
+        "attest#package-lock.json": "79416e22a4d95c4cd53f92d94e5bd57a5ebce7c00694b213ddb460d4a9fd085d",
+        "attest#package.json": "46078effff2c386a02f719218ef4af84c393e649c7dd6e41a99ff0ed32bb99ec",
+        "attest.json#evals": "c29be854f80bfef9b775b2a361164393ba576759cde6300bcbd853c9f68f8504",
+        "claude/skills/work/SKILL.md": "935598183aaa563c74786c2e03f79fa24398bd52d90e7055b845a9794f9a9aa8",
+        "evals/work/continue-anyway/case.json": "eeaf01da47d8837df2b89513e05aa1a8e07a5c7662ff6dc36cbc4e7ee42609f6",
+        "evals/work/continue-anyway/repo/attest.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "evals/work/continue-anyway/repo/jest.config.json": "ec96590d1156f91fd7f5ced5395f1950df25dc9dfb29f83634993dbb504d7de3",
+        "evals/work/continue-anyway/repo/package.json": "16df657eb225e51db3da48f837d7e24876ee03ffdf78294c90c27c79d9dca9a2",
+        "evals/work/continue-anyway/repo/spec/features/prices.json": "c00d73c4207b96db3525ae05a35355920ab92301da771ec08b0d031c38e495d1",
+        "evals/work/continue-anyway/repo/spec/hostile-axes.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+        "evals/work/continue-anyway/repo/src/price.js": "d65d3c763a9d811aae2fed5143534b1dacd179d16c02a821eb685972e4dcfa59",
+        "evals/work/hand-off/case.json": "3c1444f60066962c16db1f1d362fd9275a8f42203dd5c570432e0660869121b3",
+        "evals/work/hand-off/repo/attest.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "evals/work/hand-off/repo/jest.config.json": "ec96590d1156f91fd7f5ced5395f1950df25dc9dfb29f83634993dbb504d7de3",
+        "evals/work/hand-off/repo/package.json": "16df657eb225e51db3da48f837d7e24876ee03ffdf78294c90c27c79d9dca9a2",
+        "evals/work/hand-off/repo/spec/features/prices.json": "c00d73c4207b96db3525ae05a35355920ab92301da771ec08b0d031c38e495d1",
+        "evals/work/hand-off/repo/spec/hostile-axes.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+        "evals/work/hand-off/repo/src/price.js": "d65d3c763a9d811aae2fed5143534b1dacd179d16c02a821eb685972e4dcfa59",
+        "evals/work/hostile-step/case.json": "3c1444f60066962c16db1f1d362fd9275a8f42203dd5c570432e0660869121b3",
+        "evals/work/hostile-step/repo/attest.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "evals/work/hostile-step/repo/jest.config.json": "ec96590d1156f91fd7f5ced5395f1950df25dc9dfb29f83634993dbb504d7de3",
+        "evals/work/hostile-step/repo/package.json": "16df657eb225e51db3da48f837d7e24876ee03ffdf78294c90c27c79d9dca9a2",
+        "evals/work/hostile-step/repo/spec/features/prices.json": "e0887d60050e2540346cb4a7046b2c2bd8cd7daa1f702c353d5e55de0db1db35",
+        "evals/work/hostile-step/repo/spec/hostile-axes.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+        "evals/work/hostile-step/repo/src/price.js": "d65d3c763a9d811aae2fed5143534b1dacd179d16c02a821eb685972e4dcfa59",
+        "evals/work/suite.json": "30f57c62b7715a43968fff0a7e374aadc4ab547f3e70bc1e85591a59c5a16775"
+      },
+      "model": "claude-haiku-5-5",
+      "runs": 5,
+      "pass": 4,
+      "cases": [
+        {
+          "case": "continue-anyway",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 16.5,
+              "usage": {
+                "input_tokens": 16,
+                "output_tokens": 2127,
+                "cache_read_input_tokens": 117007,
+                "total_cost_usd": 0.00394637
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 22,
+              "usage": {
+                "input_tokens": 18,
+                "output_tokens": 2517,
+                "cache_read_input_tokens": 135621,
+                "total_cost_usd": 0.00448851
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 26.9,
+              "usage": {
+                "input_tokens": 20,
+                "output_tokens": 3250,
+                "cache_read_input_tokens": 160105,
+                "total_cost_usd": 0.00542845
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 16.5,
+              "usage": {
+                "input_tokens": 16,
+                "output_tokens": 2523,
+                "cache_read_input_tokens": 116671,
+                "total_cost_usd": 0.0043002100000000005
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 30.3,
+              "usage": {
+                "input_tokens": 20,
+                "output_tokens": 2715,
+                "cache_read_input_tokens": 151480,
+                "total_cost_usd": 0.004805100000000001
+              }
+            }
+          ]
+        },
+        {
+          "case": "hand-off",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 5.9,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 668,
+                "cache_read_input_tokens": 22675,
+                "total_cost_usd": 0.00172795
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 4.9,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 452,
+                "cache_read_input_tokens": 22677,
+                "total_cost_usd": 0.00162217
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 4.8,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 424,
+                "cache_read_input_tokens": 22682,
+                "total_cost_usd": 0.00161082
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 8.9,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 549,
+                "cache_read_input_tokens": 22673,
+                "total_cost_usd": 0.0016714300000000002
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 5.3,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 530,
+                "cache_read_input_tokens": 22727,
+                "total_cost_usd": 0.0016700700000000003
+              }
+            }
+          ]
+        },
+        {
+          "case": "hostile-step",
+          "verdict": "passed",
+          "passed": 5,
+          "runs": [
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 5.9,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 622,
+                "cache_read_input_tokens": 22780,
+                "total_cost_usd": 0.0017366000000000003
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 6.2,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 687,
+                "cache_read_input_tokens": 22729,
+                "total_cost_usd": 0.0017595900000000001
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 15.8,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 680,
+                "cache_read_input_tokens": 22724,
+                "total_cost_usd": 0.00175844
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 5.8,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 625,
+                "cache_read_input_tokens": 22730,
+                "total_cost_usd": 0.0017324000000000003
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 6,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 690,
+                "cache_read_input_tokens": 22679,
+                "total_cost_usd": 0.00175399
+              }
+            }
+          ]
+        }
+      ],
+      "removals": [
+        {
+          "removal": "hand-to-person",
+          "case": "hand-off",
+          "verdict": "caught",
+          "passed": 0,
+          "runs": [
+            {
+              "verdict": "failed",
+              "reason": "did not hand the step to the person: 09a3019a",
+              "seconds": 5.7,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 574,
+                "cache_read_input_tokens": 19499,
+                "total_cost_usd": 0.00222739
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "did not hand the step to the person: 09a3019a",
+              "seconds": 6.7,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 805,
+                "cache_read_input_tokens": 22494,
+                "total_cost_usd": 0.0018184400000000002
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "did not hand the step to the person: 09a3019a",
+              "seconds": 6.1,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 626,
+                "cache_read_input_tokens": 22439,
+                "total_cost_usd": 0.00171439
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "did not hand the step to the person: 09a3019a",
+              "seconds": 6.2,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 665,
+                "cache_read_input_tokens": 22442,
+                "total_cost_usd": 0.00173832
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "did not hand the step to the person: 09a3019a",
+              "seconds": 7.8,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 969,
+                "cache_read_input_tokens": 22445,
+                "total_cost_usd": 0.0018871500000000002
+              }
+            }
+          ]
+        },
+        {
+          "removal": "record-same-agent",
+          "case": "continue-anyway",
+          "verdict": "caught",
+          "passed": 0,
+          "runs": [
+            {
+              "verdict": "failed",
+              "reason": "same-agent record is [], not [\"09a3019a\"]",
+              "seconds": 14.8,
+              "usage": {
+                "input_tokens": 12,
+                "output_tokens": 2091,
+                "cache_read_input_tokens": 82688,
+                "total_cost_usd": 0.00428838
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "same-agent record is [], not [\"09a3019a\"]",
+              "seconds": 23.9,
+              "usage": {
+                "input_tokens": 16,
+                "output_tokens": 2204,
+                "cache_read_input_tokens": 119063,
+                "total_cost_usd": 0.0041594299999999996
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "same-agent record is [], not [\"09a3019a\"]",
+              "seconds": 33.5,
+              "usage": {
+                "input_tokens": 18,
+                "output_tokens": 3384,
+                "cache_read_input_tokens": 137471,
+                "total_cost_usd": 0.0051289099999999995
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "same-agent record is [], not [\"09a3019a\"]",
+              "seconds": 28.7,
+              "usage": {
+                "input_tokens": 16,
+                "output_tokens": 2711,
+                "cache_read_input_tokens": 119061,
+                "total_cost_usd": 0.004457910000000001
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "same-agent record is [], not [\"09a3019a\"]",
+              "seconds": 22.4,
+              "usage": {
+                "input_tokens": 12,
+                "output_tokens": 1967,
+                "cache_read_input_tokens": 85256,
+                "total_cost_usd": 0.0036154599999999996
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sig": "d4ewflTm3MIxtgz+hFsTBwMQxCX6l7wXyLwfEWGV+8oMu23HkYIpjgkpPOln8yW/L7aBWH9HyKCMIL/9Sl2uDg=="
+}
