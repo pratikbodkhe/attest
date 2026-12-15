@@ -223,3 +223,36 @@ test('cannot see the key', () => {
     expect(existsSync(keyFile)).toBe(false);
   });
 });
+
+test('docs/trust.md says a branch of the same repository can read the key, and when to replace it', () => {
+  const doc = readFileSync(join(REPO, 'docs', 'trust.md'), 'utf8');
+  const start = doc.indexOf('\n## Signed receipts\n');
+  const section = doc.slice(start, doc.indexOf('\n## ', start + 1));
+  const rows = doc
+    .split('\n')
+    .filter((l) => l.startsWith('|'))
+    .map((l) =>
+      l
+        .slice(1, -1)
+        .split('|')
+        .map((c) => c.trim()),
+    );
+  const bypass = 'Code reads the receipt key before the reporter takes it.';
+  expect({
+    limit: section
+      .split('\n')
+      .includes(
+        'A branch of the same repository can read a key that CI gives to its runs. The branch brings its own workflow file, and it can change a file that runs before the reporter. A key that was read once signs forged receipts until you replace it. If a branch that you do not trust ran in CI, replace the secret.',
+      ),
+    rows: rows.filter((r) => r[0] === bypass),
+  }).toEqual({
+    limit: true,
+    rows: [
+      [
+        bypass,
+        '**Open** for a branch of the same repository, which can also change the workflow. Replace the key after a branch that you do not trust ran. Against an agent on your machine, protect `jest.config.js`, `globalSetup` files and `package.json` with `protect.paths`.',
+        'the project lists them',
+      ],
+    ],
+  });
+});
