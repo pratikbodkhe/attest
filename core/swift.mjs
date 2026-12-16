@@ -11,7 +11,7 @@ import {
   statSync,
 } from 'fs';
 import { tmpdir } from 'os';
-import { dirname, join, relative, resolve, sep } from 'path';
+import { dirname, join, relative, resolve } from 'path';
 import {
   keyOf,
   readTree,

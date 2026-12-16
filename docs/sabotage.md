@@ -204,15 +204,15 @@ A case whose `test` is a `.kt` or `.java` file needs a `cmd` that runs Gradle an
 
 attest runs the command in the copy and reads the reports of that run. The case is caught only when the named test passed before the break, failed with it, and the output matches `expect`. Keep `--rerun`, so that Gradle runs the tests and writes a report.
 
-| Line                                                                                         | Meaning                                               |
-| -------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `REFUSED: <name> (a JUnit case needs a cmd that runs Gradle, such as ./gradlew test)`        | The first word of `cmd` is not `gradle` or `gradlew`. |
-| `REFUSED: <name> (a JUnit case needs the name of the test that must fail)`                   | There is no `testName`.                               |
-| `REFUSED: <name> (a JUnit case runs in the copy, so inPlace does not work)`                  | Remove `inPlace`.                                     |
-| `INVALID: <name> (Gradle gave no result for the test before the break)`, or `with the break` | The build failed, or Gradle wrote no report.          |
-| `INVALID: <name> (Gradle ran no test named <testName>)`                                      | The name is wrong, or `--tests` leaves the test out.  |
-| `INVALID: <name> (the named test passed, but the Gradle run failed)`                         | The break failed another test, not this one.          |
-| `INVALID: <name> (Gradle skipped the test with the break)`                                   | A skipped test proves nothing.                        |
+| Line                                                                                         | Meaning                                                                      |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `REFUSED: <name> (a JUnit case needs a cmd that runs Gradle, such as ./gradlew test)`        | The first word of `cmd` is not `gradle`, `gradlew` or a path to one of them. |
+| `REFUSED: <name> (a JUnit case needs the name of the test that must fail)`                   | There is no `testName`.                                                      |
+| `REFUSED: <name> (a JUnit case runs in the copy, so inPlace does not work)`                  | Remove `inPlace`.                                                            |
+| `INVALID: <name> (Gradle gave no result for the test before the break)`, or `with the break` | The build failed, or Gradle wrote no report.                                 |
+| `INVALID: <name> (Gradle ran no test named <testName>)`                                      | The name is wrong, or `--tests` leaves the test out.                         |
+| `INVALID: <name> (the named test passed, but the Gradle run failed)`                         | The break failed another test, not this one.                                 |
+| `INVALID: <name> (Gradle skipped the test with the break)`                                   | A skipped test proves nothing.                                               |
 
 ## Device cases
 

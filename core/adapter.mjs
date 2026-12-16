@@ -1,12 +1,5 @@
 import { spawnSync } from 'child_process';
-import {
-  existsSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-  writeSync,
-} from 'fs';
+import { readFileSync, realpathSync, rmSync, statSync, writeSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
 import receipts from './receipts.cjs';
@@ -77,7 +70,8 @@ export function stopOnSignal({ child, folders, written, lead = '' }) {
     try {
       process.kill(-child().pid, 'SIGKILL');
     } catch {}
-    for (const folder of folders) rmSync(folder, { recursive: true, force: true });
+    for (const folder of folders)
+      rmSync(folder, { recursive: true, force: true });
     writeSync(
       1,
       lead +
