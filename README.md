@@ -103,7 +103,7 @@ You need Node 22 or newer and git. Your project can use any language, and you do
 
 ### With npm
 
-After `npx attest-cli init`, you can run every command without installing anything:
+After step 1, you can run every command without installing anything:
 
 ```console
 $ npx attest-cli run -- pytest
