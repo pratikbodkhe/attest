@@ -11,7 +11,7 @@ const GUARD = join(REPO, 'claude', 'hooks', 'attest-guard.mjs');
 const STOP = join(REPO, 'claude', 'hooks', 'attest-stop.mjs');
 const BROKEN_LINE = 'eval '.repeat(20000) + 'rm attest.json';
 const BROKEN =
-  'attest guard: the guard broke, so it stopped this action (it hit an error of its own). A person can correct a wrong value under protect in attest.json, or start Claude with ATTEST_GUARD=off.';
+  'attest guard: the guard broke, so it stopped this action (it could not finish its check). A person can correct a wrong value under protect in attest.json, or start Claude with ATTEST_GUARD=off.';
 const UNREAD =
   'attest guard: the guard broke, so it stopped this action (it could not read its input). A person can correct a wrong value under protect in attest.json, or start Claude with ATTEST_GUARD=off.';
 const PROTECTED =
@@ -133,9 +133,9 @@ describe('a guard that breaks stops the action', () => {
     const root = project({ protect: { paths: ['attest.json'] } });
     const text = call(root, BASH(BROKEN_LINE));
     expect({
-      vendored: stopped(run(GUARD, root, text)),
-      plugin: stopped(run(GUARD, root, text, { args: ['--plugin'] })),
-    }).toEqual({ vendored: BROKE, plugin: BROKE });
+      vendored: whole(run(GUARD, root, text)),
+      plugin: whole(run(GUARD, root, text, { args: ['--plugin'] })),
+    }).toEqual({ vendored: deny(BROKEN), plugin: deny(BROKEN) });
   });
 
   test('input the guard cannot read is stopped with one plain reason', () => {
@@ -194,10 +194,10 @@ describe('a guard that breaks stops the action', () => {
   test('the trust page says what a broken guard does and what it cannot stop', () => {
     const page = readFileSync(join(REPO, 'docs', 'trust.md'), 'utf8');
     expect(page).toContain(
-      'A guard that breaks, or cannot read its input, stops the action. A person corrects `protect` in `attest.json`, or starts Claude with `ATTEST_GUARD=off`.',
+      'A guard that breaks, cannot read its input, or takes longer than 10 seconds, stops the action. A person corrects `protect` in `attest.json`, or starts Claude with `ATTEST_GUARD=off`.',
     );
     expect(page).toContain(
-      'Claude Code lets the action through when node cannot start the hook, or when the hook is killed or runs out of time.',
+      'Claude Code lets the action through when node cannot start the hook, or when the hook itself is killed.',
     );
     expect(page).toContain(
       'To stop the action then too, add `"onFailure": "block"` to the guard hook in the `.claude/settings.json` of the repository (Claude Code 2.1.295 or newer).',
@@ -239,15 +239,36 @@ describe('a guard that breaks stops the action', () => {
     });
   });
 
+  test('a short line made to use up memory or time is stopped', () => {
+    const root = project({ protect: { paths: ['attest.json'] } });
+    const capped = { env: { NODE_OPTIONS: '--max-old-space-size=512' } };
+    const lines = [
+      'rm attest.json; echo x' + '{a,b}'.repeat(30),
+      'eval '.repeat(40) + 'rm attest.json',
+      'rm attest.json; echo ' + '*'.repeat(40) + 'x',
+    ];
+    const runs = lines.map((line) => {
+      const started = Date.now();
+      const out = run(GUARD, root, call(root, BASH(line)), capped);
+      return { line, out, ms: Date.now() - started };
+    });
+    expect(runs.map(({ line, out }) => [line, whole(out)])).toEqual(
+      lines.map((line) => [line, deny(BROKEN)]),
+    );
+    expect(runs.map(({ ms }) => ms < 20000)).toEqual([true, true, true]);
+    const few = 'rm attest.json; echo x' + '{a,b}'.repeat(5);
+    expect(whole(run(GUARD, root, call(root, BASH(few)), capped))).toEqual(
+      deny(PROTECTED),
+    );
+  });
+
   test('a broken guard stops a subagent and a session in a subfolder too', () => {
     const root = project({ protect: { paths: ['attest.json'] } });
     const at = (fields) =>
-      stopped(
-        run(GUARD, root, call(root, { ...BASH(BROKEN_LINE), ...fields })),
-      );
+      whole(run(GUARD, root, call(root, { ...BASH(BROKEN_LINE), ...fields })));
     expect({
       subfolder: at({ cwd: join(root, 'src') }),
       subagent: at({ agent_type: 'test-architect' }),
-    }).toEqual({ subfolder: BROKE, subagent: BROKE });
+    }).toEqual({ subfolder: deny(BROKEN), subagent: deny(BROKEN) });
   });
 });
