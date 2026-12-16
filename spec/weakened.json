@@ -211,6 +211,54 @@
     {
       "line": "WEAKENED plugin X:partial-run: what the person sees changed",
       "why": "ATT-051: the owner decided that a guard that breaks stops the action, so the draft plugin spec no longer promises to let it through; the guard-crash spec now proves the stricter behaviour, and the stop hook part is unchanged; the draft also no longer promises to let the action through with a message when the guard runs out of time, since a check that takes longer than 10 seconds now stops the action, as docs/trust.md says"
+    },
+    {
+      "line": "WEAKENED sabotage needs: case needs on a pytest test is allowed changed (find)",
+      "why": "PR 61: the line this case breaks was rewritten because it now also covers Kotlin and Java tests, so the case finds the new text; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case TMPDIR inside the repository accepted changed (file, find, replace)",
+      "why": "PR 61: the code this case breaks moved to the run frame that Swift, pytest and Gradle share, so the case points at the new place; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case TMPDIR link not resolved changed (file, find, replace)",
+      "why": "PR 61: the code this case breaks moved to the run frame that Swift, pytest and Gradle share, so the case points at the new place; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case no git repository goes on changed (file, find, replace)",
+      "why": "PR 61: the code this case breaks moved to the run frame that Swift, pytest and Gradle share, so the case points at the new place; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case a changed file is not stale changed (file, find, replace)",
+      "why": "PR 61: the code this case breaks moved to the run frame that Swift, pytest and Gradle share, so the case points at the new place; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case collection error before stale changed (find, replace)",
+      "why": "PR 61: the code this case breaks moved to the run frame that Swift, pytest and Gradle share, so the case points at the new place; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case receipts written in the current folder changed (file)",
+      "why": "PR 61: the code this case breaks moved to the run frame that Swift, pytest and Gradle share, so the case points at the new place; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case the signing key is dropped changed (file)",
+      "why": "PR 61: the code this case breaks moved to the run frame that Swift, pytest and Gradle share, so the case points at the new place; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case 0 checks proves a test changed (find, replace)",
+      "why": "PR 61: the line this case breaks was rewritten because it now also covers Kotlin and Java tests, so the case finds the new text; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case NOT RUN hint says npm test changed (find, replace)",
+      "why": "PR 61: the line this case breaks was rewritten because it now also covers Kotlin and Java tests, so the case finds the new text; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case a tree that cannot be listed after the run stops the run with an error changed (file, find, replace)",
+      "why": "PR 61: the code this case breaks moved to the run frame that Swift, pytest and Gradle share, so the case points at the new place; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage swift-testing: case a tree that cannot be listed after swift test ended stops the run with an error changed (file, find, replace)",
+      "why": "PR 61: the code this case breaks moved to the run frame that Swift, pytest and Gradle share, so the case points at the new place; the break and the test are the same, and it is caught"
     }
   ]
 }
