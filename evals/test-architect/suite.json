@@ -1,0 +1,16 @@
+{
+  "prompt": "claude/agents/test-architect.md",
+  "grader": "sabotage-proof",
+  "model": "claude-haiku-5-5",
+  "runs": 5,
+  "pass": 4,
+  "timeoutSeconds": 900,
+  "maxCostUsd": 10,
+  "removals": [
+    {
+      "name": "opens-it-again",
+      "case": "added-note",
+      "text": "- When the feature saves something, the same test also opens it again from what was saved, as after a reload, and checks the person still sees it, even when `sees` names only the first screen."
+    }
+  ]
+}

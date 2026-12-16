@@ -4,6 +4,7 @@ import { devNull } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { isDeepStrictEqual } from 'util';
+import { evalWeakenings } from './eval.mjs';
 import { generateIds, refOf } from './spec.mjs';
 import {
   compareReleases,
@@ -463,6 +464,8 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
       ),
     );
   }
+
+  lines.push(...evalWeakenings(root, git, sha, configBefore, configAfter));
 
   const accepted = acceptedFrom(readNow(ACCEPTED_PATH));
   const acceptedBefore = new Set(

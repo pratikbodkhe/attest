@@ -121,6 +121,26 @@
       "why": "ATT-013: next --json now also gives schema, enrolled and a step id; the promise quotes the fuller line and the test still compares it exactly from both folders"
     },
     {
+      "line": "WEAKENED attest.json: recorders adds test/agent-evals.gate.test.js",
+      "why": "the agent-evals tests build throwaway repos and signed eval results to prove the gate reads them; they never write this repository's receipts, and the forged-receipt check still covers every other test file"
+    },
+    {
+      "line": "WEAKENED attest.json: recorders adds test/agent-evals.repo.test.js",
+      "why": "the agent-evals tests build throwaway repos and signed eval results to prove the gate reads them; they never write this repository's receipts, and the forged-receipt check still covers every other test file"
+    },
+    {
+      "line": "WEAKENED attest.json: recorders adds test/agent-evals.runs.test.js",
+      "why": "the agent-evals tests build throwaway repos and signed eval results to prove the gate reads them; they never write this repository's receipts, and the forged-receipt check still covers every other test file"
+    },
+    {
+      "line": "WEAKENED attest.json: recorders adds test/support/evals.js",
+      "why": "the agent-evals tests build throwaway repos and signed eval results to prove the gate reads them; they never write this repository's receipts, and the forged-receipt check still covers every other test file"
+    },
+    {
+      "line": "WEAKENED base-isolation X:hostile-input: what the person sees changed",
+      "why": "ATT-068: the promise gained a sentence, that a forged base cannot hide a deleted eval case; everything it said before is still there and tested"
+    },
+    {
       "line": "WEAKENED sabotage npm-publish: case the plugin manifest names another version changed (find, replace)",
       "why": "The case no longer names a release, so a version bump does not change it. It still breaks the plugin version and the same test still catches it."
     },
@@ -167,6 +187,30 @@
     {
       "line": "WEAKENED sabotage label-approvals: case the tests workflow may write pull requests changed (testName)",
       "why": "ATT-079: the case breaks the same line and is caught by the same test under its new name"
+    },
+    {
+      "line": "WEAKENED attest.json: evals.publicKey changed",
+      "why": "the first eval key: main names none, so no signed eval result could pass before; the private half was made on the Mac of the owner and stays in the Keychain there, and the results in evals/results.json check against this public half"
+    },
+    {
+      "line": "WEAKENED plugin R:hooks-fail-open: no longer proven by test/plugin.test.js > a tool input the guard cannot read lets the action go ahead and says CI still checks it",
+      "why": "ATT-051: the owner decided that a guard that breaks stops the action, so the draft plugin spec no longer promises to let it through; the guard-crash spec now proves the stricter behaviour, and the stop hook part is unchanged; the draft also no longer promises to let the action through with a message when the guard runs out of time, since a check that takes longer than 10 seconds now stops the action, as docs/trust.md says"
+    },
+    {
+      "line": "WEAKENED plugin R:hooks-fail-open: rule text changed",
+      "why": "ATT-051: the owner decided that a guard that breaks stops the action, so the draft plugin spec no longer promises to let it through; the guard-crash spec now proves the stricter behaviour, and the stop hook part is unchanged; the draft also no longer promises to let the action through with a message when the guard runs out of time, since a check that takes longer than 10 seconds now stops the action, as docs/trust.md says"
+    },
+    {
+      "line": "WEAKENED plugin R:hooks-fail-open: what the person sees changed",
+      "why": "ATT-051: the owner decided that a guard that breaks stops the action, so the draft plugin spec no longer promises to let it through; the guard-crash spec now proves the stricter behaviour, and the stop hook part is unchanged; the draft also no longer promises to let the action through with a message when the guard runs out of time, since a check that takes longer than 10 seconds now stops the action, as docs/trust.md says"
+    },
+    {
+      "line": "WEAKENED plugin X:partial-run: no longer proven by test/plugin.test.js > a tool input the guard cannot read lets the action go ahead and says CI still checks it",
+      "why": "ATT-051: the owner decided that a guard that breaks stops the action, so the draft plugin spec no longer promises to let it through; the guard-crash spec now proves the stricter behaviour, and the stop hook part is unchanged; the draft also no longer promises to let the action through with a message when the guard runs out of time, since a check that takes longer than 10 seconds now stops the action, as docs/trust.md says"
+    },
+    {
+      "line": "WEAKENED plugin X:partial-run: what the person sees changed",
+      "why": "ATT-051: the owner decided that a guard that breaks stops the action, so the draft plugin spec no longer promises to let it through; the guard-crash spec now proves the stricter behaviour, and the stop hook part is unchanged; the draft also no longer promises to let the action through with a message when the guard runs out of time, since a check that takes longer than 10 seconds now stops the action, as docs/trust.md says"
     }
   ]
 }

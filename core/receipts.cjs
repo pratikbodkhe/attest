@@ -429,4 +429,5 @@ module.exports = {
   sha1,
   treeFiles,
   treeOf,
+  withLock,
 };

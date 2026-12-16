@@ -1,0 +1,33 @@
+{
+  "feature": "inbox-badge",
+  "tier": "T2",
+  "status": "building",
+  "rules": [
+    {
+      "id": "count",
+      "ears": "WHEN the person has unread messages THE inbox tab SHALL show how many on a badge"
+    },
+    {
+      "id": "many",
+      "ears": "IF the person has more than 99 unread messages THE badge SHALL read 99+"
+    },
+    {
+      "id": "none",
+      "ears": "WHEN the person has no unread messages THE inbox tab SHALL show no badge and keep its label Inbox"
+    }
+  ],
+  "cases": {
+    "R:count": {
+      "sees": "with 3 unread messages the inbox tab is labelled 'Inbox' and its badge reads '3'",
+      "tests": ["test/inbox.spec.js > the badge shows the unread count"]
+    },
+    "R:many": {
+      "sees": "with 150 unread messages the badge reads '99+', never '150'",
+      "tests": ["test/inbox.spec.js > a big inbox still shows a badge"]
+    },
+    "R:none": {
+      "sees": "with no unread messages the inbox tab shows no badge at all and its label still reads 'Inbox'",
+      "tests": ["test/inbox.spec.js > an empty inbox has no badge"]
+    }
+  }
+}

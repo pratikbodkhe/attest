@@ -280,14 +280,15 @@ describe('each harness check is enough on its own to fail a spec that otherwise 
   it('never reads a malformed approval as approved: INVALID is the only line', () => {
     approve();
     expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
-    writeFileSync(
-      join(repo.dir, 'spec', 'approvals', 'daily-recap.json'),
-      '{"by": "Sam"}',
-    );
-    expect(gate()).toEqual({
-      status: 1,
-      lines: ['INVALID spec/approvals/daily-recap.json: malformed'],
-    });
+    const file = join(repo.dir, 'spec', 'approvals', 'daily-recap.json');
+    const approved = JSON.parse(readFileSync(file, 'utf8'));
+    for (const malformed of [{ by: 'Sam' }, { ...approved, by: 5 }]) {
+      writeFileSync(file, JSON.stringify(malformed));
+      expect(gate()).toEqual({
+        status: 1,
+        lines: ['INVALID spec/approvals/daily-recap.json: malformed'],
+      });
+    }
   });
 });
 

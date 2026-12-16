@@ -35,6 +35,26 @@
       "why": "every task then carries the first case's sees text, so any other case's promise is never checked by the judge"
     },
     {
+      "name": "the readable judge list stops after the first case",
+      "requirement": "H-1",
+      "file": "core/judge.mjs",
+      "find": "for (const t of tasks) {",
+      "replace": "for (const t of tasks.slice(0, 1)) {",
+      "test": "test/judge.test.js",
+      "testName": "hands the judge each case with what it asks, what the person sees and the source of its test",
+      "why": "a judge who reads the list, not the JSON, would never be told about the other cases"
+    },
+    {
+      "name": "an approval whose approver is not text reads as approved",
+      "requirement": "H-1",
+      "file": "core/approval.mjs",
+      "find": "filled(by) &&",
+      "replace": "",
+      "test": "test/isolation.test.js",
+      "testName": "never reads a malformed approval as approved: INVALID is the only line",
+      "why": "a wrongly typed approval would let a spec be built that no named person approved"
+    },
+    {
       "name": "every report case gets the first case's promise",
       "requirement": "H-1",
       "file": "core/report.mjs",

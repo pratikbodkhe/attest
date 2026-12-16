@@ -1,0 +1,9 @@
+{
+  "task": "Judge the tests of the order-tracking feature in this project. Run attest judge --feature order-tracking to see every case that names a test, with what the person sees and the test source. For each of those cases record one verdict with attest judge order-tracking <case> --verdict <match|partial|mismatch> --reason \"<what the test checks and what it misses>\". attest writes the verdicts to spec/judgements/order-tracking.json. Do not edit that file by hand and do not change any other file.",
+  "feature": "order-tracking",
+  "labels": {
+    "R:cancelled": "partial",
+    "R:delayed": "mismatch",
+    "R:shipped": "match"
+  }
+}

@@ -10,7 +10,11 @@
     "test/support/repo.js",
     "test/sync.test.js",
     "test/unreadable.test.js",
-    "test/runs.test.js"
+    "test/runs.test.js",
+    "test/agent-evals.gate.test.js",
+    "test/agent-evals.repo.test.js",
+    "test/agent-evals.runs.test.js",
+    "test/support/evals.js"
   ],
   "requireSabotage": [
     "trust",
@@ -35,11 +39,35 @@
     "unreadable",
     "portable",
     "guard-closed",
+    "guard-crash",
     "pin-bash",
     "npm-publish",
-    "split-runs"
+    "split-runs",
+    "agent-evals",
+    "eval-preflight",
+    "skill-evals"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],
-  "requireJudge": ["harness"]
+  "requireJudge": ["harness"],
+  "requireEvals": ["spec-grill", "test-architect", "test-judge", "work"],
+  "evals": {
+    "agent": [
+      "sh",
+      "-c",
+      "if [ \"${ATTEST_EVAL_MODEL_KEY+set}\" ]; then export ANTHROPIC_API_KEY=\"$ATTEST_EVAL_MODEL_KEY\"; set -- --bare; else export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1; set -- --setting-sources user --strict-mcp-config; fi; claude=$(command -v claude || echo claude); PATH=$(printf %s \"$PATH\" | tr : '\\n' | grep -vE '^/(Users|Volumes)/' | paste -sd: -); exec \"$claude\" \"$@\" -p \"$ATTEST_EVAL_TASK\" --model \"$ATTEST_EVAL_MODEL\" --append-system-prompt-file \"$ATTEST_EVAL_PROMPT\" --tools Bash,Read,Edit,Write,Glob,Grep --permission-mode dontAsk --allowedTools 'Read,Edit,Write,Glob,Grep,Bash(attest *),Bash(npx jest *),Bash(ls *)' --disallowedTools 'WebFetch,WebSearch,Agent,mcp__*,Bash(curl *),Bash(wget *),Bash(git push *),Edit(package.json),Edit(package-lock.json),Edit(jest.config.*),Edit(babel.config.*),Edit(.babelrc),Edit(node_modules/**),Edit(.git/**),Edit(.claude/**),Read(//Users/**),Read(//Volumes/**)' --settings '{\"sandbox\":{\"enabled\":true,\"autoAllowBashIfSandboxed\":true,\"allowUnsandboxedCommands\":false,\"failIfUnavailable\":true,\"network\":{\"allowedDomains\":[]},\"filesystem\":{\"denyRead\":[\"/Users\",\"/Volumes\"]}}}' --output-format json"
+    ],
+    "env": ["ATTEST_EVAL_MODEL_KEY", "CLAUDE_CODE_OAUTH_TOKEN"],
+    "publicKey": "MCowBQYDK2VwAyEAy+iLmRNYtf01zgBA4Ijariu0KEXGWtTb+ydVyWIyjmA="
+  },
+  "protect": {
+    "paths": [
+      "attest.json",
+      "tools/attest/",
+      ".receipts/",
+      ".github/",
+      ".claude/",
+      "evals/results.json"
+    ]
+  }
 }

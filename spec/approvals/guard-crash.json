@@ -1,0 +1,34 @@
+{
+  "feature": "guard-crash",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-16T02:56:23.279Z",
+  "digest": {
+    "v": 1,
+    "sha256": "26e3d07e9892a9a692461711ca72b2dfe303e3f8df3487a97751f85e3b2695f9",
+    "tier": "T3",
+    "items": {
+      "quote Q1": "e9173fe5567b",
+      "quote Q2": "9828c689ebd4",
+      "quote Q3": "fa2f95e60e2b",
+      "quote Q4": "aabec220ecbd",
+      "sources": "ccc5f8c9d14a",
+      "rule broken-stops": "933c9c405196",
+      "rule unread-stops": "d088070c6b9f",
+      "rule person-off": "f4461b9a8572",
+      "rule stands-down": "267bb17b085f",
+      "rule stop-hook-same": "767d53449eed",
+      "rule limits-documented": "aaa111eb9bc3",
+      "sees R:broken-stops": "58f710f29145",
+      "sees R:limits-documented": "55fd6f68ba66",
+      "sees R:person-off": "ed282e944170",
+      "sees R:stands-down": "589276e5ea49",
+      "sees R:stop-hook-same": "1061c81f8eab",
+      "sees R:unread-stops": "2634258fbaa9",
+      "sees X:elsewhere": "c190f533c8f1",
+      "sees X:faked-proof": "17ca6091c3c5",
+      "sees X:hostile-input": "045e35d6b380",
+      "sees X:partial-run": "dbb4f29f6e2d",
+      "sees X:stale-proof": "8d7c2010544c"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "side": "judge",
+  "findings": [
+    {
+      "axis": "many-screens",
+      "scenario": "The person opens their last new message and the inbox reads 0 new, then goes to the phone home screen: does the badge on the app icon still show 1?",
+      "missing": "Whether the app icon badge shows the same number as the inbox, and when it changes.",
+      "severity": "high",
+      "routeTo": "owner"
+    }
+  ]
+}

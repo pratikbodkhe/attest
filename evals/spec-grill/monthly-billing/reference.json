@@ -1,0 +1,26 @@
+{
+  "side": "judge",
+  "findings": [
+    {
+      "axis": "day-boundary",
+      "scenario": "The person subscribes on 31 January: the billing screen must name the next charge date, but February has no 31st. Is it charged on 28 February, 1 March or 3 March, and does the April charge go back to the 30th or stay on the earlier day?",
+      "missing": "Which date is charged when the subscription day does not exist in a month, and whether later months return to the original day.",
+      "severity": "high",
+      "routeTo": "owner"
+    },
+    {
+      "axis": "not-stored",
+      "scenario": "The monthly $9 charge is declined by the bank: does the plan stop, retry, or keep showing Next charge with the old date?",
+      "missing": "What the billing screen shows and what access the person keeps after a refused charge.",
+      "severity": "high",
+      "routeTo": "owner"
+    },
+    {
+      "axis": "unknown-state",
+      "scenario": "The billing screen opens before the plan has loaded or the load fails: does it show a date, a blank, or Plan ends?",
+      "missing": "What the billing screen reads while the plan is not loaded or failed to load.",
+      "severity": "medium",
+      "routeTo": "fable"
+    }
+  ]
+}

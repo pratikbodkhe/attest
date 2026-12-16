@@ -55,11 +55,12 @@
       ]
     },
     "X:hostile-input": {
-      "sees": "run with GIT_DIR set to another repository whose main has an attest.json with no requireSabotage, from inside the project, the gate still prints WEAKENED attest.json: requireSabotage drops T3, exit 1; the same with GIT_NO_REPLACE_OBJECTS unset and GIT_REPLACE_REF_BASE set to a ref folder holding a forged replace; and with GIT_GRAFT_FILE set to a grafts file outside .git that gives the branch an older parent, in the three-commit setup, the gate still prints WEAKENED attest.json: requireSabotage drops T3, exit 1",
+      "sees": "run with GIT_DIR set to another repository whose main has an attest.json with no requireSabotage, from inside the project, the gate still prints WEAKENED attest.json: requireSabotage drops T3, exit 1; the same with GIT_NO_REPLACE_OBJECTS unset and GIT_REPLACE_REF_BASE set to a ref folder holding a forged replace; and with GIT_GRAFT_FILE set to a grafts file outside .git that gives the branch an older parent, in the three-commit setup, the gate still prints WEAKENED attest.json: requireSabotage drops T3, exit 1; with an eval case deleted on the branch and the base commit swapped by a replace ref for one without that case, the gate still prints WEAKENED evals s: case two removed, exit 1",
       "tests": [
         "test/base-isolation.test.js > gate --base reads the real history, never a forged one > GIT_DIR pointing at another repository is ignored",
         "test/base-isolation.test.js > gate --base reads the real history, never a forged one > GIT_REPLACE_REF_BASE naming a forged replace is ignored",
-        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > GIT_GRAFT_FILE naming a forged grafts file outside .git is ignored"
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > GIT_GRAFT_FILE naming a forged grafts file outside .git is ignored",
+        "test/base-isolation.test.js > gate --base reads the real history, never a forged one > a replace ref that swaps the base commit for one without an eval case does not hide the deleted case"
       ]
     },
     "X:partial-run": {

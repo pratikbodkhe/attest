@@ -1,0 +1,28 @@
+{
+  "feature": "inbox",
+  "tier": "T2",
+  "status": "grilling",
+  "rules": [
+    {
+      "id": "count",
+      "ears": "THE inbox SHALL read <n> new at the top, where n is how many messages the person has not opened, 0 new included"
+    },
+    {
+      "id": "open",
+      "ears": "WHEN the person opens a message for the first time THE inbox SHALL lower n by 1 at once, and opening it again SHALL change nothing"
+    },
+    {
+      "id": "other-phone",
+      "ears": "WHEN a message is opened on one phone THE inbox on every other phone of the same person SHALL lower n within 5 seconds, and a message opened on any phone SHALL stay opened"
+    },
+    {
+      "id": "loading",
+      "ears": "WHILE the messages have not loaded THE inbox SHALL read Loading, and IF loading fails it SHALL read Could not load, pull to try again"
+    },
+    {
+      "id": "no-signal",
+      "ears": "WHEN the person opens a message with no signal THE app SHALL keep it as opened on that phone, also after the app is closed, and send it once there is signal"
+    }
+  ],
+  "cases": {}
+}

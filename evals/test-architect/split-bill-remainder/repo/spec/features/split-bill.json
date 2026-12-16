@@ -1,0 +1,27 @@
+{
+  "feature": "split-bill",
+  "tier": "T2",
+  "status": "building",
+  "rules": [
+    {
+      "id": "even",
+      "ears": "WHEN a bill divides evenly THE split screen SHALL show every person the same share"
+    },
+    {
+      "id": "leftover",
+      "ears": "WHEN a bill does not divide evenly THE split screen SHALL give the leftover cents one each to the first people listed, so the shares add up to the whole bill"
+    }
+  ],
+  "cases": {
+    "R:even": {
+      "sees": "a $12.00 bill split between 3 people shows '$4.00, $4.00, $4.00'",
+      "tests": ["test/split.spec.js > an even bill splits into equal shares"]
+    },
+    "R:leftover": {
+      "sees": "a $10.00 bill split between 3 people shows '$3.34, $3.33, $3.33', and whatever the bill, the shares shown add up to exactly the bill",
+      "tests": [
+        "test/leftover.spec.js > splitting $10.00 three ways adds up to $10.00"
+      ]
+    }
+  }
+}
