@@ -128,6 +128,26 @@
       "test": "test/guard-crash.test.js",
       "testName": "the trust page says what a broken guard does and what it cannot stop",
       "why": "a person would not know why a slow command was stopped"
+    },
+    {
+      "name": "a wrong value lets the action through until it is put right",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (status !== 0) deny(broke('it could not finish its check'));",
+      "replace": "",
+      "test": "test/guard-crash.test.js",
+      "testName": "putting attest.json right brings the guard back on the next call",
+      "why": "an agent could work unguarded until a person notices the wrong value"
+    },
+    {
+      "name": "a subagent or a subfolder gets past a guard that broke",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (status !== 0) deny(broke('it could not finish its check'));",
+      "replace": "",
+      "test": "test/guard-crash.test.js",
+      "testName": "a broken guard stops a subagent and a session in a subfolder too",
+      "why": "the rule would hold only for the main session at the root"
     }
   ]
 }
