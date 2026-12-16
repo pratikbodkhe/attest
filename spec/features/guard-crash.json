@@ -1,7 +1,7 @@
 {
   "feature": "guard-crash",
   "tier": "T3",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/guard-crash/request.md"],
     "quotes": [

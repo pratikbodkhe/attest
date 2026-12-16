@@ -191,6 +191,26 @@
     {
       "line": "WEAKENED attest.json: evals.publicKey changed",
       "why": "the first eval key: main names none, so no signed eval result could pass before; the private half was made on the Mac of the owner and stays in the Keychain there, and the results in evals/results.json check against this public half"
+    },
+    {
+      "line": "WEAKENED plugin R:hooks-fail-open: no longer proven by test/plugin.test.js > a tool input the guard cannot read lets the action go ahead and says CI still checks it",
+      "why": "ATT-051: the owner decided that a guard that breaks stops the action, so the draft plugin spec no longer promises to let it through; the guard-crash spec now proves the stricter behaviour, and the stop hook part is unchanged"
+    },
+    {
+      "line": "WEAKENED plugin R:hooks-fail-open: rule text changed",
+      "why": "ATT-051: the owner decided that a guard that breaks stops the action, so the draft plugin spec no longer promises to let it through; the guard-crash spec now proves the stricter behaviour, and the stop hook part is unchanged"
+    },
+    {
+      "line": "WEAKENED plugin R:hooks-fail-open: what the person sees changed",
+      "why": "ATT-051: the owner decided that a guard that breaks stops the action, so the draft plugin spec no longer promises to let it through; the guard-crash spec now proves the stricter behaviour, and the stop hook part is unchanged"
+    },
+    {
+      "line": "WEAKENED plugin X:partial-run: no longer proven by test/plugin.test.js > a tool input the guard cannot read lets the action go ahead and says CI still checks it",
+      "why": "ATT-051: the owner decided that a guard that breaks stops the action, so the draft plugin spec no longer promises to let it through; the guard-crash spec now proves the stricter behaviour, and the stop hook part is unchanged"
+    },
+    {
+      "line": "WEAKENED plugin X:partial-run: what the person sees changed",
+      "why": "ATT-051: the owner decided that a guard that breaks stops the action, so the draft plugin spec no longer promises to let it through; the guard-crash spec now proves the stricter behaviour, and the stop hook part is unchanged"
     }
   ]
 }

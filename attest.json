@@ -39,6 +39,7 @@
     "unreadable",
     "portable",
     "guard-closed",
+    "guard-crash",
     "pin-bash",
     "npm-publish",
     "split-runs",

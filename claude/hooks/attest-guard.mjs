@@ -134,10 +134,10 @@ const READS = new Set([
 
 const read = () => {
   try {
-    return JSON.parse(readFileSync(0, 'utf8'));
-  } catch {
-    return {};
-  }
+    const event = JSON.parse(readFileSync(0, 'utf8'));
+    if (typeof event.tool_name === 'string') return event;
+  } catch {}
+  return deny(broke('it could not read its input'));
 };
 
 const settings = (root) => {
@@ -528,8 +528,13 @@ function readOnly([cmd = '', ...rest], at) {
   return READS.has(cmd) || cmd === 'cd';
 }
 
-const input = read();
 if (process.env.ATTEST_GUARD === 'off') process.exit(0);
+// Claude Code lets the action through when a hook crashes, so a crash is turned into a deny.
+process.on('uncaughtException', (error) => {
+  console.error(error);
+  deny(broke('it hit an error of its own'));
+});
+const input = read();
 const root = resolve(
   process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),
 );
@@ -660,7 +665,8 @@ const home = process.argv.includes('--plugin')
   ? resolve(decodeURIComponent(new URL('../..', import.meta.url).pathname))
   : undefined;
 
-const deny = (reason) => {
+// Function declarations, so a crash anywhere above can still call them.
+function deny(reason) {
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {
@@ -671,7 +677,10 @@ const deny = (reason) => {
     }),
   );
   process.exit(0);
-};
+}
+function broke(what) {
+  return `attest guard: the guard broke, so it stopped this action (${what}). A person can correct a wrong value under protect in attest.json, or start Claude with ATTEST_GUARD=off.`;
+}
 
 // The pin decides which attest CI runs, so it moves only by a person's attest pin, even where
 // protect.allow lets an agent change the rest of attest.json.

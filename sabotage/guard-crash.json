@@ -1,0 +1,102 @@
+{
+  "feature": "guard-crash",
+  "requirements": [
+    {
+      "id": "G-1",
+      "requirement": "A guard that breaks or cannot read its input stops the action, says so in plain words, and stays silent where a person turned it off or it does not decide",
+      "tier": "T3",
+      "impact": "an agent changes what the gate trusts by making the guard crash",
+      "blastRadius": "every project that runs the guard",
+      "security": "one wrong value in attest.json or one nested command line switched the guard off",
+      "ui": "none, a hook that denies with a reason",
+      "devops": "a guard that stops too much, such as in a project without attest.json, blocks a person in every project",
+      "tests": {
+        "positive": [
+          "test/guard-crash.test.js > a wrong value under protect in attest.json stops the action and says what broke",
+          "test/guard-crash.test.js > a command line that breaks the parser is stopped, with and without --plugin",
+          "test/guard-crash.test.js > input the guard cannot read is stopped with one plain reason"
+        ],
+        "edge": [
+          "test/guard-crash.test.js > a working folder that is not text is stopped, and an attest.json that is not JSON keeps the default protected paths",
+          "test/guard-crash.test.js > a broken guard stops a subagent and a session in a subfolder too"
+        ],
+        "negative": [
+          "test/guard-crash.test.js > ATTEST_GUARD=off lets everything through, broken or not",
+          "test/guard-crash.test.js > the plugin guard stays silent on unreadable input where it does not decide",
+          "test/guard-crash.test.js > the stop hook still lets the agent stop when it cannot read its input"
+        ],
+        "persistence": [
+          "test/guard-crash.test.js > putting attest.json right brings the guard back on the next call"
+        ],
+        "failure": [
+          "test/guard-crash.test.js > the trust page says what a broken guard does and what it cannot stop"
+        ],
+        "database": [
+          "test/guard-crash.test.js > putting attest.json right brings the guard back on the next call"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a guard that crashes lets the action through",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "process.on('uncaughtException', (error) => {",
+      "replace": "process.on('never', (error) => {",
+      "test": "test/guard-crash.test.js",
+      "testName": "a wrong value under protect in attest.json stops the action and says what broke",
+      "why": "a crash exits 1, which Claude Code lets through"
+    },
+    {
+      "name": "input the guard cannot read counts as an empty event",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "return deny(broke('it could not read its input'));",
+      "replace": "return {};",
+      "test": "test/guard-crash.test.js",
+      "testName": "input the guard cannot read is stopped with one plain reason",
+      "why": "an event the guard never read would pass"
+    },
+    {
+      "name": "an event without a tool name is accepted",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (typeof event.tool_name === 'string') return event;",
+      "replace": "return event;",
+      "test": "test/guard-crash.test.js",
+      "testName": "input the guard cannot read is stopped with one plain reason",
+      "why": "an object that is not a tool call would pass unchecked"
+    },
+    {
+      "name": "the guard reads its input before it looks at ATTEST_GUARD",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (process.env.ATTEST_GUARD === 'off') process.exit(0);",
+      "replace": "read();\nif (process.env.ATTEST_GUARD === 'off') process.exit(0);",
+      "test": "test/guard-crash.test.js",
+      "testName": "ATTEST_GUARD=off lets everything through, broken or not",
+      "why": "a person who turned the guard off would still be stopped"
+    },
+    {
+      "name": "the guard reads its input before it stands down",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "if (process.argv.includes('--plugin')) {",
+      "replace": "if (process.argv.includes('--plugin')) {\n  JSON.parse(readFileSync(0, 'utf8'));",
+      "test": "test/guard-crash.test.js",
+      "testName": "the plugin guard stays silent on unreadable input where it does not decide",
+      "why": "the plugin would fail in projects that never set attest up"
+    },
+    {
+      "name": "node's own error is not shown to the person",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "console.error(error);",
+      "replace": "",
+      "test": "test/guard-crash.test.js",
+      "testName": "a wrong value under protect in attest.json stops the action and says what broke",
+      "why": "a person could not find out which value broke the guard"
+    }
+  ]
+}
