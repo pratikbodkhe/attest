@@ -8,7 +8,7 @@
 
 attest is a ready-made harness for AI coding agents that combines spec-driven and test-driven development. You approve a spec that quotes what you actually asked for, the agent writes tests before code, and attest checks the result instead of taking the agent's word for it. A test that was deleted, skipped, ran against stale code or asserts nothing fails the gate. So does one that keeps passing after attest breaks the code on purpose.
 
-Already using another spec-driven tool? Keep it. attest can quote the spec that tool writes, prove the result, and give you a one-page report per feature to read before you merge. Point Claude Code at it for agents and hooks. Other harnesses can use it from the command line (support coming).
+Already using another spec-driven tool? Keep it. attest can quote the spec that tool writes, prove the result, and give you a one-page report per feature to read before you merge. It is a command-line tool, so it works with any coding agent, or with none. Claude Code can also use it as a plugin.
 
 <p align="center">
   <img src="docs/images/proof-report.png" width="680" alt="The proof report for the example bill splitter. Verdict: Proven. 22 of 22 cases proven. 22 of 22 tests judged to check the promise.">
@@ -60,22 +60,9 @@ attest cannot tell whether you asked for the right thing. If you approve a wrong
 | Mutation testing   | see how many generated bugs your tests catch | planned breaks for each rule, required at merge                                |
 | Code review        | read the diff                                | a one-page proof report, and a `WEAKENED` line for every check that got looser |
 
-## Install the Claude Code plugin
-
-Needs Claude Code 2.1.292 or newer.
-
-```text
-/plugin marketplace add pratikbodkhe/attest
-/plugin install attest@attest
-```
-
-The plugin gives Claude Code the attest agents, the spec-grill skill and the guard. It does nothing in a repository without `attest.json`. Start Claude Code at the repository root: in a subfolder the guard does not run yet. To set up a repository, ask Claude Code to set up attest: it runs `attest init`, which pins the attest release the repository uses. The repository keeps its specs and tests, and no attest code: Jest loads attest through the `attest-jest` dev dependency, and CI fetches the pinned commit with the [CI step](docs/getting-started.md#a-pinned-repository). To move to another release, a person runs `npx -y github:pratikbodkhe/attest pin <tag>`. Without the plugin, use the quick start below.
-
-On Codex, Cursor, Gemini CLI or another coding agent, read [Other coding agents](docs/getting-started.md#other-coding-agents).
-
 ## Quick start
 
-You need Node 22 or newer and git. Your project can use any language. With Jest, you need Jest 30 or newer. On Node 23, npm installs Jest 29 unless you ask for `jest@30`.
+You need Node 22 or newer and git. Your project can use any language, and you do not need an AI agent. These steps use a Python project with pytest 8.0 or newer. For another test runner, see [With Jest or Swift](#with-jest-or-swift).
 
 > The npm packages `attest-cli` and `attest-jest` are not published yet. Until this note is gone, do not install them from npm: use the pinned command in step 1.
 
@@ -97,25 +84,50 @@ You need Node 22 or newer and git. Your project can use any language. With Jest,
 
    The command writes attest to `tools/attest/` and the agents to `.claude/`. Commit both folders.
 
-2. Add the Jest adapter to your Jest configuration:
-
-   ```js
-   setupFilesAfterEnv: ['<rootDir>/tools/attest/adapters/jest/setup.js'],
-   reporters: ['default', '<rootDir>/tools/attest/adapters/jest/reporter.cjs'],
-   testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tools/'],
-   ```
-
-3. Write a spec in `spec/features/<feature>.json`.
-4. Run the tests, then the gate:
+2. Write a spec in `spec/features/<feature>.json`. Each case in it names the test that proves it.
+3. Run the tests through attest, then run the gate:
 
    ```console
-   $ npx jest && node tools/attest/cli.mjs gate
-   NO ASSERTION prices R:round price.test.js > rounds up to the cent
+   $ node tools/attest/cli.mjs run -- pytest
+   test_prices.py .                                                         [100%]
+   ============================== 1 passed in 0.07s ===============================
+
+   $ node tools/attest/cli.mjs gate
+   UNVERIFIED prices R:round test_prices.py > test_rounds_to_the_cent: passed, but nothing shows it fails when the code is broken. Add a sabotage case.
    ```
 
-5. Run `node tools/attest/cli.mjs next` to see the next step for each feature.
+   pytest is happy, but the test calls `total(0.333, 3)` and checks nothing. Change it to `assert total(0.333, 3) == 1.0`, run both commands again, and that line is gone. The gate also lists each case that has no test yet, and a spec that no person has approved.
+
+4. Run `node tools/attest/cli.mjs next` to see the next step for each feature.
 
 [Getting started](docs/getting-started.md) shows the full example, with a spec and an approval.
+
+### With Jest or Swift
+
+With Swift, run `node tools/attest/cli.mjs run -- swift test` in step 3.
+
+With Jest 30 or newer, add the adapter to your Jest configuration, then run `npx jest` as usual. On Node 23, npm installs Jest 29 unless you ask for `jest@30`.
+
+```js
+setupFilesAfterEnv: ['<rootDir>/tools/attest/adapters/jest/setup.js'],
+reporters: ['default', '<rootDir>/tools/attest/adapters/jest/reporter.cjs'],
+testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tools/'],
+```
+
+Any other test runner can write [receipt events](docs/adapters.md#adapter-contract), one line of JSON for each test.
+
+## Install the Claude Code plugin
+
+The plugin is one way to connect a coding agent. For Codex, Cursor, Gemini CLI or another agent, read [Other coding agents](docs/getting-started.md#other-coding-agents).
+
+Needs Claude Code 2.1.292 or newer.
+
+```text
+/plugin marketplace add pratikbodkhe/attest
+/plugin install attest@attest
+```
+
+The plugin gives Claude Code the attest agents, the spec-grill skill and the guard. It does nothing in a repository without `attest.json`. Start Claude Code at the repository root: in a subfolder the guard does not run yet. To set up a repository, ask Claude Code to set up attest: it runs `attest init`, which pins the attest release the repository uses. The repository keeps its specs and tests, and no attest code: Jest loads attest through the `attest-jest` dev dependency, and CI fetches the pinned commit with the [CI step](docs/getting-started.md#a-pinned-repository). To move to another release, a person runs `npx -y github:pratikbodkhe/attest pin <tag>`. Without the plugin, use the quick start above.
 
 ## Documentation
 
@@ -137,7 +149,7 @@ Run its commands from `examples/split-bill` with `--root .`, for example `node .
 
 attest catches the mistakes of an agent. It is not a sandbox. An agent that can edit the spec, `attest.json`, the receipts or the CI workflow can make the gate pass. [Trust and hardening](docs/trust.md) tells you how to close those gaps.
 
-attest runs on macOS and Linux. Jest has a built-in adapter. Other test runners can write [receipt events](docs/adapters.md#adapter-contract).
+attest runs on macOS and Linux. Jest, pytest and Swift Testing have built-in adapters. Other test runners can write [receipt events](docs/adapters.md#adapter-contract).
 
 ## Contributing
 
