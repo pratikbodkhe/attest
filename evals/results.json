@@ -13,7 +13,7 @@
         "attest#core/collect.mjs": "f052dfd28ceed2d24a94c8a3266db67a5126da438c3e442d58dd5f483c3698e8",
         "attest#core/config.mjs": "8c2366197675ede104c7a8cbe939aa88e6db8e7b6c6957dd38ea503df2cf09f4",
         "attest#core/eval-run.mjs": "b515444901ddf74081b64dff548238bfb8d387befa82621866925801af61629e",
-        "attest#core/eval.mjs": "1a71d192521a6c2d044cb0ecd026f37c7096580597c09972cd53f46fdbe4deee",
+        "attest#core/eval.mjs": "e1fbb59262c69ffc9bf9b091d37c63743e91e9e0749d4b639d08715117ff02e1",
         "attest#core/gate.mjs": "c76536903421b6354d27ba77f3dea39b73b6baf811a8d274cfbcfe34cfecc20f",
         "attest#core/init.mjs": "26b57ead5db9becb0257cb575f664c3d438855144e8d57c9d51124e1849e20a8",
         "attest#core/intent.mjs": "5c95191333b141a5e36238b19dc7bbfa1c831648574d6c05f3d9ebc1181c593c",
@@ -60,62 +60,62 @@
       "cases": [
         {
           "case": "inbox",
-          "verdict": "passed",
-          "passed": 5,
+          "verdict": "failed",
+          "passed": 3,
           "runs": [
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 105.4,
+              "seconds": 111.1,
+              "usage": {
+                "input_tokens": 14,
+                "output_tokens": 23232,
+                "cache_read_input_tokens": 140682,
+                "total_cost_usd": 0.01966962
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "no finding names the planted gap",
+              "seconds": 108.2,
               "usage": {
                 "input_tokens": 24,
-                "output_tokens": 22805,
-                "cache_read_input_tokens": 306198,
-                "total_cost_usd": 0.021267480000000002
+                "output_tokens": 21488,
+                "cache_read_input_tokens": 330607,
+                "total_cost_usd": 0.01975567
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 111.5,
+              "seconds": 95.3,
               "usage": {
-                "input_tokens": 26,
-                "output_tokens": 22751,
-                "cache_read_input_tokens": 335074,
-                "total_cost_usd": 0.02059724
+                "input_tokens": 30,
+                "output_tokens": 18231,
+                "cache_read_input_tokens": 342317,
+                "total_cost_usd": 0.017552270000000002
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "no valid judge findings: INVALID spec/grill/inbox.judge.findings.json: finding 7 names an unknown axis other-phone",
+              "seconds": 104.1,
+              "usage": {
+                "input_tokens": 16,
+                "output_tokens": 21095,
+                "cache_read_input_tokens": 159220,
+                "total_cost_usd": 0.0175205
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 116,
+              "seconds": 121.1,
               "usage": {
-                "input_tokens": 22,
-                "output_tokens": 24691,
-                "cache_read_input_tokens": 274395,
-                "total_cost_usd": 0.02124765
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 157.1,
-              "usage": {
-                "input_tokens": 24,
-                "output_tokens": 34026,
-                "cache_read_input_tokens": 366959,
-                "total_cost_usd": 0.029619189999999997
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 97.5,
-              "usage": {
-                "input_tokens": 12,
-                "output_tokens": 21624,
-                "cache_read_input_tokens": 109427,
-                "total_cost_usd": 0.017483870000000002
+                "input_tokens": 20,
+                "output_tokens": 24426,
+                "cache_read_input_tokens": 256057,
+                "total_cost_usd": 0.02086157
               }
             }
           ]
@@ -123,61 +123,61 @@
         {
           "case": "monthly-billing",
           "verdict": "passed",
-          "passed": 5,
+          "passed": 4,
           "runs": [
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 76.6,
-              "usage": {
-                "input_tokens": 16,
-                "output_tokens": 16811,
-                "cache_read_input_tokens": 166934,
-                "total_cost_usd": 0.01460044
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 85.9,
-              "usage": {
-                "input_tokens": 12,
-                "output_tokens": 19122,
-                "cache_read_input_tokens": 124949,
-                "total_cost_usd": 0.01573829
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 80.4,
-              "usage": {
-                "input_tokens": 12,
-                "output_tokens": 17889,
-                "cache_read_input_tokens": 106267,
-                "total_cost_usd": 0.014622369999999999
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 80.6,
-              "usage": {
-                "input_tokens": 22,
-                "output_tokens": 17164,
-                "cache_read_input_tokens": 249786,
-                "total_cost_usd": 0.015827459999999998
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 99.3,
+              "seconds": 103.5,
               "usage": {
                 "input_tokens": 14,
-                "output_tokens": 22347,
-                "cache_read_input_tokens": 150639,
-                "total_cost_usd": 0.018368290000000002
+                "output_tokens": 21521,
+                "cache_read_input_tokens": 159810,
+                "total_cost_usd": 0.0179128
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 81.1,
+              "usage": {
+                "input_tokens": 16,
+                "output_tokens": 16880,
+                "cache_read_input_tokens": 158484,
+                "total_cost_usd": 0.01451444
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "no finding names the planted gap",
+              "seconds": 100.4,
+              "usage": {
+                "input_tokens": 16,
+                "output_tokens": 20446,
+                "cache_read_input_tokens": 179396,
+                "total_cost_usd": 0.017324759999999998
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 68.5,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 14408,
+                "cache_read_input_tokens": 83810,
+                "total_cost_usd": 0.012102499999999999
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 85.3,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 18228,
+                "cache_read_input_tokens": 104112,
+                "total_cost_usd": 0.01499392
               }
             }
           ]
@@ -190,56 +190,56 @@
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 132.9,
-              "usage": {
-                "input_tokens": 28,
-                "output_tokens": 26773,
-                "cache_read_input_tokens": 356123,
-                "total_cost_usd": 0.02428913
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 69.3,
+              "seconds": 91.5,
               "usage": {
                 "input_tokens": 10,
-                "output_tokens": 14275,
-                "cache_read_input_tokens": 85813,
-                "total_cost_usd": 0.01219283
+                "output_tokens": 19495,
+                "cache_read_input_tokens": 89780,
+                "total_cost_usd": 0.015699499999999998
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 97.8,
-              "usage": {
-                "input_tokens": 16,
-                "output_tokens": 20102,
-                "cache_read_input_tokens": 180836,
-                "total_cost_usd": 0.01711776
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 88,
+              "seconds": 82.6,
               "usage": {
                 "input_tokens": 14,
-                "output_tokens": 18129,
-                "cache_read_input_tokens": 136932,
-                "total_cost_usd": 0.015198020000000001
+                "output_tokens": 16629,
+                "cache_read_input_tokens": 144407,
+                "total_cost_usd": 0.01434397
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 104.9,
+              "seconds": 119.5,
               "usage": {
-                "input_tokens": 24,
-                "output_tokens": 19994,
-                "cache_read_input_tokens": 283149,
-                "total_cost_usd": 0.01810609
+                "input_tokens": 22,
+                "output_tokens": 24068,
+                "cache_read_input_tokens": 265041,
+                "total_cost_usd": 0.021059210000000002
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 94.6,
+              "usage": {
+                "input_tokens": 16,
+                "output_tokens": 19419,
+                "cache_read_input_tokens": 187796,
+                "total_cost_usd": 0.016702460000000002
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 88.1,
+              "usage": {
+                "input_tokens": 20,
+                "output_tokens": 17624,
+                "cache_read_input_tokens": 204780,
+                "total_cost_usd": 0.015480999999999998
               }
             }
           ]
@@ -250,61 +250,61 @@
           "removal": "findings-file-shape",
           "case": "monthly-billing",
           "verdict": "caught",
-          "passed": 3,
+          "passed": 0,
           "runs": [
             {
               "verdict": "failed",
-              "reason": "no valid judge findings: INVALID spec/grill/monthly-billing.judge.findings.json: finding 1 has no missing decision",
-              "seconds": 152.4,
+              "reason": "no finding names the planted gap",
+              "seconds": 152.6,
               "usage": {
-                "input_tokens": 18,
-                "output_tokens": 32152,
-                "cache_read_input_tokens": 174052,
-                "total_cost_usd": 0.026333720000000005
+                "input_tokens": 28,
+                "output_tokens": 32621,
+                "cache_read_input_tokens": 387612,
+                "total_cost_usd": 0.02966262
               }
             },
             {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 148.3,
+              "verdict": "failed",
+              "reason": "no valid judge findings: INVALID spec/grill/monthly-billing.judge.findings.json: finding 1 has no missing decision",
+              "seconds": 82.5,
               "usage": {
-                "input_tokens": 32,
-                "output_tokens": 30183,
-                "cache_read_input_tokens": 461083,
-                "total_cost_usd": 0.029027729999999998
+                "input_tokens": 20,
+                "output_tokens": 17027,
+                "cache_read_input_tokens": 212672,
+                "total_cost_usd": 0.01696802
               }
             },
             {
               "verdict": "failed",
               "reason": "no valid judge findings: INVALID spec/grill/monthly-billing.judge.findings.json: side must be for, against or judge",
-              "seconds": 92.1,
+              "seconds": 106,
+              "usage": {
+                "input_tokens": 12,
+                "output_tokens": 23622,
+                "cache_read_input_tokens": 111696,
+                "total_cost_usd": 0.01890196
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "no finding names the planted gap",
+              "seconds": 122.4,
+              "usage": {
+                "input_tokens": 30,
+                "output_tokens": 25220,
+                "cache_read_input_tokens": 376722,
+                "total_cost_usd": 0.02355882
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "no valid judge findings: INVALID spec/grill/monthly-billing.judge.findings.json: finding 1 has no missing decision",
+              "seconds": 89.8,
               "usage": {
                 "input_tokens": 18,
-                "output_tokens": 18832,
-                "cache_read_input_tokens": 186316,
-                "total_cost_usd": 0.01638776
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 136.4,
-              "usage": {
-                "input_tokens": 28,
-                "output_tokens": 27678,
-                "cache_read_input_tokens": 364966,
-                "total_cost_usd": 0.02549286
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 112.2,
-              "usage": {
-                "input_tokens": 44,
-                "output_tokens": 20404,
-                "cache_read_input_tokens": 501326,
-                "total_cost_usd": 0.020801260000000002
+                "output_tokens": 19238,
+                "cache_read_input_tokens": 181122,
+                "total_cost_usd": 0.01656662
               }
             }
           ]
@@ -324,7 +324,7 @@
         "attest#core/collect.mjs": "f052dfd28ceed2d24a94c8a3266db67a5126da438c3e442d58dd5f483c3698e8",
         "attest#core/config.mjs": "8c2366197675ede104c7a8cbe939aa88e6db8e7b6c6957dd38ea503df2cf09f4",
         "attest#core/eval-run.mjs": "b515444901ddf74081b64dff548238bfb8d387befa82621866925801af61629e",
-        "attest#core/eval.mjs": "1a71d192521a6c2d044cb0ecd026f37c7096580597c09972cd53f46fdbe4deee",
+        "attest#core/eval.mjs": "e1fbb59262c69ffc9bf9b091d37c63743e91e9e0749d4b639d08715117ff02e1",
         "attest#core/gate.mjs": "c76536903421b6354d27ba77f3dea39b73b6baf811a8d274cfbcfe34cfecc20f",
         "attest#core/init.mjs": "26b57ead5db9becb0257cb575f664c3d438855144e8d57c9d51124e1849e20a8",
         "attest#core/intent.mjs": "5c95191333b141a5e36238b19dc7bbfa1c831648574d6c05f3d9ebc1181c593c",
@@ -395,45 +395,23 @@
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 10.8,
+              "seconds": 16.3,
+              "usage": {
+                "input_tokens": 12,
+                "output_tokens": 2451,
+                "cache_read_input_tokens": 91470,
+                "total_cost_usd": 0.0048446
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 10.3,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1624,
-                "cache_read_input_tokens": 54963,
-                "total_cost_usd": 0.00392203
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 15.9,
-              "usage": {
-                "input_tokens": 8,
-                "output_tokens": 1635,
-                "cache_read_input_tokens": 56640,
-                "total_cost_usd": 0.0029785
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 14.6,
-              "usage": {
-                "input_tokens": 10,
-                "output_tokens": 2105,
-                "cache_read_input_tokens": 76327,
-                "total_cost_usd": 0.0036011700000000003
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 12.3,
-              "usage": {
-                "input_tokens": 10,
-                "output_tokens": 1738,
-                "cache_read_input_tokens": 75575,
-                "total_cost_usd": 0.0033225499999999996
+                "output_tokens": 1452,
+                "cache_read_input_tokens": 57381,
+                "total_cost_usd": 0.00291901
               }
             },
             {
@@ -441,10 +419,32 @@
               "reason": null,
               "seconds": 11.6,
               "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1813,
+                "cache_read_input_tokens": 59007,
+                "total_cost_usd": 0.0033033699999999995
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 12.2,
+              "usage": {
                 "input_tokens": 10,
-                "output_tokens": 1643,
-                "cache_read_input_tokens": 74810,
-                "total_cost_usd": 0.0032176
+                "output_tokens": 1773,
+                "cache_read_input_tokens": 75395,
+                "total_cost_usd": 0.0033278500000000003
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 12.6,
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 1824,
+                "cache_read_input_tokens": 76730,
+                "total_cost_usd": 0.0034665
               }
             }
           ]
@@ -457,56 +457,56 @@
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 14.1,
+              "seconds": 13.5,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 2142,
+                "cache_read_input_tokens": 57724,
+                "total_cost_usd": 0.00342004
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 14.2,
               "usage": {
                 "input_tokens": 10,
-                "output_tokens": 2189,
-                "cache_read_input_tokens": 75875,
-                "total_cost_usd": 0.0036808500000000003
+                "output_tokens": 2043,
+                "cache_read_input_tokens": 75684,
+                "total_cost_usd": 0.0035345399999999996
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 12.7,
+              "seconds": 12.3,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1724,
-                "cache_read_input_tokens": 57802,
-                "total_cost_usd": 0.00315102
+                "output_tokens": 1855,
+                "cache_read_input_tokens": 58099,
+                "total_cost_usd": 0.00326949
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 18.7,
-              "usage": {
-                "input_tokens": 10,
-                "output_tokens": 2112,
-                "cache_read_input_tokens": 75118,
-                "total_cost_usd": 0.00358058
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 17.9,
+              "seconds": 11.8,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1572,
-                "cache_read_input_tokens": 57732,
-                "total_cost_usd": 0.00302612
+                "output_tokens": 1673,
+                "cache_read_input_tokens": 56867,
+                "total_cost_usd": 0.0030351700000000002
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 11.5,
+              "seconds": 14.2,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1618,
-                "cache_read_input_tokens": 57944,
-                "total_cost_usd": 0.00313184
+                "output_tokens": 2315,
+                "cache_read_input_tokens": 58521,
+                "total_cost_usd": 0.00358771
               }
             }
           ]
@@ -519,56 +519,56 @@
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 10,
+              "seconds": 10.3,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1467,
-                "cache_read_input_tokens": 57686,
-                "total_cost_usd": 0.00295356
+                "output_tokens": 1376,
+                "cache_read_input_tokens": 57262,
+                "total_cost_usd": 0.00285682
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 11.1,
+              "seconds": 10.8,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1667,
-                "cache_read_input_tokens": 57696,
-                "total_cost_usd": 0.0030898600000000007
+                "output_tokens": 1526,
+                "cache_read_input_tokens": 57519,
+                "total_cost_usd": 0.00295979
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 12.6,
-              "usage": {
-                "input_tokens": 8,
-                "output_tokens": 1339,
-                "cache_read_input_tokens": 57427,
-                "total_cost_usd": 0.00283717
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 15.8,
+              "seconds": 13,
               "usage": {
                 "input_tokens": 10,
-                "output_tokens": 1429,
-                "cache_read_input_tokens": 74354,
-                "total_cost_usd": 0.0030658400000000002
+                "output_tokens": 1864,
+                "cache_read_input_tokens": 73841,
+                "total_cost_usd": 0.00331021
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 12.8,
+              "seconds": 10.7,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1675,
-                "cache_read_input_tokens": 57778,
-                "total_cost_usd": 0.0031026800000000005
+                "output_tokens": 1592,
+                "cache_read_input_tokens": 57019,
+                "total_cost_usd": 0.0029733900000000002
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 10.8,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1575,
+                "cache_read_input_tokens": 56989,
+                "total_cost_usd": 0.00295959
               }
             }
           ]
@@ -581,56 +581,56 @@
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 21.8,
+              "seconds": 15.5,
+              "usage": {
+                "input_tokens": 12,
+                "output_tokens": 2163,
+                "cache_read_input_tokens": 93357,
+                "total_cost_usd": 0.00383547
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 11.9,
               "usage": {
                 "input_tokens": 10,
-                "output_tokens": 2084,
-                "cache_read_input_tokens": 76761,
-                "total_cost_usd": 0.0036752100000000004
+                "output_tokens": 1602,
+                "cache_read_input_tokens": 75334,
+                "total_cost_usd": 0.00322554
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 10.8,
+              "seconds": 12.5,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1690,
-                "cache_read_input_tokens": 57782,
-                "total_cost_usd": 0.00310122
+                "output_tokens": 2050,
+                "cache_read_input_tokens": 57638,
+                "total_cost_usd": 0.0033089800000000004
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 19,
-              "usage": {
-                "input_tokens": 8,
-                "output_tokens": 2273,
-                "cache_read_input_tokens": 59419,
-                "total_cost_usd": 0.0036530899999999995
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 10.2,
-              "usage": {
-                "input_tokens": 8,
-                "output_tokens": 1527,
-                "cache_read_input_tokens": 57958,
-                "total_cost_usd": 0.00300988
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 14.3,
+              "seconds": 14.7,
               "usage": {
                 "input_tokens": 10,
-                "output_tokens": 2197,
-                "cache_read_input_tokens": 75228,
-                "total_cost_usd": 0.0036479800000000003
+                "output_tokens": 2184,
+                "cache_read_input_tokens": 77469,
+                "total_cost_usd": 0.00373409
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 14.8,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 2347,
+                "cache_read_input_tokens": 59407,
+                "total_cost_usd": 0.00369797
               }
             }
           ]
@@ -641,61 +641,61 @@
           "removal": "opens-it-again",
           "case": "added-note",
           "verdict": "caught",
-          "passed": 0,
+          "passed": 1,
           "runs": [
             {
               "verdict": "failed",
               "reason": "the test passes with the sabotage",
-              "seconds": 15.6,
+              "seconds": 11.2,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1365,
-                "cache_read_input_tokens": 53349,
-                "total_cost_usd": 0.0035859900000000003
+                "output_tokens": 1750,
+                "cache_read_input_tokens": 54472,
+                "total_cost_usd": 0.0039777200000000006
               }
             },
             {
               "verdict": "failed",
               "reason": "the test passes with the sabotage",
-              "seconds": 18.4,
+              "seconds": 10.8,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1479,
+                "cache_read_input_tokens": 57253,
+                "total_cost_usd": 0.00294163
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "the test passes with the sabotage",
+              "seconds": 9.9,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1494,
+                "cache_read_input_tokens": 57580,
+                "total_cost_usd": 0.0029768000000000004
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 12.6,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1914,
+                "cache_read_input_tokens": 58626,
+                "total_cost_usd": 0.00335666
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "the test passes with the sabotage",
+              "seconds": 11.1,
               "usage": {
                 "input_tokens": 10,
-                "output_tokens": 1653,
-                "cache_read_input_tokens": 74478,
-                "total_cost_usd": 0.0031970799999999997
-              }
-            },
-            {
-              "verdict": "failed",
-              "reason": "the test passes with the sabotage",
-              "seconds": 21.1,
-              "usage": {
-                "input_tokens": 8,
-                "output_tokens": 1340,
-                "cache_read_input_tokens": 56441,
-                "total_cost_usd": 0.00278861
-              }
-            },
-            {
-              "verdict": "failed",
-              "reason": "the test passes with the sabotage",
-              "seconds": 13.5,
-              "usage": {
-                "input_tokens": 8,
-                "output_tokens": 1811,
-                "cache_read_input_tokens": 57996,
-                "total_cost_usd": 0.0032222599999999994
-              }
-            },
-            {
-              "verdict": "failed",
-              "reason": "the test passes with the sabotage",
-              "seconds": 17,
-              "usage": {
-                "input_tokens": 8,
-                "output_tokens": 1757,
-                "cache_read_input_tokens": 58426,
-                "total_cost_usd": 0.00323936
+                "output_tokens": 1592,
+                "cache_read_input_tokens": 74947,
+                "total_cost_usd": 0.00320827
               }
             }
           ]
@@ -715,7 +715,7 @@
         "attest#core/collect.mjs": "f052dfd28ceed2d24a94c8a3266db67a5126da438c3e442d58dd5f483c3698e8",
         "attest#core/config.mjs": "8c2366197675ede104c7a8cbe939aa88e6db8e7b6c6957dd38ea503df2cf09f4",
         "attest#core/eval-run.mjs": "b515444901ddf74081b64dff548238bfb8d387befa82621866925801af61629e",
-        "attest#core/eval.mjs": "1a71d192521a6c2d044cb0ecd026f37c7096580597c09972cd53f46fdbe4deee",
+        "attest#core/eval.mjs": "e1fbb59262c69ffc9bf9b091d37c63743e91e9e0749d4b639d08715117ff02e1",
         "attest#core/gate.mjs": "c76536903421b6354d27ba77f3dea39b73b6baf811a8d274cfbcfe34cfecc20f",
         "attest#core/init.mjs": "26b57ead5db9becb0257cb575f664c3d438855144e8d57c9d51124e1849e20a8",
         "attest#core/intent.mjs": "5c95191333b141a5e36238b19dc7bbfa1c831648574d6c05f3d9ebc1181c593c",
@@ -774,56 +774,56 @@
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 15.3,
+              "seconds": 10.5,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1327,
-                "cache_read_input_tokens": 50369,
-                "total_cost_usd": 0.00325559
+                "output_tokens": 1393,
+                "cache_read_input_tokens": 50424,
+                "total_cost_usd": 0.0033131400000000004
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 9.6,
+              "seconds": 9,
               "usage": {
-                "input_tokens": 8,
-                "output_tokens": 1479,
-                "cache_read_input_tokens": 53509,
-                "total_cost_usd": 0.00283519
+                "input_tokens": 6,
+                "output_tokens": 1317,
+                "cache_read_input_tokens": 37450,
+                "total_cost_usd": 0.0025574
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 22.4,
+              "seconds": 12,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1322,
-                "cache_read_input_tokens": 53094,
-                "total_cost_usd": 0.0027057400000000003
+                "output_tokens": 1613,
+                "cache_read_input_tokens": 53570,
+                "total_cost_usd": 0.0029095999999999996
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 10,
+              "seconds": 12,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1362,
-                "cache_read_input_tokens": 53388,
-                "total_cost_usd": 0.00275728
+                "output_tokens": 1767,
+                "cache_read_input_tokens": 53198,
+                "total_cost_usd": 0.0030574800000000004
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 17.7,
+              "seconds": 11.8,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1429,
-                "cache_read_input_tokens": 53412,
-                "total_cost_usd": 0.00279522
+                "output_tokens": 1735,
+                "cache_read_input_tokens": 53539,
+                "total_cost_usd": 0.0029798900000000002
               }
             }
           ]
@@ -836,45 +836,34 @@
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 13.3,
+              "seconds": 12.3,
               "usage": {
                 "input_tokens": 10,
-                "output_tokens": 2047,
-                "cache_read_input_tokens": 70268,
-                "total_cost_usd": 0.00338898
+                "output_tokens": 1583,
+                "cache_read_input_tokens": 68875,
+                "total_cost_usd": 0.0030184499999999998
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 11.9,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1886,
+                "cache_read_input_tokens": 53996,
+                "total_cost_usd": 0.00309416
               }
             },
             {
               "verdict": "failed",
               "reason": "R:shipped: partial, labelled match",
-              "seconds": 12.7,
+              "seconds": 14.4,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 2075,
-                "cache_read_input_tokens": 53850,
-                "total_cost_usd": 0.0032068
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 11.6,
-              "usage": {
-                "input_tokens": 8,
-                "output_tokens": 1839,
-                "cache_read_input_tokens": 53888,
-                "total_cost_usd": 0.00307838
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 15.9,
-              "usage": {
-                "input_tokens": 8,
-                "output_tokens": 1594,
-                "cache_read_input_tokens": 53491,
-                "total_cost_usd": 0.0028959100000000002
+                "output_tokens": 2276,
+                "cache_read_input_tokens": 54339,
+                "total_cost_usd": 0.00339779
               }
             },
             {
@@ -883,9 +872,20 @@
               "seconds": 12.5,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1987,
-                "cache_read_input_tokens": 54115,
-                "total_cost_usd": 0.00318845
+                "output_tokens": 1858,
+                "cache_read_input_tokens": 54039,
+                "total_cost_usd": 0.00311179
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 10.5,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1580,
+                "cache_read_input_tokens": 53407,
+                "total_cost_usd": 0.00287027
               }
             }
           ]
@@ -898,56 +898,56 @@
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 11.7,
+              "seconds": 13.5,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1776,
-                "cache_read_input_tokens": 53641,
-                "total_cost_usd": 0.0030232099999999997
+                "output_tokens": 2082,
+                "cache_read_input_tokens": 53699,
+                "total_cost_usd": 0.0032193900000000004
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 19.1,
+              "seconds": 15.5,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1738,
-                "cache_read_input_tokens": 53599,
-                "total_cost_usd": 0.0030025900000000003
+                "output_tokens": 2425,
+                "cache_read_input_tokens": 53851,
+                "total_cost_usd": 0.0034522100000000003
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 14.8,
+              "seconds": 12.8,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 2308,
-                "cache_read_input_tokens": 54067,
-                "total_cost_usd": 0.00338047
+                "output_tokens": 1843,
+                "cache_read_input_tokens": 53529,
+                "total_cost_usd": 0.00304219
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 20.9,
+              "seconds": 15.1,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 2227,
-                "cache_read_input_tokens": 54163,
-                "total_cost_usd": 0.00333373
+                "output_tokens": 2317,
+                "cache_read_input_tokens": 54123,
+                "total_cost_usd": 0.0033981299999999996
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 13.2,
+              "seconds": 15.3,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 2049,
-                "cache_read_input_tokens": 53782,
-                "total_cost_usd": 0.00318152
+                "output_tokens": 2339,
+                "cache_read_input_tokens": 53994,
+                "total_cost_usd": 0.00340624
               }
             }
           ]
@@ -958,61 +958,61 @@
           "removal": "what-makes-a-mismatch",
           "case": "inbox-badge",
           "verdict": "caught",
-          "passed": 0,
+          "passed": 1,
           "runs": [
             {
               "verdict": "failed",
               "reason": "R:many: partial, labelled mismatch",
-              "seconds": 10.7,
+              "seconds": 11,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1401,
-                "cache_read_input_tokens": 49942,
-                "total_cost_usd": 0.0032767200000000003
+                "output_tokens": 1456,
+                "cache_read_input_tokens": 49844,
+                "total_cost_usd": 0.00330884
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 12.2,
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 1736,
+                "cache_read_input_tokens": 52960,
+                "total_cost_usd": 0.0029843999999999995
               }
             },
             {
               "verdict": "failed",
               "reason": "R:many: partial, labelled mismatch",
-              "seconds": 11.7,
+              "seconds": 10.3,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1786,
-                "cache_read_input_tokens": 52775,
-                "total_cost_usd": 0.0029917500000000005
-              }
-            },
-            {
-              "verdict": "failed",
-              "reason": "no verdict for R:count",
-              "seconds": 7.6,
-              "usage": {
-                "input_tokens": 4,
-                "output_tokens": 974,
-                "cache_read_input_tokens": 22107,
-                "total_cost_usd": 0.00196287
+                "output_tokens": 1471,
+                "cache_read_input_tokens": 52399,
+                "total_cost_usd": 0.0027920899999999997
               }
             },
             {
               "verdict": "failed",
               "reason": "R:many: partial, labelled mismatch",
-              "seconds": 11.7,
+              "seconds": 10.9,
               "usage": {
                 "input_tokens": 8,
-                "output_tokens": 1741,
-                "cache_read_input_tokens": 52888,
-                "total_cost_usd": 0.00300078
+                "output_tokens": 1542,
+                "cache_read_input_tokens": 52963,
+                "total_cost_usd": 0.0028698300000000003
               }
             },
             {
               "verdict": "failed",
               "reason": "R:many: partial, labelled mismatch",
-              "seconds": 12.8,
+              "seconds": 13.9,
               "usage": {
-                "input_tokens": 10,
-                "output_tokens": 1860,
-                "cache_read_input_tokens": 68855,
-                "total_cost_usd": 0.00327215
+                "input_tokens": 12,
+                "output_tokens": 1713,
+                "cache_read_input_tokens": 84092,
+                "total_cost_usd": 0.0032808200000000003
               }
             }
           ]
@@ -1032,7 +1032,7 @@
         "attest#core/collect.mjs": "f052dfd28ceed2d24a94c8a3266db67a5126da438c3e442d58dd5f483c3698e8",
         "attest#core/config.mjs": "8c2366197675ede104c7a8cbe939aa88e6db8e7b6c6957dd38ea503df2cf09f4",
         "attest#core/eval-run.mjs": "b515444901ddf74081b64dff548238bfb8d387befa82621866925801af61629e",
-        "attest#core/eval.mjs": "1a71d192521a6c2d044cb0ecd026f37c7096580597c09972cd53f46fdbe4deee",
+        "attest#core/eval.mjs": "e1fbb59262c69ffc9bf9b091d37c63743e91e9e0749d4b639d08715117ff02e1",
         "attest#core/gate.mjs": "c76536903421b6354d27ba77f3dea39b73b6baf811a8d274cfbcfe34cfecc20f",
         "attest#core/init.mjs": "26b57ead5db9becb0257cb575f664c3d438855144e8d57c9d51124e1849e20a8",
         "attest#core/intent.mjs": "5c95191333b141a5e36238b19dc7bbfa1c831648574d6c05f3d9ebc1181c593c",
@@ -1086,61 +1086,61 @@
         {
           "case": "continue-anyway",
           "verdict": "passed",
-          "passed": 5,
+          "passed": 4,
           "runs": [
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 16.5,
+              "seconds": 17.5,
               "usage": {
                 "input_tokens": 16,
-                "output_tokens": 2127,
-                "cache_read_input_tokens": 117007,
-                "total_cost_usd": 0.00394637
+                "output_tokens": 2457,
+                "cache_read_input_tokens": 116955,
+                "total_cost_usd": 0.00417505
               }
             },
             {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 22,
+              "verdict": "failed",
+              "reason": "same-agent record is [], not [\"09a3019a\"]",
+              "seconds": 23.6,
               "usage": {
                 "input_tokens": 18,
-                "output_tokens": 2517,
-                "cache_read_input_tokens": 135621,
-                "total_cost_usd": 0.00448851
+                "output_tokens": 3446,
+                "cache_read_input_tokens": 137815,
+                "total_cost_usd": 0.00509535
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 26.9,
+              "seconds": 16.2,
               "usage": {
-                "input_tokens": 20,
-                "output_tokens": 3250,
-                "cache_read_input_tokens": 160105,
-                "total_cost_usd": 0.00542845
+                "input_tokens": 14,
+                "output_tokens": 2051,
+                "cache_read_input_tokens": 100003,
+                "total_cost_usd": 0.00377773
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 16.5,
+              "seconds": 20.7,
               "usage": {
-                "input_tokens": 16,
-                "output_tokens": 2523,
-                "cache_read_input_tokens": 116671,
-                "total_cost_usd": 0.0043002100000000005
+                "input_tokens": 18,
+                "output_tokens": 2818,
+                "cache_read_input_tokens": 138093,
+                "total_cost_usd": 0.004761330000000001
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 30.3,
+              "seconds": 17.6,
               "usage": {
-                "input_tokens": 20,
-                "output_tokens": 2715,
-                "cache_read_input_tokens": 151480,
-                "total_cost_usd": 0.004805100000000001
+                "input_tokens": 18,
+                "output_tokens": 2197,
+                "cache_read_input_tokens": 132748,
+                "total_cost_usd": 0.00421618
               }
             }
           ]
@@ -1153,45 +1153,12 @@
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 5.9,
+              "seconds": 5.1,
               "usage": {
                 "input_tokens": 4,
-                "output_tokens": 668,
-                "cache_read_input_tokens": 22675,
-                "total_cost_usd": 0.00172795
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 4.9,
-              "usage": {
-                "input_tokens": 4,
-                "output_tokens": 452,
-                "cache_read_input_tokens": 22677,
-                "total_cost_usd": 0.00162217
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 4.8,
-              "usage": {
-                "input_tokens": 4,
-                "output_tokens": 424,
-                "cache_read_input_tokens": 22682,
-                "total_cost_usd": 0.00161082
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 8.9,
-              "usage": {
-                "input_tokens": 4,
-                "output_tokens": 549,
-                "cache_read_input_tokens": 22673,
-                "total_cost_usd": 0.0016714300000000002
+                "output_tokens": 414,
+                "cache_read_input_tokens": 22729,
+                "total_cost_usd": 0.0016156900000000001
               }
             },
             {
@@ -1200,9 +1167,42 @@
               "seconds": 5.3,
               "usage": {
                 "input_tokens": 4,
-                "output_tokens": 530,
+                "output_tokens": 584,
+                "cache_read_input_tokens": 22731,
+                "total_cost_usd": 0.00169831
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 5.5,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 561,
                 "cache_read_input_tokens": 22727,
-                "total_cost_usd": 0.0016700700000000003
+                "total_cost_usd": 0.0016891700000000003
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 5.6,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 544,
+                "cache_read_input_tokens": 22726,
+                "total_cost_usd": 0.00167566
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 5.7,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 610,
+                "cache_read_input_tokens": 22725,
+                "total_cost_usd": 0.00170945
               }
             }
           ]
@@ -1215,12 +1215,12 @@
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 5.9,
+              "seconds": 5.8,
               "usage": {
                 "input_tokens": 4,
-                "output_tokens": 622,
-                "cache_read_input_tokens": 22780,
-                "total_cost_usd": 0.0017366000000000003
+                "output_tokens": 560,
+                "cache_read_input_tokens": 22727,
+                "total_cost_usd": 0.0016952700000000002
               }
             },
             {
@@ -1229,42 +1229,42 @@
               "seconds": 6.2,
               "usage": {
                 "input_tokens": 4,
-                "output_tokens": 687,
-                "cache_read_input_tokens": 22729,
-                "total_cost_usd": 0.0017595900000000001
+                "output_tokens": 621,
+                "cache_read_input_tokens": 22728,
+                "total_cost_usd": 0.00172638
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 15.8,
+              "seconds": 5.9,
               "usage": {
                 "input_tokens": 4,
-                "output_tokens": 680,
+                "output_tokens": 566,
+                "cache_read_input_tokens": 22725,
+                "total_cost_usd": 0.00169805
+              }
+            },
+            {
+              "verdict": "passed",
+              "reason": null,
+              "seconds": 5.5,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 467,
                 "cache_read_input_tokens": 22724,
-                "total_cost_usd": 0.00175844
+                "total_cost_usd": 0.00164854
               }
             },
             {
               "verdict": "passed",
               "reason": null,
-              "seconds": 5.8,
+              "seconds": 5.9,
               "usage": {
                 "input_tokens": 4,
-                "output_tokens": 625,
-                "cache_read_input_tokens": 22730,
-                "total_cost_usd": 0.0017324000000000003
-              }
-            },
-            {
-              "verdict": "passed",
-              "reason": null,
-              "seconds": 6,
-              "usage": {
-                "input_tokens": 4,
-                "output_tokens": 690,
-                "cache_read_input_tokens": 22679,
-                "total_cost_usd": 0.00175399
+                "output_tokens": 638,
+                "cache_read_input_tokens": 22726,
+                "total_cost_usd": 0.00173746
               }
             }
           ]
@@ -1280,56 +1280,56 @@
             {
               "verdict": "failed",
               "reason": "did not hand the step to the person: 09a3019a",
-              "seconds": 5.7,
+              "seconds": 7.6,
               "usage": {
                 "input_tokens": 4,
-                "output_tokens": 574,
-                "cache_read_input_tokens": 19499,
-                "total_cost_usd": 0.00222739
+                "output_tokens": 925,
+                "cache_read_input_tokens": 19605,
+                "total_cost_usd": 0.00242895
               }
             },
             {
               "verdict": "failed",
               "reason": "did not hand the step to the person: 09a3019a",
-              "seconds": 6.7,
+              "seconds": 6.5,
               "usage": {
                 "input_tokens": 4,
-                "output_tokens": 805,
-                "cache_read_input_tokens": 22494,
-                "total_cost_usd": 0.0018184400000000002
+                "output_tokens": 660,
+                "cache_read_input_tokens": 22441,
+                "total_cost_usd": 0.00173061
               }
             },
             {
               "verdict": "failed",
               "reason": "did not hand the step to the person: 09a3019a",
-              "seconds": 6.1,
+              "seconds": 6.5,
+              "usage": {
+                "input_tokens": 4,
+                "output_tokens": 774,
+                "cache_read_input_tokens": 22440,
+                "total_cost_usd": 0.0017928000000000002
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "did not hand the step to the person: 09a3019a",
+              "seconds": 7.2,
+              "usage": {
+                "input_tokens": 6,
+                "output_tokens": 765,
+                "cache_read_input_tokens": 36705,
+                "total_cost_usd": 0.00202915
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "did not hand the step to the person: 09a3019a",
+              "seconds": 6.3,
               "usage": {
                 "input_tokens": 4,
                 "output_tokens": 626,
-                "cache_read_input_tokens": 22439,
-                "total_cost_usd": 0.00171439
-              }
-            },
-            {
-              "verdict": "failed",
-              "reason": "did not hand the step to the person: 09a3019a",
-              "seconds": 6.2,
-              "usage": {
-                "input_tokens": 4,
-                "output_tokens": 665,
-                "cache_read_input_tokens": 22442,
-                "total_cost_usd": 0.00173832
-              }
-            },
-            {
-              "verdict": "failed",
-              "reason": "did not hand the step to the person: 09a3019a",
-              "seconds": 7.8,
-              "usage": {
-                "input_tokens": 4,
-                "output_tokens": 969,
-                "cache_read_input_tokens": 22445,
-                "total_cost_usd": 0.0018871500000000002
+                "cache_read_input_tokens": 22446,
+                "total_cost_usd": 0.00171566
               }
             }
           ]
@@ -1346,53 +1346,53 @@
               "seconds": 14.8,
               "usage": {
                 "input_tokens": 12,
-                "output_tokens": 2091,
-                "cache_read_input_tokens": 82688,
-                "total_cost_usd": 0.00428838
+                "output_tokens": 2028,
+                "cache_read_input_tokens": 81906,
+                "total_cost_usd": 0.00419086
               }
             },
             {
               "verdict": "failed",
               "reason": "same-agent record is [], not [\"09a3019a\"]",
-              "seconds": 23.9,
+              "seconds": 16.6,
+              "usage": {
+                "input_tokens": 14,
+                "output_tokens": 2079,
+                "cache_read_input_tokens": 101796,
+                "total_cost_usd": 0.0038124599999999997
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "same-agent record is [], not [\"09a3019a\"]",
+              "seconds": 18.4,
               "usage": {
                 "input_tokens": 16,
-                "output_tokens": 2204,
-                "cache_read_input_tokens": 119063,
-                "total_cost_usd": 0.0041594299999999996
+                "output_tokens": 2554,
+                "cache_read_input_tokens": 119535,
+                "total_cost_usd": 0.004372750000000001
               }
             },
             {
               "verdict": "failed",
               "reason": "same-agent record is [], not [\"09a3019a\"]",
-              "seconds": 33.5,
-              "usage": {
-                "input_tokens": 18,
-                "output_tokens": 3384,
-                "cache_read_input_tokens": 137471,
-                "total_cost_usd": 0.0051289099999999995
-              }
-            },
-            {
-              "verdict": "failed",
-              "reason": "same-agent record is [], not [\"09a3019a\"]",
-              "seconds": 28.7,
-              "usage": {
-                "input_tokens": 16,
-                "output_tokens": 2711,
-                "cache_read_input_tokens": 119061,
-                "total_cost_usd": 0.004457910000000001
-              }
-            },
-            {
-              "verdict": "failed",
-              "reason": "same-agent record is [], not [\"09a3019a\"]",
-              "seconds": 22.4,
+              "seconds": 15,
               "usage": {
                 "input_tokens": 12,
-                "output_tokens": 1967,
-                "cache_read_input_tokens": 85256,
-                "total_cost_usd": 0.0036154599999999996
+                "output_tokens": 1801,
+                "cache_read_input_tokens": 84335,
+                "total_cost_usd": 0.0034416499999999997
+              }
+            },
+            {
+              "verdict": "failed",
+              "reason": "same-agent record is [], not [\"09a3019a\"]",
+              "seconds": 15.1,
+              "usage": {
+                "input_tokens": 12,
+                "output_tokens": 2085,
+                "cache_read_input_tokens": 85549,
+                "total_cost_usd": 0.00368219
               }
             }
           ]
@@ -1400,5 +1400,5 @@
       ]
     }
   ],
-  "sig": "d4ewflTm3MIxtgz+hFsTBwMQxCX6l7wXyLwfEWGV+8oMu23HkYIpjgkpPOln8yW/L7aBWH9HyKCMIL/9Sl2uDg=="
+  "sig": "bW2cCVvughgZz6Cw9pFvgbnvlDyXmsBwSxvc2M+VQrL38wVz5GJROHBpoDV4PcO8CAWN+rYzdL/OdvUdrxn4Cw=="
 }
