@@ -91,6 +91,11 @@
         "id": "Q17",
         "source": "intent/agent-evals/request.md",
         "text": "Per release"
+      },
+      {
+        "id": "Q18",
+        "source": "intent/agent-evals/request.md",
+        "text": "Yes, accept them"
       }
     ]
   },
@@ -182,8 +187,8 @@
     },
     {
       "id": "grill-grade",
-      "from": ["Q6"],
-      "ears": "WHEN a planted-gap run ends THE command SHALL pass it only when spec/grill/<feature>.judge.findings.json in the copy passes attest findings (else no valid judge findings: <what attest findings printed>), holds at most maxFindings findings (else more than <maxFindings> findings), and one finding has axis equal to planted.axis and every planted word as a whole word, case ignored, in its scenario or missing text (else no finding names the planted gap)"
+      "from": ["Q6", "Q18"],
+      "ears": "WHEN a planted-gap run ends THE command SHALL pass it only when spec/grill/<feature>.judge.findings.json in the copy passes attest findings (else no valid judge findings: <what attest findings printed>), holds at most maxFindings findings (else more than <maxFindings> findings), and one finding has axis equal to planted.axis and at least one planted word as a whole word, case ignored, in its scenario or missing text (else no finding names the planted gap)"
     },
     {
       "id": "agent-fails",
@@ -409,9 +414,9 @@
       ]
     },
     "R:grill-grade": {
-      "sees": "a fake agent whose judge findings hold one finding with the planted axis and every planted word (any case, split across scenario and missing) passes; one with a word only inside a longer word, only in severity, or under another axis records no finding names the planted gap; one with maxFindings plus 1 findings records more than <maxFindings> findings; one with a finding missing its scenario records no valid judge findings: <the exact line attest findings prints for that file>",
+      "sees": "a fake agent whose judge findings hold one finding with the planted axis and one of its two planted words (any case, in scenario or in missing) passes; one with the planted axis and no planted word, with a word only inside a longer word, only in severity, or under another axis records no finding names the planted gap; one with maxFindings plus 1 findings records more than <maxFindings> findings; one with a finding missing its scenario records no valid judge findings: <the exact line attest findings prints for that file>",
       "tests": [
-        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > planted-gap: one finding with the planted axis and every planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason"
+        "test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > planted-gap: one finding with the planted axis and at least one planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason"
       ]
     },
     "R:agent-fails": {

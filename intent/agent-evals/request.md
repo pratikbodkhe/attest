@@ -39,3 +39,7 @@ Asked where the eval signing key should live (Keychain or a plain file), the own
 Asked on 2026-12-16 whether evals should be required per release instead of for every product change, since any change to the code of attest made every signed result stale, the owner answered in chat:
 
 > Per release
+
+Asked on 2026-12-16 whether the grader may also accept "31" and "31st" for the `monthly-billing` eval, since it rejected findings that name the gap without the word "February", the owner answered in chat:
+
+> Yes, accept them

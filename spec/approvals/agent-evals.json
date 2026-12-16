@@ -1,10 +1,10 @@
 {
   "feature": "agent-evals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-16T05:07:39.561Z",
+  "at": "2026-12-16T08:23:14.325Z",
   "digest": {
     "v": 1,
-    "sha256": "0a0d034304ea18dffa4740d668ecc0424556d97384ec213c11c40e60897b8cff",
+    "sha256": "5ef453584fc520aea639fa3e72ac24ea1f44262e9fedc2f6b4ecf3467aa9af6a",
     "tier": "T2",
     "items": {
       "quote Q1": "6b0102783b08",
@@ -24,6 +24,7 @@
       "quote Q15": "053f8203dfcd",
       "quote Q16": "41912c07df73",
       "quote Q17": "c00dbc23bc76",
+      "quote Q18": "6961f1310d4a",
       "sources": "ac9513274611",
       "rule three-suites": "49ab588740d8",
       "rule grill-axes": "8a966ff24e50",
@@ -42,7 +43,7 @@
       "rule untouched-files": "07f08db1b9de",
       "rule architect-grade": "643772c87150",
       "rule judge-grade": "e9cf37ea7c61",
-      "rule grill-grade": "e2f3ae0a44f1",
+      "rule grill-grade": "117b0b76fc99",
       "rule agent-fails": "5272a42d9cd5",
       "rule n-of-m": "d86c6a7b549c",
       "rule usage": "f0368d3587ee",
@@ -78,7 +79,7 @@
       "sees R:eval-options": "78f3c8479d1e",
       "sees R:gate-evals": "ef364e2a8984",
       "sees R:grill-axes": "1ee8249e6671",
-      "sees R:grill-grade": "d524fcae5d40",
+      "sees R:grill-grade": "e620c52c1ee0",
       "sees R:judge-grade": "320c5662bf27",
       "sees R:key-change-named": "0697f30870cb",
       "sees R:n-of-m": "b26fca65fc7e",

@@ -266,8 +266,38 @@
       "find": "if (list.length > c.maxFindings)\n      return `more than ${c.maxFindings} findings`;",
       "replace": "if (false) return `more than ${c.maxFindings} findings`;",
       "test": "test/agent-evals.runs.test.js",
-      "testName": "planted-gap: one finding with the planted axis and every planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
+      "testName": "planted-gap: one finding with the planted axis and at least one planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
       "why": "a grill that lists every axis would always name the gap"
+    },
+    {
+      "name": "a finding needs every planted word",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "planted.words.some((w) =>",
+      "replace": "planted.words.every((w) =>",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "planted-gap: one finding with the planted axis and at least one planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
+      "why": "a finding that names the gap in other words would be refused"
+    },
+    {
+      "name": "the planted axis alone names the gap",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "planted.words.some((w) =>",
+      "replace": "[''].some((w) => !w ||",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "planted-gap: one finding with the planted axis and at least one planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
+      "why": "any finding on the right axis would pass without naming the gap"
+    },
+    {
+      "name": "a planted word under another axis counts",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "f?.axis === planted.axis &&",
+      "replace": "f &&",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "planted-gap: one finding with the planted axis and at least one planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
+      "why": "a finding about something else would pass for holding one common word"
     },
     {
       "name": "an agent that cannot start is not named",
