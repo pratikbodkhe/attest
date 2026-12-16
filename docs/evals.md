@@ -129,7 +129,7 @@ The one way to make results CI accepts is this command, followed by a commit of 
 CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE=<(security find-generic-password -s attest-eval-key -w) node cli.mjs eval --changed && CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s attest-eval-agent -w)" ATTEST_EVAL_KEY_FILE=<(security find-generic-password -s attest-eval-key -w) node cli.mjs eval --sabotage --changed
 ```
 
-Then commit evals/results.json. Run it at your Mac, not over Remote Control. Run one signed eval at a time. Every change to a prompt, a file under evals/<suite>/, evals in attest.json or attest's eval code needs this command again.
+Then commit evals/results.json. Run it at your Mac, not over Remote Control. Run one signed eval at a time. Every change to a prompt, a file under evals/<suite>/, evals in attest.json, attest's eval code or attest's version needs this command again. Any other change of attest's code needs it only before the next release. Tag the commit the evals ran on: before you tag, run node cli.mjs gate there and see no EVAL DUE line.
 
 The setup makes an Ed25519 key pair. The private half goes only into the Keychain item attest-eval-key, passed to security on stdin, never in a command argument or a file. The line prints only the public half, derived from what the Keychain item holds.
 
@@ -153,15 +153,17 @@ The agent under eval can read CLAUDE_CODE_OAUTH_TOKEN in its own environment, th
 
 List suites in `requireEvals` in `attest.json`. `attest gate --merge` checks the sig with the public key in `evals.publicKey` and holds no secret. It fails with:
 
-| Line                                                                   | Meaning                                                                                                                                                        |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOT EVALUATED <suite>: attest.json names no evals.publicKey`          | No public key, so no result can pass.                                                                                                                          |
-| `NOT EVALUATED <suite>: no signed eval result; ...`                    | `evals/results.json` is missing, not JSON, unsigned or not signed with the eval key, or holds no entry for the suite. One edited byte voids every suite in it. |
-| `STALE EVAL <suite>: <path> changed since the eval ran; ...`           | The prompt, a file of the suite, `evals` in `attest.json` or attest's eval code changed.                                                                       |
-| `NOT EVALUATED <suite> <case>: ...`                                    | The case has no result.                                                                                                                                        |
-| `EVAL FAILED <suite> <case>: <p> of <runs> runs passed (needs <pass>)` | Too few runs passed.                                                                                                                                           |
-| `PROMPT SABOTAGE SURVIVED <suite> <removal>: ...`                      | The prompt still passed with the text cut out.                                                                                                                 |
-| `PROMPT SABOTAGE NOT RUN <suite> <removal>: ...`                       | The removal has no finished result.                                                                                                                            |
+| Line                                                                   | Meaning                                                                                                                                                                                    |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NOT EVALUATED <suite>: attest.json names no evals.publicKey`          | No public key, so no result can pass.                                                                                                                                                      |
+| `NOT EVALUATED <suite>: no signed eval result; ...`                    | `evals/results.json` is missing, not JSON, unsigned or not signed with the eval key, or holds no entry for the suite. One edited byte voids every suite in it.                             |
+| `STALE EVAL <suite>: <path> changed since the eval ran; ...`           | The prompt, a file of the suite, `evals` in `attest.json`, attest's eval code (`core/eval.mjs`, `core/eval-run.mjs`, `defaults/`) or attest's version (`package.json`, `VERSION`) changed. |
+| `NOT EVALUATED <suite> <case>: ...`                                    | The case has no result.                                                                                                                                                                    |
+| `EVAL FAILED <suite> <case>: <p> of <runs> runs passed (needs <pass>)` | Too few runs passed.                                                                                                                                                                       |
+| `PROMPT SABOTAGE SURVIVED <suite> <removal>: ...`                      | The prompt still passed with the text cut out.                                                                                                                                             |
+| `PROMPT SABOTAGE NOT RUN <suite> <removal>: ...`                       | The removal has no finished result.                                                                                                                                                        |
+
+`EVAL DUE <suite>: attest's code changed since the eval ran; run attest eval --suite <suite> before the next release` is a note, not a failure. Other code of attest changed, so the result still counts until the next release. A release changes the version, so its pull request cannot merge without a new run.
 
 A plain `attest gate` prints the same lines without failing. `gate --base <ref>` prints a `WEAKENED` line when a suite is removed, runs or pass go down, more failures are allowed, the model or grader changes, a case or removal is removed or changed, a case's answers change, a suite leaves `requireEvals`, `evals.agent` changes, or `evals.publicKey` is added, removed or changed.
 

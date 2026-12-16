@@ -14,8 +14,8 @@ import { note, problem } from './util.mjs';
 // what the gate reads from them. Running the agents lives in eval-run.mjs.
 
 export const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
-// The files whose bytes decide how an eval runs and grades; a change to any makes every result stale.
-// The attest files a run's launcher and graders use, copied with node_modules into the toolchain.
+// The attest files a run's launcher and graders use, copied with node_modules into the toolchain. Every result
+// is stamped with their bytes; staleWhat says which change blocks a merge and which waits for a release.
 export const ATTEST_FILES = [
   'cli.mjs',
   'package.json',
@@ -379,12 +379,17 @@ export function readResults(root, key) {
 export const signedEntry = (root, key, name) =>
   readResults(root, key).find((e) => e?.suite === name && entryOk(e));
 
-const staleWhat = (key) =>
-  key.startsWith('attest#')
-    ? "attest's eval code"
-    : key === 'attest.json#evals'
-      ? 'evals in attest.json'
-      : key;
+const EVAL_CODE = /^attest#(core\/eval(-run)?\.mjs$|defaults\/)/;
+// What a changed stamp key means for the gate, or null for attest code that only a release needs a new run for.
+// A release always changes the version, so no release passes the gate on an old run.
+const staleWhat = (key) => {
+  if (key === 'attest.json#evals') return 'evals in attest.json';
+  if (!key.startsWith('attest#')) return key;
+  if (EVAL_CODE.test(key)) return "attest's eval code";
+  return ['attest#package.json', 'attest#VERSION'].includes(key)
+    ? "attest's version"
+    : null;
+};
 
 export const failedLine = (suite, c, runs, pass) =>
   `EVAL FAILED ${suite} ${c.case}: ${c.passed} of ${runs} runs passed (needs ${pass})`;
@@ -425,15 +430,22 @@ export function evalGateLines(root, config, merge) {
       ...new Set([...Object.keys(now), ...Object.keys(entry.stamp)]),
     ]
       .sort()
-      .find((k) => now[k] !== entry.stamp[k]);
-    if (changed) {
+      .filter((k) => now[k] !== entry.stamp[k]);
+    const stale = changed.map(staleWhat).find(Boolean);
+    if (stale) {
       lines.push(
         say(
-          `STALE EVAL ${name}: ${staleWhat(changed)} changed since the eval ran; run attest eval --suite ${name}`,
+          `STALE EVAL ${name}: ${stale} changed since the eval ran; run attest eval --suite ${name}`,
         ),
       );
       continue;
     }
+    if (changed.length)
+      lines.push(
+        note(
+          `EVAL DUE ${name}: attest's code changed since the eval ran; run attest eval --suite ${name} before the next release`,
+        ),
+      );
     const { suite } = readSuite(root, name);
     for (const c of folders(join(root, 'evals', name))) {
       const got = entry.cases.find((e) => e.case === c);
