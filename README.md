@@ -1,6 +1,7 @@
 # attest
 
 [![tests and self gate](https://github.com/pratikbodkhe/attest/actions/workflows/test.yml/badge.svg)](https://github.com/pratikbodkhe/attest/actions/workflows/test.yml)
+[![npm](https://img.shields.io/npm/v/attest-cli)](https://www.npmjs.com/package/attest-cli)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)
 
@@ -99,6 +100,25 @@ You need Node 22 or newer and git. Your project can use any language, and you do
 4. Run `node tools/attest/cli.mjs next` to see the next step for each feature.
 
 [Getting started](docs/getting-started.md) shows the full example, with a spec and an approval.
+
+### With npm
+
+After step 1, you can run every command without installing anything:
+
+```console
+$ npx attest-cli run -- pytest
+$ npx attest-cli gate
+$ npx attest-cli next
+```
+
+To keep one version in the project, run `npm install --save-dev attest-cli` and use `npx attest`. To update it, run `npm install --save-dev attest-cli@latest`, then read the [release notes](https://github.com/pratikbodkhe/attest/releases).
+
+There are two packages:
+
+| Package                                                    | You need it                                                                        |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [`attest-cli`](https://www.npmjs.com/package/attest-cli)   | for the `attest` command. It includes the adapters for Jest, pytest and Swift.     |
+| [`attest-jest`](https://www.npmjs.com/package/attest-jest) | only with Jest and the Claude Code plugin. It loads the adapter the plugin brings. |
 
 ### With Jest or Swift
 
