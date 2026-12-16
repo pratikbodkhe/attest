@@ -57,8 +57,6 @@ reporters: ['default', '<rootDir>/tools/attest/adapters/jest/reporter.cjs'],
 testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tools/'],
 ```
 
-> `attest-jest` is not on npm yet. Until this note is gone, do not install it from npm.
-
 In a repository that pins attest (it uses the plugin and has no `tools/attest/`), install the small loader instead: `npm i -D attest-jest`. It has no dependencies and holds no checks. It loads the adapter of the attest on the machine (`ATTEST_HOME`, then the plugin's install folder, then an `attest` on the `PATH`), or of the pinned commit in CI:
 
 ```js

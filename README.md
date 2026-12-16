@@ -64,8 +64,6 @@ attest cannot tell whether you asked for the right thing. If you approve a wrong
 
 You need Node 22 or newer and git. Your project can use any language, and you do not need an AI agent. These steps use a Python project with pytest 8.0 or newer. For another test runner, see [With Jest or Swift](#with-jest-or-swift).
 
-> The npm packages `attest-cli` and `attest-jest` are not published yet. Until this note is gone, do not install them from npm: use the pinned command in step 1.
-
 1. Add attest to your repository.
 
    attest is on npm as attest-cli, and the command it installs is attest. Run this from the repository root; it writes attest.json and .claude/settings.json:
