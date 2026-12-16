@@ -106,7 +106,7 @@
     {
       "id": "hooks-fail-open",
       "from": ["Q4", "Q5"],
-      "ears": "IF the guard or the stop hook fails or runs past 30 seconds in a project that has attest.json THE hook SHALL allow the action and print one time in the session that it could not check the step and that CI still checks it"
+      "ears": "IF the stop hook fails or runs past 30 seconds in a project that has attest.json THE stop hook SHALL let the agent stop and print one time in the session that it could not check the step and that CI still checks it; a guard that breaks stops the action, as the guard-crash spec says"
     }
   ],
   "cases": {
@@ -249,9 +249,8 @@
       ]
     },
     "R:hooks-fail-open": {
-      "sees": "a tool input the guard cannot read, a hook file that is gone after a plugin update, and a stop hook whose attest next runs past 30 seconds each let the action go ahead and print \"attest guard could not check this step: <reason>. CI still checks it.\" one time in the session; the same failure in a repository without attest.json prints nothing",
+      "sees": "a hook file that is gone after a plugin update and a stop hook whose attest next runs past 30 seconds each let the action go ahead and print \"attest guard could not check this step: <reason>. CI still checks it.\" one time in the session; the same failure in a repository without attest.json prints nothing",
       "tests": [
-        "test/plugin.test.js > a tool input the guard cannot read lets the action go ahead and says CI still checks it",
         "test/plugin.test.js > a hook file that is gone after a plugin update lets the action go ahead and says CI still checks it",
         "test/plugin.test.js > a stop hook whose attest next runs past 30 seconds lets the agent stop and says so once in the session",
         "test/plugin.test.js > the same failures in a repository without attest.json print nothing"
@@ -279,10 +278,9 @@
       ]
     },
     "X:partial-run": {
-      "sees": "init cut after .claude/settings.json and before attest.json leaves no attest.json, so the hooks stay silent, and a second run writes attest.json and adds no settings entry twice; a hook that crashes or times out allows the action and prints \"attest guard could not check this step: <reason>. CI still checks it.\" one time",
+      "sees": "init cut after .claude/settings.json and before attest.json leaves no attest.json, so the hooks stay silent, and a second run writes attest.json and adds no settings entry twice; a stop hook that crashes or times out lets the agent stop and prints \"attest guard could not check this step: <reason>. CI still checks it.\" one time",
       "tests": [
         "test/plugin.test.js > after init is cut between .claude/settings.json and attest.json the hooks stay silent and a second run finishes without adding twice",
-        "test/plugin.test.js > a tool input the guard cannot read lets the action go ahead and says CI still checks it",
         "test/plugin.test.js > a hook file that is gone after a plugin update lets the action go ahead and says CI still checks it",
         "test/plugin.test.js > a stop hook whose attest next runs past 30 seconds lets the agent stop and says so once in the session",
         "test/plugin.test.js > init cut by a top-level folder it cannot write has already written .claude/settings.json, leaves no attest.json, and a second run finishes without adding twice"
