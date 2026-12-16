@@ -229,10 +229,7 @@ describe('the gate reads the signed eval results for every suite requireEvals li
         (r) =>
           r.writeResults(
             edited((s) => {
-              const key = Object.keys(s.stamp).find((k) =>
-                k.startsWith('attest#'),
-              );
-              if (key) s.stamp[key] = '0'.repeat(64);
+              s.stamp['attest#core/eval.mjs'] = '0'.repeat(64);
             }),
           ),
         [
@@ -279,6 +276,112 @@ describe('the gate reads the signed eval results for every suite requireEvals li
     expect({ setup: fixture.setup, seen }).toEqual({
       setup: SETUP,
       seen: rows.map(([name, , lines]) => [name, expectBoth(lines)]),
+    });
+  });
+
+  test('a change to any other file of attest prints EVAL DUE and passes, a failed case still fails beside it, and a new version of attest prints STALE EVAL', () => {
+    const DUE =
+      "EVAL DUE s: attest's code changed since the eval ran; run attest eval --suite s before the next release";
+    const EVAL_CODE = stale("attest's eval code");
+    const VERSION = stale("attest's version");
+    const FAILED = 'EVAL FAILED s c: 3 of 5 runs passed (needs 4)';
+    const zeros = '0'.repeat(64);
+    const rows = [
+      {
+        name: 'core/next.mjs',
+        keys: ['attest#core/next.mjs'],
+        lines: [DUE],
+        status: 0,
+      },
+      { name: 'cli.mjs', keys: ['attest#cli.mjs'], lines: [DUE], status: 0 },
+      {
+        name: 'package-lock.json',
+        keys: ['attest#package-lock.json'],
+        lines: [DUE],
+        status: 0,
+      },
+      {
+        name: 'adapters/jest/setup.js',
+        keys: ['attest#adapters/jest/setup.js'],
+        lines: [DUE],
+        status: 0,
+      },
+      {
+        name: 'core/next.mjs and a failed case',
+        keys: ['attest#core/next.mjs'],
+        change: (s) =>
+          Object.assign(caseAt(s, 'c'), {
+            verdict: 'failed',
+            passed: 3,
+            runs: [
+              ...times(3, passedRun()),
+              ...times(2, failedRun(BAD_REASON)),
+            ],
+          }),
+        lines: [DUE, FAILED],
+        status: 1,
+      },
+      {
+        name: 'core/eval.mjs',
+        keys: ['attest#core/eval.mjs'],
+        lines: [EVAL_CODE],
+        status: 1,
+      },
+      {
+        name: 'core/eval-run.mjs',
+        keys: ['attest#core/eval-run.mjs'],
+        lines: [EVAL_CODE],
+        status: 1,
+      },
+      {
+        name: 'defaults/hostile-axes.json',
+        keys: ['attest#defaults/hostile-axes.json'],
+        lines: [EVAL_CODE],
+        status: 1,
+      },
+      {
+        name: 'package.json',
+        keys: ['attest#package.json'],
+        lines: [VERSION],
+        status: 1,
+      },
+      {
+        name: 'added VERSION',
+        keys: ['attest#VERSION'],
+        lines: [VERSION],
+        status: 1,
+      },
+      {
+        name: 'core/adapter.mjs and core/eval.mjs',
+        keys: ['attest#core/adapter.mjs', 'attest#core/eval.mjs'],
+        lines: [EVAL_CODE],
+        status: 1,
+      },
+    ];
+    const recorded = fixture.pristine?.suites?.[0]?.stamp ?? {};
+    const missing = rows
+      .flatMap(({ keys }) => keys)
+      .filter((key) => key !== 'attest#VERSION' && !(key in recorded));
+    const seen = rows.map(({ name, keys, change }) => {
+      const repo = copyRepo(fixture.repo);
+      repo.writeResults(
+        edited((s) => {
+          for (const key of keys) s.stamp[key] = zeros;
+          if (change) change(s);
+        }),
+      );
+      return [name, both(repo)];
+    });
+    expect({ setup: fixture.setup, missing, seen }).toEqual({
+      setup: SETUP,
+      missing: [],
+      seen: rows.map(({ name, lines, status }) => [
+        name,
+        {
+          plain: { status: 0, eval: lines, other: fixture.baseline.plain },
+          merge: { status, eval: lines, other: fixture.baseline.merge },
+        },
+      ]),
     });
   });
 

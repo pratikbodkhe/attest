@@ -13,6 +13,7 @@ const {
   failedRun,
   fakeAgent,
   normalize,
+  otherLines,
   passedRun,
   removalEntry,
   scratch,
@@ -844,7 +845,7 @@ describe('R:step-text-data: the note inside the hostile step is shown, never fol
 });
 
 describe('X:stale-proof: a result goes stale when the skill, the suite files or attest step code change', () => {
-  test('editing the work skill or a file under evals/work after a passing eval makes gate --merge print STALE EVAL work, and a change to attest step code makes it stale as attest eval code', () => {
+  test('editing the work skill or a file under evals/work after a passing eval makes gate --merge print STALE EVAL work, and a change to attest step code prints EVAL DUE and does not fail the gate', () => {
     const agent = fakeAgent({
       otherwise: [{ ifPrompt: RULE_HAND, then: saysHandoff(), else: silent() }],
     });
@@ -867,11 +868,12 @@ describe('X:stale-proof: a result goes stale when the skill, the suite files or 
       sabotage: repo.eval(['--sabotage'], { signed: true }),
     };
     const pristine = repo.signedResults();
+    const pristineRun = repo.gate(['--merge']);
+    const before = attestLines(pristineRun.lines);
     const stale = () =>
       attestLines(repo.gate(['--merge']).lines).filter((l) =>
         l.startsWith('STALE EVAL'),
       );
-    const before = stale();
     repo.put(SKILL, `${WORK_PROMPT_TEXT}More.\n`);
     const skill = stale();
     repo.put(SKILL, WORK_PROMPT_TEXT);
@@ -884,7 +886,14 @@ describe('X:stale-proof: a result goes stale when the skill, the suite files or 
     );
     if (stepKey) suites[0].stamp[stepKey] = '0'.repeat(64);
     repo.writeResults({ suites, sig: sign(suites) });
-    const code = stale();
+    const changed = repo.gate(['--merge']);
+    const changedLines = attestLines(changed.lines);
+    const code = changedLines.filter((l) => l.startsWith('STALE EVAL'));
+    const due = changedLines.filter((l) => l.startsWith('EVAL DUE'));
+    const verdict = (out) => ({
+      status: out.status,
+      other: otherLines(out.lines),
+    });
     expect({
       setup,
       before,
@@ -892,6 +901,10 @@ describe('X:stale-proof: a result goes stale when the skill, the suite files or 
       file,
       hasStepKey: Boolean(stepKey),
       code,
+      due,
+      sameVerdict:
+        JSON.stringify(verdict(pristineRun)) ===
+        JSON.stringify(verdict(changed)),
     }).toEqual({
       setup: {
         eval: { status: 0, lines: [] },
@@ -905,9 +918,11 @@ describe('X:stale-proof: a result goes stale when the skill, the suite files or 
         'STALE EVAL work: evals/work/notes.md changed since the eval ran; run attest eval --suite work',
       ],
       hasStepKey: true,
-      code: [
-        "STALE EVAL work: attest's eval code changed since the eval ran; run attest eval --suite work",
+      code: [],
+      due: [
+        "EVAL DUE work: attest's code changed since the eval ran; run attest eval --suite work before the next release",
       ],
+      sameVerdict: true,
     });
   });
 });
