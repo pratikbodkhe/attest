@@ -121,6 +121,8 @@ The guard hook stops edits to protected paths.
 - The protected paths come from `protect` in `attest.json`.
 - A deny from the hook applies in all permission modes.
 - To turn off the guard, a person starts Claude with `ATTEST_GUARD=off`.
+- A guard that breaks, cannot read its input, or takes longer than 10 seconds, stops the action. A person corrects `protect` in `attest.json`, or starts Claude with `ATTEST_GUARD=off`.
+- Claude Code lets the action through when node cannot start the hook, or when the hook itself is killed. To stop the action then too, add `"onFailure": "block"` to the guard hook in the `.claude/settings.json` of the repository (Claude Code 2.1.295 or newer).
 
 The guard is a safety rail, not a sandbox. The gate and CI make the decision.
 

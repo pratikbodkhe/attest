@@ -1,0 +1,136 @@
+{
+  "feature": "guard-crash",
+  "tier": "T3",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/guard-crash/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/guard-crash/request.md",
+        "text": "A plugin hook that crashes or cannot read its input does not let the action through"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/guard-crash/request.md",
+        "text": "a command line that makes the guard parser throw would pass"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/guard-crash/request.md",
+        "text": "When the guard itself breaks it stops the action until Claude restarts with ATTEST_GUARD=off."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/guard-crash/request.md",
+        "text": "The stop hook stays as it is."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "broken-stops",
+      "from": ["Q1", "Q2", "Q3"],
+      "ears": "WHEN the check of an action ends in any way but a decision, by an error, by running out of memory, or by not answering within 10 seconds, THE guard SHALL deny the tool call, whatever the tool, with exit code 0 and the reason \"attest guard: the guard broke, so it stopped this action (it could not finish its check). A person can correct a wrong value under protect in attest.json, or start Claude with ATTEST_GUARD=off.\", and SHALL let node's error text through to standard error; for input on which the guard of git blob 9801a6a2e49520545d0522183f22f422f7927281 ends that way, this rule replaces the zero-change rule of guard-closed"
+    },
+    {
+      "id": "unread-stops",
+      "from": ["Q1", "Q3"],
+      "ears": "WHEN what the guard receives is not a JSON object with a text tool_name THE guard SHALL deny with exit code 0 and the reason \"attest guard: the guard broke, so it stopped this action (it could not read its input). A person can correct a wrong value under protect in attest.json, or start Claude with ATTEST_GUARD=off.\""
+    },
+    {
+      "id": "person-off",
+      "from": ["Q3"],
+      "ears": "WHILE Claude runs with ATTEST_GUARD=off THE guard SHALL print nothing and exit 0, also for input it cannot read and for settings that would break it"
+    },
+    {
+      "id": "stands-down",
+      "from": ["Q1"],
+      "ears": "WHERE the plugin guard does not decide, in a project without attest.json or with a committed vendored attest, THE plugin guard SHALL print nothing and exit 0, also for input it cannot read"
+    },
+    {
+      "id": "stop-hook-same",
+      "from": ["Q4"],
+      "ears": "THE change SHALL leave claude/hooks/attest-stop.mjs as it is, so the stop hook still lets the agent stop when it cannot read its input"
+    },
+    {
+      "id": "limits-documented",
+      "from": ["Q3"],
+      "ears": "THE page docs/trust.md SHALL say that a guard that breaks or takes longer than 10 seconds stops the action and how a person turns it off, and SHALL say that Claude Code lets the action through when node cannot start the hook or the hook itself is killed, and which setting of Claude Code stops the action then too"
+    }
+  ],
+  "cases": {
+    "R:broken-stops": {
+      "sees": "under --plugin, with protect.paths [1] in attest.json an Edit of src/app.js, and with protect.allow {\"main\": 5} a Read of src/app.js, are each denied with exactly \"attest guard: the guard broke, so it stopped this action (it could not finish its check). A person can correct a wrong value under protect in attest.json, or start Claude with ATTEST_GUARD=off.\", exit 0, and standard error is not empty; with a healthy attest.json a Bash line of \"eval \" 20000 times followed by \"rm attest.json\" is denied with the same reason and exit 0, with and without --plugin",
+      "tests": [
+        "test/guard-crash.test.js > a guard that breaks stops the action > a wrong value under protect in attest.json stops the action and says what broke",
+        "test/guard-crash.test.js > a guard that breaks stops the action > a command line that breaks the parser is stopped, with and without --plugin"
+      ]
+    },
+    "R:unread-stops": {
+      "sees": "standard input that is empty, \"not json\", {\"tool_name\": \"Edit\", \"tool_inp cut short, null, [], \"text\", {} and {\"tool_name\": 5} are each denied with exactly \"attest guard: the guard broke, so it stopped this action (it could not read its input). A person can correct a wrong value under protect in attest.json, or start Claude with ATTEST_GUARD=off.\" and exit 0",
+      "tests": [
+        "test/guard-crash.test.js > a guard that breaks stops the action > input the guard cannot read is stopped with one plain reason"
+      ]
+    },
+    "R:person-off": {
+      "sees": "with ATTEST_GUARD=off, \"not json\" on standard input, protect.paths [1] and the line that breaks the parser each print nothing and exit 0",
+      "tests": [
+        "test/guard-crash.test.js > a guard that breaks stops the action > ATTEST_GUARD=off lets everything through, broken or not"
+      ]
+    },
+    "R:stands-down": {
+      "sees": "under --plugin, \"not json\" on standard input prints nothing and exits 0 in a project without attest.json and in one whose last commit holds tools/attest/VERSION",
+      "tests": [
+        "test/guard-crash.test.js > a guard that breaks stops the action > the plugin guard stays silent on unreadable input where it does not decide"
+      ]
+    },
+    "R:stop-hook-same": {
+      "sees": "in a project with attest.json and nothing left to do, the stop hook given \"not json\" exits 0 and prints nothing",
+      "tests": [
+        "test/guard-crash.test.js > a guard that breaks stops the action > the stop hook still lets the agent stop when it cannot read its input"
+      ]
+    },
+    "R:limits-documented": {
+      "sees": "docs/trust.md says \"A guard that breaks, cannot read its input, or takes longer than 10 seconds, stops the action. A person corrects `protect` in `attest.json`, or starts Claude with `ATTEST_GUARD=off`.\" and \"Claude Code lets the action through when node cannot start the hook, or when the hook itself is killed.\" and \"To stop the action then too, add `\"onFailure\": \"block\"` to the guard hook in the `.claude/settings.json` of the repository (Claude Code 2.1.295 or newer).\"",
+      "tests": [
+        "test/guard-crash.test.js > a guard that breaks stops the action > the trust page says what a broken guard does and what it cannot stop"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "the guard reads attest.json on every call: after protect.paths [1] is put right, the next Edit of src/app.js passes and an Edit of attest.json is denied with the usual protected reason",
+      "tests": [
+        "test/guard-crash.test.js > a guard that breaks stops the action > putting attest.json right brings the guard back on the next call"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "an input whose cwd is 5 is denied with exactly \"attest guard: the guard broke, so it stopped this action (it could not finish its check). A person can correct a wrong value under protect in attest.json, or start Claude with ATTEST_GUARD=off.\" and exit 0; an attest.json that is not JSON does not break the guard: src/app.js passes and attest.json is denied with the usual protected reason; three short Bash lines that would use up memory or time, \"rm attest.json; echo x\" followed by {a,b} 30 times, \"eval \" 40 times followed by \"rm attest.json\", and \"rm attest.json; echo \" followed by 40 * and x, are each denied with exactly \"attest guard: the guard broke, so it stopped this action (it could not finish its check). A person can correct a wrong value under protect in attest.json, or start Claude with ATTEST_GUARD=off.\" and exit 0 within 20 seconds; \"rm attest.json; echo x\" followed by {a,b} 5 times is denied with the usual protected reason",
+      "tests": [
+        "test/guard-crash.test.js > a guard that breaks stops the action > a working folder that is not text is stopped, and an attest.json that is not JSON keeps the default protected paths",
+        "test/guard-crash.test.js > a guard that breaks stops the action > a short line made to use up memory or time is stopped"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "an input cut in the middle of the JSON is denied with the reason \"it could not read its input\", never judged on the part that arrived",
+      "tests": [
+        "test/guard-crash.test.js > a guard that breaks stops the action > input the guard cannot read is stopped with one plain reason"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "every case runs the hook file as Claude Code does, the event on standard input, and compares the whole output and the exit code; the sabotage map lets a check that ended without a decision pass, takes the time limit away, puts back the empty input of today, moves the ATTEST_GUARD check after the input is read, and moves the input check before the plugin stand-down, and each is caught",
+      "tests": [
+        "test/guard-crash.test.js > a guard that breaks stops the action > input the guard cannot read is stopped with one plain reason",
+        "test/guard-crash.test.js > a guard that breaks stops the action > a wrong value under protect in attest.json stops the action and says what broke",
+        "test/guard-crash.test.js > a guard that breaks stops the action > ATTEST_GUARD=off lets everything through, broken or not",
+        "test/guard-crash.test.js > a guard that breaks stops the action > the plugin guard stays silent on unreadable input where it does not decide",
+        "test/guard-crash.test.js > a guard that breaks stops the action > a short line made to use up memory or time is stopped"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "the parser-breaking line is denied with the same reason when the session runs in the subfolder src/ and when the agent is test-architect",
+      "tests": [
+        "test/guard-crash.test.js > a guard that breaks stops the action > a broken guard stops a subagent and a session in a subfolder too"
+      ]
+    }
+  }
+}

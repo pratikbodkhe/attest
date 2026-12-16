@@ -1267,19 +1267,6 @@ describe('R:guard-bypass: only a person turns attest off', () => {
 });
 
 describe('R:hooks-fail-open: a hook that cannot run allows the step and says CI checks it', () => {
-  test.failing(
-    'a tool input the guard cannot read lets the action go ahead and says CI still checks it',
-    () => {
-      const dir = track(enrolled());
-      const out = runHook('PreToolUse', '{"tool_name": "Edit", "tool_inp', {
-        cwd: dir,
-      });
-      expect(out.decision).toBe('allow');
-      expect(out.shown).toHaveLength(1);
-      expect(out.shown[0]).toMatch(COULD_NOT_CHECK);
-    },
-  );
-
   // The files the plugin's guard command names under the plugin folder, removed as an update does.
   const removeHookFiles = (plugin) => {
     const [hook] = hookCommands(plugin, 'PreToolUse', 'Edit');

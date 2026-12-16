@@ -53,6 +53,24 @@ if (process.argv.includes('--plugin')) {
   if (vendored) process.exit(0);
 }
 
+if (process.env.ATTEST_GUARD === 'off') process.exit(0);
+// Claude Code lets the action through when a hook crashes or runs out of time, so a second
+// process judges the action, and this one denies unless that process ended with a decision.
+if (!process.argv.includes('--judge')) {
+  const { status, stdout } = spawnSync(
+    process.execPath,
+    ['--max-old-space-size=512', ...process.argv.slice(1), '--judge'],
+    {
+      stdio: ['inherit', 'pipe', 'inherit'],
+      timeout: 10000,
+      killSignal: 'SIGKILL',
+    },
+  );
+  if (status !== 0) deny(broke('it could not finish its check'));
+  process.stdout.write(stdout);
+  process.exit(0);
+}
+
 const DEFAULT_PATHS = [
   'attest.json',
   'tools/attest/',
@@ -134,10 +152,10 @@ const READS = new Set([
 
 const read = () => {
   try {
-    return JSON.parse(readFileSync(0, 'utf8'));
-  } catch {
-    return {};
-  }
+    const event = JSON.parse(readFileSync(0, 'utf8'));
+    if (typeof event.tool_name === 'string') return event;
+  } catch {}
+  return deny(broke('it could not read its input'));
 };
 
 const settings = (root) => {
@@ -529,7 +547,6 @@ function readOnly([cmd = '', ...rest], at) {
 }
 
 const input = read();
-if (process.env.ATTEST_GUARD === 'off') process.exit(0);
 const root = resolve(
   process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),
 );
@@ -660,7 +677,8 @@ const home = process.argv.includes('--plugin')
   ? resolve(decodeURIComponent(new URL('../..', import.meta.url).pathname))
   : undefined;
 
-const deny = (reason) => {
+// Function declarations, since the first process calls them before the lines above have run.
+function deny(reason) {
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {
@@ -671,7 +689,10 @@ const deny = (reason) => {
     }),
   );
   process.exit(0);
-};
+}
+function broke(what) {
+  return `attest guard: the guard broke, so it stopped this action (${what}). A person can correct a wrong value under protect in attest.json, or start Claude with ATTEST_GUARD=off.`;
+}
 
 // The pin decides which attest CI runs, so it moves only by a person's attest pin, even where
 // protect.allow lets an agent change the rest of attest.json.
