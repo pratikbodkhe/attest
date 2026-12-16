@@ -553,7 +553,7 @@ describe('attest run -- ./gradlew', () => {
         execFileSync('which', ['git'], { encoding: 'utf8' }).trim(),
         join(bin, 'git'),
       );
-      const env = { PATH: `${bin}:/usr/bin:/bin` };
+      const env = { PATH: bin };
       const missing = attestRun(dir, ['gradle', 'test'], { env });
       expect(missing.lines).toEqual([
         'attest run: could not start gradle. It is not installed, or not on the PATH.',
