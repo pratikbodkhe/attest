@@ -53,6 +53,24 @@ if (process.argv.includes('--plugin')) {
   if (vendored) process.exit(0);
 }
 
+if (process.env.ATTEST_GUARD === 'off') process.exit(0);
+// Claude Code lets the action through when a hook crashes or runs out of time, so a second
+// process judges the action, and this one denies unless that process ended with a decision.
+if (!process.argv.includes('--judge')) {
+  const { status, stdout } = spawnSync(
+    process.execPath,
+    ['--max-old-space-size=512', ...process.argv.slice(1), '--judge'],
+    {
+      stdio: ['inherit', 'pipe', 'inherit'],
+      timeout: 10000,
+      killSignal: 'SIGKILL',
+    },
+  );
+  if (status !== 0) deny(broke('it could not finish its check'));
+  process.stdout.write(stdout);
+  process.exit(0);
+}
+
 const DEFAULT_PATHS = [
   'attest.json',
   'tools/attest/',
@@ -528,12 +546,6 @@ function readOnly([cmd = '', ...rest], at) {
   return READS.has(cmd) || cmd === 'cd';
 }
 
-if (process.env.ATTEST_GUARD === 'off') process.exit(0);
-// Claude Code lets the action through when a hook crashes, so a crash is turned into a deny.
-process.on('uncaughtException', (error) => {
-  console.error(error);
-  deny(broke('it hit an error of its own'));
-});
 const input = read();
 const root = resolve(
   process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),
@@ -665,7 +677,7 @@ const home = process.argv.includes('--plugin')
   ? resolve(decodeURIComponent(new URL('../..', import.meta.url).pathname))
   : undefined;
 
-// Function declarations, so a crash anywhere above can still call them.
+// Function declarations, since the first process calls them before the lines above have run.
 function deny(reason) {
   process.stdout.write(
     JSON.stringify({

@@ -29,7 +29,8 @@
           "test/guard-crash.test.js > putting attest.json right brings the guard back on the next call"
         ],
         "failure": [
-          "test/guard-crash.test.js > the trust page says what a broken guard does and what it cannot stop"
+          "test/guard-crash.test.js > the trust page says what a broken guard does and what it cannot stop",
+          "test/guard-crash.test.js > a short line made to use up memory or time is stopped"
         ],
         "database": [
           "test/guard-crash.test.js > putting attest.json right brings the guard back on the next call"
@@ -39,14 +40,14 @@
   ],
   "cases": [
     {
-      "name": "a guard that crashes lets the action through",
+      "name": "a check that ended without a decision lets the action through",
       "requirement": "G-1",
       "file": "claude/hooks/attest-guard.mjs",
-      "find": "process.on('uncaughtException', (error) => {",
-      "replace": "process.on('never', (error) => {",
+      "find": "if (status !== 0) deny(broke('it could not finish its check'));",
+      "replace": "",
       "test": "test/guard-crash.test.js",
       "testName": "a wrong value under protect in attest.json stops the action and says what broke",
-      "why": "a crash exits 1, which Claude Code lets through"
+      "why": "a crash, an empty memory or a kill would pass as if the guard had said yes"
     },
     {
       "name": "input the guard cannot read counts as an empty event",
@@ -73,7 +74,7 @@
       "requirement": "G-1",
       "file": "claude/hooks/attest-guard.mjs",
       "find": "if (process.env.ATTEST_GUARD === 'off') process.exit(0);",
-      "replace": "read();\nif (process.env.ATTEST_GUARD === 'off') process.exit(0);",
+      "replace": "JSON.parse(readFileSync(0, 'utf8'));\nif (process.env.ATTEST_GUARD === 'off') process.exit(0);",
       "test": "test/guard-crash.test.js",
       "testName": "ATTEST_GUARD=off lets everything through, broken or not",
       "why": "a person who turned the guard off would still be stopped"
@@ -89,14 +90,44 @@
       "why": "the plugin would fail in projects that never set attest up"
     },
     {
-      "name": "node's own error is not shown to the person",
+      "name": "the check has no time limit",
       "requirement": "G-1",
       "file": "claude/hooks/attest-guard.mjs",
-      "find": "console.error(error);",
-      "replace": "",
+      "find": "timeout: 10000,",
+      "replace": "timeout: 25000,",
+      "test": "test/guard-crash.test.js",
+      "testName": "a short line made to use up memory or time is stopped",
+      "why": "a line made to take hours would outlast the limit of Claude Code, which then lets it through"
+    },
+    {
+      "name": "node's own error is hidden from the person",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-guard.mjs",
+      "find": "stdio: ['inherit', 'pipe', 'inherit'],",
+      "replace": "stdio: ['inherit', 'pipe', 'ignore'],",
       "test": "test/guard-crash.test.js",
       "testName": "a wrong value under protect in attest.json stops the action and says what broke",
       "why": "a person could not find out which value broke the guard"
+    },
+    {
+      "name": "the stop hook breaks on input it cannot read",
+      "requirement": "G-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "input = JSON.parse(readFileSync(0, 'utf8'));\n} catch {}",
+      "replace": "input = JSON.parse(readFileSync(0, 'utf8'));\n} catch {\n  process.exit(2);\n}",
+      "test": "test/guard-crash.test.js",
+      "testName": "the stop hook still lets the agent stop when it cannot read its input",
+      "why": "an agent could never stop while the stop hook cannot read its input"
+    },
+    {
+      "name": "the trust page does not name the time limit",
+      "requirement": "G-1",
+      "file": "docs/trust.md",
+      "find": "or takes longer than 10 seconds, stops the action.",
+      "replace": "stops the action.",
+      "test": "test/guard-crash.test.js",
+      "testName": "the trust page says what a broken guard does and what it cannot stop",
+      "why": "a person would not know why a slow command was stopped"
     }
   ]
 }
