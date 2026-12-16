@@ -168,7 +168,8 @@ export const canRunPytest = (python) =>
     cwd: tmpdir(),
   }).status === 0;
 
-const isNamed = (c, file) => {
+/** Whether a test is the one a case names by its classes and name, or a parameter set of it. */
+export const isNamed = (c, file) => {
   const parts = nameParts(c.testName);
   const suites = parts.slice(0, -1);
   const last = parts.at(-1);

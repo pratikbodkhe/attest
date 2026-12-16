@@ -17,12 +17,14 @@ const SOURCE_FOLDERS = ['java', 'kotlin'];
 const EXTENSIONS = ['kt', 'java'];
 const OUTCOME_RANK = ['passed', 'skipped', 'failed'];
 const OLD_BUILD_OPTIONS = ['-a', '--no-rebuild'];
+const COUNTED_TAGS = ['testsuites', 'testsuite', 'testcase'];
 const NO_REPORT =
   'attest run: Gradle wrote no JUnit XML report in this run. If its test task was UP-TO-DATE, run it again with --rerun.';
 
 export const isGradle = (args) =>
   ['gradlew', 'gradle'].includes(basename(args[0] ?? ''));
 
+/** Whether a sabotage case names a Kotlin or Java test. */
 export const isJunitCase = (c) =>
   EXTENSIONS.some((extension) => c.test?.endsWith(`.${extension}`));
 
@@ -66,15 +68,20 @@ function readReport(text) {
   const cases = [];
   let suite = false;
   let open = null;
+  let unclosed = 0;
   for (const chunk of markup.split('<').slice(1)) {
     const end = tagEnd(chunk);
     if (end === -1) return { error: 'is not JUnit XML' };
     const head = chunk.slice(0, end);
     const name = head.split(/[\s/]/)[0];
     if (head.startsWith('/')) {
-      if (head.slice(1).trim() === 'testcase') open = null;
+      const closed = head.slice(1).trim();
+      if (closed === 'testcase') open = null;
+      if (COUNTED_TAGS.includes(closed)) unclosed--;
       continue;
     }
+    const selfClosing = head.trimEnd().endsWith('/');
+    if (COUNTED_TAGS.includes(name) && !selfClosing) unclosed++;
     if (name === 'testsuite' || name === 'testsuites') suite = true;
     if (name === 'testcase') {
       const attributes = Object.fromEntries(
@@ -87,13 +94,14 @@ function readReport(text) {
         return { error: 'has a testcase without a classname or a name' };
       open = { ...attributes, outcome: 'passed' };
       cases.push(open);
-      if (head.trimEnd().endsWith('/')) open = null;
+      if (selfClosing) open = null;
     } else if (open && (name === 'failure' || name === 'error'))
       open.outcome = 'failed';
     else if (open && name === 'skipped' && open.outcome === 'passed')
       open.outcome = 'skipped';
   }
-  return suite ? { cases } : { error: 'is not JUnit XML' };
+  // A report cut off in the middle would show its last test as passed.
+  return suite && !unclosed ? { cases } : { error: 'is not JUnit XML' };
 }
 
 // Every report file under the results folder of each module (a folder with a tracked Gradle build file), with its stamp.
@@ -117,7 +125,8 @@ function reportStamps(top, files) {
       const path = `${folder}/${entry.name}`;
       if (entry.isDirectory()) walk(path);
       else if (entry.name.startsWith('TEST-') && entry.name.endsWith('.xml')) {
-        const { ino, size, mtimeMs } = statSync(join(top, path));
+        const { ino, size, mtimeMs } =
+          statSync(join(top, path), { throwIfNoEntry: false }) ?? {};
         found.set(path, `${ino} ${size} ${mtimeMs}`);
       }
     }
@@ -162,9 +171,13 @@ function receiptsOf(top, files, reports) {
     return found.get(key);
   };
   for (const report of reports) {
-    const { error, cases } = readReport(
-      readFileSync(join(top, report), 'utf8'),
-    );
+    let text;
+    try {
+      text = readFileSync(join(top, report), 'utf8');
+    } catch {
+      return { error: `${report} cannot be read` };
+    }
+    const { error, cases } = readReport(text);
     if (error) return { error: `${report} ${error}` };
     for (const { classname, name, outcome } of cases) {
       const file = fileOf(report, classname);
@@ -192,6 +205,16 @@ function receiptsOf(top, files, reports) {
   return { fresh, lost: [...lost].sort() };
 }
 
+const notStarted = (command, failure) =>
+  refuse(
+    `attest run: could not start ${command}. ${
+      {
+        ENOENT: 'It is not installed, or not on the PATH.',
+        EACCES: `It may not run: use chmod +x ${command}.`,
+      }[failure.code] ?? failure.message
+    }`,
+  );
+
 const ranEverything = (args) =>
   !args.some((a) => a === '--tests' || a.startsWith('--tests='));
 
@@ -211,7 +234,12 @@ export async function runGradle(args) {
       detached: true,
       stdio: ['ignore', 'inherit', 'inherit'],
     });
-    const code = await exitOf(run.child);
+    let code;
+    try {
+      code = await exitOf(run.child);
+    } catch (failure) {
+      return notStarted(args[0], failure);
+    }
     const { result, after } = await treeAfter(top, before);
     if (result) return result;
     const files = [...after.keys()];
