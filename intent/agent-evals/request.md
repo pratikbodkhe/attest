@@ -35,3 +35,7 @@ The owner's own words in chat on 2026-12-10, after PRs 19 and 26 stayed red beca
 Asked where the eval signing key should live (Keychain or a plain file), the owner's words in chat on 2026-12-10:
 
 > keychain
+
+Asked on 2026-12-16 whether evals should be required per release instead of for every product change, since any change to the code of attest made every signed result stale, the owner answered in chat:
+
+> Per release
