@@ -74,6 +74,9 @@ describe('the test judge: does each test check what the person sees?', () => {
       '    | });',
       '  record: attest judge daily-recap R:R1 --verdict match|partial|mismatch --reason "<what it checks and misses>"',
     ]);
+    expect(judge().lines.filter((l) => l.startsWith('daily-recap '))).toEqual(
+      ALL_IDS.map((id) => `daily-recap ${id} (missing)`),
+    );
     expect(
       tasks().map((t) => [t.id, t.sees, t.tests.map((x) => x.ref)]),
     ).toEqual(
@@ -319,7 +322,7 @@ describe('the test judge: does each test check what the person sees?', () => {
     expect({
       name: /^name: (.+)$/m.exec(front)?.[1],
       tools: /^tools: (.+)$/m.exec(front)?.[1].split(', '),
-      records: text.includes('cli.mjs judge <feature> <case> --verdict'),
+      records: text.includes('attest judge <feature> <case> --verdict'),
     }).toEqual({
       name: 'test-judge',
       tools: ['Read', 'Grep', 'Glob', 'Bash'],

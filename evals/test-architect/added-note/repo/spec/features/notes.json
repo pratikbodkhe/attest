@@ -1,0 +1,25 @@
+{
+  "feature": "notes",
+  "tier": "T2",
+  "status": "building",
+  "rules": [
+    {
+      "id": "empty",
+      "ears": "WHILE the person has no notes THE notes screen SHALL say so"
+    },
+    {
+      "id": "add",
+      "ears": "WHEN the person adds a note THE notes screen SHALL show it in the list"
+    }
+  ],
+  "cases": {
+    "R:empty": {
+      "sees": "with no notes the screen reads 'No notes yet'",
+      "tests": ["test/empty.spec.js > a person with no notes is told so"]
+    },
+    "R:add": {
+      "sees": "after adding Buy milk the screen reads 'Your notes' and under it 'Buy milk'",
+      "tests": ["test/add.spec.js > a note the person adds shows in the list"]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "prompt": "claude/skills/spec-grill/SKILL.md",
+  "grader": "planted-gap",
+  "model": "claude-haiku-5-5",
+  "runs": 5,
+  "pass": 4,
+  "timeoutSeconds": 900,
+  "maxCostUsd": 10,
+  "removals": [
+    {
+      "name": "findings-file-shape",
+      "case": "monthly-billing",
+      "text": "```json\n{\n  \"side\": \"for, against or judge\",\n  \"findings\": [\n    {\n      \"axis\": \"the id of one axis: an X: line of attest cases, without the X:\",\n      \"scenario\": \"who, which screen, what moment, what they would see\",\n      \"missing\": \"the decision nobody made\",\n      \"severity\": \"high, medium or low\",\n      \"routeTo\": \"owner or fable\"\n    }\n  ]\n}\n```"
+    }
+  ]
+}

@@ -38,6 +38,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `pin <tag>` | Pins the attest release that this repository and its CI run. Read [pin](#pin). |
 | `join <folder>...` | Puts the results of a run that was split over machines into one `.receipts`. Read [Split a run over machines](trust.md#split-a-run-over-machines). |
 | `sabotage [--check \| --changed [ref]] [--feature name] [--case name] [--shard part/parts]` | Breaks code on purpose and checks that the named test fails. Read [Sabotage](sabotage.md). |
+| `eval [--suite name]... [--case name] [--check \| --sabotage] [--changed]` | Runs the prompt eval suites in `evals/` and signs the results. Read [Prompt evals](evals.md). |
 | `doctor` | Compares `tools/attest/` with `tools/attest/VERSION`. Prints `TAMPERED tools/attest/<path>` and exits 1 for each difference, and says how a person moves to a pin. In a pinned repository, checks that the tag points at the pinned commit. |
 
 ## gate --json

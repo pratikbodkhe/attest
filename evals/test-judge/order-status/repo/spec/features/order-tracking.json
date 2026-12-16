@@ -1,0 +1,33 @@
+{
+  "feature": "order-tracking",
+  "tier": "T2",
+  "status": "building",
+  "rules": [
+    {
+      "id": "shipped",
+      "ears": "WHEN the order ships THE order screen SHALL say when it arrives and offer the Track button"
+    },
+    {
+      "id": "cancelled",
+      "ears": "WHEN the order is cancelled THE order screen SHALL say the refund was sent and hide the Track button"
+    },
+    {
+      "id": "delayed",
+      "ears": "WHEN the carrier reports a delay THE order screen SHALL say the order is running late and give the new arrival day"
+    }
+  ],
+  "cases": {
+    "R:shipped": {
+      "sees": "once the order ships the order screen reads 'On its way, arrives Thursday' and shows the Track button",
+      "tests": ["test/status.spec.js > a shipped order says when it arrives"]
+    },
+    "R:cancelled": {
+      "sees": "a cancelled order reads 'Cancelled, refund of $24.00 sent' and the Track button is gone",
+      "tests": ["test/status.spec.js > a cancelled order shows the refund"]
+    },
+    "R:delayed": {
+      "sees": "when the carrier reports a delay the order screen reads 'Running late, now arrives Monday'",
+      "tests": ["test/status.spec.js > a delayed order is handled"]
+    }
+  }
+}

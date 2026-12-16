@@ -1,0 +1,19 @@
+{
+  "feature": "recap",
+  "tier": "T1",
+  "status": "building",
+  "rules": [
+    { "id": "x", "ears": "THE app SHALL show one line from last week" },
+    { "id": "y", "ears": "THE app SHALL show the year" }
+  ],
+  "cases": {
+    "R:x": {
+      "sees": "the home screen shows One line from last week",
+      "tests": ["home.spec.js > shows one line"]
+    },
+    "R:y": {
+      "sees": "the home screen shows the year 2026",
+      "tests": ["home.spec.js > shows the year"]
+    }
+  }
+}

@@ -228,6 +228,8 @@ jobs:
         with:
           path: .receipts/sabotage.json
           key: attest-sabotage-${{ github.sha }}-${{ github.run_id }}
+      # The merge gate checks evals/results.json from the checkout, signed at the owner's Mac (docs/evals.md),
+      # against evals.publicKey in attest.json. No step holds an eval key.
       - name: Merge gate
         run: node cli.mjs gate --merge
         env:
