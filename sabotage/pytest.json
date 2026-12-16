@@ -421,9 +421,9 @@
     {
       "name": "TMPDIR inside the repository accepted",
       "requirement": "PY-2",
-      "file": "core/pytest.mjs",
-      "find": "if (temp === top || temp.startsWith(top + sep))",
-      "replace": "if (temp === top)",
+      "file": "core/adapter.mjs",
+      "find": "if (folder && (folder === top || folder.startsWith(top + sep)))",
+      "replace": "if (folder === top)",
       "test": "test/pytest-ends.test.js",
       "testName": "with TMPDIR inside the repository, or a TMPDIR link that leads into it, the run starts nothing and says to set TMPDIR outside it",
       "why": "the report would sit in the tree a test can edit"
@@ -431,9 +431,9 @@
     {
       "name": "TMPDIR link not resolved",
       "requirement": "PY-2",
-      "file": "core/pytest.mjs",
-      "find": "const temp = realpathSync.native(tmpdir());",
-      "replace": "const temp = tmpdir();",
+      "file": "core/adapter.mjs",
+      "find": "const folder = temp && realpathSync.native(tmpdir());",
+      "replace": "const folder = temp && tmpdir();",
       "test": "test/pytest-ends.test.js",
       "testName": "with TMPDIR inside the repository, or a TMPDIR link that leads into it, the run starts nothing and says to set TMPDIR outside it",
       "why": "a link would lead the report into the repository"
@@ -462,9 +462,9 @@
     {
       "name": "no git repository goes on",
       "requirement": "PY-2",
-      "file": "core/pytest.mjs",
-      "find": "return refuse('attest run needs a git repository. Run git init first.');",
-      "replace": "return refuse('attest run: no repository.');",
+      "file": "core/adapter.mjs",
+      "find": "refuse('attest run needs a git repository. Run git init first.')",
+      "replace": "refuse('attest run: no repository.')",
       "test": "test/pytest-ends.test.js",
       "testName": "the run starts nothing and says to run git init",
       "why": "the person would not know to run git init"
@@ -522,9 +522,9 @@
     {
       "name": "a changed file is not stale",
       "requirement": "PY-3",
-      "file": "core/pytest.mjs",
-      "find": "if (changed) return staleRun(changed);",
-      "replace": "",
+      "file": "core/adapter.mjs",
+      "find": "return changed ? { result: staleRun(changed) } : { after };",
+      "replace": "return { after };",
       "test": "test/pytest-ends.test.js",
       "testName": "a test that rewrites a source file with the same bytes gives STALE RUN naming that file, exit 1, no receipts written",
       "why": "receipts would stamp code that changed"
@@ -533,8 +533,8 @@
       "name": "collection error before stale",
       "requirement": "PY-3",
       "file": "core/pytest.mjs",
-      "find": "if (changed) return staleRun(changed);",
-      "replace": "if (changed && !report.collectErrors.length) return staleRun(changed);",
+      "find": "const { result, after } = await treeAfter(top, before);\n    if (result) return result;",
+      "replace": "const { result, after = before } = await treeAfter(top, before);\n    if (result && !report.collectErrors.length) return result;",
       "test": "test/pytest-ends.test.js",
       "testName": "a collection error while a file also changed prints only the STALE RUN line",
       "why": "the wrong first line would print"
@@ -843,7 +843,7 @@
     {
       "name": "receipts written in the current folder",
       "requirement": "PY-8",
-      "file": "core/pytest.mjs",
+      "file": "core/adapter.mjs",
       "find": "const moved = receipts.mergeReceipts(top, fresh, key, {",
       "replace": "const moved = receipts.mergeReceipts(process.cwd(), fresh, key, {",
       "test": "test/pytest-run.test.js",
@@ -873,7 +873,7 @@
     {
       "name": "the signing key is dropped",
       "requirement": "PY-8",
-      "file": "core/pytest.mjs",
+      "file": "core/adapter.mjs",
       "find": "const moved = receipts.mergeReceipts(top, fresh, key, {",
       "replace": "const moved = receipts.mergeReceipts(top, fresh, undefined, {",
       "test": "test/pytest-run.test.js",
@@ -984,8 +984,8 @@
       "name": "0 checks proves a test",
       "requirement": "PY-10",
       "file": "core/gate.mjs",
-      "find": "(t) => !(t.assertions > 0) && !caughtNamed(ctx, file, pytestNames(t)),",
-      "replace": "(t) => !(t.assertions >= 0) && !caughtNamed(ctx, file, pytestNames(t)),",
+      "find": "!(t.assertions > 0) &&",
+      "replace": "!(t.assertions >= 0) &&",
       "test": "test/pytest-run.test.js",
       "testName": "a passing test with checks needs no sabotage case, while one with 0 checks, or a function one of whose parameter sets has 0, prints UNVERIFIED: a note without --merge, a gate failure with it",
       "why": "a test that checked nothing would pass"
@@ -994,8 +994,8 @@
       "name": "NOT RUN hint says npm test",
       "requirement": "PY-10",
       "file": "core/proof.mjs",
-      "find": "isPytestRef(ref) ? 'run attest run -- pytest' : 'run npm test'",
-      "replace": "'run npm test'",
+      "find": "if (isPytestRef(ref)) return 'attest run -- pytest';",
+      "replace": "",
       "test": "test/pytest-run.test.js",
       "testName": "in a repository with no receipts file at all a pytest ref prints NOT RUN with the attest run -- pytest hint, never NO RECEIPTS",
       "why": "the person would run the wrong command"
@@ -1033,9 +1033,9 @@
     {
       "name": "a tree that cannot be listed after the run stops the run with an error",
       "requirement": "PY-8",
-      "file": "core/pytest.mjs",
-      "find": "      return notWritten(failure);\n    }\n    const changed = firstChange(before, after);",
-      "replace": "      throw failure;\n    }\n    const changed = firstChange(before, after);",
+      "file": "core/adapter.mjs",
+      "find": "return { result: notWritten(failure) };",
+      "replace": "throw failure;",
       "test": "test/pytest-ends.test.js",
       "testName": "a git that a signal kills every time leaves receipts.json as it was and prints the could not write line with git was stopped by SIGINT, exit 1",
       "why": "the run would end with a crash instead of the could not write line and exit 1"

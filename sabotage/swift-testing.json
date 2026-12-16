@@ -27,9 +27,9 @@
     {
       "name": "a tree that cannot be listed after swift test ended stops the run with an error",
       "requirement": "SW-1",
-      "file": "core/swift.mjs",
-      "find": "      after = await read();\n    } catch (failure) {\n      return notWritten(failure);",
-      "replace": "      after = await read();\n    } catch (failure) {\n      throw failure;",
+      "file": "core/adapter.mjs",
+      "find": "return { result: notWritten(failure) };",
+      "replace": "throw failure;",
       "test": "test/swift-stream.test.js",
       "testName": "a git that a signal kills every time after swift test ended leaves receipts.json as it was and prints the could not write line with git was stopped by SIGINT, exit 1",
       "why": "the run would end with a crash instead of the could not write line and exit 1"

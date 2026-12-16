@@ -684,7 +684,7 @@
       "name": "needs on a pytest test is allowed",
       "requirement": "N-1",
       "file": "core/spec.mjs",
-      "find": "if (isPytestRef(t.test))",
+      "find": "if (isClassRef(t.test))",
       "replace": "if (false)",
       "test": "test/needs.test.js",
       "testName": "refuses needs on a pytest test",
