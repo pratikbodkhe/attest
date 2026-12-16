@@ -13,15 +13,12 @@ import {
 import { tmpdir } from 'os';
 import { dirname, join, relative, resolve, sep } from 'path';
 import {
-  finish,
-  firstChange,
   keyOf,
-  notWritten,
   readTree,
   refuse,
-  sliceStamps,
-  staleRun,
-  stopOnSignal,
+  repoTop,
+  startRun,
+  treeAfter,
   unreadable,
 } from './adapter.mjs';
 import receipts from './receipts.cjs';
@@ -210,33 +207,15 @@ export async function runSwift(args) {
     return refuse(
       'attest run cannot use --skip-build, because the tests could run a build of older code. Remove --skip-build.',
     );
-  const git = spawnSync('git', ['rev-parse', '--show-toplevel'], {
-    encoding: 'utf8',
-  });
-  if (git.status !== 0)
-    return refuse('attest run needs a git repository. Run git init first.');
-  const top = realpathSync.native(git.stdout.trim());
-  const temp = realpathSync.native(tmpdir());
-  if (temp === top || temp.startsWith(top + sep))
-    return refuse(
-      `attest run: the temporary folder ${tmpdir()} is inside this repository. Set TMPDIR to a folder outside it.`,
-    );
-  // Taken before swift test starts, so no test it runs can read the key.
-  const key = receipts.signingKey({ consume: true });
+  const { top, result: repoRefused } = repoTop({ temp: true });
+  if (repoRefused) return repoRefused;
   const folder = mkdtempSync(join(tmpdir(), 'attest-run-'));
   const file = join(folder, 'events.jsonl');
-  let child;
-  let written = false;
-  const off = stopOnSignal({
-    child: () => child,
-    folders: [folder],
-    written: () => written,
-  });
-  const read = () => readTree(top);
+  const run = startRun([folder]);
   const attempt = async () => {
-    const before = await read();
+    const before = await readTree(top);
     let errors = '';
-    child = spawn(
+    const child = spawn(
       args[0],
       [
         ...args.slice(1),
@@ -247,6 +226,7 @@ export async function runSwift(args) {
       ],
       { detached: true, stdio: ['ignore', 'inherit', 'pipe'] },
     );
+    run.child = child;
     const code = await new Promise((done, fail) => {
       child.on('error', fail);
       child.stderr.on('data', (chunk) => {
@@ -262,38 +242,21 @@ export async function runSwift(args) {
       );
     const stream = readStream(text ?? '');
     if (!stream.hasStart) return { lines: [STOPPED_EARLY], code: code || 1 };
-    let after;
-    try {
-      after = await read();
-    } catch (failure) {
-      return notWritten(failure);
-    }
-    const changed = firstChange(before, after);
-    if (changed) return staleRun(changed);
+    const { result, after } = await treeAfter(top, before);
+    if (result) return result;
     if (stream.error) return unreadable(stream.error);
     const { error, fresh } = receiptsOf(top, stream);
     if (error) return unreadable(error);
     if (!Object.keys(fresh).length)
       return { lines: [NOTHING_RAN], code: code || 1 };
-    try {
-      const moved = receipts.mergeReceipts(top, fresh, key, {
-        partial: true,
-        after: sliceStamps(after),
-        full: ranEverything(args),
-      });
-      if (moved) return staleRun(moved);
-    } catch (failure) {
-      return notWritten(failure);
-    }
-    written = true;
-    return { lines: [], code };
+    return (
+      run.write(top, fresh, after, { full: ranEverything(args) }) ?? {
+        lines: [],
+        code,
+      }
+    );
   };
-  try {
-    return await finish(await attempt());
-  } finally {
-    off();
-    rmSync(folder, { recursive: true, force: true });
-  }
+  return run.finish(attempt);
 }
 
 // The targets of the package at <root>/<dir>, from swift package describe (no build), with its scratch

@@ -1,18 +1,15 @@
-import { spawn, spawnSync } from 'child_process';
-import { readdirSync, readFileSync, realpathSync, statSync } from 'fs';
+import { spawn } from 'child_process';
+import { readdirSync, readFileSync, statSync } from 'fs';
 import { basename, dirname, join } from 'path';
 import {
-  finish,
-  firstChange,
-  notWritten,
+  exitOf,
   readTree,
   refuse,
-  sliceStamps,
-  staleRun,
-  stopOnSignal,
+  repoTop,
+  startRun,
+  treeAfter,
   unreadable,
 } from './adapter.mjs';
-import receipts from './receipts.cjs';
 
 const RESULTS = 'build/test-results';
 const BUILD_FILES = ['build.gradle', 'build.gradle.kts'];
@@ -204,40 +201,19 @@ export async function runGradle(args) {
     return refuse(
       `attest run cannot use ${old}, because the tests could run a build of older code. Remove ${old}.`,
     );
-  const git = spawnSync('git', ['rev-parse', '--show-toplevel'], {
-    encoding: 'utf8',
-  });
-  if (git.status !== 0)
-    return refuse('attest run needs a git repository. Run git init first.');
-  const top = realpathSync.native(git.stdout.trim());
-  // Taken before Gradle starts, so no test it runs can read the key.
-  const key = receipts.signingKey({ consume: true });
-  let child;
-  let written = false;
-  const off = stopOnSignal({
-    child: () => child,
-    folders: [],
-    written: () => written,
-  });
+  const { top, result: repoRefused } = repoTop();
+  if (repoRefused) return repoRefused;
+  const run = startRun();
   const attempt = async () => {
     const before = await readTree(top);
     const stamps = reportStamps(top, before.keys());
-    child = spawn(args[0], args.slice(1), {
+    run.child = spawn(args[0], args.slice(1), {
       detached: true,
       stdio: ['ignore', 'inherit', 'inherit'],
     });
-    const code = await new Promise((done, fail) => {
-      child.on('error', fail);
-      child.on('close', (status) => done(status ?? 1));
-    });
-    let after;
-    try {
-      after = await readTree(top);
-    } catch (failure) {
-      return notWritten(failure);
-    }
-    const changed = firstChange(before, after);
-    if (changed) return staleRun(changed);
+    const code = await exitOf(run.child);
+    const { result, after } = await treeAfter(top, before);
+    if (result) return result;
     const files = [...after.keys()];
     const reports = writtenSince(stamps, reportStamps(top, files));
     if (!reports.length) return { lines: [NO_REPORT], code: code || 1 };
@@ -251,23 +227,12 @@ export async function runGradle(args) {
       return { lines: lostLines, code: code || 1 };
     // A whole run reports every test of each file it ran, so a test missing from its report did not run.
     const full = ranEverything(args);
-    try {
-      const moved = receipts.mergeReceipts(top, fresh, key, {
-        partial: true,
-        after: sliceStamps(after),
-        full,
-        replace: full,
-      });
-      if (moved) return staleRun(moved);
-    } catch (failure) {
-      return notWritten(failure);
-    }
-    written = true;
-    return { lines: lostLines, code };
+    return (
+      run.write(top, fresh, after, { full, replace: full }) ?? {
+        lines: lostLines,
+        code,
+      }
+    );
   };
-  try {
-    return await finish(await attempt());
-  } finally {
-    off();
-  }
+  return run.finish(attempt);
 }

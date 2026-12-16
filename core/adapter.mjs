@@ -7,6 +7,7 @@ import {
   statSync,
   writeSync,
 } from 'fs';
+import { tmpdir } from 'os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
 import receipts from './receipts.cjs';
 
@@ -108,6 +109,89 @@ export async function finish(result, lead = '') {
     process.stdout.write(`${lead}${result.lines.join('\n')}\n`);
   await new Promise((done) => setImmediate(() => setImmediate(done)));
   return { lines: [], code: result.code };
+}
+
+// The git top level of a run, or the line that refuses the run. A run that keeps temporary folders needs them
+// outside the repository.
+export function repoTop({ temp = false } = {}) {
+  const git = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+    encoding: 'utf8',
+  });
+  if (git.status !== 0)
+    return {
+      result: refuse('attest run needs a git repository. Run git init first.'),
+    };
+  const top = realpathSync.native(git.stdout.trim());
+  const folder = temp && realpathSync.native(tmpdir());
+  if (folder && (folder === top || folder.startsWith(top + sep)))
+    return {
+      result: refuse(
+        `attest run: the temporary folder ${tmpdir()} is inside this repository. Set TMPDIR to a folder outside it.`,
+      ),
+    };
+  return { top };
+}
+
+// Takes the key before the tests start, so no test can read it, and stops the tests on a signal.
+export function startRun(folders = []) {
+  const run = {
+    key: receipts.signingKey({ consume: true }),
+    child: null,
+    written: false,
+  };
+  const off = stopOnSignal({
+    child: () => run.child,
+    folders,
+    written: () => run.written,
+  });
+  run.write = (top, fresh, after, options) => {
+    const line = writeRun(top, fresh, run.key, after, options);
+    run.written = !line;
+    return line;
+  };
+  run.finish = async (attempt) => {
+    try {
+      return await finish(await attempt());
+    } finally {
+      off();
+      for (const folder of folders)
+        rmSync(folder, { recursive: true, force: true });
+    }
+  };
+  return run;
+}
+
+// The exit code of a test process, 1 when a signal ended it.
+export const exitOf = (child) =>
+  new Promise((done, fail) => {
+    child.on('error', fail);
+    child.on('close', (status) => done(status ?? 1));
+  });
+
+// The tree when the tests ended, or the line that says why the run stops.
+export async function treeAfter(top, before) {
+  let after;
+  try {
+    after = await readTree(top);
+  } catch (failure) {
+    return { result: notWritten(failure) };
+  }
+  const changed = firstChange(before, after);
+  return changed ? { result: staleRun(changed) } : { after };
+}
+
+// Merges the receipts of the tests that ran, or gives the line that says why nothing was written.
+export function writeRun(top, fresh, key, after, options) {
+  try {
+    const moved = receipts.mergeReceipts(top, fresh, key, {
+      partial: true,
+      after: sliceStamps(after),
+      ...options,
+    });
+    return moved ? staleRun(moved) : null;
+  } catch (failure) {
+    return notWritten(failure);
+  }
 }
 
 export const staleRun = (changed) =>

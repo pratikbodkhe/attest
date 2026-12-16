@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'child_process';
+import { spawn } from 'child_process';
 import {
   existsSync,
   mkdtempSync,
@@ -20,16 +20,15 @@ import {
 import { fileURLToPath } from 'url';
 import {
   finish,
-  firstChange,
   keyOf,
-  notWritten,
   readTree,
   refuse,
-  sliceStamps,
-  staleRun,
+  repoTop,
   stopOnSignal,
+  treeAfter,
   unreadable,
   waitForLock,
+  writeRun,
 } from './adapter.mjs';
 import { canRunPytest } from './pytest-proof.mjs';
 import receipts from './receipts.cjs';
@@ -378,17 +377,8 @@ export async function runPytest(form) {
   const refused = refusedArgument(typed);
   if (refused) return refuse(refused);
   const rest = typed.map(spelled);
-  const git = spawnSync('git', ['rev-parse', '--show-toplevel'], {
-    encoding: 'utf8',
-  });
-  if (git.status !== 0)
-    return refuse('attest run needs a git repository. Run git init first.');
-  const top = realpathSync.native(git.stdout.trim());
-  const temp = realpathSync.native(tmpdir());
-  if (temp === top || temp.startsWith(top + sep))
-    return refuse(
-      `attest run: the temporary folder ${tmpdir()} is inside this repository. Set TMPDIR to a folder outside it.`,
-    );
+  const { top, result: repoRefused } = repoTop({ temp: true });
+  if (repoRefused) return repoRefused;
   // The sabotage runner asks where pytest imported the code from; the tests never see this variable.
   const importsFile = process.env.ATTEST_RUN_IMPORTS;
   delete process.env.ATTEST_RUN_IMPORTS;
@@ -457,14 +447,8 @@ export async function runPytest(form) {
           : `attest run needs pytest 8.0 or newer. This is pytest ${report.refused.pytest}.`,
       );
     if (!report.hasStart) return { lines: [STOPPED_EARLY], code: code || 1 };
-    let after;
-    try {
-      after = await readTree(top);
-    } catch (failure) {
-      return notWritten(failure);
-    }
-    const changed = firstChange(before, after);
-    if (changed) return staleRun(changed);
+    const { result, after } = await treeAfter(top, before);
+    if (result) return result;
     const tracked = new Map(
       [...after.keys()].map((path) => [path.toLowerCase(), path]),
     );
@@ -496,18 +480,12 @@ export async function runPytest(form) {
     if (nothing && !skipped.length)
       return { lines: [NOTHING_RAN], code: code || 1 };
     await waitForLock(top);
-    try {
-      const moved = receipts.mergeReceipts(top, fresh, key, {
-        lockWait: 1000,
-        partial: true,
-        replace: report.end.whole,
-        skipped,
-        after: sliceStamps(after),
-      });
-      if (moved) return staleRun(moved);
-    } catch (failure) {
-      return notWritten(failure);
-    }
+    const writeFailed = writeRun(top, fresh, key, after, {
+      lockWait: 1000,
+      replace: report.end.whole,
+      skipped,
+    });
+    if (writeFailed) return writeFailed;
     written = true;
     if (nothing) return { lines: [NOTHING_RAN], code: code || 1 };
     // pytest ends 2 for a session a plugin or --sw stopped; with a failed test the person's run failed.
