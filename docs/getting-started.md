@@ -28,6 +28,8 @@ npx github:pratikbodkhe/attest#v0.6.0 sync v0.6.0
 
 Commit `tools/attest/` and `.claude/`.
 
+To use the npm package `attest-cli` instead of a copy, read [With npm](../README.md#with-npm).
+
 ### Why a committed copy
 
 attest is a committed copy, not a package in `node_modules`:
