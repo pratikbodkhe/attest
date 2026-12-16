@@ -102,7 +102,8 @@
           "test/agent-evals.gate.test.js > raising runs and pass together, changing maxCostUsd or timeoutSeconds, or editing a file inside a case repo prints no WEAKENED line"
         ],
         "negative": [
-          "test/agent-evals.gate.test.js > NOT EVALUATED s when evals/results.json is missing, not JSON, unsigned, signed with another Ed25519 key or with an HMAC made with the receipt key, holds no list of suites or a misshapen entry"
+          "test/agent-evals.gate.test.js > NOT EVALUATED s when evals/results.json is missing, not JSON, unsigned, signed with another Ed25519 key or with an HMAC made with the receipt key, holds no list of suites or a misshapen entry",
+          "test/agent-evals.gate.test.js > a change to any other file of attest prints EVAL DUE and passes, a failed case still fails beside it, and a new version of attest prints STALE EVAL"
         ]
       }
     }
@@ -265,8 +266,38 @@
       "find": "if (list.length > c.maxFindings)\n      return `more than ${c.maxFindings} findings`;",
       "replace": "if (false) return `more than ${c.maxFindings} findings`;",
       "test": "test/agent-evals.runs.test.js",
-      "testName": "planted-gap: one finding with the planted axis and every planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
+      "testName": "planted-gap: one finding with the planted axis and at least one planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
       "why": "a grill that lists every axis would always name the gap"
+    },
+    {
+      "name": "a finding needs every planted word",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "planted.words.some((w) =>",
+      "replace": "planted.words.every((w) =>",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "planted-gap: one finding with the planted axis and at least one planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
+      "why": "a finding that names the gap in other words would be refused"
+    },
+    {
+      "name": "the planted axis alone names the gap",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "planted.words.some((w) =>",
+      "replace": "[''].some((w) => !w ||",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "planted-gap: one finding with the planted axis and at least one planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
+      "why": "any finding on the right axis would pass without naming the gap"
+    },
+    {
+      "name": "a planted word under another axis counts",
+      "requirement": "A-3",
+      "file": "core/eval-run.mjs",
+      "find": "f?.axis === planted.axis &&",
+      "replace": "f &&",
+      "test": "test/agent-evals.runs.test.js",
+      "testName": "planted-gap: one finding with the planted axis and at least one planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
+      "why": "a finding about something else would pass for holding one common word"
     },
     {
       "name": "an agent that cannot start is not named",
@@ -647,6 +678,46 @@
       "test": "test/eval-preflight.test.js",
       "testName": "a .claude that appears above the run folder mid eval stops the eval like a changed repository file, keeps the finished entries and records the rest as not run, and running attest eval --changed once it is removed runs only what has no current result",
       "why": "the stopped part of an eval would never run again"
+    },
+    {
+      "name": "a new version of attest needs no new run",
+      "requirement": "A-5",
+      "file": "core/eval.mjs",
+      "find": "return ['attest#package.json', 'attest#VERSION'].includes(key)",
+      "replace": "return [].includes(key)",
+      "test": "test/agent-evals.gate.test.js",
+      "testName": "a change to any other file of attest prints EVAL DUE and passes, a failed case still fails beside it, and a new version of attest prints STALE EVAL",
+      "why": "a release could ship with results of older code"
+    },
+    {
+      "name": "changed eval code needs no new run",
+      "requirement": "A-5",
+      "file": "core/eval.mjs",
+      "find": "if (EVAL_CODE.test(key)) return \"attest's eval code\";",
+      "replace": "",
+      "test": "test/agent-evals.gate.test.js",
+      "testName": "a change to any other file of attest prints EVAL DUE and passes, a failed case still fails beside it, and a new version of attest prints STALE EVAL",
+      "why": "results of another grader would pass the merge gate"
+    },
+    {
+      "name": "every change of attest code blocks the merge",
+      "requirement": "A-5",
+      "file": "core/eval.mjs",
+      "find": "if (changed.length)\n      lines.push(\n        note(",
+      "replace": "if (changed.length)\n      lines.push(\n        say(",
+      "test": "test/agent-evals.gate.test.js",
+      "testName": "a change to any other file of attest prints EVAL DUE and passes, a failed case still fails beside it, and a new version of attest prints STALE EVAL",
+      "why": "every product change would wait for an eval run of the owner"
+    },
+    {
+      "name": "an EVAL DUE result is not judged",
+      "requirement": "A-5",
+      "file": "core/eval.mjs",
+      "find": "    const { suite } = readSuite(root, name);\n    for (const c of folders(",
+      "replace": "    if (changed.length) continue;\n    const { suite } = readSuite(root, name);\n    for (const c of folders(",
+      "test": "test/agent-evals.gate.test.js",
+      "testName": "a change to any other file of attest prints EVAL DUE and passes, a failed case still fails beside it, and a new version of attest prints STALE EVAL",
+      "why": "a recorded failure would pass once other code changed"
     }
   ]
 }

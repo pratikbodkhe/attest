@@ -665,7 +665,7 @@ process.exit(out.status ?? 1);
     });
   });
 
-  test('planted-gap: one finding with the planted axis and every planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason', () => {
+  test('planted-gap: one finding with the planted axis and at least one planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason', () => {
     const output = (list) => [
       { write: GRILL_OUT, text: findingsFile(list) },
       { usage: USAGE_LINE },
@@ -683,6 +683,23 @@ process.exit(out.status ?? 1);
             finding({
               scenario:
                 'A booking saved late in the evening: is the reminder sent after MIDNIGHT?',
+              missing: 'Which time Zone decides the evening before?',
+            }),
+          ]),
+        },
+        [grillTask('g', 'first')]: {
+          all: output([
+            finding({
+              scenario:
+                'A booking saved late in the evening: is the reminder sent after MIDNIGHT?',
+              missing: 'Which evening counts?',
+            }),
+          ]),
+        },
+        [grillTask('g', 'second')]: {
+          all: output([
+            finding({
+              scenario: 'A booking saved late in the evening.',
               missing: 'Which time Zone decides the evening before?',
             }),
           ]),
@@ -720,10 +737,18 @@ process.exit(out.status ?? 1);
         [grillTask('g', 'split')]: {
           all: output([
             finding({
-              scenario: 'Is the reminder sent after midnight?',
+              scenario: 'A booking at the edge of the day.',
               missing: 'Which evening counts?',
             }),
             finding({ axis: 'unknown-state' }),
+          ]),
+        },
+        [grillTask('g', 'noword')]: {
+          all: output([
+            finding({
+              scenario: 'A booking at the edge of the day.',
+              missing: 'Which evening counts?',
+            }),
           ]),
         },
         [grillTask('g', 'noscen')]: { all: output([noScenario]) },
@@ -749,6 +774,8 @@ process.exit(out.status ?? 1);
           }),
           cases: {
             good: grillCase('g', 'good'),
+            first: grillCase('g', 'first'),
+            second: grillCase('g', 'second'),
             inner: grillCase('g', 'inner'),
             sev: grillCase(
               'g',
@@ -765,6 +792,7 @@ process.exit(out.status ?? 1);
             other: grillCase('g', 'other'),
             many: grillCase('g', 'many'),
             split: grillCase('g', 'split'),
+            noword: grillCase('g', 'noword'),
             noscen: grillCase('g', 'noscen'),
             nofile: grillCase('g', 'nofile'),
           },
@@ -793,18 +821,22 @@ process.exit(out.status ?? 1);
       axis: NAMED,
       other: NAMED,
       split: NAMED,
+      noword: NAMED,
       many: 'more than 2 findings',
       noscen: `no valid judge findings: ${findingsSays(findingsFile([noScenario]))}`,
       nofile: `no valid judge findings: ${findingsSays(undefined)}`,
     };
     const names = [
       'axis',
+      'first',
       'good',
       'inner',
       'many',
       'nofile',
       'noscen',
+      'noword',
       'other',
+      'second',
       'sev',
       'split',
     ];
