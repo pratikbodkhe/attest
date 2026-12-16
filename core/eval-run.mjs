@@ -561,7 +561,7 @@ const namesGap = (list, planted) =>
   list.some(
     (f) =>
       f?.axis === planted.axis &&
-      planted.words.every((w) =>
+      planted.words.some((w) =>
         hasWord(`${f.scenario ?? ''}\n${f.missing ?? ''}`, w),
       ),
   );

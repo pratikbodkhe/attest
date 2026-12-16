@@ -1,10 +1,10 @@
 {
   "feature": "skill-evals",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-09T21:59:06.865Z",
+  "at": "2026-12-16T05:07:39.606Z",
   "digest": {
     "v": 1,
-    "sha256": "a952707bd0eaec26180f2254adb022c089f454c514698c3bc1aa19e943119a20",
+    "sha256": "165fa110ed6114d3c224402ca8399c8317653ba032361a3a0d713c481f83a3a5",
     "tier": "T2",
     "items": {
       "quote Q1": "562e5b91acc6",
@@ -27,7 +27,7 @@
       "sees X:faked-proof": "0871164a8241",
       "sees X:hostile-input": "1690072ca902",
       "sees X:partial-run": "025855750ffa",
-      "sees X:stale-proof": "2135218e4643"
+      "sees X:stale-proof": "835867db8b56"
     }
   }
 }

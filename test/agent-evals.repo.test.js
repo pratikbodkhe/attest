@@ -316,7 +316,9 @@ describe('this repository proves its three agent prompts with eval suites', () =
       "One-time setup, yours only: create the Keychain item with `-T ''` so no program may read it without asking, and when macOS asks, choose Allow, never Always Allow.";
     const SENTENCES = [
       'Run it at your Mac, not over Remote Control.',
-      "Every change to a prompt, a file under evals/<suite>/, evals in attest.json or attest's eval code needs this command again.",
+      "Every change to a prompt, a file under evals/<suite>/, evals in attest.json, attest's eval code or attest's version needs this command again.",
+      "Any other change of attest's code needs it only before the next release.",
+      'Tag the commit the evals ran on: before you tag, run node cli.mjs gate there and see no EVAL DUE line.',
       SETUP_SENTENCE,
       'macOS shows a window with Deny, Allow and Always Allow before the key is printed.',
       'The window may have no password field, so one click on Allow is enough.',

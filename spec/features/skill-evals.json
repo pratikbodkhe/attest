@@ -105,9 +105,9 @@
       ]
     },
     "X:stale-proof": {
-      "sees": "editing claude/skills/work/SKILL.md or a file under evals/work/ after a passing eval makes gate --merge print STALE EVAL work: <that path> changed since the eval ran; run attest eval --suite work; a change to attest's step code makes the work result stale as attest's eval code; the step id is read when the case runs, so a case never points at an old id",
+      "sees": "editing claude/skills/work/SKILL.md or a file under evals/work/ after a passing eval makes gate --merge print STALE EVAL work: <that path> changed since the eval ran; run attest eval --suite work; a change to attest's step code (core/next.mjs) prints EVAL DUE work: attest's code changed since the eval ran; run attest eval --suite work before the next release, without failing; the step id is read when the case runs, so a case never points at an old id",
       "tests": [
-        "test/skill-evals.test.js > X:stale-proof: a result goes stale when the skill, the suite files or attest step code change > editing the work skill or a file under evals/work after a passing eval makes gate --merge print STALE EVAL work, and a change to attest step code makes it stale as attest eval code"
+        "test/skill-evals.test.js > X:stale-proof: a result goes stale when the skill, the suite files or attest step code change > editing the work skill or a file under evals/work after a passing eval makes gate --merge print STALE EVAL work, and a change to attest step code prints EVAL DUE and does not fail the gate"
       ]
     },
     "X:hostile-input": {

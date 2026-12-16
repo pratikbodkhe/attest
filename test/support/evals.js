@@ -296,7 +296,7 @@ const putSuite = (dir, name, { suite, cases = {} }) => {
 
 // attest prints these lines itself; whatever else an eval engine prints is not contract.
 const CONTRACT =
-  /^(INVALID |BROKEN CASE |ANCHOR MISSING |NO AGENT: |NO EVAL KEY: |NO EVAL LOGIN: |EVAL FAILED |PROMPT SABOTAGE (SURVIVED|NOT RUN) |NOT EVALUATED |STALE EVAL |MISSING VALUE |UNKNOWN OPTION |UNEXPECTED ARGUMENT |[a-z0-9][a-z0-9-]*: (ready, cases \d+, removals \d+|result current, not run)$)/;
+  /^(INVALID |BROKEN CASE |ANCHOR MISSING |NO AGENT: |NO EVAL KEY: |NO EVAL LOGIN: |EVAL FAILED |PROMPT SABOTAGE (SURVIVED|NOT RUN) |NOT EVALUATED |STALE EVAL |EVAL DUE |MISSING VALUE |UNKNOWN OPTION |UNEXPECTED ARGUMENT |[a-z0-9][a-z0-9-]*: (ready, cases \d+, removals \d+|result current, not run)$)/;
 const attestLines = (lines) => lines.filter((l) => CONTRACT.test(l));
 const otherLines = (lines) => lines.filter((l) => !CONTRACT.test(l));
 

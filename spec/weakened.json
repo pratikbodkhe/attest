@@ -259,6 +259,58 @@
     {
       "line": "WEAKENED sabotage swift-testing: case a tree that cannot be listed after swift test ended stops the run with an error changed (file, find, replace)",
       "why": "PR 61: the code this case breaks moved to the run frame that Swift, pytest and Gradle share, so the case points at the new place; the break and the test are the same, and it is caught"
+    },
+    {
+      "line": "WEAKENED agent-evals R:stamp: rule text changed",
+      "why": "ATT-084: the owner chose on 2026-12-16 to require evals per release; a change to other code of attest is now a note, and a change to a prompt, a case, the eval settings, the eval code or the version still blocks the merge"
+    },
+    {
+      "line": "WEAKENED agent-evals R:gate-evals: rule text changed",
+      "why": "ATT-084: the owner chose on 2026-12-16 to require evals per release; a change to other code of attest is now a note, and a change to a prompt, a case, the eval settings, the eval code or the version still blocks the merge"
+    },
+    {
+      "line": "WEAKENED agent-evals R:owner-signs: rule text changed",
+      "why": "ATT-084: the owner chose on 2026-12-16 to require evals per release; a change to other code of attest is now a note, and a change to a prompt, a case, the eval settings, the eval code or the version still blocks the merge"
+    },
+    {
+      "line": "WEAKENED agent-evals R:stamp: what the person sees changed",
+      "why": "ATT-084: the owner chose on 2026-12-16 to require evals per release; a change to other code of attest is now a note, and a change to a prompt, a case, the eval settings, the eval code or the version still blocks the merge"
+    },
+    {
+      "line": "WEAKENED agent-evals R:owner-signs: what the person sees changed",
+      "why": "ATT-084: the owner chose on 2026-12-16 to require evals per release; a change to other code of attest is now a note, and a change to a prompt, a case, the eval settings, the eval code or the version still blocks the merge"
+    },
+    {
+      "line": "WEAKENED agent-evals X:stale-proof: what the person sees changed",
+      "why": "ATT-084: the owner chose on 2026-12-16 to require evals per release; a change to other code of attest is now a note, and a change to a prompt, a case, the eval settings, the eval code or the version still blocks the merge"
+    },
+    {
+      "line": "WEAKENED skill-evals X:stale-proof: what the person sees changed",
+      "why": "ATT-084: the owner chose on 2026-12-16 to require evals per release; a change to other code of attest is now a note, and a change to a prompt, a case, the eval settings, the eval code or the version still blocks the merge"
+    },
+    {
+      "line": "WEAKENED skill-evals X:stale-proof: no longer proven by test/skill-evals.test.js > X:stale-proof: a result goes stale when the skill, the suite files or attest step code change > editing the work skill or a file under evals/work after a passing eval makes gate --merge print STALE EVAL work, and a change to attest step code makes it stale as attest eval code",
+      "why": "ATT-084: the owner chose on 2026-12-16 to require evals per release; a change to other code of attest is now a note, and a change to a prompt, a case, the eval settings, the eval code or the version still blocks the merge"
+    },
+    {
+      "line": "WEAKENED agent-evals R:grill-grade: rule text changed",
+      "why": "ATT-085: the owner approved on 2026-12-16 that 31 and 31st also name the planted gap in monthly-billing; any one planted word on the planted axis is now enough, and the other two cases have one word each, so they are graded as before"
+    },
+    {
+      "line": "WEAKENED agent-evals R:grill-grade: what the person sees changed",
+      "why": "ATT-085: the owner approved on 2026-12-16 that 31 and 31st also name the planted gap in monthly-billing; any one planted word on the planted axis is now enough, and the other two cases have one word each, so they are graded as before"
+    },
+    {
+      "line": "WEAKENED agent-evals R:grill-grade: no longer proven by test/agent-evals.runs.test.js > attest eval runs each case in a throwaway copy and grades it in code > planted-gap: one finding with the planted axis and every planted word as a whole word in its scenario or missing text passes; anything less, too many findings or invalid findings fail with their reason",
+      "why": "ATT-085: the owner approved on 2026-12-16 that 31 and 31st also name the planted gap in monthly-billing; any one planted word on the planted axis is now enough, and the other two cases have one word each, so they are graded as before"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case too many findings allowed changed (testName)",
+      "why": "ATT-085: the owner approved on 2026-12-16 that 31 and 31st also name the planted gap in monthly-billing; any one planted word on the planted axis is now enough, and the other two cases have one word each, so they are graded as before"
+    },
+    {
+      "line": "WEAKENED evals spec-grill: case monthly-billing answers changed",
+      "why": "ATT-085: the owner approved on 2026-12-16 that 31 and 31st also name the planted gap in monthly-billing; any one planted word on the planted axis is now enough, and the other two cases have one word each, so they are graded as before"
     }
   ]
 }
