@@ -2,6 +2,7 @@
   "feature": "row-test-names",
   "tier": "T2",
   "status": "building",
+  "testFiles": ["test/row-test-names.test.js"],
   "intent": {
     "sources": ["intent/row-test-names/request.md"],
     "quotes": [
@@ -52,40 +53,31 @@
   ],
   "cases": {
     "R:row-name": {
-      "sees": "a project whose price.spec.js holds describe.each([['ten', 10], ['twenty', 20]])('a price of %s', ...) around test('tax is added to a price'), with a break that changes only the price of twenty: the case naming a price of twenty > tax is added to a price prints exactly 1 of 1 caught, exit 0; the same break with the case naming a price of ten > tax is added to a price prints exactly SURVIVED: <case> then 0 of 1 caught, exit 1; neither run prints BASELINE FAILED",
-      "tests": []
+      "sees": "a project whose price.spec.js holds describe.each([['ten', 10], ['twenty', 20]])('a price of %s', ...) around test('tax is added to a price'), with a break that changes only the price of twenty: the case naming a price of twenty > tax is added to a price prints exactly 1 of 1 caught, exit 0; the same break with the case naming a price of ten > tax is added to a price prints exactly SURVIVED: <case> then 0 of 1 caught, exit 1; neither run prints BASELINE FAILED"
     },
     "R:one-test": {
-      "sees": "the same project and break with the case naming the bare tax is added to a price prints exactly INVALID: <case> (AMBIGUOUS TEST) then 0 of 1 caught, exit 1; a table whose two rows both print a price of ten gives the same AMBIGUOUS TEST line for the case naming a price of ten > tax is added to a price; the case naming a price of thirty > tax is added to a price prints exactly INVALID: <case> (no test is named a price of thirty > tax is added to a price), exit 1",
-      "tests": []
+      "sees": "the same project and break with the case naming the bare tax is added to a price prints exactly INVALID: <case> (AMBIGUOUS TEST) then 0 of 1 caught, exit 1; a table whose two rows both print a price of ten gives the same AMBIGUOUS TEST line for the case naming a price of ten > tax is added to a price; the case naming a price of thirty > tax is added to a price prints exactly INVALID: <case> (no test is named a price of thirty > tax is added to a price), exit 1; the full name is tried before the bare title: with a plain test('tax is added to a price') beside the table and a break that fails only the twenty row, the case naming the bare tax is added to a price picks the plain test and prints exactly INVALID: <case> (a different test failed: tax is added to a price), exit 1, never AMBIGUOUS TEST"
     },
     "R:map-row": {
-      "sees": "attest sabotage --check on a spec whose map names price.spec.js > a price of ten > tax is added to a price prints no test not found line and exits 0; a map naming price.spec.js > a price of ten > tax is dropped, a title the file does not hold, prints exactly MAP: <feature> <requirement> positive: test not found: price.spec.js > a price of ten > tax is dropped, exit 1; a bare title of a test in a plain describe block is still accepted, exit 0",
-      "tests": []
+      "sees": "attest sabotage --check on a spec whose map names price.spec.js > a price of ten > tax is added to a price prints no test not found line and exits 0; a map naming price.spec.js > a price of ten > tax is dropped, a title the file does not hold, prints exactly MAP: <feature> <requirement> positive: test not found: price.spec.js > a price of ten > tax is dropped, exit 1; a bare title of a test in a plain describe block is still accepted, exit 0"
     },
     "R:gate-row": {
-      "sees": "after the caught case naming a price of twenty > tax is added to a price, gate --merge on a spec whose one case lists price.spec.js > a price of twenty > tax is added to a price prints no NOT SABOTAGED line and <feature>: 1 cases covered, 0 waived, exit 0; on a spec whose one case lists only price.spec.js > a price of ten > tax is added to a price it prints NOT SABOTAGED <feature> <case>: no sabotage case caught on the current code and test names one of its tests; run attest sabotage, exit 1",
-      "tests": []
+      "sees": "after the caught case naming a price of twenty > tax is added to a price, gate --merge on a spec whose one case lists price.spec.js > a price of twenty > tax is added to a price prints no NOT SABOTAGED line and <feature>: 1 cases covered, 0 waived, exit 0; on a spec whose one case lists only price.spec.js > a price of ten > tax is added to a price it prints NOT SABOTAGED <feature> <case>: no sabotage case caught on the current code and test names one of its tests; run attest sabotage, exit 1"
     },
     "X:stale-proof": {
-      "sees": "after the twenty row is renamed to twenty five, the unchanged case naming a price of twenty > tax is added to a price prints exactly INVALID: <case> (no test is named a price of twenty > tax is added to a price), exit 1, never caught; running the caught case twice before the rename prints the same lines both times and leaves src/price.js byte for byte as it was",
-      "tests": []
+      "sees": "after the twenty row is renamed to twenty five, the unchanged case naming a price of twenty > tax is added to a price prints exactly INVALID: <case> (no test is named a price of twenty > tax is added to a price), exit 1, never caught; running the caught case twice before the rename prints the same lines both times and leaves src/price.js byte for byte as it was"
     },
     "X:hostile-input": {
-      "sees": "a row a price of (10%)? named as a price of (10%)? > tax is added to a price is matched as plain text: 1 of 1 caught when that row fails under the break; with rows ten and Ten, which the name pattern cannot tell apart, and a break that fails only the Ten row, the case naming a price of ten > tax is added to a price prints exactly INVALID: <case> (a different test failed: tax is added to a price), exit 1, never caught",
-      "tests": []
+      "sees": "a row a price of (10%)? named as a price of (10%)? > tax is added to a price is matched as plain text: 1 of 1 caught when that row fails under the break; with rows ten and Ten, which the name pattern cannot tell apart, and a break that fails only the Ten row, the case naming a price of ten > tax is added to a price prints exactly INVALID: <case> (a different test failed: tax is added to a price), exit 1, never caught"
     },
     "X:partial-run": {
-      "sees": "only the named row decides: with a break that fails only the ten row, the case naming a price of twenty > tax is added to a price prints exactly SURVIVED: <case> then 0 of 1 caught, exit 1",
-      "tests": []
+      "sees": "only the named row decides: with a break that fails only the ten row, the case naming a price of twenty > tax is added to a price prints exactly SURVIVED: <case> then 0 of 1 caught, exit 1"
     },
     "X:faked-proof": {
-      "sees": "a bare title that hides two rows can never pass for a caught case: INVALID: <case> (AMBIGUOUS TEST), exit 1, even when both rows fail under the break",
-      "tests": []
+      "sees": "a bare title that hides two rows can never pass for a caught case: INVALID: <case> (AMBIGUOUS TEST), exit 1, even when both rows fail under the break"
     },
     "X:elsewhere": {
-      "sees": "run from another folder with --root, the case naming the twenty row prints the same 1 of 1 caught, exit 0",
-      "tests": []
+      "sees": "run from another folder with --root, the case naming the twenty row prints the same 1 of 1 caught, exit 0"
     }
   }
 }
