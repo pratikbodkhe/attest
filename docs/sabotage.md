@@ -84,9 +84,31 @@ Each kind is a list. An entry is one of these:
 - A `.yaml` or `.sql` path, for a journey or an SQL proof.
 - `{ "pending": "ABC-12" }`, which names the work item that adds the proof.
 
+Requirements are optional. A map without them holds only `feature` and `cases`, and its cases have no `requirement`.
+
 ### cases
 
 Each case has `name`, `requirement`, `file`, `find`, `replace`, `test`, `testName` (the title that Jest prints) and `why`. Whitespace in `find` does not need to match exactly.
+
+A case can name a spec case instead of a test. When the spec lists its [test files](getting-started.md#let-a-test-carry-its-case-id), `case` takes the place of `test` and `testName`, and a new test title needs no change in the map:
+
+```json
+{
+  "feature": "prices",
+  "cases": [
+    {
+      "name": "tax is dropped",
+      "case": "R:tax",
+      "file": "src/price.js",
+      "find": "return amount * 1.1;",
+      "replace": "return amount;",
+      "why": "a price without tax undercharges"
+    }
+  ]
+}
+```
+
+sabotage runs every test that carries the id. The case is caught when each of them passed before the break and at least one failed a check with it. Only the tests that failed count as proven by it. The tests of one id must be in one file. A Kotlin or Java case keeps its `cmd` and `expect`.
 
 | Optional field        | Meaning                                                                                              |
 | --------------------- | ---------------------------------------------------------------------------------------------------- |

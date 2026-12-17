@@ -110,6 +110,27 @@ Write `spec/features/prices.json`. Each rule quotes the request. Each case gives
 
 Rules use EARS: `WHEN <event> THE <system> SHALL <response>`. The [glossary](glossary.md) defines the terms.
 
+### Let a test carry its case id
+
+You can leave out `tests`. List the test files one time in the spec, and start each test name with the id of its case:
+
+```json
+"testFiles": ["price.test.js"],
+"cases": {
+  "R:tax": { "sees": "a $10.00 price shows $11.00" }
+}
+```
+
+```js
+test('[R:tax] adds 10 percent tax', () => {
+```
+
+In Python, Swift, Kotlin and Java the id is the start of the function name, with `_` for each character that is not a letter or a digit: `test_R_tax__adds_ten_percent` in pytest, `R_tax__addsTenPercent` in the others. Two underscores separate the id from your own words. The id alone is also enough.
+
+- A file can be in `testFiles` of one spec only.
+- Each file in `testFiles` needs a run on the current code. Until then, the gate prints `NOT RUN <feature> <file>`.
+- A case that lists `tests` or has a waiver works as before. Use a list for a test that `needs` a machine.
+
 ## 5. List the cases
 
 attest makes the list of cases from the spec:
