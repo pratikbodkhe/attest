@@ -1,7 +1,7 @@
 {
   "feature": "row-test-names",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "testFiles": ["test/row-test-names.test.js"],
   "intent": {
     "sources": ["intent/row-test-names/request.md"],
