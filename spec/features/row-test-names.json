@@ -1,0 +1,91 @@
+{
+  "feature": "row-test-names",
+  "tier": "T2",
+  "status": "building",
+  "intent": {
+    "sources": ["intent/row-test-names/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/row-test-names/request.md",
+        "text": "a test inside describe.each is named by its row, then its title, joined with \" > \", for example \"a price of ten > tax is added to a price\"."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/row-test-names/request.md",
+        "text": "Break-it (sabotage map check, judge) resolves names through the same lookup as the gate, against the recorded tests, and a break runs that row only."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/row-test-names/request.md",
+        "text": "A bare title that matches several rows stays AMBIGUOUS."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/row-test-names/request.md",
+        "text": "Sabotage map check: test not found."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "row-name",
+      "from": ["Q1", "Q2"],
+      "ears": "WHEN a jest sabotage case names a test inside describe.each as <row> > <title> THE sabotage command SHALL judge the break by that row alone, so the case prints caught: <case> when that row fails under the break and SURVIVED: <case> when only another row of the same table fails",
+      "out": "the judge command (core/judge.mjs) is not changed: the owner set no changes to the AI judge, so it keeps reading test and it titles from the source"
+    },
+    {
+      "id": "one-test",
+      "from": ["Q2", "Q3"],
+      "ears": "WHEN the run of the real code reports more than one test for the name a jest sabotage case gives, by its full name or else its bare title, THE sabotage command SHALL print INVALID: <case> (AMBIGUOUS TEST), and WHEN it reports none THE sabotage command SHALL print INVALID: <case> (no test is named <name>); either counts the case as not caught and exits 1"
+    },
+    {
+      "id": "map-row",
+      "from": ["Q1", "Q4"],
+      "ears": "WHEN a spec map or a sabotage case names a test as <file> > <row> > <title> and the file holds a test titled <title> THE sabotage map check SHALL accept the name, and a bare title it accepts today SHALL stay accepted"
+    },
+    {
+      "id": "gate-row",
+      "from": ["Q1", "Q2"],
+      "ears": "WHEN gate --merge reads a caught jest case that named a row THE gate SHALL count it only for a spec case listing that same row, and SHALL print NOT SABOTAGED for a spec case that lists only another row of the table"
+    }
+  ],
+  "cases": {
+    "R:row-name": {
+      "sees": "a project whose price.spec.js holds describe.each([['ten', 10], ['twenty', 20]])('a price of %s', ...) around test('tax is added to a price'), with a break that changes only the price of twenty: the case naming a price of twenty > tax is added to a price prints exactly 1 of 1 caught, exit 0; the same break with the case naming a price of ten > tax is added to a price prints exactly SURVIVED: <case> then 0 of 1 caught, exit 1; neither run prints BASELINE FAILED",
+      "tests": []
+    },
+    "R:one-test": {
+      "sees": "the same project and break with the case naming the bare tax is added to a price prints exactly INVALID: <case> (AMBIGUOUS TEST) then 0 of 1 caught, exit 1; a table whose two rows both print a price of ten gives the same AMBIGUOUS TEST line for the case naming a price of ten > tax is added to a price; the case naming a price of thirty > tax is added to a price prints exactly INVALID: <case> (no test is named a price of thirty > tax is added to a price), exit 1",
+      "tests": []
+    },
+    "R:map-row": {
+      "sees": "attest sabotage --check on a spec whose map names price.spec.js > a price of ten > tax is added to a price prints no test not found line and exits 0; a map naming price.spec.js > a price of ten > tax is dropped, a title the file does not hold, prints exactly MAP: <feature> <requirement> positive: test not found: price.spec.js > a price of ten > tax is dropped, exit 1; a bare title of a test in a plain describe block is still accepted, exit 0",
+      "tests": []
+    },
+    "R:gate-row": {
+      "sees": "after the caught case naming a price of twenty > tax is added to a price, gate --merge on a spec whose one case lists price.spec.js > a price of twenty > tax is added to a price prints no NOT SABOTAGED line and <feature>: 1 cases covered, 0 waived, exit 0; on a spec whose one case lists only price.spec.js > a price of ten > tax is added to a price it prints NOT SABOTAGED <feature> <case>: no sabotage case caught on the current code and test names one of its tests; run attest sabotage, exit 1",
+      "tests": []
+    },
+    "X:stale-proof": {
+      "sees": "after the twenty row is renamed to twenty five, the unchanged case naming a price of twenty > tax is added to a price prints exactly INVALID: <case> (no test is named a price of twenty > tax is added to a price), exit 1, never caught; running the caught case twice before the rename prints the same lines both times and leaves src/price.js byte for byte as it was",
+      "tests": []
+    },
+    "X:hostile-input": {
+      "sees": "a row a price of (10%)? named as a price of (10%)? > tax is added to a price is matched as plain text: 1 of 1 caught when that row fails under the break; with rows ten and Ten, which the name pattern cannot tell apart, and a break that fails only the Ten row, the case naming a price of ten > tax is added to a price prints exactly INVALID: <case> (a different test failed: tax is added to a price), exit 1, never caught",
+      "tests": []
+    },
+    "X:partial-run": {
+      "sees": "only the named row decides: with a break that fails only the ten row, the case naming a price of twenty > tax is added to a price prints exactly SURVIVED: <case> then 0 of 1 caught, exit 1",
+      "tests": []
+    },
+    "X:faked-proof": {
+      "sees": "a bare title that hides two rows can never pass for a caught case: INVALID: <case> (AMBIGUOUS TEST), exit 1, even when both rows fail under the break",
+      "tests": []
+    },
+    "X:elsewhere": {
+      "sees": "run from another folder with --root, the case naming the twenty row prints the same 1 of 1 caught, exit 0",
+      "tests": []
+    }
+  }
+}
