@@ -28,6 +28,7 @@ import { gate } from './core/gate.mjs';
 import { KEY_VARS, evalCommand } from './core/eval-run.mjs';
 import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
+import { linkedSpec } from './core/ids.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
 import { init, invalid as invalidConfig, releaseCommit } from './core/init.mjs';
 import { join as joinParts } from './core/join.mjs';
@@ -269,12 +270,13 @@ const judgedSpecs = (ctx) => {
   )
     .flatMap((name) => {
       try {
-        return [loadSpec(root, `spec/features/${name}`)];
+        const rel = `spec/features/${name}`;
+        return [linkedSpec(ctx, loadSpec(root, rel), rel)];
       } catch {
         return [];
       }
     })
-    .filter((spec) => isJudged(ctx.config, spec));
+    .filter(({ spec }) => isJudged(ctx.config, spec));
 };
 let specs = [];
 let approved;
@@ -359,7 +361,12 @@ try {
     );
   } else if (command === 'judge') {
     const ctx = { root, config: loadConfig(root) };
-    const specs = judgedSpecs(ctx);
+    const linked = judgedSpecs(ctx);
+    const specs = linked.map(({ spec }) => spec);
+    const wanted = linked.filter(
+      ({ spec }) =>
+        !option('--feature') || spec.feature === option('--feature'),
+    );
     if (target) {
       const spec = specs.find((s) => s.feature === target);
       entries = !spec
@@ -379,19 +386,13 @@ try {
               option('--reason'),
             );
     } else {
-      judgeResult = specs
-        .filter(
-          (s) => !option('--feature') || s.feature === option('--feature'),
-        )
-        .flatMap((s) => judgeTasks(ctx, s))
+      judgeResult = wanted
+        .flatMap(({ spec }) => judgeTasks(ctx, spec))
         .filter((t) => !VERDICTS.includes(t.state));
       entries = [
+        ...wanted.flatMap(({ lines }) => lines.map((l) => l.line)),
         ...taskLines(judgeResult),
-        ...specs
-          .filter(
-            (s) => !option('--feature') || s.feature === option('--feature'),
-          )
-          .flatMap((s) => sameAgentLines(root, s.feature)),
+        ...wanted.flatMap(({ spec }) => sameAgentLines(root, spec.feature)),
       ].map(note);
     }
   } else if (command === 'report') {
@@ -401,6 +402,7 @@ try {
       { root, config: loadConfig(root) },
       spec,
       out,
+      target,
     );
     reportResult = data;
     entries = [note(`wrote ${relative(root, file) || file}`)];

@@ -6,6 +6,7 @@ import { gate } from './gate.mjs';
 import { caseText, judgeTasks, quotesOf, sameAgentLines } from './judge.mjs';
 import { isJestRef, lookup } from './proof.mjs';
 import receipts from './receipts.cjs';
+import { linkedSpec } from './ids.mjs';
 import { generateIds } from './spec.mjs';
 import { inside } from './util.mjs';
 
@@ -64,12 +65,13 @@ const image = (root, rel) => {
 };
 
 /** The report's facts, as data: also what --json prints. */
-export function reportData(ctx, spec) {
+export function reportData(ctx, spec, rel) {
   const { root } = ctx;
   ctx.receipts = receipts.loadReceipts(root);
   if (ctx.receipts) ctx.tree = receipts.treeOf(root, ctx.config.tree);
   const axes = loadAxes(ctx);
-  const judged = new Map(judgeTasks(ctx, spec).map((t) => [t.id, t]));
+  const linked = linkedSpec(ctx, spec, rel).spec;
+  const judged = new Map(judgeTasks(ctx, linked).map((t) => [t.id, t]));
   const sameAgent = sameAgentLines(root, spec.feature);
   const problems = gate(ctx, false).entries.filter(
     (e) => (e.code || e.ref) && e.feature === spec.feature,
@@ -84,7 +86,7 @@ export function reportData(ctx, spec) {
     }
   } catch {}
   const cases = generateIds(spec, axes).map((id) => {
-    const entry = spec.cases?.[id] ?? {};
+    const entry = linked.cases?.[id] ?? {};
     const tests = (entry.tests ?? []).map((ref) => {
       const state = testState(ctx, ref);
       const unproven =
@@ -232,8 +234,8 @@ ${data.out.length ? `<div class="row"><h4>Left out on purpose</h4><ul>${data.out
 `;
 }
 
-export function writeReport(ctx, spec, out) {
-  const data = reportData(ctx, spec);
+export function writeReport(ctx, spec, out, rel) {
+  const data = reportData(ctx, spec, rel);
   const file =
     out ?? join(ctx.root, '.receipts', 'report', `${spec.feature}.html`);
   mkdirSync(dirname(file), { recursive: true });

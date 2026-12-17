@@ -21,6 +21,7 @@ import {
   treeAfter,
   unreadable,
 } from './adapter.mjs';
+import { functionForm } from './ids.mjs';
 import receipts from './receipts.cjs';
 
 const STREAM_OPTIONS = [
@@ -331,10 +332,13 @@ export function swiftPackage(run, c) {
   const target = tests.find((t) => inFolder(t.folder, resolve(root, c.test)));
   if (!target) return { invalid: 'the test file is in no test target' };
   const production = productionFolders(targets);
-  const id = `${target.module}.${c.testName.split(' > ').join('/')}`;
+  const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const named = c.case
+    ? `${escape(target.module)}\\.(?:[^/]+/)*(?:test_)?${functionForm(c.case)}(?:__[A-Za-z0-9_]*)?\\(`
+    : `${escape(`${target.module}.${c.testName.split(' > ').join('/')}`)}/`;
   return {
     dir,
-    filter: `^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/`,
+    filter: `^${named}`,
     support: {
       dir,
       production: production.map((folder) => relative(root, folder) || '.'),

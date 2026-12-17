@@ -1,7 +1,7 @@
 import { spawnSync } from 'child_process';
-import { realpathSync, writeFileSync } from 'fs';
+import { realpathSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { join, relative, resolve, sep } from 'path';
-import { invalid, filled, readJson } from './util.mjs';
+import { invalid, filled, inside, isFile, readJson } from './util.mjs';
 import { isClassRef, isJestRef, isPytestRef } from './proof.mjs';
 
 const TIERS = ['T1', 'T2', 'T3', 'T4'];
@@ -107,7 +107,37 @@ export function loadSpec(root, rel) {
     if (!['server', 'phone', 'device'].includes(store))
       bad(`write ${id} store must be server, phone or device`);
   checkIntentShape(spec, bad);
+  if (spec.testFiles !== undefined) {
+    if (
+      !Array.isArray(spec.testFiles) ||
+      !spec.testFiles.length ||
+      spec.testFiles.some((file) => typeof file !== 'string')
+    )
+      bad('testFiles must be a list of paths');
+    const others = otherTestFiles(root, rel);
+    for (const file of spec.testFiles) {
+      const path = inside(root, file);
+      if (!path) bad(`testFiles ${file} is outside the repository`);
+      if (!isFile(path)) bad(`testFiles ${file} is not a file`);
+      if (others.includes(file))
+        bad(`testFiles ${file} is in testFiles of another spec`);
+    }
+  }
   return spec;
+}
+
+// A file in testFiles of one spec links ids only there, so no other spec may name it.
+function otherTestFiles(root, rel) {
+  const dir = join(root, 'spec', 'features');
+  if (!statSync(dir, { throwIfNoEntry: false })) return [];
+  const files = [];
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith('.json') || `spec/features/${name}` === rel) continue;
+    try {
+      files.push(...(readJson(root, `spec/features/${name}`)?.testFiles ?? []));
+    } catch {}
+  }
+  return files.filter((file) => typeof file === 'string');
 }
 
 // A test is text or {test, needs}.

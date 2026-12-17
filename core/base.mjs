@@ -5,11 +5,13 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { isDeepStrictEqual } from 'util';
 import { evalWeakenings } from './eval.mjs';
+import { marksIn } from './ids.mjs';
 import { generateIds, refOf } from './spec.mjs';
 import {
   compareReleases,
   filled,
   invalid,
+  isFile,
   isRelease,
   note,
   problem,
@@ -209,7 +211,7 @@ function configWeakenings(before, after) {
   return lines;
 }
 
-function specWeakenings(feature, before, after, axesBefore, axesAfter) {
+function specWeakenings(feature, before, after, axesBefore, axesAfter, marks) {
   const lines = [];
   const say = (what, id = null) =>
     lines.push(
@@ -231,8 +233,16 @@ function specWeakenings(feature, before, after, axesBefore, axesAfter) {
     if (TIER[after.tier] < TIER[before.tier])
       say(`tier ${before.tier} -> ${after.tier}`);
     const now = new Set(idsOf(after, axesAfter));
-    for (const id of idsOf(before, axesBefore))
+    for (const id of idsOf(before, axesBefore)) {
+      const old = before.cases?.[id];
       if (!now.has(id)) say('case removed', id);
+      else if (before.testFiles && !old?.tests?.length && !old?.waiver) {
+        const had = marks.before(before, id);
+        const has = marks.now(after, id);
+        if (has < had)
+          say(`tests with the id: ${has}, at ${marks.ref}: ${had}`, id);
+      }
+    }
     const rulesNow = new Map((after.rules ?? []).map((r) => [r?.id, r]));
     for (const r of before.rules ?? [])
       if (rulesNow.has(r?.id) && rulesNow.get(r.id).ears !== r.ears)
@@ -269,6 +279,7 @@ const CASE_FIELDS = [
   'cmd',
   'expect',
   'runAll',
+  'case',
 ];
 
 function mapWeakenings(feature, before, after) {
@@ -430,6 +441,18 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
     }
     return { specs, broken };
   };
+  const marksAt = (read) => (spec, id) =>
+    list(spec.testFiles).reduce(
+      (total, file) => total + marksIn(id, file, read(file) ?? ''),
+      0,
+    );
+  const marks = {
+    before: marksAt(show),
+    now: marksAt((file) =>
+      isFile(join(root, file)) ? readNow(file) : undefined,
+    ),
+    ref: base,
+  };
   const was = byFeature(listAt('spec/features'), show);
   const now = byFeature(listNow('spec/features'), readNow);
   for (const feature of new Set([...was.specs.keys(), ...now.specs.keys()])) {
@@ -443,6 +466,7 @@ export function weakenings(root, base, { acceptNew = false } = {}) {
         after,
         axesBefore,
         axesAfter,
+        marks,
       ),
     );
   }
