@@ -154,6 +154,17 @@ describe('ids in test names', () => {
     expect(result.status).toBe(0);
   });
 
+  it('[R:id-in-title] an empty tests list is no list: the tagged test still counts', () => {
+    const repo = project({
+      testFiles: [PRICE],
+      cases: { 'R:tax': { tests: [] } },
+      files: { [PRICE]: jestFile(['[R:tax] adds 10%']) },
+    });
+    const result = gate(repo);
+    expect(result.lines).toEqual(['prices: 1 cases covered, 0 waived']);
+    expect(result.status).toBe(0);
+  });
+
   it('[R:id-in-title] a tag on the describe title leaves the case uncovered', () => {
     const repo = project({
       testFiles: [PRICE],
@@ -324,12 +335,10 @@ describe('listed tests win', () => {
   it('[R:listed-wins] a listed test prints what the same spec prints without testFiles', () => {
     const withFiles = project({
       testFiles: [PRICE],
-      axes: AXES,
       cases: listed,
       files: { [PRICE]: jestFile(ID_TITLES) },
     });
     const withoutFiles = project({
-      axes: AXES,
       cases: listed,
       files: { [PRICE]: jestFile(ID_TITLES) },
     });
@@ -379,26 +388,40 @@ describe('test ids at the base', () => {
     expect(result.status).toBe(1);
   });
 
-  it('[R:fewer-tests] a deleted pytest function prints the WEAKENED line too', () => {
-    const file = 'tests/test_price.py';
-    const names = ['test_R_tax__a', 'test_R_tax__b'];
-    const pytestFile = (kept) => ({
-      source: `class TestTax:\n${kept.map((name) => `    def ${name}(self):\n        assert True\n`).join('\n')}`,
-      tests: kept.map((name) => pytestTest(name)),
-    });
-    const repo = project({
-      testFiles: [file],
-      files: { [file]: pytestFile(names) },
-    });
-    commitBase(repo);
-    const { source, tests } = pytestFile(names.slice(0, 1));
-    repo.put(file, source, tests);
-    const result = gate(repo, '--base', 'main');
-    expect(weakened(result)).toEqual([
-      'WEAKENED prices R:tax: tests with the id: 1, at main: 2',
-    ]);
-    expect(result.status).toBe(1);
-  });
+  it.each([
+    [
+      'pytest function',
+      'tests/test_price.py',
+      ['test_R_tax__a', 'test_R_tax__b'],
+      (name) => `def ${name}():\n    assert True\n`,
+    ],
+    [
+      'Kotlin test with spaces in its name',
+      KOTLIN_FILE,
+      ['R_tax__adds ten percent', 'R_tax__rounds down'],
+      (name) => `@Test fun \`${name}\`() = check(1 == 1)\n`,
+    ],
+  ])(
+    '[R:fewer-tests] a deleted %s prints the WEAKENED line too',
+    (_what, file, names, sourceFor) => {
+      const fileWith = (kept) => ({
+        source: kept.map(sourceFor).join('\n'),
+        tests: kept.map((name) => pytestTest(name, { suites: [] })),
+      });
+      const repo = project({
+        testFiles: [file],
+        files: { [file]: fileWith(names) },
+      });
+      commitBase(repo);
+      const { source, tests } = fileWith(names.slice(0, 1));
+      repo.put(file, source, tests);
+      const result = gate(repo, '--base', 'main');
+      expect(weakened(result)).toEqual([
+        'WEAKENED prices R:tax: tests with the id: 1, at main: 2',
+      ]);
+      expect(result.status).toBe(1);
+    },
+  );
 
   it('[R:fewer-tests] a renamed id test prints no WEAKENED line', () => {
     const repo = project({
@@ -459,6 +482,7 @@ describe('stale and partial runs', () => {
       'NOT RUN prices test/other.test.js: run npm test',
     ]);
     expect(result.status).toBe(1);
+    expect(repo.json('gate').body.specs[0].proven).toBe(0);
   });
 });
 
