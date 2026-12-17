@@ -311,6 +311,22 @@
     {
       "line": "WEAKENED evals spec-grill: case monthly-billing answers changed",
       "why": "ATT-085: the owner approved on 2026-12-16 that 31 and 31st also name the planted gap in monthly-billing; any one planted word on the planted axis is now enough, and the other two cases have one word each, so they are graded as before"
+    },
+    {
+      "line": "WEAKENED gate-root R:no-git: what the person sees changed",
+      "why": "the line attest run prints for a command it does not know now names Gradle too, which attest run has supported since the junit feature; what runs and what is refused is as before"
+    },
+    {
+      "line": "WEAKENED pytest R:command-forms: rule text changed",
+      "why": "the line attest run prints for a command it does not know now names Gradle too, which attest run has supported since the junit feature; what runs and what is refused is as before"
+    },
+    {
+      "line": "WEAKENED pytest R:command-forms: what the person sees changed",
+      "why": "the line attest run prints for a command it does not know now names Gradle too, which attest run has supported since the junit feature; what runs and what is refused is as before"
+    },
+    {
+      "line": "WEAKENED pytest X:hostile-input: what the person sees changed",
+      "why": "the line attest run prints for a command it does not know now names Gradle too, which attest run has supported since the junit feature; what runs and what is refused is as before"
     }
   ]
 }

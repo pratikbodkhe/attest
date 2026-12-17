@@ -649,7 +649,7 @@ describe('attest takes the git top folder as the project from any folder inside 
       runTrue: {
         status: 1,
         lines: [
-          'attest run supports swift test, pytest and python -m pytest only',
+          'attest run supports swift test, pytest, python -m pytest and Gradle only',
         ],
       },
     });

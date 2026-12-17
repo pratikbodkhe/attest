@@ -58,7 +58,7 @@ const OWN_PLUGIN = ['attest_pytest_plugin', 'no:attest_pytest_plugin'];
 const OWN_INI = /^enable_assertion_pass_hook(?:=|$)/;
 const base = (word) => word.split(/[\\/]/).pop();
 export const PYTEST_ONLY =
-  'attest run supports swift test, pytest and python -m pytest only';
+  'attest run supports swift test, pytest, python -m pytest and Gradle only';
 export const NOTHING_RAN = 'attest run: no pytest test ran';
 const STOPPED_EARLY =
   'attest run: pytest stopped before any test ran. Its output above says why.';
