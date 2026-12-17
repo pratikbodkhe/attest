@@ -51,6 +51,7 @@ import {
 } from './swift.mjs';
 import { carries, functionForm, marksIn, testTitles } from './ids.mjs';
 import { testFilesWhere } from './spec.mjs';
+import { testsNamed } from './proof.mjs';
 import { inside, invalid, readJson } from './util.mjs';
 import { isGradle, isJunitCase, isJunitTestCode } from './junit.mjs';
 
@@ -74,27 +75,30 @@ const ALWAYS_SKIPPED = ['.git', 'node_modules'];
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** A map ref names a test by its title as written; a run names a table test by the title jest prints. */
+/** A map ref names a test by its title as written, after any rows; a run names a table test by the title jest
+ * prints. Which row a name picks is settled by the run, against the tests jest reports. */
 function testExists(root, ref, { printed = false } = {}) {
   const [file, ...name] = ref.split(' > ');
   const path = join(root, file);
   if (!existsSync(path)) return false;
-  const title = name.join(' > ');
-  if (!title) return /\.(ya?ml|sql)$/.test(file);
+  if (!name.length) return /\.(ya?ml|sql)$/.test(file);
   if (['.swift', '.py', '.kt', '.java'].some((ext) => file.endsWith(ext)))
     return true;
-  return testTitles(readFileSync(path, 'utf8')).some(
-    (t) =>
-      t.title === title ||
-      (printed &&
-        t.table &&
-        t.title.replace(/%[sdifjop#]/g, '').trim() &&
-        new RegExp(
-          `^${t.title
-            .split(/%[sdifjop#]/)
-            .map(escapeRegExp)
-            .join('.+?')}$`,
-        ).test(title)),
+  const titles = name.map((_, i) => name.slice(i).join(' > '));
+  return testTitles(readFileSync(path, 'utf8')).some((t) =>
+    titles.some(
+      (title) =>
+        t.title === title ||
+        (printed &&
+          t.table &&
+          t.title.replace(/%[sdifjop#]/g, '').trim() &&
+          new RegExp(
+            `^${t.title
+              .split(/%[sdifjop#]/)
+              .map(escapeRegExp)
+              .join('.+?')}$`,
+          ).test(title)),
+    ),
   );
 }
 
@@ -499,7 +503,9 @@ async function runTest(run, c, copy) {
     '--cacheDirectory',
     join(run.work, 'jest-cache'),
     '--watchman=false',
-    ...(!c.runAll ? [`--testNamePattern=${escapeRegExp(c.testName)}`] : []),
+    ...(!c.runAll
+      ? [`--testNamePattern=${escapeRegExp(c.testName.replaceAll(' > ', ' '))}`]
+      : []),
   ];
   const r = await runProcess(
     run,
@@ -535,6 +541,7 @@ async function runTest(run, c, copy) {
         (withId.length > 0 && withId.every((a) => a.status === 'passed'))),
     ran,
     failed,
+    results: suite?.assertionResults ?? [],
   };
 }
 
@@ -656,10 +663,12 @@ function verdict(c, r) {
       : `INVALID: ${c.name} (failed for another reason)`;
   }
   if (!r.ran) return `INVALID: ${c.name} (the test file did not run)`;
+  const picked = c.case ? null : testsNamed(r.results, c.testName);
+  if (picked?.length > 1) return `INVALID: ${c.name} (AMBIGUOUS TEST)`;
+  if (picked?.length === 0)
+    return `INVALID: ${c.name} (no test is named ${c.testName})`;
   const named = r.failed.filter((a) =>
-    c.case
-      ? carries(c.case, c.test, a.title)
-      : a.title === c.testName || a.fullName === c.testName,
+    c.case ? carries(c.case, c.test, a.title) : a === picked[0],
   );
   if (named.length)
     return named.every(isAssertion)

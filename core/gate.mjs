@@ -65,7 +65,7 @@ const caughtFor = (ctx, refs) =>
       ? (tests ?? []).flatMap(classNames)
       : test
         ? [[...test.suites, test.name].join(' > ')]
-        : [names.at(-1), names.join(' ')];
+        : [names.at(-1), names.join(' '), names.join(' > ')];
     return caughtNamed(ctx, file, accepted, isJunitRef(ref));
   });
 
