@@ -56,7 +56,7 @@
     {
       "id": "break-by-case",
       "from": ["Q1"],
-      "ears": "WHEN a sabotage case has case, the id of a case of its feature, in place of test and testName, THE sabotage command SHALL run every test that the id stands for, SHALL call the case caught when each of them passed before the break and at least one failed a check with it; THE gate SHALL count it as the caught case of that rule, and as proof only for the tests that failed with it, on the current code and test file, so a Swift, Kotlin or Java test that did not fail stays UNVERIFIED; for a Kotlin or Java file the case keeps its Gradle cmd and expect, case stands in for testName only, and failed stands for failed a check; and IF the id stands for no test, for tests in more than one file, or the case also has test or testName, THE sabotage command SHALL print MAP: <feature> case <name>: <reason>, run nothing and exit 1"
+      "ears": "WHEN a sabotage case has case, the id of a case of its feature, in place of test and testName, THE sabotage command SHALL run every test that the id stands for, SHALL call the case caught when each of them passed before the break and at least one failed a check with it; THE gate SHALL count it as the caught case of that rule, and as proof only for the tests that failed with it, on the current code and test file, so a Swift, Kotlin or Java test that did not fail stays UNVERIFIED; for a Kotlin or Java file the case keeps its Gradle cmd and expect, case stands in for test and testName only, and failed stands for failed a check; and IF the id stands for no test, for tests in more than one file, or the case also has test or testName, THE sabotage command SHALL print MAP: <feature> case <name>: <reason>, run nothing and exit 1"
     },
     {
       "id": "no-requirements",
@@ -82,7 +82,7 @@
       "sees": "with six tests titled [R:tax] adds 10% and [X:<axis>] for each of the five axes, and no tests list in any case, gate prints prices: 6 cases covered, 0 waived and exits 0; with the tag moved to the describe title, gate prints UNCOVERED prices R:tax: no test in testFiles carries the id"
     },
     "R:id-in-function": {
-      "sees": "with tests/test_price.py holding class TestTax with def test_R_tax__adds(n) run with two parameter sets, gate judges R:tax by both receipts and prints prices: 6 cases covered, 0 waived; a Swift test named other() with the display name [R:tax] proves nothing and prints UNCOVERED prices R:tax: no test in testFiles carries the id"
+      "sees": "with tests/test_price.py holding class TestTax with def test_R_tax__adds(n) run with two parameter sets, gate judges R:tax by both receipts and prints prices: 6 cases covered, 0 waived; a Swift test named other() with the display name [R:tax], or a pytest test named test_R_tax_free, proves nothing and prints UNCOVERED prices R:tax: no test in testFiles carries the id; a Swift test R_tax__adds() and a Kotlin test R_tax__adds each stand for R:tax and print the UNVERIFIED line a listed test prints"
     },
     "R:no-test": {
       "sees": "with the [R:tax] test deleted and the file run again, gate prints exactly UNCOVERED prices R:tax: no test in testFiles carries the id and exits 1; with .receipts removed, gate prints NO RECEIPTS: run npm test first one time and no UNCOVERED line"
@@ -94,7 +94,7 @@
       "sees": "with R:tax listing test/price.test.js > old name, which is not in the file, and another test titled [R:tax] passing, gate prints the same MISSING TEST line as today; a spec with no testFiles prints byte for byte what the released gate prints"
     },
     "R:break-by-case": {
-      "sees": "a map case with case R:tax and no test, whose break drops the tax, prints exactly 1 of 1 caught and exits 0, and gate --merge with requireSabotage prints no NOT SABOTAGED line; with two [R:tax] tests in two files, sabotage --check prints exactly MAP: prices case tax is dropped: R:tax stands for tests in more than one file and exits 1; with two Swift tests of R:tax in one file and a break that fails only the first, the run prints 1 of 1 caught and gate --merge prints the UNVERIFIED line of the second test alone"
+      "sees": "a map case with case R:tax and no test, whose break drops the tax, prints exactly 1 of 1 caught and exits 0, and gate --merge with requireSabotage prints no NOT SABOTAGED line; with two [R:tax] tests in two files, sabotage --check prints exactly MAP: prices case tax is dropped: R:tax stands for tests in more than one file and exits 1, and with no [R:tax] test it prints exactly MAP: prices case tax is dropped: R:tax stands for no test and exits 1; with two Swift tests of R:tax in one file and a break that fails only the first, the run prints 1 of 1 caught and gate --merge prints the UNVERIFIED line of the second test alone; a Kotlin case with its Gradle cmd, its expect and case R:tax does the same"
     },
     "R:no-requirements": {
       "sees": "a map with one case and no requirements block prints exactly 1 of 1 caught and exits 0; a map whose T2 requirement names no tests still prints its MAP lines as today"
