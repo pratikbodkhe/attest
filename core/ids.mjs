@@ -6,7 +6,6 @@ import { generateIds } from './spec.mjs';
 import { inside, invalid, invalidProblem, isFile, problem } from './util.mjs';
 
 const FUNCTION_FILE = /\.(py|swift|kt|java)$/;
-const QUOTES = ["'", '"', '`'];
 
 export const functionForm = (id) => id.replace(/[^A-Za-z0-9]/g, '_');
 
@@ -18,20 +17,35 @@ export const carries = (id, file, name) => {
   return fn === form || fn.startsWith(`${form}__`);
 };
 
-export const marksIn = (id, file, text) => {
-  if (FUNCTION_FILE.test(file))
-    return (
-      text.match(
-        new RegExp(
-          `(?<![A-Za-z0-9_])(?:test_)?${functionForm(id)}(?=__|[(\`])`,
-          'g',
-        ),
-      ) ?? []
-    ).length;
-  return text
-    .split(`[${id}]`)
-    .slice(0, -1)
-    .filter((part) => QUOTES.includes(part.at(-1))).length;
+const unquote = (text) => text.replace(/\\(.)/g, '$1');
+
+/** Titles of the tests in a source text as written, a table test's with its %s placeholders. */
+export const testTitles = (source) =>
+  [
+    ...source.matchAll(
+      /\b(?:it|test)(?:\.(?:only|skip|concurrent|failing))?(\.each\([\s\S]*?\))?\(\s*(['"`])((?:\\.|(?!\2)[^\\])*)\2/g,
+    ),
+  ].map(([, table, , title]) => ({ table: !!table, title: unquote(title) }));
+
+// Quoted text stays, so a // or a glob inside it is no comment; in a function file it cannot declare a test.
+const withoutComments = (text, functionFile) =>
+  text.replace(
+    /("""|''')[\s\S]*?\1|(["'`])(?:\\.|(?!\2)[^\\\n])*\2|\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*|^[ \t]*#.*/gm,
+    (part, _triple, quote) =>
+      quote && (quote === '`' || !functionFile) ? part : '',
+  );
+
+/** How many tests in a source text carry the case id: declared, not named in a comment or a text. */
+export const marksIn = (id, file, source) => {
+  const functionFile = FUNCTION_FILE.test(file);
+  const text = withoutComments(source, functionFile);
+  if (!functionFile)
+    return testTitles(text).filter((t) => carries(id, file, t.title)).length;
+  const declared = new RegExp(
+    `(?<![A-Za-z0-9_])(?:def|func|fun|void)\\s+\`?(?:test_)?${functionForm(id)}(?=__|[(\`])`,
+    'g',
+  );
+  return (text.match(declared) ?? []).length;
 };
 
 const sameName = (ids, files) => {

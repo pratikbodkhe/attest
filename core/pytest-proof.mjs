@@ -191,7 +191,7 @@ export function pytestInvalid(c, r, when) {
     .map((t) => t.id)
     .sort();
   if (others.length) return `pytest also ran ${others[0]}`;
-  if (!r.ran.length) return `pytest ran no test named ${c.testName ?? c.case}`;
+  if (!r.ran.length) return `pytest ran no test named ${c.testName}`;
   return null;
 }
 

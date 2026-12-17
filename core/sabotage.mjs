@@ -49,7 +49,7 @@ import {
   supportFiles,
   swiftPackage,
 } from './swift.mjs';
-import { carries, functionForm, marksIn } from './ids.mjs';
+import { carries, functionForm, marksIn, testTitles } from './ids.mjs';
 import { inside, invalid, readJson } from './util.mjs';
 import { isGradle, isJunitCase, isJunitTestCode } from './junit.mjs';
 
@@ -73,18 +73,6 @@ const ALWAYS_SKIPPED = ['.git', 'node_modules'];
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-const unquote = (text) => text.replace(/\\(.)/g, '$1');
-
-/** Titles of the tests in a file as written, a table test's with its %s placeholders. */
-function testTitles(path) {
-  const source = readFileSync(path, 'utf8');
-  return [
-    ...source.matchAll(
-      /\b(?:it|test)(?:\.(?:only|skip|concurrent|failing))?(\.each\([\s\S]*?\))?\(\s*(['"`])((?:\\.|(?!\2)[^\\])*)\2/g,
-    ),
-  ].map(([, table, , title]) => ({ table: !!table, title: unquote(title) }));
-}
-
 /** A map ref names a test by its title as written; a run names a table test by the title jest prints. */
 function testExists(root, ref, { printed = false } = {}) {
   const [file, ...name] = ref.split(' > ');
@@ -94,7 +82,7 @@ function testExists(root, ref, { printed = false } = {}) {
   if (!title) return /\.(ya?ml|sql)$/.test(file);
   if (['.swift', '.py', '.kt', '.java'].some((ext) => file.endsWith(ext)))
     return true;
-  return testTitles(path).some(
+  return testTitles(readFileSync(path, 'utf8')).some(
     (t) =>
       t.title === title ||
       (printed &&
@@ -212,14 +200,14 @@ function refusal(root, c, testFiles = new Set(), guardRoots = []) {
   if (isJunitCase(c)) {
     if (!isGradle(c.cmd ?? []))
       return 'a JUnit case needs a cmd that runs Gradle, such as ./gradlew test';
-    if (!c.testName && !c.case)
+    if (!c.testName)
       return 'a JUnit case needs the name of the test that must fail';
     if (c.inPlace)
       return 'a JUnit case runs in the copy, so inPlace does not work';
     if (isJunitTestCode(c.file)) return 'the break is in test code';
   }
   if (c.cmd === undefined && !c.test) return 'needs a test or a cmd';
-  if (c.cmd === undefined && !c.testName && !c.case)
+  if (c.cmd === undefined && !c.testName)
     return 'a jest case needs the name of the test that must fail';
   if (c.cmd !== undefined && !c.expect)
     return 'a cmd needs the message it must fail with';
@@ -510,11 +498,7 @@ async function runTest(run, c, copy) {
     '--cacheDirectory',
     join(run.work, 'jest-cache'),
     '--watchman=false',
-    ...(!c.runAll
-      ? [
-          `--testNamePattern=${escapeRegExp(c.case ? `[${c.case}]` : c.testName)}`,
-        ]
-      : []),
+    ...(!c.runAll ? [`--testNamePattern=${escapeRegExp(c.testName)}`] : []),
   ];
   const r = await runProcess(
     run,
@@ -605,9 +589,7 @@ function swiftInvalid(c, r, when) {
 // Why a Kotlin or Java case has no verdict yet, or null when the named test ran.
 function junitInvalid(c, r, when) {
   if (!r.ran) return `Gradle gave no result for the test ${when}`;
-  return r.ran.length
-    ? null
-    : `Gradle ran no test named ${c.testName ?? c.case}`;
+  return r.ran.length ? null : `Gradle ran no test named ${c.testName}`;
 }
 
 // The word kept for a baseline that did not pass, and the line that says why.
@@ -828,7 +810,8 @@ function caseWithTest(root, feature, c) {
       marksIn(c.case, file, readFileSync(path, 'utf8')) > 0
     );
   });
-  if (files.length === 1) return { ...c, test: files[0] };
+  if (files.length === 1)
+    return { ...c, test: files[0], testName: `[${c.case}]` };
   return {
     ...c,
     mapError: `${c.case} stands for ${files.length ? 'tests in more than one file' : 'no test'}`,
@@ -1012,6 +995,7 @@ export async function sabotage(root, config, opts = {}) {
       if (line) problems.push(line);
       if (
         c.test &&
+        !c.case &&
         !testExists(root, `${c.test} > ${c.testName}`, { printed: true })
       )
         problems.push(
@@ -1019,7 +1003,9 @@ export async function sabotage(root, config, opts = {}) {
         );
       const twins =
         c.test && existsSync(join(root, c.test))
-          ? testTitles(join(root, c.test)).filter((t) => t.title === c.testName)
+          ? testTitles(readFileSync(join(root, c.test), 'utf8')).filter(
+              (t) => t.title === c.testName,
+            )
           : [];
       if (twins.length > 1)
         problems.push(
@@ -1185,7 +1171,7 @@ const groupOf = (c) =>
   JSON.stringify(
     isSwift(c) && c.pkg?.dir !== undefined
       ? ['swift', c.pkg.dir]
-      : [c.cmd, c.test, c.testName, c.runAll, c.inPlace === true, c.case],
+      : [c.cmd, c.test, c.testName, c.runAll, c.inPlace === true],
   );
 
 // The lines of the finished cases before the first unfinished one, in case order.
@@ -1200,14 +1186,14 @@ function finished(outcomes) {
 }
 
 // What each case ended as, for the gate: requireSabotage asks for a caught case per spec rule.
-function record(run, c, verdict, failed) {
+function record(run, c, verdict) {
   run.results.push({
     feature: c.feature,
     name: c.name,
     test: c.test ?? null,
     testName: c.testName ?? null,
     cmd: c.cmd !== undefined,
-    ...(c.case && { case: c.case, failed }),
+    ...(c.case && { case: c.case, failed: c.failed }),
     verdict,
     support: c.pkg?.support,
     inputs: c.inputs,
@@ -1355,14 +1341,7 @@ async function runCase(ctx, c, baselines) {
   if (missing) return one(missing, 'anchor');
   if (inPlace && statSync(path).nlink > 1)
     return one(`INVALID: ${c.name} (${c.file} has other hard links)`);
-  const key = JSON.stringify([
-    c.cmd,
-    c.test,
-    c.testName,
-    c.runAll,
-    inPlace,
-    c.case,
-  ]);
+  const key = JSON.stringify([c.cmd, c.test, c.testName, c.runAll, inPlace]);
   // One limit for the baseline and both broken runs of a Swift case together, from when this case starts.
   ctx.deadline = Date.now() + limitOf(c);
   let baseline = baselines.get(key);
@@ -1395,7 +1374,6 @@ async function runCase(ctx, c, baselines) {
         ? null
         : `RESTORE FAILED: ${c.name} (${c.file} differs from the original)`;
   let result;
-  let failed;
   let failure = null;
   try {
     writeFileSync(path, broken);
@@ -1413,7 +1391,7 @@ async function runCase(ctx, c, baselines) {
           `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
       else {
         const both = failedNames(c, second);
-        failed = failedNames(c, first).filter((name) => both.includes(name));
+        c.failed = failedNames(c, first).filter((name) => both.includes(name));
       }
     }
   } finally {
@@ -1427,7 +1405,7 @@ async function runCase(ctx, c, baselines) {
       counted: 0,
       excused: 1,
     });
-  if (result === 'caught') return one(null, 'caught', { caught: 1, failed });
+  if (result === 'caught') return one(null, 'caught', { caught: 1 });
   return one(
     result ?? `SURVIVED: ${c.name}`,
     result === null ? 'survived' : result.split(':')[0].toLowerCase(),
@@ -1491,7 +1469,7 @@ async function runCases(run, selected, workers, say) {
   let excused = 0;
   for (const [k, o] of outcomes.entries()) {
     if (!o) break;
-    if (o.verdict) record(run, selected[k], o.verdict, o.failed);
+    if (o.verdict) record(run, selected[k], o.verdict);
     if (o.line) say(o.line);
     caught += o.caught;
     counted += o.counted;

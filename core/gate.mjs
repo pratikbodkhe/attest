@@ -50,9 +50,7 @@ const caughtNamed = (ctx, file, accepted, byCommand = false) =>
       r.verdict === 'caught' &&
       !!r.cmd === byCommand &&
       r.test === file &&
-      (r.case
-        ? r.failed?.some((name) => accepted.includes(name))
-        : accepted.includes(r.testName)) &&
+      accepted.includes(r.testName) &&
       ctx.sabotageInputs.get(r) === r.inputs,
   );
 
@@ -342,7 +340,10 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
   }
   const jobs = merge ? loadJobs(ctx) : { jobs: [], problems: [] };
   ctx.jobs = jobs.jobs;
-  ctx.sabotage = loadSabotage(ctx);
+  // A case named by an id proves only the tests that failed with it.
+  ctx.sabotage = loadSabotage(ctx).flatMap((r) =>
+    r.case ? (r.failed ?? []).map((testName) => ({ ...r, testName })) : r,
+  );
   // A verdict counts while the case, its code and its test are as they were when it ran.
   const mapped = new Map(
     ctx.sabotage.length
