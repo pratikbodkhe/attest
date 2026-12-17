@@ -5,30 +5,80 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)
 
-**Your AI agent says "done, all tests pass." attest checks.**
+**Did your AI agent build what you asked for? attest shows you the proof.**
 
-attest is a ready-made harness for AI coding agents that combines spec-driven and test-driven development. You approve a spec that quotes what you actually asked for, the agent writes tests before code, and attest checks the result instead of taking the agent's word for it. A test that was deleted, skipped, ran against stale code or asserts nothing fails the gate. So does one that keeps passing after attest breaks the code on purpose.
+You describe a feature. Your agent writes the code and the tests, and says it is done. attest ties each sentence of your request to a rule you approve, each rule to a test, and each test to a run on the current code. Before you merge, you read one page that shows what is proven, what is missing and what is not yet checked.
 
-Already using another spec-driven tool? Keep it. attest can quote the spec that tool writes, prove the result, and give you a one-page report per feature to read before you merge. It is a command-line tool, so it works with any coding agent, or with none. Claude Code can also use it as a plugin.
+attest is a command-line tool. It works with Claude Code, Codex, Cursor or any other coding agent, or with none, on your machine and in CI.
 
-<p align="center">
-  <img src="docs/images/proof-report.png" width="680" alt="The proof report for the example bill splitter. Verdict: Proven. 22 of 22 cases proven. 22 of 22 tests judged to check the promise.">
-</p>
-<p align="center"><sub>The proof report for <a href="https://github.com/pratikbodkhe/attest/tree/main/examples/split-bill">the example bill splitter</a>.</sub></p>
+**[See an example](https://github.com/pratikbodkhe/attest/tree/main/examples/split-bill) · [Quick start](#quick-start) · [How it works](docs/how-it-works.md)**
+
+## From request to proof
+
+You ask your agent:
+
+> Free shipping on orders of $100 or more. Not for international orders. Check the total after discounts.
+
+The agent writes a spec, the code and twelve tests. All twelve pass. attest checks each sentence anyway.
+
+**Before the build**, `trace` matches each sentence of the request with a rule of the spec:
+
+```console
+$ attest trace spec/features/shipping.json
+Q1 "Free shipping on orders of $100 or more." -> R:free-from-100
+Q2 "Not for international orders." -> R:domestic-only
+Q3 "Check the total after discounts." -> NOTHING
+```
+
+The spec forgot a sentence. You see that before you approve it, and the agent adds the rule.
+
+**After the build**, the gate checks that each rule has a test that ran and passed on the current code:
+
+```console
+$ attest gate
+UNCOVERED shipping R:after-discounts
+```
+
+Twelve green tests, and none of them proves the discount rule.
+
+**Then sabotage** breaks the code on purpose, with breaks the agent planned for each rule, and checks that a test fails. Here the agent planned to change `total >= 100` to `total > 100`:
+
+```console
+$ attest sabotage
+SURVIVED: an order of exactly 100 pays for shipping
+0 of 1 caught
+```
+
+The test checks an order of $150, never one of exactly $100. The agent adds that test, and the break is caught.
 
 ## What attest catches
 
 When an agent writes the code and the tests, a green test run is weak evidence:
 
-| The agent                                 | What attest does                                                                                                               |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| says that all tests pass.                 | The test run writes receipts. The gate checks that each named test ran, passed and asserted on the current code.               |
-| deletes or skips a failing test.          | The gate fails the case. If the agent also deletes the case, `gate --base` prints `WEAKENED`, and only a person can accept it. |
-| writes a test that checks nothing.        | The gate fails a test with zero assertions.                                                                                    |
-| writes a test that passes on broken code. | `sabotage` breaks the code on purpose. The test must fail.                                                                     |
-| tests the wrong thing.                    | A judge agent compares each test with your request.                                                                            |
-| builds something that nobody asked for.   | Each rule in the spec must quote your request. You approve the spec before the build.                                          |
-| stops before the work is done.            | The Claude Code stop hook sends the agent back to its open steps, such as failing tests.                                       |
+| The agent                                 | What attest does                                                                                                                                  | When                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| skips part of your request.               | `trace` lists each sentence of the request that no rule answers.                                                                                  | Always                                 |
+| builds something that nobody asked for.   | Each rule in the spec must quote your request. You approve the spec before the build.                                                             | Always                                 |
+| leaves a rule without a test.             | The gate prints `UNCOVERED` for each case that names no test.                                                                                     | Always                                 |
+| says that all tests pass.                 | Each test run writes receipts, a record of each test. The gate checks that each named test ran, passed and checked something on the current code. | Always                                 |
+| writes a test that checks nothing.        | The gate fails a test with zero assertions.                                                                                                       | Always                                 |
+| writes a test that passes on broken code. | `sabotage` makes each planned break. The test must fail.                                                                                          | At merge, with `requireSabotage`       |
+| tests the wrong thing.                    | A judge agent compares each test with your request. Its verdict is advice unless you require it.                                                  | At merge, with `requireJudge`          |
+| skips or deletes a test to get a pass.    | The gate fails the case. If the case is gone too, `gate --base` prints `WEAKENED`, and only a person can accept it.                               | Always; `WEAKENED` with `--base` in CI |
+| stops before the work is done.            | The stop hook sends the agent back to its open steps, such as failing tests.                                                                      | With the Claude Code plugin            |
+
+[Configuration](docs/configuration.md) shows how to turn on `requireSabotage` and `requireJudge` for some features or for all of them.
+
+## Who does what
+
+| You                        | Your coding agent                         | attest                                                       |
+| -------------------------- | ----------------------------------------- | ------------------------------------------------------------ |
+| Ask for a feature.         | Writes a spec that quotes your request.   | Checks that each quote has an answer, and each rule a quote. |
+| Read and approve the spec. | Writes failing tests, then the code.      | Checks that each test ran on the current code.               |
+| Read the report.           | Plans breaks and fixes what attest finds. | Breaks the code and checks that the tests fail.              |
+| Decide whether to merge.   |                                           | Fails the merge if a check got weaker.                       |
+
+With an agent, you do not write the spec or the tests. You read a summary of the spec and approve it, and you read a one-page report before you merge.
 
 ## How it works
 
@@ -42,15 +92,14 @@ flowchart LR
     check -->|"a check fails"| build
 ```
 
-The agent writes the spec, the tests and the code. attest is code, and it gives every pass or fail. The person decides what to build and when to merge. [How it works](docs/how-it-works.md) has the details.
+attest is code, and it gives every pass or fail. It does not call a model. [How it works](docs/how-it-works.md) has the details.
 
-## What a person still does
+The report you read before you merge shows what you asked for, what the spec promised, and what the tests saw:
 
-> An agent wrote the spec, the tests and the code. Who checks the agent?
-
-You do, at the two points that need judgment: you approve the spec before the build, and you read the report before you merge. What you can stop doing is checking the implementation again by hand. attest checks that each case in the spec has a test that ran on the current code, and sabotage checks that the test fails when the code is broken.
-
-attest cannot tell whether you asked for the right thing. If you approve a wrong spec, it proves the wrong spec. That is why the approval is recorded, and why it stops counting when the spec changes.
+<p align="center">
+  <img src="docs/images/proof-report.png" width="680" alt="The proof report for the example bill splitter. Verdict: Proven. 22 of 22 cases proven. 22 of 22 tests judged to check the promise.">
+</p>
+<p align="center"><sub>The proof report for <a href="https://github.com/pratikbodkhe/attest/tree/main/examples/split-bill">the example bill splitter</a>.</sub></p>
 
 ## How it differs
 
@@ -61,9 +110,11 @@ attest cannot tell whether you asked for the right thing. If you approve a wrong
 | Mutation testing   | see how many generated bugs your tests catch | planned breaks for each rule, required at merge                                |
 | Code review        | read the diff                                | a one-page proof report, and a `WEAKENED` line for every check that got looser |
 
+Already using a spec-driven tool? Keep it. attest can quote the spec that tool writes and prove the result.
+
 ## Quick start
 
-You need Node 22 or newer and git. Your project can use any language, and you do not need an AI agent. These steps use a Python project with pytest 8.0 or newer. For another test runner, see [With Jest or Swift](#with-jest-or-swift).
+You need Node 22 or newer and git. Your project can use any language, and you do not need an AI agent. These steps use a Python project with pytest 8.0 or newer.
 
 1. Add attest to your repository.
 
@@ -99,40 +150,7 @@ You need Node 22 or newer and git. Your project can use any language, and you do
 
 4. Run `node tools/attest/cli.mjs next` to see the next step for each feature.
 
-[Getting started](docs/getting-started.md) shows the full example, with a spec and an approval.
-
-### With npm
-
-After step 1, you can run every command without installing anything:
-
-```console
-$ npx attest-cli run -- pytest
-$ npx attest-cli gate
-$ npx attest-cli next
-```
-
-To keep one version in the project, run `npm install --save-dev attest-cli` and use `npx attest`. To update it, run `npm install --save-dev attest-cli@latest`, then read the [release notes](https://github.com/pratikbodkhe/attest/releases).
-
-There are two packages:
-
-| Package                                                    | You need it                                                                        |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [`attest-cli`](https://www.npmjs.com/package/attest-cli)   | for the `attest` command. It includes the adapters for Jest, pytest and Swift.     |
-| [`attest-jest`](https://www.npmjs.com/package/attest-jest) | only with Jest and the Claude Code plugin. It loads the adapter the plugin brings. |
-
-### With Jest or Swift
-
-With Swift, run `node tools/attest/cli.mjs run -- swift test` in step 3.
-
-With Jest 30 or newer, add the adapter to your Jest configuration, then run `npx jest` as usual. On Node 23, npm installs Jest 29 unless you ask for `jest@30`.
-
-```js
-setupFilesAfterEnv: ['<rootDir>/tools/attest/adapters/jest/setup.js'],
-reporters: ['default', '<rootDir>/tools/attest/adapters/jest/reporter.cjs'],
-testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tools/'],
-```
-
-Any other test runner can write [receipt events](docs/adapters.md#adapter-contract), one line of JSON for each test.
+With Jest, Swift or Gradle, [Adapters](docs/adapters.md) gives the setup. [Getting started](docs/getting-started.md) shows the full example, with a spec and an approval.
 
 ## Install the Claude Code plugin
 
@@ -145,7 +163,7 @@ Needs Claude Code 2.1.292 or newer.
 /plugin install attest@attest
 ```
 
-The plugin gives Claude Code the attest agents, the spec-grill skill and the guard. It does nothing in a repository without `attest.json`. Start Claude Code at the repository root: in a subfolder the guard does not run yet. To set up a repository, ask Claude Code to set up attest: it runs `attest init`, which pins the attest release the repository uses. The repository keeps its specs and tests, and no attest code: Jest loads attest through the `attest-jest` dev dependency, and CI fetches the pinned commit with the [CI step](docs/getting-started.md#a-pinned-repository). To move to another release, a person runs `npx -y github:pratikbodkhe/attest pin <tag>`. Without the plugin, use the quick start above.
+The plugin gives Claude Code the attest agents, the spec-grill skill and the guard. It does nothing in a repository without `attest.json`. Start Claude Code at the repository root: in a subfolder the guard does not run yet. To set up a repository, ask Claude Code to set up attest: it runs `attest init`, which pins the attest release the repository uses, and keeps no attest code in the repository. [A pinned repository](docs/getting-started.md#a-pinned-repository) shows how CI runs it. To move to another release, a person runs `npx -y github:pratikbodkhe/attest pin <tag>`.
 
 ## Documentation
 
@@ -165,7 +183,12 @@ Run its commands from `examples/split-bill` with `--root .`, for example `node .
 
 ## Limits
 
-attest catches the mistakes of an agent. It is not a sandbox. An agent that can edit the spec, `attest.json`, the receipts or the CI workflow can make the gate pass. [Trust and hardening](docs/trust.md) tells you how to close those gaps.
+attest checks the evidence behind each rule. Your review can then focus on the decisions that still need a person.
+
+- attest cannot tell whether you asked for the right thing. If you approve a wrong spec, it proves the wrong spec. That is why the approval is recorded, and why it stops counting when the spec changes.
+- Sabotage catches only the breaks that someone planned. A bug that no planned break resembles can still pass.
+- The judge is a model, so its verdict is an opinion. Every other check is code.
+- attest catches the mistakes of an agent. It is not a sandbox. An agent that can edit the spec, `attest.json`, the receipts or the CI workflow can make the gate pass. [Trust and hardening](docs/trust.md) tells you how to close those gaps.
 
 attest runs on macOS and Linux. Jest, pytest, Swift Testing and Gradle (Kotlin and Java tests) have built-in adapters. Other test runners can write [receipt events](docs/adapters.md#adapter-contract).
 

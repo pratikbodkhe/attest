@@ -28,7 +28,24 @@ npx github:pratikbodkhe/attest#v0.6.0 sync v0.6.0
 
 Commit `tools/attest/` and `.claude/`.
 
-To use the npm package `attest-cli` instead of a copy, read [With npm](../README.md#with-npm).
+### With npm
+
+To use the npm package `attest-cli` instead of a copy, you can run every command without installing anything:
+
+```console
+$ npx attest-cli run -- pytest
+$ npx attest-cli gate
+$ npx attest-cli next
+```
+
+To keep one version in the project, run `npm install --save-dev attest-cli` and use `npx attest`. To update it, run `npm install --save-dev attest-cli@latest`, then read the [release notes](https://github.com/pratikbodkhe/attest/releases).
+
+There are two packages:
+
+| Package                                                    | You need it                                                                        |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [`attest-cli`](https://www.npmjs.com/package/attest-cli)   | for the `attest` command. It includes the adapters for Jest, pytest and Swift.     |
+| [`attest-jest`](https://www.npmjs.com/package/attest-jest) | only with Jest and the Claude Code plugin. It loads the adapter the plugin brings. |
 
 ### Why a committed copy
 
@@ -67,6 +84,8 @@ reporters: ['default', 'attest-jest/reporter'],
 ```
 
 On a machine without attest the tests run the same, and one line says that the run writes no receipts.
+
+The adapter needs Jest 30 or newer. On Node 23, npm installs Jest 29 unless you ask for `jest@30`.
 
 For other test runners, read [Adapters](adapters.md).
 
