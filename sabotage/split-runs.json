@@ -39,7 +39,7 @@
           "test/split-runs.test.js > join puts the receipts and verdicts of two folders together exactly as each machine recorded them",
           "test/split-runs.test.js > join with the receipt key signs what it writes and the signed merge gate accepts it",
           "test/split-runs.test.js > join given only receipts leaves the earlier sabotage verdicts alone",
-          "test/split-runs.test.js > in a pinned project the attest version of each machine travels with its receipts, and a missing one is NOT RUN"
+          "test/split-runs.test.js > the attest version of each machine travels inside its receipts, and another version is NOT RUN"
         ],
         "edge": [
           "test/split-runs.test.js > join prints every problem of one call",
@@ -249,16 +249,6 @@
       "why": "a refused join would replace good results"
     },
     {
-      "name": "the attest version of each machine is dropped",
-      "requirement": "SR-2",
-      "file": "core/join.mjs",
-      "find": "save(VERSIONS, Object.fromEntries(versions));",
-      "replace": "",
-      "test": "test/split-runs.test.js",
-      "testName": "in a pinned project the attest version of each machine travels with its receipts, and a missing one is NOT RUN",
-      "why": "a pinned project would read receipts with the stamps of this machine"
-    },
-    {
       "name": "receipts of a joined run take the verdicts away",
       "requirement": "SR-2",
       "file": "core/join.mjs",
@@ -387,6 +377,16 @@
       "test": "test/split-ci.test.js",
       "testName": "any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines",
       "why": "removing a source file would run one machine only"
+    },
+    {
+      "name": "join drops the version of each file",
+      "requirement": "SR-2",
+      "file": "core/join.mjs",
+      "find": "entries.push([name, entry]);",
+      "replace": "entries.push([name, { ...entry, attest: undefined }]);",
+      "test": "test/split-runs.test.js",
+      "testName": "the attest version of each machine travels inside its receipts, and another version is NOT RUN",
+      "why": "joined receipts would lose their version and every joined test would read NOT RUN"
     }
   ]
 }

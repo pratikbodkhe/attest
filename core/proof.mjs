@@ -223,6 +223,8 @@ function runsOf(ctx, ref, conditions) {
       const { machine } = entry;
       if (typeof machine?.os !== 'string') return run('no machine recorded');
       const where = `${machine.os} node ${String(machine.node).split('.')[0]}`;
+      if (entry.attest !== (ctx.stamp ??= receipts.stampOf(root)))
+        return run(`${where}, another attest version`);
       if (entry.sha1 !== now || entry.tree !== ctx.tree)
         return run(`${where}, older code`);
       if (conditions.some((c) => verdict(machine, c) !== 'met'))

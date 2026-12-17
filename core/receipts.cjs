@@ -48,7 +48,7 @@ const ATTEST = (() => {
 })();
 // What wrote a receipt or a sabotage result: this attest's version and the commit attest.json
 // pins, so a new version or a moved pin makes the proof NOT RUN even when the tree leaves
-// attest.json out. Receipts keep theirs beside receipts.json, so that file keeps its shape.
+// attest.json out. Each receipts file entry keeps it inside the signed files.
 const stampOf = (root) => {
   let pinned;
   try {
@@ -56,14 +56,6 @@ const stampOf = (root) => {
       ?.commit;
   } catch {}
   return pinned ? `${ATTEST} ${pinned}` : ATTEST;
-};
-const WRITERS = 'attest-versions.json';
-const writersOf = (root) => {
-  try {
-    return JSON.parse(readFileSync(join(root, '.receipts', WRITERS), 'utf8'));
-  } catch {
-    return {};
-  }
 };
 
 // A refused path inside the project is named by its outermost folder or file this user cannot open.
@@ -308,7 +300,7 @@ const withLock = (root, write, wait = 10000) => {
 
 // A partial merge (a Swift run) replaces only the tests it ran. A Swift test is the same test across runs by
 // its suites and function name, never by the position in its id, and all fresh receipts with one key replace
-// all kept ones with that key. Kept tests whose test file or tree changed, or that ran on another machine, stay in the file marked stale, which
+// all kept ones with that key. Kept tests whose test file or tree changed, or that ran on another machine or attest, stay in the file marked stale, which
 // the gate reads as not run, unless the run ran every test (`full`): then none of them is left, nor any kept receipt already marked stale in a
 // file it ran, since a test that did not run in it is gone. With `after`, the stamps come from the snapshot taken when the tests ended,
 // and the first path that differs now is returned: nothing is written.
@@ -339,6 +331,7 @@ const mergeReceipts = (
         if (changed) return changed;
       }
       const tree = hashOf(after ?? now);
+      const attest = stampOf(root);
       const old = loadReceipts(root);
       // A signer never blesses entries it did not sign itself: an unsigned or forged file starts over.
       const files = !key || signed(key, old, 'files') ? (old?.files ?? {}) : {};
@@ -351,6 +344,7 @@ const mergeReceipts = (
           if (gone && !fresh[name]) delete files[name];
           else if (
             gone ||
+            entry?.attest !== attest ||
             entry.tree !== tree ||
             entry.sha1 !== shaOf(name) ||
             (entry.machine &&
@@ -366,6 +360,7 @@ const mergeReceipts = (
           sha1: shaOf(name),
           tree: tree,
           machine,
+          attest,
           tests: partial
             ? [
                 ...(replace || (full && stale.has(name))
@@ -385,12 +380,10 @@ const mergeReceipts = (
           sha1: shaOf(name),
           tree: tree,
           machine,
+          attest,
           tests: [],
           skipped: true,
         };
-      const writers = writersOf(root);
-      for (const name of [...Object.keys(fresh), ...skipped])
-        writers[name] = stampOf(root);
       const temp = join(dir, `receipts.json.${process.pid}.tmp`);
       try {
         writeFileSync(
@@ -400,9 +393,6 @@ const mergeReceipts = (
           ),
         );
         renameSync(temp, join(dir, 'receipts.json'));
-        // Stamped only after the receipts landed, so a failed write never marks old receipts current.
-        writeFileSync(temp, JSON.stringify(writers));
-        renameSync(temp, join(dir, WRITERS));
       } catch (error) {
         rmSync(temp, { force: true });
         throw error;
@@ -414,7 +404,6 @@ const mergeReceipts = (
 
 module.exports = {
   stampOf,
-  writersOf,
   cannotRead,
   signatureOf,
   signed,
