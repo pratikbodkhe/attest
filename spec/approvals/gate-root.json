@@ -1,10 +1,10 @@
 {
   "feature": "gate-root",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-12T03:30:23.727Z",
+  "at": "2026-12-17T03:01:07.245Z",
   "digest": {
     "v": 1,
-    "sha256": "e54e6b1e0e7f04d5dcc17c44d5fea1b57b388426c6ed60f4a5b19aff96304e46",
+    "sha256": "1b467ab9a39c4581bb1cfde63a6ed78dfa3b0445cfa35d18d9c7833c2168f69d",
     "tier": "T2",
     "items": {
       "quote Q1": "5e10e79c74ae",
@@ -23,7 +23,7 @@
       "rule same-as-top": "cb10eee5f801",
       "rule root-overrides": "a78ba483de64",
       "rule no-git": "e3eae06cd7fe",
-      "sees R:no-git": "d91cd55d4b50",
+      "sees R:no-git": "a15e2fe66e8d",
       "sees R:root-overrides": "c7ad50be7e89",
       "sees R:same-as-top": "ed2b15faaccc",
       "sees R:top-folder": "66649152317f",

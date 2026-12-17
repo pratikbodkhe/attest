@@ -40,7 +40,7 @@ const FIXTURES = join(__dirname, '..', 'fixtures', 'pytest');
 const PYTHON = process.env.ATTEST_PYTHON || 'python3';
 
 const PYTEST_ONLY =
-  'attest run supports swift test, pytest and python -m pytest only';
+  'attest run supports swift test, pytest, python -m pytest and Gradle only';
 const launcherFirst = (launcher) =>
   `${PYTEST_ONLY}. Put ${launcher} run before attest instead of after --.`;
 const ownOption = (typed) =>
