@@ -69,6 +69,18 @@ const besideSpec = `${priceSpec()}test('${TITLE}', () => {
 });
 `;
 
+const separatorSpec = `const { withTax } = require('./src/price');
+test('tax > total is added', () => {
+  expect(withTax(100)).toBeCloseTo(110);
+});
+`;
+
+const skippedSpec = `const { withTax } = require('./src/price');
+test.skip('${TITLE}', () => {
+  expect(withTax(100)).toBeCloseTo(110);
+});
+`;
+
 const rowCase = (testName, extra = {}) => ({
   name: CASE,
   file: 'src/price.js',
@@ -179,6 +191,43 @@ describe('a sabotage case can name one row of a describe.each table', () => {
       expect(runSabotage(dir, work)).toEqual({
         status: 1,
         lines: [`INVALID: ${CASE} (AMBIGUOUS TEST)`, '0 of 1 caught'],
+      });
+    } finally {
+      cleanup(dir, work);
+    }
+  });
+
+  it('[R:row-name] a plain test whose title holds the name separator is caught when named as written', () => {
+    const { dir, work } = freshProject();
+    try {
+      write(dir, 'price.spec.js', separatorSpec);
+      map(dir, undefined, [
+        rowCase('tax > total is added', { replace: 'return amount;' }),
+      ]);
+      expect(runSabotage(dir, work)).toEqual({
+        status: 0,
+        lines: ['1 of 1 caught'],
+      });
+    } finally {
+      cleanup(dir, work);
+    }
+  });
+
+  it('[R:row-name] a case naming a skipped test says it did not run', () => {
+    const { dir, work } = freshProject();
+    try {
+      write(dir, 'price.spec.js', skippedSpec);
+      map(dir, undefined, [rowCase(TITLE)]);
+      const run = runSabotage(dir, work);
+      expect(run.lines.filter((line) => line.startsWith('SURVIVED'))).toEqual(
+        [],
+      );
+      expect(run).toEqual({
+        status: 1,
+        lines: [
+          `INVALID: ${CASE} (the named test did not run)`,
+          '0 of 1 caught',
+        ],
       });
     } finally {
       cleanup(dir, work);
@@ -335,8 +384,16 @@ const gateProject = () => {
   };
 };
 
-const gateFixture = (project, ref) => {
-  write(project.dir, 'price.spec.js', priceSpec());
+const gateFixture = (
+  project,
+  ref,
+  {
+    spec = priceSpec(),
+    caseTestName = 'a price of twenty > tax is added to a price',
+    replace = breakFor(20),
+  } = {},
+) => {
+  write(project.dir, 'price.spec.js', spec);
   write(
     project.dir,
     'spec/features/prices.json',
@@ -355,9 +412,7 @@ const gateFixture = (project, ref) => {
       },
     }),
   );
-  map(project.dir, undefined, [
-    rowCase('a price of twenty > tax is added to a price'),
-  ]);
+  map(project.dir, undefined, [rowCase(caseTestName, { replace })]);
   write(
     project.dir,
     'attest.json',
@@ -394,6 +449,30 @@ describe('gate --merge counts a caught row case only for a spec case listing tha
       gateFixture(
         project,
         'price.spec.js > a price of ten > tax is added to a price',
+      );
+      project.jest();
+      expect(project.sabotage()).toEqual({
+        status: 0,
+        lines: ['1 of 1 caught'],
+      });
+      expect(project.gate()).toEqual({
+        status: 1,
+        lines: [
+          'NOT SABOTAGED prices R:row-name: no sabotage case caught on the current code and test names one of its tests; run attest sabotage',
+        ],
+      });
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  it('[R:gate-row] a bare title that picked the plain test beside a table proves no row', () => {
+    const project = gateProject();
+    try {
+      gateFixture(
+        project,
+        'price.spec.js > a price of ten > tax is added to a price',
+        { spec: besideSpec, caseTestName: TITLE, replace: breakFor(100) },
       );
       project.jest();
       expect(project.sabotage()).toEqual({
