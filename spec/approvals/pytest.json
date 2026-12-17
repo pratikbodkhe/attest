@@ -1,10 +1,10 @@
 {
   "feature": "pytest",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-11T01:37:40.124Z",
+  "at": "2026-12-17T03:01:07.202Z",
   "digest": {
     "v": 1,
-    "sha256": "c480f95facbccf2710c36af0be5cfe718c77742253602e695969266bb4b67eff",
+    "sha256": "26d40e55d9a4cdf06826e56d41fdb8b9ffd1a9e7fdf7b78766785241cddfaf36",
     "tier": "T3",
     "items": {
       "quote Q1": "ea85888fd43a",
@@ -12,7 +12,7 @@
       "quote Q3": "21af244c879f",
       "sources": "027e11be67be",
       "rule records": "0fc8d923bd5a",
-      "rule command-forms": "2c356bf6fa73",
+      "rule command-forms": "9aace9c2350a",
       "rule exit-code": "60020e006144",
       "rule own-options": "7ea0c27dbe00",
       "rule needs-rewrite": "b9b8d877148b",
@@ -59,7 +59,7 @@
       "rule own-entry": "5cf239959976",
       "write receipts": "e4f23e76c2d6",
       "sees R:collect-error": "0425e8d14cee",
-      "sees R:command-forms": "e479739b0277",
+      "sees R:command-forms": "e048be1eba37",
       "sees R:count-proof": "e046a9261672",
       "sees R:counting": "ab0e52239d62",
       "sees R:counting-off": "c82333ef8563",
@@ -109,7 +109,7 @@
       "sees W:receipts:torn-line": "17a4c3c28a54",
       "sees X:elsewhere": "21a169c58ad0",
       "sees X:faked-proof": "f5aea2386c1f",
-      "sees X:hostile-input": "d60f588e148b",
+      "sees X:hostile-input": "949da73ac67d",
       "sees X:partial-run": "544cc4d95664",
       "sees X:stale-proof": "989437388a76"
     }
