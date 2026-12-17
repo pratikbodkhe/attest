@@ -44,13 +44,14 @@ const classNames = (t) => [
 ];
 
 // A JUnit test has no runner of its own in sabotage, so its proof is a command case, such as a Gradle run.
-const caughtNamed = (ctx, file, accepted, byCommand = false) =>
+const caughtNamed = (ctx, file, accepted, byCommand = false, row) =>
   ctx.sabotage.some(
     (r) =>
       r.verdict === 'caught' &&
       !!r.cmd === byCommand &&
       r.test === file &&
       accepted.includes(r.testName) &&
+      (!row || !r.picked || r.picked === row) &&
       ctx.sabotageInputs.get(r) === r.inputs,
   );
 
@@ -66,7 +67,9 @@ const caughtFor = (ctx, refs) =>
       : test
         ? [[...test.suites, test.name].join(' > ')]
         : [names.at(-1), names.join(' '), names.join(' > ')];
-    return caughtNamed(ctx, file, accepted, isJunitRef(ref));
+    // A ref with its describe titles or row counts only a break that picked that very test.
+    const row = !test && !tests && names.length > 1 && names.join(' > ');
+    return caughtNamed(ctx, file, accepted, isJunitRef(ref), row);
   });
 
 // A passing Swift test is proven by a caught case; a passing pytest or JUnit test by a check it counted or a

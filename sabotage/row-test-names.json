@@ -5,7 +5,7 @@
       "name": "a row name runs the whole table",
       "case": "R:row-name",
       "file": "core/sabotage.mjs",
-      "find": "escapeRegExp(c.testName.replaceAll(' > ', ' '))",
+      "find": "escapeRegExp(c.testName).replaceAll(' > ', '(?: > | )')",
       "replace": "escapeRegExp(c.testName.split(' > ').at(-1))",
       "why": "every row would run under a row name, so a break in another row would decide"
     },
@@ -64,6 +64,30 @@
       "find": ": [names.at(-1), names.join(' '), names.join(' > ')];",
       "replace": ": [names.at(-1), names.join(' ')];",
       "why": "a caught row case would prove no spec case"
+    },
+    {
+      "name": "a plain title with the separator runs nothing",
+      "case": "R:row-name",
+      "file": "core/sabotage.mjs",
+      "find": "replaceAll(' > ', '(?: > | )')",
+      "replace": "replaceAll(' > ', ' ')",
+      "why": "a test whose own title holds \" > \" would never run under the break, and its case would read as survived"
+    },
+    {
+      "name": "a test that did not run decides the case",
+      "case": "R:row-name",
+      "file": "core/sabotage.mjs",
+      "find": "if (picked && !['passed', 'failed'].includes(picked[0].status))",
+      "replace": "if (false)",
+      "why": "a skipped test would read as survived, as if the break went unseen"
+    },
+    {
+      "name": "the gate credits a bare title to any row",
+      "case": "R:gate-row",
+      "file": "core/gate.mjs",
+      "find": "(!row || !r.picked || r.picked === row) &&",
+      "replace": "",
+      "why": "a break that failed a plain test would prove a row of the table that never failed"
     }
   ]
 }

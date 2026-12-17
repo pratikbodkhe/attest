@@ -504,7 +504,9 @@ async function runTest(run, c, copy) {
     join(run.work, 'jest-cache'),
     '--watchman=false',
     ...(!c.runAll
-      ? [`--testNamePattern=${escapeRegExp(c.testName.replaceAll(' > ', ' '))}`]
+      ? [
+          `--testNamePattern=${escapeRegExp(c.testName).replaceAll(' > ', '(?: > | )')}`,
+        ]
       : []),
   ];
   const r = await runProcess(
@@ -667,6 +669,10 @@ function verdict(c, r) {
   if (picked?.length > 1) return `INVALID: ${c.name} (AMBIGUOUS TEST)`;
   if (picked?.length === 0)
     return `INVALID: ${c.name} (no test is named ${c.testName})`;
+  if (picked && !['passed', 'failed'].includes(picked[0].status))
+    return `INVALID: ${c.name} (the named test did not run)`;
+  if (picked)
+    c.picked = [...picked[0].ancestorTitles, picked[0].title].join(' > ');
   const named = r.failed.filter((a) =>
     c.case ? carries(c.case, c.test, a.title) : a === picked[0],
   );
@@ -1200,6 +1206,7 @@ function record(run, c, verdict) {
     testName: c.testName ?? null,
     cmd: c.cmd !== undefined,
     ...(c.case && { case: c.case, failed: c.failed }),
+    ...(c.picked && { picked: c.picked }),
     verdict,
     support: c.pkg?.support,
     inputs: c.inputs,
