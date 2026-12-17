@@ -114,7 +114,6 @@ test('a zero price is free', () => {
 `;
 
 describe('R:second-verdict: the second broken run prints its own verdict', () => {
-  beforeAll(requirePytest);
   const jestSecond = (third, extra = {}) => {
     const marker = join(scratch('verdicts-marks-'), 'runs');
     const result = jestRun(counted(marker, third), [taxCase(extra)]);
@@ -147,6 +146,7 @@ if (n === 3) { ${third} }`;
     };
   };
   const pytestSecond = (third) => {
+    requirePytest();
     const marks = scratch('verdicts-marks-');
     const dir = pytestRepo(
       { '.': 'core' },
