@@ -167,7 +167,7 @@ Run its commands from `examples/split-bill` with `--root .`, for example `node .
 
 attest catches the mistakes of an agent. It is not a sandbox. An agent that can edit the spec, `attest.json`, the receipts or the CI workflow can make the gate pass. [Trust and hardening](docs/trust.md) tells you how to close those gaps.
 
-attest runs on macOS and Linux. Jest, pytest and Swift Testing have built-in adapters. Other test runners can write [receipt events](docs/adapters.md#adapter-contract).
+attest runs on macOS and Linux. Jest, pytest, Swift Testing and Gradle (Kotlin and Java tests) have built-in adapters. Other test runners can write [receipt events](docs/adapters.md#adapter-contract).
 
 ## Contributing
 

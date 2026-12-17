@@ -42,10 +42,14 @@ export const isSwiftRef = (ref) =>
   isJestRef(ref) && ref.split(' > ')[0].endsWith('.swift');
 export const isPytestRef = (ref) =>
   isJestRef(ref) && ref.split(' > ')[0].endsWith('.py');
+export const isJunitRef = (ref) =>
+  isJestRef(ref) &&
+  ['.kt', '.java'].some((ext) => ref.split(' > ')[0].endsWith(ext));
+export const isClassRef = (ref) => isPytestRef(ref) || isJunitRef(ref);
 
-// A pytest ref names the classes from the outermost in and the test as pytest prints it, byte for byte; a
-// test part without [ also names every parameter set of that function.
-const pytestMatches = (title) => (t) => {
+// A pytest or JUnit ref names the classes from the outermost in and the test as the runner prints it, byte for
+// byte; a test part without [ also names every parameter set of that function.
+const classMatches = (title) => (t) => {
   const full = [...t.suites, t.name].join(' > ');
   return full === title || full.startsWith(`${title}[`);
 };
@@ -85,7 +89,7 @@ export function lookup(ctx, ref) {
   const path = inside(root, file);
   if (!path) return { problem: 'outside' };
   const receipt = ctx.receipts?.files?.[relative(root, path)];
-  if (isPytestRef(ref) && !isFile(path)) return { problem: 'missing' };
+  if (isClassRef(ref) && !isFile(path)) return { problem: 'missing' };
   ctx.tree ??= receipts.treeOf(root, ctx.config.tree);
   if (
     !receipt ||
@@ -95,7 +99,7 @@ export function lookup(ctx, ref) {
   )
     return { problem: 'not-run' };
   const { machine } = receipt;
-  if (isPytestRef(ref)) {
+  if (isClassRef(ref)) {
     if (receipt.skipped)
       return {
         problem: 'skipped',
@@ -103,7 +107,7 @@ export function lookup(ctx, ref) {
         note: ' (pytest skipped the whole file)',
         machine,
       };
-    const matched = receipt.tests.filter(pytestMatches(name.join(' > ')));
+    const matched = receipt.tests.filter(classMatches(name.join(' > ')));
     if (!matched.length) return { problem: 'missing' };
     if (matched.some((t) => t.stale)) return { problem: 'not-run' };
     const tests = matched.map((t) => ({ ...t, status: t.outcome, layers: [] }));
@@ -348,6 +352,13 @@ export function waiverError(ctx, waiver) {
 export const isFailing = (ctx, ref, conditions) =>
   isJestRef(ref) && provingTest(ctx, ref, conditions)?.failing;
 
+const notRunFix = (ref) => {
+  if (isSwiftRef(ref)) return 'attest run -- swift test';
+  if (isPytestRef(ref)) return 'attest run -- pytest';
+  if (isJunitRef(ref)) return 'attest run -- ./gradlew test';
+  return 'npm test';
+};
+
 export function refProblem(ctx, spec, id, ref) {
   const where = `${spec.feature} ${id} ${ref}`;
   const { problem, count, test, machine, note } = isJestRef(ref)
@@ -382,10 +393,7 @@ export function refProblem(ctx, spec, id, ref) {
   return {
     outside: ['MISSING TEST', `MISSING TEST ${where} is outside the repo`],
     missing: ['MISSING TEST', `MISSING TEST ${where}`],
-    'not-run': [
-      'NOT RUN',
-      `NOT RUN ${where}: ${isSwiftRef(ref) ? 'run attest run -- swift test' : isPytestRef(ref) ? 'run attest run -- pytest' : 'run npm test'}`,
-    ],
+    'not-run': ['NOT RUN', `NOT RUN ${where}: run ${notRunFix(ref)}`],
     ambiguous: [
       'AMBIGUOUS TEST',
       `AMBIGUOUS TEST ${where}: ${count} tests have this title`,

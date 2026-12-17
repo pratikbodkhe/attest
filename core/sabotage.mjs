@@ -32,6 +32,7 @@ import { fileURLToPath } from 'url';
 import { NOTHING_RAN as PYTEST_NOTHING_RAN } from './pytest.mjs';
 import {
   canRunPytest,
+  isNamed,
   isPytest,
   nameParts,
   pythonOf,
@@ -49,6 +50,7 @@ import {
   swiftPackage,
 } from './swift.mjs';
 import { invalid, readJson } from './util.mjs';
+import { isGradle, isJunitCase, isJunitTestCode } from './junit.mjs';
 
 const KINDS = [
   'positive',
@@ -89,7 +91,8 @@ function testExists(root, ref, { printed = false } = {}) {
   if (!existsSync(path)) return false;
   const title = name.join(' > ');
   if (!title) return /\.(ya?ml|sql)$/.test(file);
-  if (file.endsWith('.swift') || file.endsWith('.py')) return true;
+  if (['.swift', '.py', '.kt', '.java'].some((ext) => file.endsWith(ext)))
+    return true;
   return testTitles(path).some(
     (t) =>
       t.title === title ||
@@ -203,6 +206,15 @@ function refusal(root, c, testFiles = new Set(), guardRoots = []) {
   if (isPytest(c) && pytestTestCode(c.file)) return 'the break is in test code';
   if (breaksATest(c, testFiles, guardRoots))
     return 'file is a test: break the code it checks, not the test';
+  if (isJunitCase(c)) {
+    if (!isGradle(c.cmd ?? []))
+      return 'a JUnit case needs a cmd that runs Gradle, such as ./gradlew test';
+    if (!c.testName)
+      return 'a JUnit case needs the name of the test that must fail';
+    if (c.inPlace)
+      return 'a JUnit case runs in the copy, so inPlace does not work';
+    if (isJunitTestCode(c.file)) return 'the break is in test code';
+  }
   if (c.cmd === undefined && !c.test) return 'needs a test or a cmd';
   if (c.cmd === undefined && !c.testName)
     return 'a jest case needs the name of the test that must fail';
@@ -386,6 +398,20 @@ async function runPytestTest(run, c, copy) {
   };
 }
 
+// The tests in the receipts of a copy, or null when the run wrote none.
+const testsRun = (copy) => {
+  try {
+    const { files } = JSON.parse(
+      readFileSync(join(copy, '.receipts', 'receipts.json'), 'utf8'),
+    );
+    return Object.entries(files).flatMap(([file, f]) =>
+      f.tests.map((t) => ({ ...t, file })),
+    );
+  } catch {
+    return null;
+  }
+};
+
 // attest run in the package folder of the copy, with a receipts file holding only this run: the filter
 // must have run exactly one test function.
 async function runSwiftTest(run, c, copy) {
@@ -409,19 +435,7 @@ async function runSwiftTest(run, c, copy) {
     left,
     run.gitEnv,
   );
-  let files;
-  try {
-    files = JSON.parse(
-      readFileSync(join(copy, '.receipts', 'receipts.json'), 'utf8'),
-    ).files;
-  } catch {}
-  const ran = files
-    ? Object.entries(files).flatMap(([file, f]) =>
-        f.tests.map((t) => ({ ...t, file })),
-      )
-    : r.text.includes(NOTHING_RAN)
-      ? []
-      : null;
+  const ran = testsRun(copy) ?? (r.text.includes(NOTHING_RAN) ? [] : null);
   return {
     ...r,
     ran,
@@ -429,7 +443,35 @@ async function runSwiftTest(run, c, copy) {
   };
 }
 
+// attest run in the copy with the words of cmd, never a shell. Only the receipts of this run say whether the
+// named test, or each scenario of it, ran: a command that fails proves nothing.
+async function runJunitTest(run, c, copy) {
+  rmSync(join(copy, '.receipts'), { recursive: true, force: true });
+  // attest run finds the modules and the test files among the files git tracks, and the copy starts with none.
+  spawnSync('git', ['update-index', '--add', '--remove', '-z', '--stdin'], {
+    cwd: copy,
+    input: receipts.treeFiles(run.root).join('\0'),
+    env: { ...process.env, ...run.gitEnv },
+  });
+  const r = await runProcess(
+    run,
+    process.execPath,
+    [join(RUNNER_ROOT, 'cli.mjs'), 'run', '--', ...c.cmd],
+    copy,
+    limitOf(c),
+    run.gitEnv,
+  );
+  const ran = testsRun(copy)?.filter(isNamed(c, c.test)) ?? null;
+  return {
+    ...r,
+    ran,
+    passed:
+      r.code === 0 && !!ran?.length && ran.every((t) => t.outcome === 'passed'),
+  };
+}
+
 async function runTest(run, c, copy) {
+  if (isJunitCase(c)) return runJunitTest(run, c, copy);
   if (isSwift(c)) return runSwiftTest(run, c, copy);
   if (isPytest(c)) return runPytestTest(run, c, copy);
   const timeoutMs = limitOf(c);
@@ -520,10 +562,21 @@ function swiftInvalid(c, r, when) {
   return count === 1 ? null : `the filter ran ${count} tests`;
 }
 
+// Why a Kotlin or Java case has no verdict yet, or null when the named test ran.
+function junitInvalid(c, r, when) {
+  if (!r.ran) return `Gradle gave no result for the test ${when}`;
+  return r.ran.length ? null : `Gradle ran no test named ${c.testName}`;
+}
+
 // The word kept for a baseline that did not pass, and the line that says why.
 function baselineLine(c, r) {
   if (isPytest(c))
     return r.timedOut ? ['timeout', verdict(c, r)] : pytestBaseline(c, r);
+  if (isJunitCase(c)) {
+    if (r.timedOut) return ['timeout', verdict(c, r)];
+    const why = junitInvalid(c, r, 'before the break');
+    if (why) return ['invalid', `INVALID: ${c.name} (${why})`];
+  }
   if (!isSwift(c))
     return [
       'baseline',
@@ -554,8 +607,19 @@ function verdict(c, r) {
         : 'swift test skipped the test with the break'
     })`;
   }
+  if (isJunitCase(c)) {
+    const why = junitInvalid(c, r, 'with the break');
+    if (why) return `INVALID: ${c.name} (${why})`;
+    const all = (outcome) => r.ran.every((t) => t.outcome === outcome);
+    if (all('passed') && r.code === 0) return null;
+    if (!r.ran.some((t) => t.outcome === 'failed'))
+      return `INVALID: ${c.name} (${
+        all('passed')
+          ? 'the named test passed, but the Gradle run failed'
+          : 'Gradle skipped the test with the break'
+      })`;
+  } else if (c.cmd && r.code === 0) return null;
   if (c.cmd) {
-    if (r.code === 0) return null;
     return new RegExp(c.expect).test(r.text)
       ? 'caught'
       : `INVALID: ${c.name} (failed for another reason)`;

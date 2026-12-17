@@ -180,6 +180,40 @@ A case whose `test` ends in `.py` breaks code under a pytest test.
 | `FLAKY: <name> (failed once, then passed on the same broken code)`                                         | The two broken runs disagree.                                                               |
 | `BASELINE FAILED: <name> (pytest: <outcome> before any change)`                                            | The test was skipped or failed on the unbroken code.                                        |
 
+### Kotlin and Java cases
+
+A case whose `test` is a `.kt` or `.java` file needs a `cmd` that runs Gradle and a `testName`:
+
+```json
+{
+  "file": "app/src/main/java/com/example/Theme.kt",
+  "find": "theme + 1",
+  "replace": "theme + 2",
+  "cmd": [
+    "./gradlew",
+    ":app:testDebugUnitTest",
+    "--rerun",
+    "--tests",
+    "com.example.ThemeTest"
+  ],
+  "expect": "ThemeTest > next theme FAILED",
+  "test": "app/src/test/java/com/example/ThemeTest.kt",
+  "testName": "ThemeTest > next theme"
+}
+```
+
+attest runs the command in the copy and reads the reports of that run. The case is caught only when the named test passed before the break, failed with it, and the output matches `expect`. Keep `--rerun`, so that Gradle runs the tests and writes a report.
+
+| Line                                                                                         | Meaning                                                                      |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `REFUSED: <name> (a JUnit case needs a cmd that runs Gradle, such as ./gradlew test)`        | The first word of `cmd` is not `gradle`, `gradlew` or a path to one of them. |
+| `REFUSED: <name> (a JUnit case needs the name of the test that must fail)`                   | There is no `testName`.                                                      |
+| `REFUSED: <name> (a JUnit case runs in the copy, so inPlace does not work)`                  | Remove `inPlace`.                                                            |
+| `INVALID: <name> (Gradle gave no result for the test before the break)`, or `with the break` | The build failed, or Gradle wrote no report.                                 |
+| `INVALID: <name> (Gradle ran no test named <testName>)`                                      | The name is wrong, or `--tests` leaves the test out.                         |
+| `INVALID: <name> (the named test passed, but the Gradle run failed)`                         | The break failed another test, not this one.                                 |
+| `INVALID: <name> (Gradle skipped the test with the break)`                                   | A skipped test proves nothing.                                               |
+
 ## Device cases
 
 Some cases drive an app, for example Maestro on an iOS simulator or Playwright on a dev server. The app usually loads code from a dev server such as Metro. That server reads the real work tree, not the copy from attest. Thus a break in the copy does not reach the device. The case can show `SURVIVED` for a good test, or `caught` for a reason that is not the break. The break is visible only in files that the command reads itself, for example a script or a Maestro YAML file.

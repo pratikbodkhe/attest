@@ -45,7 +45,8 @@
     "split-runs",
     "agent-evals",
     "eval-preflight",
-    "skill-evals"
+    "skill-evals",
+    "junit"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],

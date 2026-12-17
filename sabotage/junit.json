@@ -1,0 +1,270 @@
+{
+  "feature": "junit",
+  "requirements": [
+    {
+      "id": "JU-1",
+      "requirement": "attest run -- ./gradlew records what Gradle ran, and nothing else",
+      "tier": "T2",
+      "impact": "A Kotlin or Java test that proves nothing would pass the gate",
+      "blastRadius": "Every project that runs Gradle",
+      "security": "A false report or an unrelated command could stand in for proof",
+      "ui": "One line says what to do next",
+      "devops": "The same lines on a Mac and in CI",
+      "tests": {
+        "positive": [
+          "test/junit-run.test.js > a test name with the trailing () that JUnit 5 and Robolectric add gets a receipt without it"
+        ],
+        "negative": [
+          "test/junit-run.test.js > a class is found in the java or kotlin folder of any source set of the module whose build folder holds the report"
+        ],
+        "edge": [
+          "test/junit-run.test.js > a report that Gradle did not write in this run gives no receipt",
+          "test/junit-run.test.js > a test case in two reports, such as the debug and the release unit tests, fails when one of them failed",
+          "test/junit-run.test.js > a report cut off in the middle prints UNREADABLE RUN and records no test as passed",
+          "test/junit-run.test.js > a report that is a dead link prints UNREADABLE RUN with its path",
+          "test/junit-run.test.js > a tracked file that changes while Gradle runs gives STALE RUN and writes no receipts",
+          "test/junit-run.test.js > a run with -a or --no-rebuild is refused, because the tests could run a build of older code",
+          "test/junit-run.test.js > a gradle that is not installed prints that attest could not start it, exits 1 and writes no receipts",
+          "test/junit-run.test.js > a whole run replaces the receipts of each file it reported, and a run with --tests keeps the tests it left out",
+          "test/junit-run.test.js > a run started in a module folder writes the same receipts at the git top level"
+        ]
+      }
+    },
+    {
+      "id": "JU-2",
+      "requirement": "The gate takes a Kotlin test as proven only by a caught case that names it",
+      "tier": "T2",
+      "impact": "A Kotlin or Java test that proves nothing would pass the gate",
+      "blastRadius": "Every project that runs Gradle",
+      "security": "A false report or an unrelated command could stand in for proof",
+      "ui": "One line says what to do next",
+      "devops": "The same lines on a Mac and in CI",
+      "tests": {
+        "positive": [
+          "test/junit-run.test.js > a caught Gradle command sabotage case that names the test proves it, and a ref without [scenario] needs each scenario proven"
+        ],
+        "negative": [
+          "test/junit-run.test.js > a passing Kotlin test with no sabotage case is UNVERIFIED, never NO ASSERTION, and gate --merge fails on it"
+        ],
+        "edge": [
+          "test/junit-run.test.js > a Kotlin ref that has not run says to run attest run -- ./gradlew test, and a failed Kotlin test is FAILED TEST",
+          "test/junit-run.test.js > after the code or the Kotlin test changes the ref prints NOT RUN, and an old caught case proves nothing"
+        ]
+      }
+    },
+    {
+      "id": "JU-3",
+      "requirement": "A Kotlin case is caught only when Gradle ran the named test",
+      "tier": "T2",
+      "impact": "A Kotlin or Java test that proves nothing would pass the gate",
+      "blastRadius": "Every project that runs Gradle",
+      "security": "A false report or an unrelated command could stand in for proof",
+      "ui": "One line says what to do next",
+      "devops": "The same lines on a Mac and in CI",
+      "tests": {
+        "positive": [
+          "test/junit-run.test.js > a Kotlin case whose build breaks, whose named test still passes, or that runs no such test is never caught"
+        ],
+        "negative": [
+          "test/junit-run.test.js > a Kotlin case is caught only when the Gradle run shows the named test passing before the break and failing with it"
+        ],
+        "edge": [
+          "test/junit-run.test.js > sabotage refuses a Kotlin case whose cmd does not run Gradle, without a testName, with inPlace, or whose break is in test code",
+          "test/junit-run.test.js > a Kotlin case passes every word after gradlew to Gradle, so no second command can write a report"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "the () at the end of a name stays",
+      "requirement": "JU-1",
+      "file": "core/junit.mjs",
+      "find": "name.endsWith('()') ? name.slice(0, -2) : name",
+      "replace": "name",
+      "test": "test/junit-run.test.js",
+      "testName": "a test name with the trailing () that JUnit 5 and Robolectric add gets a receipt without it",
+      "why": "a spec could not name a JUnit 5 test as it is written"
+    },
+    {
+      "name": "a class is looked up in any module",
+      "requirement": "JU-1",
+      "file": "core/junit.mjs",
+      "find": "if (!file.startsWith(`${module}src/`)) return false;",
+      "replace": "if (!file.includes('src/')) return false;",
+      "test": "test/junit-run.test.js",
+      "testName": "a class is found in the java or kotlin folder of any source set of the module whose build folder holds the report",
+      "why": "a test of one module would prove a ref of another"
+    },
+    {
+      "name": "reports of an earlier run count",
+      "requirement": "JU-1",
+      "file": "core/junit.mjs",
+      "find": ".filter((path) => before.get(path) !== after.get(path))",
+      "replace": "",
+      "test": "test/junit-run.test.js",
+      "testName": "a report that Gradle did not write in this run gives no receipt",
+      "why": "an old pass would count as a pass of the current code"
+    },
+    {
+      "name": "the better outcome wins",
+      "requirement": "JU-1",
+      "file": "core/junit.mjs",
+      "find": "OUTCOME_RANK.indexOf(a) > OUTCOME_RANK.indexOf(b) ? a : b",
+      "replace": "OUTCOME_RANK.indexOf(a) < OUTCOME_RANK.indexOf(b) ? a : b",
+      "test": "test/junit-run.test.js",
+      "testName": "a test case in two reports, such as the debug and the release unit tests, fails when one of them failed",
+      "why": "a test that fails in one build would read as passed"
+    },
+    {
+      "name": "a report cut off in the middle is read",
+      "requirement": "JU-1",
+      "file": "core/junit.mjs",
+      "find": "suite && !unclosed ?",
+      "replace": "suite ?",
+      "test": "test/junit-run.test.js",
+      "testName": "a report cut off in the middle prints UNREADABLE RUN and records no test as passed",
+      "why": "a test that was still running would be recorded as passed"
+    },
+    {
+      "name": "a dead link stops the run with an error",
+      "requirement": "JU-1",
+      "file": "core/junit.mjs",
+      "find": "return { error: `${report} cannot be read` };",
+      "replace": "throw new Error('unreadable');",
+      "test": "test/junit-run.test.js",
+      "testName": "a report that is a dead link prints UNREADABLE RUN with its path",
+      "why": "the person would see a system error instead of the report to look at"
+    },
+    {
+      "name": "a changed file is not stale",
+      "requirement": "JU-1",
+      "file": "core/junit.mjs",
+      "find": "if (result) return result;",
+      "replace": "",
+      "test": "test/junit-run.test.js",
+      "testName": "a tracked file that changes while Gradle runs gives STALE RUN and writes no receipts",
+      "why": "receipts would stamp code that the tests did not run"
+    },
+    {
+      "name": "an old build is accepted",
+      "requirement": "JU-1",
+      "file": "core/junit.mjs",
+      "find": "const OLD_BUILD_OPTIONS = ['-a', '--no-rebuild'];",
+      "replace": "const OLD_BUILD_OPTIONS = [];",
+      "test": "test/junit-run.test.js",
+      "testName": "a run with -a or --no-rebuild is refused, because the tests could run a build of older code",
+      "why": "the tests could run older code than the receipts name"
+    },
+    {
+      "name": "a missing gradle ends in a system error",
+      "requirement": "JU-1",
+      "file": "core/junit.mjs",
+      "find": "return notStarted(args[0], failure);",
+      "replace": "throw failure;",
+      "test": "test/junit-run.test.js",
+      "testName": "a gradle that is not installed prints that attest could not start it, exits 1 and writes no receipts",
+      "why": "the person would not know that Gradle is missing"
+    },
+    {
+      "name": "a run with --tests drops the tests it left out",
+      "requirement": "JU-1",
+      "file": "core/junit.mjs",
+      "find": "!args.some((a) => a === '--tests' || a.startsWith('--tests='))",
+      "replace": "args.length > 0",
+      "test": "test/junit-run.test.js",
+      "testName": "a whole run replaces the receipts of each file it reported, and a run with --tests keeps the tests it left out",
+      "why": "one filtered run would throw away the proof of every other test"
+    },
+    {
+      "name": "receipts are written in the folder of the run",
+      "requirement": "JU-1",
+      "file": "core/junit.mjs",
+      "find": "run.write(top, fresh, after, { full, replace: full })",
+      "replace": "run.write(process.cwd(), fresh, after, { full, replace: full })",
+      "test": "test/junit-run.test.js",
+      "testName": "a run started in a module folder writes the same receipts at the git top level",
+      "why": "a second receipts file would split the proof"
+    },
+    {
+      "name": "any caught case proves a Kotlin test",
+      "requirement": "JU-2",
+      "file": "core/gate.mjs",
+      "find": "!!r.cmd === byCommand &&\n      r.test === file &&\n      accepted.includes(r.testName) &&",
+      "replace": "!!r.cmd === byCommand &&\n      r.test === file &&",
+      "test": "test/junit-run.test.js",
+      "testName": "a caught Gradle command sabotage case that names the test proves it, and a ref without [scenario] needs each scenario proven",
+      "why": "a case of one test would prove every test of the file"
+    },
+    {
+      "name": "a passing Kotlin test needs no case",
+      "requirement": "JU-2",
+      "file": "core/gate.mjs",
+      "find": "if (!isClassRef(ref)) return false;",
+      "replace": "if (!isClassRef(ref) || isJunitRef(ref)) return false;",
+      "test": "test/junit-run.test.js",
+      "testName": "a passing Kotlin test with no sabotage case is UNVERIFIED, never NO ASSERTION, and gate --merge fails on it",
+      "why": "a Kotlin test that checks nothing would pass the gate"
+    },
+    {
+      "name": "NOT RUN hint says npm test",
+      "requirement": "JU-2",
+      "file": "core/proof.mjs",
+      "find": "if (isJunitRef(ref)) return 'attest run -- ./gradlew test';",
+      "replace": "",
+      "test": "test/junit-run.test.js",
+      "testName": "a Kotlin ref that has not run says to run attest run -- ./gradlew test, and a failed Kotlin test is FAILED TEST",
+      "why": "the person would run the wrong command"
+    },
+    {
+      "name": "a caught case outlives an edit",
+      "requirement": "JU-2",
+      "file": "core/gate.mjs",
+      "find": "ctx.sabotageInputs.get(r) === r.inputs,",
+      "replace": "true,",
+      "test": "test/junit-run.test.js",
+      "testName": "after the code or the Kotlin test changes the ref prints NOT RUN, and an old caught case proves nothing",
+      "why": "proof of old code would count for new code"
+    },
+    {
+      "name": "any failing Gradle run is caught",
+      "requirement": "JU-3",
+      "file": "core/sabotage.mjs",
+      "find": "if (!r.ran.some((t) => t.outcome === 'failed'))",
+      "replace": "if (false)",
+      "test": "test/junit-run.test.js",
+      "testName": "a Kotlin case whose build breaks, whose named test still passes, or that runs no such test is never caught",
+      "why": "a break that fails another test would prove this one"
+    },
+    {
+      "name": "the copy does not know the files of the project",
+      "requirement": "JU-3",
+      "file": "core/sabotage.mjs",
+      "find": "input: receipts.treeFiles(run.root).join('\\0'),",
+      "replace": "input: '',",
+      "test": "test/junit-run.test.js",
+      "testName": "a Kotlin case is caught only when the Gradle run shows the named test passing before the break and failing with it",
+      "why": "no Kotlin test could ever be proven"
+    },
+    {
+      "name": "any command may prove a Kotlin test",
+      "requirement": "JU-3",
+      "file": "core/sabotage.mjs",
+      "find": "if (!isGradle(c.cmd ?? []))",
+      "replace": "if (!c.cmd)",
+      "test": "test/junit-run.test.js",
+      "testName": "sabotage refuses a Kotlin case whose cmd does not run Gradle, without a testName, with inPlace, or whose break is in test code",
+      "why": "a command that never runs the test would be accepted"
+    },
+    {
+      "name": "the words of cmd go through a shell",
+      "requirement": "JU-3",
+      "file": "core/sabotage.mjs",
+      "find": "[join(RUNNER_ROOT, 'cli.mjs'), 'run', '--', ...c.cmd],",
+      "replace": "[join(RUNNER_ROOT, 'cli.mjs'), 'run', '--', ...c.cmd.join(' ').split(' ; ')[0].split(' ')],",
+      "test": "test/junit-run.test.js",
+      "testName": "a Kotlin case passes every word after gradlew to Gradle, so no second command can write a report",
+      "why": "a second command in cmd could copy a false report into place"
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "feature": "junit",
+  "tier": "T3",
+  "status": "done",
+  "intent": {
+    "sources": ["intent/junit/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/junit/request.md",
+        "text": "add the planned JUnit XML reader so that Gradle (Kotlin/JUnit4, Robolectric) test runs can write attest receipts."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/junit/request.md",
+        "text": "The reader must never invent an assertion count."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/junit/request.md",
+        "text": "Kotlin refs are proven by a pass plus a caught sabotage case with cmd (Gradle)."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/junit/request.md",
+        "text": "Done when Kotlin refs reach the gate as passed or NOT SABOTAGED, not NO ASSERTION."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "records",
+      "from": ["Q1", "Q2"],
+      "ears": "WHEN a person runs attest run -- ./gradlew or attest run -- gradle with any Gradle options, THE run SHALL run Gradle, show its output, exit as Gradle exits, and SHALL write one receipt for each testcase of each JUnit XML report Gradle wrote in this run, with its classes from the outermost in, its name without a trailing (), its outcome and no count of checks"
+    },
+    {
+      "id": "test-file",
+      "from": ["Q1"],
+      "ears": "THE run SHALL key the receipt of a testcase by the one tracked file <module>/src/<source set>/<java or kotlin>/<package path>/<outermost class>.kt or .java of the module whose build/test-results folder holds the report, and SHALL print one line for each class without exactly one such file and give its tests no receipt"
+    },
+    {
+      "id": "this-run",
+      "from": ["Q1"],
+      "ears": "THE run SHALL read only the reports under <module>/build/test-results that changed after Gradle started, and WHEN Gradle wrote none, SHALL say so, write no receipts and exit 1"
+    },
+    {
+      "id": "worse-outcome",
+      "from": ["Q1"],
+      "ears": "WHEN one testcase is in two reports, THE run SHALL keep the worse outcome, failed before skipped before passed"
+    },
+    {
+      "id": "unreadable",
+      "from": ["Q1"],
+      "ears": "IF a report is not complete JUnit XML, with every testsuite and testcase it opens closed, or has a testcase without a classname or a name, or cannot be read, THEN THE run SHALL print UNREADABLE RUN with the report path and write no receipts"
+    },
+    {
+      "id": "stale",
+      "from": ["Q1"],
+      "ears": "IF a tracked file changes while Gradle runs, THEN THE run SHALL print STALE RUN and write no receipts"
+    },
+    {
+      "id": "proof",
+      "from": ["Q3", "Q4"],
+      "ears": "WHEN a ref names a .kt or .java test that passed, THE gate SHALL count it as proven only when a sabotage case with cmd, caught on the current code and test, names the test or its function, SHALL print UNVERIFIED otherwise and SHALL never print NO ASSERTION for it"
+    },
+    {
+      "id": "not-run",
+      "from": ["Q4"],
+      "ears": "WHEN a ref names a .kt or .java test without a current receipt, THE gate SHALL print NOT RUN with the fix run attest run -- ./gradlew test"
+    },
+    {
+      "id": "case-runs-test",
+      "from": ["Q3"],
+      "ears": "WHEN sabotage runs a case whose test is a .kt or .java file, THE runner SHALL run its cmd through attest run in the copy, word by word and without a shell, and SHALL count the case as caught only when the reports of those runs show the test that testName names, or each scenario of it, passed before the break and at least one of them failed with it, and the output matches expect"
+    },
+    {
+      "id": "case-refused",
+      "from": ["Q3"],
+      "ears": "IF a case whose test is a .kt or .java file has no cmd whose first word is gradle, gradlew or a path that ends in one of them, has no testName, has inPlace, or breaks test code, THEN THE sabotage command SHALL print REFUSED with the reason and run nothing for it"
+    },
+    {
+      "id": "old-build",
+      "from": ["Q1"],
+      "ears": "IF the Gradle options hold -a or --no-rebuild, THEN THE run SHALL start nothing, name the option, write no receipts and exit 1"
+    },
+    {
+      "id": "not-started",
+      "from": ["Q1"],
+      "ears": "IF the Gradle command cannot be started, THEN THE run SHALL print attest run: could not start <command> and why, in plain words, write no receipts and exit 1"
+    }
+  ],
+  "cases": {
+    "R:records": {
+      "sees": "attest run -- ./gradlew testDebugUnitTest with reports for four tests exits as Gradle exits; receipts.json holds each test under its Kotlin file with suites, name, outcome passed, failed or skipped and assertions null; a name that ends in () is stored without it; a nested class gives each class from the outermost in",
+      "tests": [
+        "test/junit-run.test.js > attest run -- ./gradlew > a run writes one receipt per JUnit test case under its Kotlin test file, with its class, its name, its outcome and no count of checks",
+        "test/junit-run.test.js > attest run -- ./gradlew > a test name with the trailing () that JUnit 5 and Robolectric add gets a receipt without it",
+        "test/junit-run.test.js > attest run -- ./gradlew > a nested class gets a receipt in the file of its outermost class, with each class from the outermost in",
+        "test/junit-run.test.js > attest run -- ./gradlew > gradle works in place of ./gradlew, and a class in the default package of the root module gets its receipt",
+        "test/junit-run.test.js > attest run -- ./gradlew > only TEST-*.xml files are reports, and a comment marker in test output hides no test case"
+      ]
+    },
+    "R:test-file": {
+      "sees": "a class in src/test/kotlin is found; two modules with the same class each get their own file; a class with no test file prints attest run: no test file in a source set for <classname>, so its tests get no receipt, and the other classes get receipts",
+      "tests": [
+        "test/junit-run.test.js > attest run -- ./gradlew > a class is found in the java or kotlin folder of any source set of the module whose build folder holds the report",
+        "test/junit-run.test.js > attest run -- ./gradlew > a test class with no test file in a source set gets no receipt and a line that names it, and the others get theirs",
+        "test/junit-run.test.js > attest run -- ./gradlew > a run whose reports name no class with a test file writes no receipts and exits 1"
+      ]
+    },
+    "R:this-run": {
+      "sees": "a report from before the run gives no receipt; a run with no new report prints attest run: Gradle wrote no JUnit XML report in this run. If its test task was UP-TO-DATE, run it again with --rerun., exit 1, no receipts",
+      "tests": [
+        "test/junit-run.test.js > attest run -- ./gradlew > a report that Gradle did not write in this run gives no receipt",
+        "test/junit-run.test.js > attest run -- ./gradlew > a run in which Gradle wrote no report says so, exits 1 and writes no receipts"
+      ]
+    },
+    "R:worse-outcome": {
+      "sees": "a test that failed in the debug report and passed in the release report has outcome failed",
+      "tests": [
+        "test/junit-run.test.js > attest run -- ./gradlew > a test case in two reports, such as the debug and the release unit tests, fails when one of them failed"
+      ]
+    },
+    "R:unreadable": {
+      "sees": "a report that holds JSON, one that ends in the middle and a dead link each print UNREADABLE RUN: <report> with the reason, exit 1, no receipts; a test whose element was cut off is never recorded as passed",
+      "tests": [
+        "test/junit-run.test.js > attest run -- ./gradlew > a report that is not JUnit XML stops the run with UNREADABLE RUN and writes no receipts",
+        "test/junit-run.test.js > attest run -- ./gradlew > a report cut off in the middle prints UNREADABLE RUN and records no test as passed",
+        "test/junit-run.test.js > attest run -- ./gradlew > a report that is a dead link prints UNREADABLE RUN with its path"
+      ]
+    },
+    "R:stale": {
+      "sees": "a tracked file that Gradle changes prints STALE RUN: <file> changed while the tests ran. Run attest run again., exit 1, no receipts",
+      "tests": [
+        "test/junit-run.test.js > attest run -- ./gradlew > a tracked file that changes while Gradle runs gives STALE RUN and writes no receipts"
+      ]
+    },
+    "R:proof": {
+      "sees": "a passing Kotlin test with no case prints UNVERIFIED and no NO ASSERTION, and gate --merge fails; a caught cmd case that names the test proves it, also for requireSabotage; a ref without [scenario] stays UNVERIFIED until a caught case names its function, or a caught case names each scenario; a Kotlin ref with needs is refused",
+      "tests": [
+        "test/junit-run.test.js > the gate on Kotlin refs > a passing Kotlin test with no sabotage case is UNVERIFIED, never NO ASSERTION, and gate --merge fails on it",
+        "test/junit-run.test.js > the gate on Kotlin refs > a caught Gradle command sabotage case that names the test proves it, and a ref without [scenario] needs each scenario proven",
+        "test/junit-run.test.js > the gate on Kotlin refs > with requireSabotage, a caught Gradle command case that names the test is the sabotage the rule needs",
+        "test/junit-run.test.js > the gate on Kotlin refs > a Kotlin ref with needs is refused, as a pytest ref is"
+      ]
+    },
+    "R:not-run": {
+      "sees": "a Kotlin ref before any run prints NOT RUN <feature> <case> <ref>: run attest run -- ./gradlew test; a failed Kotlin test prints FAILED TEST",
+      "tests": [
+        "test/junit-run.test.js > the gate on Kotlin refs > a Kotlin ref that has not run says to run attest run -- ./gradlew test, and a failed Kotlin test is FAILED TEST"
+      ]
+    },
+    "R:case-runs-test": {
+      "sees": "the named test passed, then failed with the break: caught; the build fails but the named test passed, another test failed, or the test did not run: INVALID: <name> with the reason, never caught; the test passes with the break: SURVIVED; before the break the test fails or Gradle writes no report: BASELINE FAILED or INVALID",
+      "tests": [
+        "test/junit-run.test.js > the gate on Kotlin refs > a Kotlin case is caught only when the Gradle run shows the named test passing before the break and failing with it",
+        "test/junit-run.test.js > the gate on Kotlin refs > a Kotlin case whose build breaks, whose named test still passes, or that runs no such test is never caught"
+      ]
+    },
+    "R:case-refused": {
+      "sees": "REFUSED: <name> (a JUnit case needs a cmd that runs Gradle, such as ./gradlew test), (a JUnit case needs the name of the test that must fail), (a JUnit case runs in the copy, so inPlace does not work) and (the break is in test code)",
+      "tests": [
+        "test/junit-run.test.js > the gate on Kotlin refs > sabotage refuses a Kotlin case whose cmd does not run Gradle, without a testName, with inPlace, or whose break is in test code"
+      ]
+    },
+    "R:old-build": {
+      "sees": "attest run cannot use -a, because the tests could run a build of older code. Remove -a., exit 1, Gradle never starts, no receipts; the same for --no-rebuild",
+      "tests": [
+        "test/junit-run.test.js > attest run -- ./gradlew > a run with -a or --no-rebuild is refused, because the tests could run a build of older code"
+      ]
+    },
+    "R:not-started": {
+      "sees": "attest run: could not start gradle. It is not installed, or not on the PATH., exit 1, no receipts; a gradlew without the right to run prints attest run: could not start ./gradlew. It may not run: use chmod +x ./gradlew.",
+      "tests": [
+        "test/junit-run.test.js > attest run -- ./gradlew > a gradle that is not installed prints that attest could not start it, exits 1 and writes no receipts"
+      ]
+    },
+    "X:stale-proof": {
+      "sees": "an edit of the code or of the test after the run prints NOT RUN with the fix; a caught case counts only for the code and test it ran on, so after an edit the UNVERIFIED line is back",
+      "tests": [
+        "test/junit-run.test.js > the gate on Kotlin refs > after the code or the Kotlin test changes the ref prints NOT RUN, and an old caught case proves nothing"
+      ]
+    },
+    "X:hostile-input": {
+      "sees": "a report with entities, comment markers, a > in a name or printed test elements gives exactly the tests Gradle ran; a half-written report, JSON or a dead link writes nothing; a command attest does not know prints the supports line",
+      "tests": [
+        "test/junit-run.test.js > attest run -- ./gradlew > only TEST-*.xml files are reports, and a comment marker in test output hides no test case",
+        "test/junit-run.test.js > attest run -- ./gradlew > a report cut off in the middle prints UNREADABLE RUN and records no test as passed"
+      ]
+    },
+    "X:partial-run": {
+      "sees": "a run with --tests keeps the receipts of the tests it left out and a whole run replaces them; Ctrl-C prints attest run: stopped. No receipts written., exit 130; a build that stops before any test writes no receipts and keeps Gradle's exit code",
+      "tests": [
+        "test/junit-run.test.js > attest run -- ./gradlew > a whole run replaces the receipts of each file it reported, and a run with --tests keeps the tests it left out",
+        "test/junit-run.test.js > attest run -- ./gradlew > Ctrl-C while Gradle runs writes no receipts and says so"
+      ]
+    },
+    "X:faked-proof": {
+      "sees": "a command that never runs the test, such as grep or sh, is REFUSED and proves nothing; a passing test that checks nothing stays UNVERIFIED. Stated gap, in docs/trust.md: gradlew, the build files and the tests are code of the repository and could write a false report, as a Swift test could; a caught case stays caught when a test helper or a build file changes, since only the case, the broken file and the test file are its inputs, also stated in docs/trust.md; a cmd of ./gradlew test; cp fake.xml app/build/test-results/ passes ; and cp to Gradle as words, so no second command runs",
+      "tests": [
+        "test/junit-run.test.js > the gate on Kotlin refs > sabotage refuses a Kotlin case whose cmd does not run Gradle, without a testName, with inPlace, or whose break is in test code",
+        "test/junit-run.test.js > the gate on Kotlin refs > a passing Kotlin test with no sabotage case is UNVERIFIED, never NO ASSERTION, and gate --merge fails on it",
+        "test/junit-run.test.js > the gate on Kotlin refs > a Kotlin case passes every word after gradlew to Gradle, so no second command can write a report",
+        "test/junit-run.test.js > the gate on Kotlin refs > docs/trust.md states what a Kotlin case does not prove"
+      ]
+    },
+    "X:elsewhere": {
+      "sees": "the same receipts.json at the git top level, with the same keys, from a module folder with ../gradlew; two modules with the same class name keep their own receipts; receipts of other runners stay",
+      "tests": [
+        "test/junit-run.test.js > attest run -- ./gradlew > a run started in a module folder writes the same receipts at the git top level",
+        "test/junit-run.test.js > attest run -- ./gradlew > a class is found in the java or kotlin folder of any source set of the module whose build folder holds the report"
+      ]
+    }
+  }
+}
