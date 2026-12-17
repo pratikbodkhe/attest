@@ -10,6 +10,8 @@ const {
   receiptOf,
   sourceOf,
   swiftTest,
+  tagged,
+  waiver,
 } = require('./support/testIds');
 
 const PRICE = 'test/price.test.js';
@@ -368,23 +370,35 @@ describe('listed tests win', () => {
 });
 
 describe('a spec that lists every test', () => {
-  it('[R:listed-wins] after an edit it prints only the NOT RUN lines it prints without testFiles', () => {
-    const run = (testFiles) => {
-      const repo = project({
-        testFiles,
-        cases: { 'R:tax': { tests: [`${PRICE} > [R:tax] adds 10%`] } },
-        files: {
-          'src/price.js': { source: 'module.exports = () => 1;\n' },
-          [PRICE]: jestFile(['[R:tax] adds 10%']),
-        },
-      });
-      write(repo.dir, 'src/price.js', 'module.exports = () => 2;\n');
-      return gate(repo);
-    };
-    const listed = run([PRICE]);
-    expect(listed).toEqual(run(undefined));
-    expect(listed.status).toBe(1);
-  });
+  it.each([
+    ['a listed test', { tests: [`${PRICE} > [R:tax] adds 10%`] }],
+    ['a waiver', { waiver }],
+  ])(
+    '[R:listed-wins] with %s, after an edit it prints only the lines it prints without testFiles',
+    (_what, proof) => {
+      const run = (testFiles) => {
+        const repo = project({
+          testFiles,
+          cases: { 'R:tax': proof },
+          files: {
+            'src/price.js': {
+              source: 'export function withTax() {\n  return 1;\n}\n',
+            },
+            [PRICE]: jestFile(['[R:tax] adds 10%']),
+          },
+        });
+        write(
+          repo.dir,
+          'src/price.js',
+          'export function withTax() {\n  return 2;\n}\n',
+        );
+        return gate(repo);
+      };
+      const result = run([PRICE]);
+      expect(result).toEqual(run(undefined));
+      expect(result.status).toBe(1);
+    },
+  );
 });
 
 describe('test ids at the base', () => {
@@ -462,6 +476,107 @@ describe('test ids at the base', () => {
       expect(result.status).toBe(1);
     },
   );
+
+  it.each([
+    [
+      'a line comment',
+      PRICE,
+      "test('[R:tax] adds 20%', () => {});\n",
+      "// test('[R:tax] adds 20%', () => {});\n",
+    ],
+    [
+      'a comment after code',
+      PRICE,
+      "test('[R:tax] adds 20%', () => {});\n",
+      "const tax = 1; // test('[R:tax] adds 20%', () => {});\n",
+    ],
+    [
+      'a block comment',
+      PRICE,
+      "test('[R:tax] adds 20%', () => {});\n",
+      "/*\ntest('[R:tax] adds 20%', () => {});\n*/\n",
+    ],
+    [
+      'a text that is no test',
+      PRICE,
+      "test('[R:tax] adds 20%', () => {});\n",
+      "const old = '[R:tax] adds 20%';\n",
+    ],
+    [
+      'a comment after a title with // and a glob in it',
+      PRICE,
+      "test('[R:tax] adds 20%', () => {});\n",
+      "const files = 'src/**/*.js'; /* test('[R:tax] adds 20%') */ const url = 'a // b';\n",
+    ],
+    [
+      'a Python text in the middle of a line',
+      'tests/test_price.py',
+      'def test_R_tax__b():\n    assert True\n',
+      'old = "def test_R_tax__b():"\n',
+    ],
+    [
+      'a Python comment',
+      'tests/test_price.py',
+      'def test_R_tax__b():\n    assert True\n',
+      '# def test_R_tax__b():\n',
+    ],
+    [
+      'a call of a Python helper',
+      'tests/test_price.py',
+      'def test_R_tax__b():\n    assert True\n',
+      'print("test_R_tax__b()")\n',
+    ],
+  ])(
+    '[R:fewer-tests] a deleted test whose id stays in %s still prints the WEAKENED line',
+    (_where, file, second, decoy) => {
+      const python = file.endsWith('.py');
+      const first = python
+        ? 'def test_R_tax__a():\n    assert True\n\n'
+        : "test('[R:tax] adds 10%', () => {});\n";
+      const tests = python
+        ? [pytestTest('test_R_tax__a', { suites: [] })]
+        : receiptOf('[R:tax] adds 10%');
+      const repo = project({
+        testFiles: [file],
+        files: { [file]: { source: first + second, tests } },
+      });
+      commitBase(repo);
+      repo.put(file, first + decoy, tests);
+      expect(weakened(gate(repo, '--base', 'main'))).toEqual([
+        'WEAKENED prices R:tax: tests with the id: 1, at main: 2',
+      ]);
+    },
+  );
+
+  it('[R:fewer-tests] a title with // in it still counts', () => {
+    const two = ['[R:tax] adds 10%', '[R:tax] 5 // 2 is 2'];
+    const repo = project({
+      testFiles: [PRICE],
+      files: { [PRICE]: jestFile(two) },
+    });
+    commitBase(repo);
+    repo.put(PRICE, sourceOf(two.slice(0, 1)), receiptOf(two[0]));
+    expect(weakened(gate(repo, '--base', 'main'))).toEqual([
+      'WEAKENED prices R:tax: tests with the id: 1, at main: 2',
+    ]);
+  });
+
+  it('[R:fewer-tests] a table test counts as one test, whatever its rows', () => {
+    const table = (rows) =>
+      `test.each([${rows}])(\n  '[R:tax] adds %s',\n  () => {},\n);\n`;
+    const tests = receiptOf('[R:tax] adds 1');
+    const repo = project({
+      testFiles: [PRICE],
+      files: { [PRICE]: { source: table('1, 2'), tests } },
+    });
+    commitBase(repo);
+    repo.put(PRICE, table('1'), tests);
+    expect(weakened(gate(repo, '--base', 'main'))).toEqual([]);
+    repo.put(PRICE, "// '[R:tax]'\n", tests);
+    expect(weakened(gate(repo, '--base', 'main'))).toEqual([
+      'WEAKENED prices R:tax: tests with the id: 0, at main: 1',
+    ]);
+  });
 
   it('[R:fewer-tests] a renamed id test prints no WEAKENED line', () => {
     const repo = project({
@@ -591,5 +706,90 @@ describe('checked from another folder', () => {
     const result = runCli(['gate', '--root', repo.dir], { cwd: tmpdir() });
     expect(result.lines).toEqual(['prices: 6 cases covered, 0 waived']);
     expect(result.status).toBe(0);
+  });
+});
+
+describe('what a person gets wrong when a test carries an id', () => {
+  it('[R:id-in-title] a tag that only starts the same is not the case: [R:tax-free] proves nothing', () => {
+    const repo = project({
+      testFiles: ['test/price.test.js'],
+      files: {
+        'test/price.test.js': {
+          source: sourceOf([tagged('R:tax-free', 'adds 10%')]),
+          tests: receiptOf(tagged('R:tax-free', 'adds 10%')),
+        },
+      },
+    });
+    expect(gate(repo)).toEqual({
+      status: 1,
+      lines: ['UNCOVERED prices R:tax: no test in testFiles carries the id'],
+    });
+  });
+
+  it('[R:id-in-title] a tag in the middle of a title proves nothing', () => {
+    const repo = project({
+      testFiles: ['test/price.test.js'],
+      files: {
+        'test/price.test.js': {
+          source: sourceOf(['adds 10% [R:tax]']),
+          tests: receiptOf('adds 10% [R:tax]'),
+        },
+      },
+    });
+    expect(gate(repo)).toEqual({
+      status: 1,
+      lines: ['UNCOVERED prices R:tax: no test in testFiles carries the id'],
+    });
+  });
+
+  it('[R:id-in-title] a failing test beside a passing one with the same id fails the case', () => {
+    const repo = project({
+      testFiles: ['test/price.test.js'],
+      files: {
+        'test/price.test.js': {
+          source: sourceOf([
+            tagged('R:tax', 'adds 10%'),
+            tagged('R:tax', 'rounds down'),
+          ]),
+          tests: [
+            { title: tagged('R:tax', 'adds 10%') },
+            {
+              title: tagged('R:tax', 'rounds down'),
+              status: 'failed',
+              failing: true,
+            },
+          ],
+        },
+      },
+    });
+    expect(gate(repo)).toEqual({
+      status: 1,
+      lines: [
+        'FAILED TEST prices R:tax test/price.test.js > [R:tax] rounds down',
+      ],
+    });
+  });
+
+  it('[R:listed-wins] a waived case with a tagged test stays waived, and the tag covers nothing', () => {
+    const titles = AXES.map((id) => tagged(`X:${id}`, 'is safe'));
+    titles.push(tagged('R:tax', 'adds 10%'));
+    const repo = project({
+      axes: AXES,
+      testFiles: ['test/price.test.js'],
+      cases: { 'R:tax': { waiver } },
+      files: {
+        'test/price.test.js': {
+          source: sourceOf(titles),
+          tests: receiptOf(...titles),
+        },
+        'src/price.js': {
+          source: 'export function withTax(a) {\n  return a * 1.1;\n}\n',
+        },
+      },
+    });
+    expect(gate(repo)).toEqual({
+      status: 0,
+      lines: ['prices: 5 cases covered, 1 waived'],
+    });
   });
 });

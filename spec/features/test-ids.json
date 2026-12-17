@@ -2,6 +2,7 @@
   "feature": "test-ids",
   "tier": "T3",
   "status": "building",
+  "testFiles": ["test/test-ids.test.js", "test/test-ids-sabotage.test.js"],
   "intent": {
     "sources": ["intent/test-ids/request.md"],
     "quotes": [
@@ -66,7 +67,7 @@
     {
       "id": "fewer-tests",
       "from": ["Q1"],
-      "ears": "WHEN gate --base compares a spec with testFiles and the text of its testFiles holds fewer marks of a case id, as [<id>] after a quote or as its function form, alone or followed by __, than the text of the testFiles of that spec at the base, THE gate SHALL print WEAKENED <feature> <case>: tests with the id: <n>, at <ref>: <m>"
+      "ears": "WHEN gate --base compares a spec with testFiles and the testFiles declare fewer tests that carry a case id, a table test counted one time and comments and other text left out, than the testFiles of that spec at the base, THE gate SHALL print WEAKENED <feature> <case>: tests with the id: <n>, at <ref>: <m>"
     },
     {
       "id": "judge-same",
@@ -100,7 +101,7 @@
       "sees": "a map with one case and no requirements block prints exactly 1 of 1 caught and exits 0; a map whose T2 requirement names no tests still prints its MAP lines as today"
     },
     "R:fewer-tests": {
-      "sees": "with one of two [R:tax] tests deleted since main, gate --base main prints exactly WEAKENED prices R:tax: tests with the id: 1, at main: 2; with a test renamed to [R:tax] another title, it prints no WEAKENED line"
+      "sees": "with one of two [R:tax] tests deleted since main, gate --base main prints exactly WEAKENED prices R:tax: tests with the id: 1, at main: 2; with a test renamed to [R:tax] another title, it prints no WEAKENED line; with the deleted test left as a comment or as a text, it prints the same WEAKENED line"
     },
     "R:judge-same": {
       "sees": "attest judge --json for the spec with the id in the title, and for the same spec listing test/price.test.js > [R:tax] adds 10%, print the same bytes"

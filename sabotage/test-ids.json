@@ -1,0 +1,206 @@
+{
+  "feature": "test-ids",
+  "cases": [
+    {
+      "name": "a spec may name a file of another spec",
+      "case": "R:test-files",
+      "file": "core/spec.mjs",
+      "find": "if (others.includes(file))",
+      "replace": "if (false)",
+      "why": "one test would prove a case in two specs"
+    },
+    {
+      "name": "a path that is no file is accepted",
+      "case": "R:test-files",
+      "file": "core/spec.mjs",
+      "find": "if (!isFile(path)) bad(",
+      "replace": "if (false) bad(",
+      "why": "a typing mistake in testFiles would not be named",
+      "near": "bad(`testFiles ${file} is outside"
+    },
+    {
+      "name": "an empty list is accepted",
+      "case": "R:test-files",
+      "file": "core/spec.mjs",
+      "find": "!spec.testFiles.length ||",
+      "replace": "",
+      "why": "a spec with no files would say nothing is wrong"
+    },
+    {
+      "name": "an id anywhere in the title counts",
+      "case": "R:id-in-title",
+      "file": "core/ids.mjs",
+      "find": "return name.startsWith(`[${id}]`)",
+      "replace": "return name.includes(`[${id}]`)",
+      "why": "a title that only mentions a case would prove it"
+    },
+    {
+      "name": "an id with more after it counts",
+      "case": "R:id-in-title",
+      "file": "core/ids.mjs",
+      "find": "return name.startsWith(`[${id}]`)",
+      "replace": "return name.startsWith(`[${id}`)",
+      "why": "[R:tax-free] would prove R:tax"
+    },
+    {
+      "name": "an empty tests list hides the id",
+      "case": "R:id-in-title",
+      "file": "core/ids.mjs",
+      "find": "!spec.cases?.[id]?.tests?.length",
+      "replace": "!spec.cases?.[id]?.tests",
+      "why": "a case with an empty list could never be proven by its id"
+    },
+    {
+      "name": "a function that starts like the id counts",
+      "case": "R:id-in-function",
+      "file": "core/ids.mjs",
+      "find": "fn.startsWith(`${form}__`);\n};",
+      "replace": "fn.startsWith(form);\n};",
+      "why": "test_R_tax_free would prove R:tax"
+    },
+    {
+      "name": "test_ in front of the id is not dropped",
+      "case": "R:id-in-function",
+      "file": "core/ids.mjs",
+      "find": ".replace(/^test_/, '')",
+      "replace": "",
+      "why": "no pytest function could carry an id"
+    },
+    {
+      "name": "a case no test carries stays silent",
+      "case": "R:no-test",
+      "file": "core/gate.mjs",
+      "find": "if (!notRun.length)",
+      "replace": "if (!spec.testFiles)",
+      "why": "a deleted test would go unseen"
+    },
+    {
+      "name": "no receipts at all is not named",
+      "case": "R:no-test",
+      "file": "core/gate.mjs",
+      "find": "(needsLink ||",
+      "replace": "(false ||",
+      "why": "a person who never ran the tests would not be told to"
+    },
+    {
+      "name": "two ids with one function name are accepted",
+      "case": "R:same-name",
+      "file": "core/ids.mjs",
+      "find": "if (clash) throw invalid(rel, clash);",
+      "replace": "",
+      "why": "one test would prove two cases"
+    },
+    {
+      "name": "the check also stops Jest files",
+      "case": "R:same-name",
+      "file": "core/ids.mjs",
+      "find": "if (!files.some((file) => FUNCTION_FILE.test(file))) return null;",
+      "replace": "",
+      "why": "a Jest project would be refused for names it never uses"
+    },
+    {
+      "name": "a listed test is replaced by the tagged ones",
+      "case": "R:listed-wins",
+      "file": "core/ids.mjs",
+      "find": "!spec.cases?.[id]?.waiver && !spec.cases?.[id]?.tests?.length",
+      "replace": "!spec.cases?.[id]?.waiver",
+      "why": "a missing listed test would no longer be named"
+    },
+    {
+      "name": "a waived case is proven by a tagged test",
+      "case": "R:listed-wins",
+      "file": "core/ids.mjs",
+      "find": "!spec.cases?.[id]?.waiver && ",
+      "replace": "",
+      "why": "a waiver and a test would both claim the case"
+    },
+    {
+      "name": "tests in two files are run as one",
+      "case": "R:break-by-case",
+      "file": "core/sabotage.mjs",
+      "find": "if (files.length === 1)",
+      "replace": "if (files.length)",
+      "why": "a break would run only half of the tests of the id"
+    },
+    {
+      "name": "case and testName together are accepted",
+      "case": "R:break-by-case",
+      "file": "core/sabotage.mjs",
+      "find": "if (c.test || c.testName)",
+      "replace": "if (false)",
+      "why": "one of the two names would be ignored without a word"
+    },
+    {
+      "name": "every test of the id counts as caught",
+      "case": "R:break-by-case",
+      "file": "core/sabotage.mjs",
+      "find": "? r.failed .filter((a) => carries(c.case, c.test, a.title)) .map((a) => a.title) : (r.ran ?? []) .filter((t) => t.outcome === 'failed')",
+      "replace": "? r.failed.map((a) => a.title) : (r.ran ?? [])",
+      "why": "a Swift or Kotlin test that never failed would be proven"
+    },
+    {
+      "name": "a break by id proves nothing at the gate",
+      "case": "R:break-by-case",
+      "file": "core/gate.mjs",
+      "find": "r.case ? (r.failed ?? []).map((testName) => ({ ...r, testName })) : r,",
+      "replace": "r,",
+      "why": "a caught break would still print NOT SABOTAGED"
+    },
+    {
+      "name": "a map without requirements is refused",
+      "case": "R:no-requirements",
+      "file": "core/sabotage.mjs",
+      "find": "(feature.requirements &&",
+      "replace": "(true &&",
+      "why": "every short map would be refused"
+    },
+    {
+      "name": "requirements are no longer checked",
+      "case": "R:no-requirements",
+      "file": "core/sabotage.mjs",
+      "find": "if (missingKinds.length)",
+      "replace": "if (false)",
+      "why": "a requirement with no tests would pass"
+    },
+    {
+      "name": "a deleted test of an id is not named",
+      "case": "R:fewer-tests",
+      "file": "core/base.mjs",
+      "find": "if (has < had)",
+      "replace": "if (false)",
+      "why": "a person would not see that proof was removed"
+    },
+    {
+      "name": "a Kotlin name with spaces is not counted",
+      "case": "R:fewer-tests",
+      "file": "core/ids.mjs",
+      "find": "(?=__|[(\\`])",
+      "replace": "(?:__[A-Za-z0-9_]*)?(?=[(\\`])",
+      "why": "a deleted Kotlin test would go unseen"
+    },
+    {
+      "name": "the judge does not see tests linked by id",
+      "case": "R:judge-same",
+      "file": "cli.mjs",
+      "find": "return [linkedSpec(ctx, loadSpec(root, rel), rel)];",
+      "replace": "return [{ spec: loadSpec(root, rel), lines: [] }];",
+      "why": "a case proven by its id would never be judged"
+    },
+    {
+      "name": "a receipt of older code counts",
+      "case": "X:stale-proof",
+      "file": "core/ids.mjs",
+      "find": "receipt.tree === (ctx.tree ??= receipts.treeOf(root, ctx.config.tree))",
+      "replace": "true",
+      "why": "code changed after the run would look proven"
+    },
+    {
+      "name": "an edited test file counts as run",
+      "case": "X:partial-run",
+      "file": "core/ids.mjs",
+      "find": "receipt.sha1 === receipts.sha1(readFileSync(path))",
+      "replace": "true",
+      "why": "an edited test would prove a case it no longer checks"
+    }
+  ]
+}

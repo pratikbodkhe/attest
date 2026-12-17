@@ -10,14 +10,7 @@ const {
   runCli,
   write,
 } = require('./support/repo');
-const {
-  AXES,
-  priceRepo,
-  receiptOf,
-  sourceOf,
-  tagged,
-  waiver,
-} = require('./support/testIds');
+const { priceRepo, receiptOf, sourceOf, tagged } = require('./support/testIds');
 const {
   attest,
   attestRun,
@@ -291,6 +284,10 @@ describe('a sabotage case named by the id of a case', () => {
       ]);
       project.config({ requireSabotage: ['prices'] });
       git(project.dir, 'add', '-A');
+      expect(project.sabotage('--check')).toEqual({
+        status: 0,
+        lines: ['checked 1 case in 1 feature'],
+      });
       project.jest();
       expect(project.sabotage()).toEqual({
         status: 0,
@@ -772,7 +769,7 @@ describe('a sabotage map with no requirements', () => {
 });
 
 describe('what a person gets wrong when a test carries an id', () => {
-  it('[X:hostile-input] a map case with both case and testName is refused with the MAP line', () => {
+  it('[R:break-by-case] a map case with both case and testName is refused with the MAP line', () => {
     const repo = priceRepo({
       testFiles: ['test/price.test.js'],
       files: {
@@ -833,105 +830,6 @@ describe('what a person gets wrong when a test carries an id', () => {
         lines: [
           'MAP: prices case tax is dropped: case cannot be used with test or testName',
         ],
-      });
-    } finally {
-      repo.cleanup();
-    }
-  });
-
-  it('[R:id-in-title] a tag that only starts the same is not the case: [R:tax-free] proves nothing', () => {
-    const repo = priceRepo({
-      testFiles: ['test/price.test.js'],
-      files: {
-        'test/price.test.js': {
-          source: sourceOf([tagged('R:tax-free', 'adds 10%')]),
-          tests: receiptOf(tagged('R:tax-free', 'adds 10%')),
-        },
-      },
-    });
-    try {
-      expect(repo.run('gate')).toEqual({
-        status: 1,
-        lines: ['UNCOVERED prices R:tax: no test in testFiles carries the id'],
-      });
-    } finally {
-      repo.cleanup();
-    }
-  });
-
-  it('[R:id-in-title] a tag in the middle of a title proves nothing', () => {
-    const repo = priceRepo({
-      testFiles: ['test/price.test.js'],
-      files: {
-        'test/price.test.js': {
-          source: sourceOf(['adds 10% [R:tax]']),
-          tests: receiptOf('adds 10% [R:tax]'),
-        },
-      },
-    });
-    try {
-      expect(repo.run('gate')).toEqual({
-        status: 1,
-        lines: ['UNCOVERED prices R:tax: no test in testFiles carries the id'],
-      });
-    } finally {
-      repo.cleanup();
-    }
-  });
-
-  it('[R:id-in-title] a failing test beside a passing one with the same id fails the case', () => {
-    const repo = priceRepo({
-      testFiles: ['test/price.test.js'],
-      files: {
-        'test/price.test.js': {
-          source: sourceOf([
-            tagged('R:tax', 'adds 10%'),
-            tagged('R:tax', 'rounds down'),
-          ]),
-          tests: [
-            { title: tagged('R:tax', 'adds 10%') },
-            {
-              title: tagged('R:tax', 'rounds down'),
-              status: 'failed',
-              failing: true,
-            },
-          ],
-        },
-      },
-    });
-    try {
-      expect(repo.run('gate')).toEqual({
-        status: 1,
-        lines: [
-          'FAILED TEST prices R:tax test/price.test.js > [R:tax] rounds down',
-        ],
-      });
-    } finally {
-      repo.cleanup();
-    }
-  });
-
-  it('[R:listed-wins] a waived case with a tagged test stays waived, and the tag covers nothing', () => {
-    const titles = AXES.map((id) => tagged(`X:${id}`, 'is safe'));
-    titles.push(tagged('R:tax', 'adds 10%'));
-    const repo = priceRepo({
-      axes: AXES,
-      testFiles: ['test/price.test.js'],
-      cases: { 'R:tax': { waiver } },
-      files: {
-        'test/price.test.js': {
-          source: sourceOf(titles),
-          tests: receiptOf(...titles),
-        },
-        'src/price.js': {
-          source: 'export function withTax(a) {\n  return a * 1.1;\n}\n',
-        },
-      },
-    });
-    try {
-      expect(repo.run('gate')).toEqual({
-        status: 0,
-        lines: ['prices: 5 cases covered, 1 waived'],
       });
     } finally {
       repo.cleanup();
