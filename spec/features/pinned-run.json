@@ -1,10 +1,11 @@
 {
   "feature": "pinned-run",
   "tier": "T3",
-  "status": "done",
+  "status": "building",
   "intent": {
     "sources": [
-      "intent/plugin/request.md"
+      "intent/plugin/request.md",
+      "intent/partial-run-versions/request.md"
     ],
     "quotes": [
       {
@@ -41,106 +42,98 @@
         "id": "Q7",
         "source": "intent/plugin/request.md",
         "text": "Only a downgrade"
+      },
+      {
+        "id": "Q8",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "running one test of a file again stamps the whole file with the new version, so the other tests in it count again without running"
+      },
+      {
+        "id": "Q9",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "editing or deleting it makes old proof count even with a receipt key"
+      },
+      {
+        "id": "Q10",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "Receipts that 0.6.0 wrote still read as they do today."
       }
     ]
   },
   "rules": [
     {
       "id": "pin-recorded",
-      "from": [
-        "Q1"
-      ],
+      "from": ["Q1"],
       "ears": "THE attest.json SHALL record the pin as a release tag of the form v1.2.3 and the 40-character lowercase commit it points at, the commit SHALL decide what CI runs, and any other shape SHALL be INVALID attest.json with the field named"
     },
     {
       "id": "pin-command",
-      "from": [
-        "Q1"
-      ],
+      "from": ["Q1"],
       "ears": "WHEN a person runs attest pin with a release tag THE cli SHALL look up the tag's commit, record both in attest.json through a temporary file and a rename, keep every other key, and print the old and the new version and what must run again"
     },
     {
       "id": "pin-refuses",
-      "from": [
-        "Q1"
-      ],
+      "from": ["Q1"],
       "ears": "IF attest pin gets a tag that is not an attest release, cannot reach the attest repository, or finds no attest.json THE cli SHALL leave every file unchanged, print the reason and exit 1, and SHALL pass the tag to other programs as an argument, never through a shell"
     },
     {
       "id": "pin-protected",
-      "from": [
-        "Q1"
-      ],
+      "from": ["Q1"],
       "ears": "IF an agent tries to change the pin, by an edit of attest.json or by a command that runs attest pin, THE guard SHALL deny it and give the command a person runs, so only a person changes the attest version"
     },
     {
       "id": "pin-weakening",
-      "from": [
-        "Q7"
-      ],
+      "from": ["Q7"],
       "ears": "WHEN a pull request changes the pin THE CI run SHALL judge it with the newer of the base branch's pin and the pull request's pin, SHALL print WEAKENED for a change to an older release, which needs the attest-weakening-approved label, and SHALL treat a change to a newer release as an ordinary change"
     },
     {
       "id": "ci-exact",
-      "from": [
-        "Q1",
-        "Q7"
-      ],
+      "from": ["Q1", "Q7"],
       "ears": "WHEN CI runs attest THE CI step SHALL read the pin from attest.json, fetch that commit with git, and fail with PIN MISMATCH, before any fetched code runs, when the code it got is from another commit or the pinned tag is not an attest release that points at the pinned commit"
     },
     {
       "id": "ci-offline",
-      "from": [
-        "Q1"
-      ],
+      "from": ["Q1"],
       "ears": "IF CI cannot get the pinned attest, for any reason, THE run SHALL fail and say it could not get the pinned version, and SHALL check a cached copy again on every run"
     },
     {
       "id": "local-mismatch",
-      "from": [
-        "Q1",
-        "Q5"
-      ],
+      "from": ["Q1", "Q5"],
       "ears": "WHILE the attest version on the person's machine differs from the pin THE machine SHALL run its own version, the plugin's, and the stop hook and each attest command SHALL name both versions, say which one the machine runs and which one CI runs, give the command that aligns them, and carry on"
     },
     {
       "id": "stale-on-pin",
-      "from": [
-        "Q1",
-        "Q5"
-      ],
+      "from": ["Q1", "Q5"],
       "ears": "WHEN the pin changes, or a receipt or sabotage result was written by another attest version than the one that runs the gate, THE gate SHALL treat it as NOT RUN, and SHALL keep approvals, judge verdicts and accepted weakenings"
     },
     {
+      "id": "partial-keeps-version",
+      "from": ["Q8", "Q5"],
+      "ears": "WHEN a pytest, Swift Testing or Gradle run reruns only some tests of a test file THE receipts SHALL mark every other test of that file that another attest version or another pin recorded as stale, so the gate SHALL show it NOT RUN until it runs under the attest version and pin that run the gate"
+    },
+    {
+      "id": "version-signed",
+      "from": ["Q9", "Q10"],
+      "ears": "THE receipts SHALL record the attest version and pin that wrote each test file's entry inside that entry, under the receipt key's signature, SHALL write no separate version file, and SHALL read receipts in the 0.6.0 layout without an INVALID line; the gate SHALL treat an entry with no recorded version, or with one that is not exactly the running attest's, as written by another attest, in .receipts/receipts.json and in each receipts.json under .receipts/jobs alike, so a version changed by hand is UNSIGNED RECEIPTS and a missing one is NOT RUN, never a pass"
+    },
+    {
       "id": "jest-no-path",
-      "from": [
-        "Q2",
-        "Q3",
-        "Q6"
-      ],
+      "from": ["Q2", "Q3", "Q6"],
       "ears": "THE Jest adapter SHALL load through a small dev dependency that the project's Jest config names, with no path to attest and no attest code committed, and the dependency SHALL hold no checks of its own and load the adapter of the attest on the machine, or of the pinned commit in CI, so every Jest run writes receipts"
     },
     {
       "id": "jest-resolves",
-      "from": [
-        "Q3",
-        "Q6"
-      ],
+      "from": ["Q3", "Q6"],
       "ears": "WHILE the adapter runs from outside the project THE adapter SHALL load jest, expect and fast-check from the project, write every receipt to the one .receipts folder at the git top-level, and take the receipt key before any test code runs"
     },
     {
       "id": "outputs-committed",
-      "from": [
-        "Q3",
-        "Q4"
-      ],
+      "from": ["Q3", "Q4"],
       "ears": "THE tool SHALL keep every file it writes for the person (intent, specs, approvals, judgements, sabotage maps and receipts) inside the project, and SHALL write its own code and its working state outside it, in the user's cache folder"
     },
     {
       "id": "vendored-still-works",
-      "from": [
-        "Q2"
-      ],
+      "from": ["Q2"],
       "ears": "WHILE a project still has tools/attest THE vendored copy SHALL decide the gate and doctor, WHILE tools/attest is also in the project's last commit THE vendored hooks SHALL decide and the plugin's hooks SHALL stand down, a tools/attest that is not committed SHALL leave the plugin's hooks on, doctor SHALL say how to move to a pin, and attest pin run by a person SHALL do the whole move"
     }
   ],
@@ -222,7 +215,7 @@
       ]
     },
     "R:stale-on-pin": {
-      "sees": "after attest pin, every receipt and every sabotage result shows NOT RUN until the tests and sabotage run again, and approvals, test-judge verdicts and lines in spec/weakened.json still count; each receipt records the attest version that wrote it, and after the plugin updates from v0.5.0 to v0.6.0 the receipts written by v0.5.0 show NOT RUN on that machine; in CI only receipts signed in that run count; in a project without a pin, a receipt with no recorded version still counts",
+      "sees": "after attest pin, every receipt and every sabotage result shows NOT RUN until the tests and sabotage run again, and approvals, test-judge verdicts and lines in spec/weakened.json still count; each receipt records the attest version that wrote it, and after the plugin updates from v0.5.0 to v0.6.0 the receipts written by v0.5.0 show NOT RUN on that machine; in CI only receipts signed in that run count; a receipt or a sabotage result with no recorded version shows NOT RUN, in a project with a pin and in one without",
       "tests": [
         "test/pinned-run.test.js > after attest pin every receipt shows NOT RUN until the tests run again, and the approval still counts",
         "test/pinned-run.test.js > receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0",
@@ -230,7 +223,34 @@
         "test/pinned-run.test.js > a sabotage result written by v0.5.0 shows NOT RUN on a machine whose plugin updated to v0.6.0",
         "test/pinned-run.test.js > a receipt with no recorded attest version shows NOT RUN in a pinned project",
         "test/pinned-run.test.js > after attest pin every receipt shows NOT RUN in a project whose tree.extensions leaves attest.json out",
-        "test/pinned-run.test.js > in a project without a pin, a receipt with no recorded attest version still counts"
+        "test/pinned-run.test.js > in a project without a pin, a receipt with no recorded attest version shows NOT RUN",
+        "test/pinned-run.test.js > in a project without a pin, a sabotage result with no recorded attest version shows NOT RUN"
+      ]
+    },
+    "R:partial-keeps-version": {
+      "sees": "in a pytest project, tests/test_totals.py holds test_a and test_b, both run and proven by the plugin at v0.5.0; with the plugin at v0.6.0, attest run -- pytest tests/test_totals.py -k test_a and then attest gate print exactly one NOT RUN line, NOT RUN totals R:b tests/test_totals.py > test_b: run attest run -- pytest, and exit 1; the same holds for a Swift Testing file run with --filter, whose line ends run attest run -- swift test, and a Gradle class run with --tests, whose line ends run attest run -- ./gradlew test; the same holds when the earlier receipts are in the 0.6.0 layout, with no version inside the entry and an attest-versions.json beside them; after attest pin in a project whose tree.extensions leaves attest.json out, the same partial rerun leaves test_b NOT RUN; a second rerun of only test_a still leaves test_b NOT RUN; a partial rerun under the same version keeps test_b counting; reruns of only test_a and of only test_b started at the same time end with attest gate exit 0; after that partial rerun, running the whole file under v0.6.0 makes attest gate exit 0 with no NOT RUN line",
+      "tests": [
+        "test/partial-run-versions.test.js > after an upgrade, rerunning only test_a of a pytest file leaves test_b NOT RUN",
+        "test/partial-run-versions.test.js > after an upgrade, rerunning only one Swift Testing test leaves the other test of its file NOT RUN",
+        "test/partial-run-versions.test.js > after an upgrade, rerunning only one Gradle test leaves the other test of its class NOT RUN",
+        "test/partial-run-versions.test.js > after attest pin, rerunning only test_a leaves test_b NOT RUN in a project whose tree.extensions leaves attest.json out",
+        "test/partial-run-versions.test.js > a partial rerun under the same attest version keeps the other test counting",
+        "test/partial-run-versions.test.js > rerunning the whole pytest file under the new version makes both tests count again",
+        "test/partial-run-versions.test.js > rerunning only test_a over receipts in the 0.6.0 layout leaves test_b NOT RUN",
+        "test/partial-run-versions.test.js > a second partial rerun of test_a still leaves test_b NOT RUN",
+        "test/partial-run-versions.test.js > two partial reruns at once, one of test_a and one of test_b, leave both tests counting"
+      ]
+    },
+    "R:version-signed": {
+      "sees": "after any test run each file entry in .receipts/receipts.json holds \"attest\": \"<version>\", or \"<version> <pinned commit>\" in a pinned project, and a test run writes no attest-versions.json; the entry pytest writes for a file it skipped as a whole holds the same \"attest\" value and still shows its skipped line; with a receipt key, changing that value by hand makes attest gate print UNSIGNED RECEIPTS .receipts/receipts.json: not signed with the receipt key, so a test run did not write it and exit 1; a leftover attest-versions.json from 0.6.0 is never read and is left as it is; with a receipt key, receipts whose versions sit in an old attest-versions.json make attest gate print NOT RUN for each case and exit 1, whether that file says the running version or is deleted; receipts in the 0.6.0 layout print no INVALID line, print NOT RUN for each case and exit 1 until the tests run again; an \"attest\" value that is not a string, such as 5 or {}, shows NOT RUN and never INVALID; at gate --merge a job folder whose entry was written by another attest version does not prove a needs test, and its run reads <os> node <major>, another attest version",
+      "tests": [
+        "test/receipt-versions.test.js > each file entry in receipts.json holds the attest version and pin that wrote it, and no attest-versions.json is written",
+        "test/receipt-versions.test.js > with a receipt key, a file entry whose version was changed by hand is UNSIGNED RECEIPTS",
+        "test/receipt-versions.test.js > with a receipt key, an old attest-versions.json edited to the running version or deleted never turns NOT RUN into a pass",
+        "test/receipt-versions.test.js > receipts in the 0.6.0 layout, with the versions in attest-versions.json, show NOT RUN and never INVALID",
+        "test/receipt-versions.test.js > a file pytest skipped as a whole records the attest version and still shows as skipped",
+        "test/receipt-versions.test.js > a version of the wrong type in a file entry is NOT RUN",
+        "test/receipt-versions.test.js > a job's receipt written by another attest version proves no needs test"
       ]
     },
     "R:jest-no-path": {
@@ -288,7 +308,8 @@
         "test/pinned-run.test.js > after attest pin every receipt shows NOT RUN until the tests run again, and the approval still counts",
         "test/pinned-run.test.js > receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0",
         "test/pinned-run.test.js > with the plugin at v0.6.0 and a pin of v0.5.0, attest gate and attest next name both versions on the error stream",
-        "test/pinned-run.test.js > the stop hook shows the difference once in a session and does not block because of it"
+        "test/pinned-run.test.js > the stop hook shows the difference once in a session and does not block because of it",
+        "test/partial-run-versions.test.js > after an upgrade, rerunning only test_a of a pytest file leaves test_b NOT RUN"
       ]
     },
     "X:hostile-input": {
@@ -296,7 +317,8 @@
       "tests": [
         "test/pinned-run.test.js > a 7-character or uppercase commit is INVALID attest.json: pin.commit must be 40 lowercase hex characters",
         "test/pinned-run.test.js > a tag such as v0.5.0;curl x|sh, --help or main is INVALID attest.json: pin.tag must look like v1.2.3",
-        "test/pinned-run.test.js > a tag holding shell characters runs nothing: attest pin: v0.5.0;touch x is not an attest release"
+        "test/pinned-run.test.js > a tag holding shell characters runs nothing: attest pin: v0.5.0;touch x is not an attest release",
+        "test/receipt-versions.test.js > a version of the wrong type in a file entry is NOT RUN"
       ]
     },
     "X:partial-run": {
@@ -304,7 +326,11 @@
       "tests": [
         "test/pinned-run.test.js > attest pin cut midway leaves attest.json whole, the old one or the new one",
         "test/pinned-run.test.js > a cut move from tools/attest leaves the vendored copy in charge, and a second run finishes it",
-        "test/pinned-run.test.js > a download cut short or a rate limit fails the same way, never a pass"
+        "test/pinned-run.test.js > a download cut short or a rate limit fails the same way, never a pass",
+        "test/partial-run-versions.test.js > after an upgrade, rerunning only test_a of a pytest file leaves test_b NOT RUN",
+        "test/partial-run-versions.test.js > after an upgrade, rerunning only one Swift Testing test leaves the other test of its file NOT RUN",
+        "test/partial-run-versions.test.js > after an upgrade, rerunning only one Gradle test leaves the other test of its class NOT RUN",
+        "test/partial-run-versions.test.js > two partial reruns at once, one of test_a and one of test_b, leave both tests counting"
       ]
     },
     "X:faked-proof": {
@@ -316,7 +342,9 @@
         "test/pinned-run.test.js > a copy from the runner's cache with one changed file fails with PIN MISMATCH",
         "test/pinned-run.test.js > a pull request from v0.5.0 to v0.4.0 prints WEAKENED attest.json pin: v0.5.0 -> v0.4.0 and fails until a person approves it",
         "test/pinned-run.test.js > CI judges a pull request with the newer of the base branch's pin and the pull request's pin",
-        "test/pinned-run.test.js > the agent's attest pin commands are denied with the command a person runs"
+        "test/pinned-run.test.js > the agent's attest pin commands are denied with the command a person runs",
+        "test/receipt-versions.test.js > with a receipt key, a file entry whose version was changed by hand is UNSIGNED RECEIPTS",
+        "test/receipt-versions.test.js > with a receipt key, an old attest-versions.json edited to the running version or deleted never turns NOT RUN into a pass"
       ]
     },
     "X:elsewhere": {

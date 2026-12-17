@@ -1,10 +1,10 @@
 {
   "feature": "split-runs",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-17T05:58:44.582Z",
+  "at": "2026-12-17T09:21:46.702Z",
   "digest": {
     "v": 1,
-    "sha256": "acb75473d526eec70a5a6d7a0099f74ad97a79dbb0e0c8d0353f68deee207780",
+    "sha256": "de9a5240cf88f5ff721e58458bba7fd74ee3b1522107c91e234a713536e22d65",
     "tier": "T3",
     "items": {
       "quote Q1": "d1f31c608834",
@@ -17,7 +17,7 @@
       "sources": "4b9a91699aee",
       "rule share": "9b8f9bbdb064",
       "rule bad-share": "e2fb1ac281f4",
-      "rule join": "ebe9d8686397",
+      "rule join": "2ed8803e817b",
       "rule join-refuses": "346054b1c0da",
       "rule ci-split": "3c8adcccd13c",
       "rule ci-label": "e60aeb75a104",
@@ -26,7 +26,7 @@
       "sees R:ci-docs": "922f65e9e886",
       "sees R:ci-label": "6f9f347534aa",
       "sees R:ci-split": "5427663027ea",
-      "sees R:join": "84583542a4d5",
+      "sees R:join": "8440430d82f0",
       "sees R:join-refuses": "5694cd74e2a0",
       "sees R:share": "e945ecb331ee",
       "sees X:elsewhere": "e773ba8e2c8d",

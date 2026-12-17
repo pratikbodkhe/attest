@@ -1,7 +1,7 @@
 {
   "feature": "split-runs",
   "tier": "T3",
-  "status": "done",
+  "status": "building",
   "intent": {
     "sources": ["intent/split-runs/request.md"],
     "quotes": [
@@ -56,7 +56,7 @@
     {
       "id": "join",
       "from": ["Q3", "Q6"],
-      "ears": "WHEN a person or a CI job runs attest join <folder>... THE command SHALL put the test receipts of every receipts.json and the verdicts of every sabotage.json in those folders into one .receipts/receipts.json and one .receipts/sabotage.json, each entry exactly as its machine recorded it and with the attest version that machine recorded beside it, SHALL replace only the kind of file it was given, SHALL sign both when a receipt key is set, and SHALL print joined <n> tests from <m> files and <k> sabotage verdicts"
+      "ears": "WHEN a person or a CI job runs attest join <folder>... THE command SHALL put the test receipts of every receipts.json and the verdicts of every sabotage.json in those folders into one .receipts/receipts.json and one .receipts/sabotage.json, each entry exactly as its machine recorded it, the attest version that machine recorded inside it included, SHALL replace only the kind of file it was given, SHALL sign both when a receipt key is set, and SHALL print joined <n> tests from <m> files and <k> sabotage verdicts"
     },
     {
       "id": "join-refuses",
@@ -96,12 +96,13 @@
       ]
     },
     "R:join": {
-      "sees": "with one test file in folder one, another in folder two and one sabotage verdict in each, attest join one two prints joined 3 tests from 2 files and 2 sabotage verdicts, exits 0, .receipts/receipts.json holds both files with the sha1, tree, machine and tests each folder had, and .receipts/sabotage.json holds both verdicts as they were; with a receipt key and signed folders both written files pass the signed gate; joining only receipts prints joined 3 tests from 2 files and 0 sabotage verdicts and leaves an earlier .receipts/sabotage.json as it was; in a project whose attest.json pins a release, folders that hold attest-versions.json join into receipts the gate accepts, and a folder without it, joined over an earlier .receipts of this machine, prints NOT RUN",
+      "sees": "with one test file in folder one, another in folder two and one sabotage verdict in each, attest join one two prints joined 3 tests from 2 files and 2 sabotage verdicts, exits 0, .receipts/receipts.json holds both files with the sha1, tree, machine and tests each folder had, and .receipts/sabotage.json holds both verdicts as they were; with a receipt key and signed folders both written files pass the signed gate; joining only receipts prints joined 3 tests from 2 files and 0 sabotage verdicts and leaves an earlier .receipts/sabotage.json as it was; with a pin and without, each file keeps inside its entry the attest version its machine recorded, so receipts joined from machines on the running version pass the gate and a file from a machine on another version prints NOT RUN; a folder in the 0.6.0 layout, with attest-versions.json beside receipts.json, joins with exit 0 and no INVALID line, its attest-versions.json is not copied, and the gate prints NOT RUN for its tests",
       "tests": [
         "test/split-runs.test.js > join puts the receipts and verdicts of two folders together exactly as each machine recorded them",
         "test/split-runs.test.js > join with the receipt key signs what it writes and the signed merge gate accepts it",
         "test/split-runs.test.js > join given only receipts leaves the earlier sabotage verdicts alone",
-        "test/split-runs.test.js > in a pinned project the attest version of each machine travels with its receipts, and a missing one is NOT RUN"
+        "test/split-runs.test.js > the attest version of each machine travels inside its receipts, and another version is NOT RUN",
+        "test/split-runs.test.js > a folder in the 0.6.0 layout joins without INVALID and its tests are NOT RUN"
       ]
     },
     "R:join-refuses": {
