@@ -50,6 +50,7 @@ import {
   swiftPackage,
 } from './swift.mjs';
 import { carries, functionForm, marksIn, testTitles } from './ids.mjs';
+import { testFilesWhere } from './spec.mjs';
 import { inside, invalid, readJson } from './util.mjs';
 import { isGradle, isJunitCase, isJunitTestCode } from './junit.mjs';
 
@@ -573,8 +574,10 @@ const isAssertion = (a) =>
 function swiftInvalid(c, r, when) {
   if (!r.ran) return `swift test gave no result for the test ${when}`;
   if (c.case) {
-    const count = r.ran.every(isNamed(c, c.test)) ? r.ran.length : 0;
-    return count ? null : `the filter ran ${count} tests`;
+    if (!r.ran.length) return 'the filter ran 0 tests';
+    return r.ran.every(isNamed(c, c.test))
+      ? null
+      : 'the filter ran a test without the id';
   }
   const parts = c.testName.split(' > ');
   const [test] = r.ran;
@@ -786,23 +789,17 @@ function startGit(root, copy) {
   }
 }
 
-const testFilesOf = (root, feature) => {
-  const dir = join(root, 'spec', 'features');
-  for (const name of existsSync(dir) ? readdirSync(dir) : [])
-    try {
-      const spec = readJson(root, `spec/features/${name}`);
-      if (spec?.feature === feature)
-        return Array.isArray(spec.testFiles) ? spec.testFiles : [];
-    } catch {}
-  return [];
-};
-
 // A case named by the id of a spec case runs the one test file of the spec that holds a mark of the id.
 function caseWithTest(root, feature, c) {
-  if (!c.case) return c;
+  if (!('case' in c)) return c;
+  if (typeof c.case !== 'string')
+    return { ...c, mapError: 'case must be the id of a case' };
   if (c.test || c.testName)
     return { ...c, mapError: 'case cannot be used with test or testName' };
-  const files = testFilesOf(root, feature).filter((file) => {
+  const files = testFilesWhere(
+    root,
+    (_path, spec) => spec?.feature === feature,
+  ).filter((file) => {
     const path = inside(root, file);
     return (
       path &&

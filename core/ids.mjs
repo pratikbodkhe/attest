@@ -19,33 +19,45 @@ export const carries = (id, file, name) => {
 
 const unquote = (text) => text.replace(/\\(.)/g, '$1');
 
+const TEST_CALL = String.raw`\b(?:it|test)(?:\.(?:only|skip|concurrent|failing))?(?<table>\.each\([\s\S]*?\))?\(\s*(?<quote>['"\x60])(?<title>(?:\\.|(?!\k<quote>)[^\\])*)\k<quote>`;
+const LINE_TEXT = String.raw`'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"`;
+const BLOCK = String.raw`/\*[\s\S]*?\*/|//.*`;
+const TRIPLE = String.raw`"""[\s\S]*?"""`;
+const TEMPLATE = String.raw`\x60(?:\\.|[^\x60\\])*\x60`;
+const declaring = (words) =>
+  String.raw`(?<![A-Za-z0-9_])(?:${words})\s+\x60?(?<title>(?:test_)?FORM(?=__|[(\`]))`;
+// What is read at each place of a source, tried in order: a declaration, then text skipped whole.
+const READING = {
+  jest: [TEST_CALL, LINE_TEXT, TEMPLATE, BLOCK].join('|'),
+  python: [
+    declaring('def'),
+    TRIPLE,
+    String.raw`'''[\s\S]*?'''`,
+    LINE_TEXT,
+    '#.*',
+  ].join('|'),
+  other: [declaring('func|fun|void'), TRIPLE, LINE_TEXT, BLOCK].join('|'),
+};
+
 /** Titles of the tests in a source text as written, a table test's with its %s placeholders. */
 export const testTitles = (source) =>
-  [
-    ...source.matchAll(
-      /\b(?:it|test)(?:\.(?:only|skip|concurrent|failing))?(\.each\([\s\S]*?\))?\(\s*(['"`])((?:\\.|(?!\2)[^\\])*)\2/g,
-    ),
-  ].map(([, table, , title]) => ({ table: !!table, title: unquote(title) }));
-
-// Quoted text stays, so a // or a glob inside it is no comment; in a function file it cannot declare a test.
-const withoutComments = (text, functionFile) =>
-  text.replace(
-    /("""|''')[\s\S]*?\1|(["'`])(?:\\.|(?!\2)[^\\\n])*\2|\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*|^[ \t]*#.*/gm,
-    (part, _triple, quote) =>
-      quote && (quote === '`' || !functionFile) ? part : '',
-  );
+  [...source.matchAll(new RegExp(TEST_CALL, 'g'))].map(({ groups }) => ({
+    table: !!groups.table,
+    title: unquote(groups.title),
+  }));
 
 /** How many tests in a source text carry the case id: declared, not named in a comment or a text. */
 export const marksIn = (id, file, source) => {
-  const functionFile = FUNCTION_FILE.test(file);
-  const text = withoutComments(source, functionFile);
-  if (!functionFile)
-    return testTitles(text).filter((t) => carries(id, file, t.title)).length;
-  const declared = new RegExp(
-    `(?<![A-Za-z0-9_])(?:def|func|fun|void)\\s+\`?(?:test_)?${functionForm(id)}(?=__|[(\`])`,
-    'g',
-  );
-  return (text.match(declared) ?? []).length;
+  const kind = !FUNCTION_FILE.test(file)
+    ? 'jest'
+    : file.endsWith('.py')
+      ? 'python'
+      : 'other';
+  const reading = READING[kind].replace('FORM', functionForm(id));
+  return [...source.matchAll(new RegExp(reading, 'g'))].filter(
+    ({ groups }) =>
+      groups.title !== undefined && carries(id, file, unquote(groups.title)),
+  ).length;
 };
 
 const sameName = (ids, files) => {

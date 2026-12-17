@@ -270,13 +270,12 @@ const judgedSpecs = (ctx) => {
   )
     .flatMap((name) => {
       try {
-        const rel = `spec/features/${name}`;
-        return [linkedSpec(ctx, loadSpec(root, rel), rel)];
+        return [loadSpec(root, `spec/features/${name}`)];
       } catch {
         return [];
       }
     })
-    .filter(({ spec }) => isJudged(ctx.config, spec));
+    .filter((spec) => isJudged(ctx.config, spec));
 };
 let specs = [];
 let approved;
@@ -361,12 +360,9 @@ try {
     );
   } else if (command === 'judge') {
     const ctx = { root, config: loadConfig(root) };
-    const linked = judgedSpecs(ctx);
-    const specs = linked.map(({ spec }) => spec);
-    const wanted = linked.filter(
-      ({ spec }) =>
-        !option('--feature') || spec.feature === option('--feature'),
-    );
+    const specs = judgedSpecs(ctx);
+    const linked = (spec) =>
+      linkedSpec(ctx, spec, `spec/features/${spec.feature}.json`);
     if (target) {
       const spec = specs.find((s) => s.feature === target);
       entries = !spec
@@ -380,12 +376,17 @@ try {
           ? [problem('USAGE', USAGE)]
           : recordVerdict(
               ctx,
-              spec,
+              linked(spec).spec,
               parsed.positional[1],
               option('--verdict'),
               option('--reason'),
             );
     } else {
+      const wanted = specs
+        .filter(
+          (s) => !option('--feature') || s.feature === option('--feature'),
+        )
+        .map(linked);
       judgeResult = wanted
         .flatMap(({ spec }) => judgeTasks(ctx, spec))
         .filter((t) => !VERDICTS.includes(t.state));

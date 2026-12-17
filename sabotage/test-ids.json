@@ -182,8 +182,8 @@
       "name": "the judge does not see tests linked by id",
       "case": "R:judge-same",
       "file": "cli.mjs",
-      "find": "return [linkedSpec(ctx, loadSpec(root, rel), rel)];",
-      "replace": "return [{ spec: loadSpec(root, rel), lines: [] }];",
+      "find": ".map(linked);",
+      "replace": ".map((spec) => ({ spec, lines: [] }));",
       "why": "a case proven by its id would never be judged"
     },
     {

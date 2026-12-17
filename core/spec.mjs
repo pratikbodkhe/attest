@@ -114,8 +114,10 @@ export function loadSpec(root, rel) {
       spec.testFiles.some((file) => typeof file !== 'string')
     )
       bad('testFiles must be a list of paths');
-    const others = otherTestFiles(root, rel);
-    for (const file of spec.testFiles) {
+    const others = testFilesWhere(root, (name) => name !== rel);
+    for (const [at, file] of spec.testFiles.entries()) {
+      if (spec.testFiles.indexOf(file) !== at)
+        bad(`testFiles ${file} is listed twice`);
       const path = inside(root, file);
       if (!path) bad(`testFiles ${file} is outside the repository`);
       if (!isFile(path)) bad(`testFiles ${file} is not a file`);
@@ -126,18 +128,23 @@ export function loadSpec(root, rel) {
   return spec;
 }
 
-// A file in testFiles of one spec links ids only there, so no other spec may name it.
-function otherTestFiles(root, rel) {
+/** The paths in testFiles of the specs that keep(path, spec) accepts; a spec that does not read is skipped. */
+export function testFilesWhere(root, keep) {
   const dir = join(root, 'spec', 'features');
   if (!statSync(dir, { throwIfNoEntry: false })) return [];
-  const files = [];
-  for (const name of readdirSync(dir)) {
-    if (!name.endsWith('.json') || `spec/features/${name}` === rel) continue;
-    try {
-      files.push(...(readJson(root, `spec/features/${name}`)?.testFiles ?? []));
-    } catch {}
-  }
-  return files.filter((file) => typeof file === 'string');
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.json'))
+    .flatMap((name) => {
+      const path = `spec/features/${name}`;
+      try {
+        const spec = readJson(root, path);
+        return keep(path, spec) && Array.isArray(spec?.testFiles)
+          ? spec.testFiles.filter((file) => typeof file === 'string')
+          : [];
+      } catch {
+        return [];
+      }
+    });
 }
 
 // A test is text or {test, needs}.
