@@ -560,9 +560,7 @@ def test_R_tax_free():
       git(dir, 'add', '-A');
       git(dir, 'commit', '-q', '-m', 'fixture');
       const run = py.attestRun(dir, [py.PYTHON, '-m', 'pytest', '-q', file]);
-      const sabotage = py.attest(dir, ['sabotage', '--work', work], {
-        env: { VIRTUAL_ENV: dirname(dirname(py.PYTHON)) },
-      });
+      const sabotage = py.attest(dir, ['sabotage', '--work', work]);
       const gate = py.attest(dir, ['gate', '--merge']);
       expect({
         run: run.status,
