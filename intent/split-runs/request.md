@@ -19,3 +19,9 @@ The plan he was shown had three steps:
 His answer, on 2026-12-14:
 
 > Yes build.
+
+On 2026-12-17 he chose which machines test a pull request that changes code. The question offered two options. "One Linux and one Mac": "Mac-only failures are still caught before merge. Node 24 issues show up only after a merge." "Linux only": "Mac-only failures, such as in the Swift runner, show up only after a merge". His answer:
+
+> One Linux, one Mac
+
+The question did not say which Node version each machine runs. The pair, ubuntu with Node 22 and macos with Node 24, was chosen in the session after his answer, not by him: it tests both systems and both Node versions before a merge. What a pull request no longer runs is Linux with Node 24 and Mac with Node 22; a failure only there shows on main after the merge. He is told this in the same session.

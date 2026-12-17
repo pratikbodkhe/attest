@@ -34,6 +34,11 @@
         "id": "Q6",
         "source": "intent/split-runs/request.md",
         "text": "so the final check can combine results from several machines"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/split-runs/request.md",
+        "text": "One Linux, one Mac"
       }
     ]
   },
@@ -61,7 +66,7 @@
     {
       "id": "ci-split",
       "from": ["Q1", "Q3", "Q5"],
-      "ears": "THE tests workflow SHALL run the tests of each of the four machines in 2 parts and the sabotage cases in 4 parts, all at the same time, SHALL fail the merge gate, never skip it, unless every part passed or the plan found the results of this same merge commit, SHALL take the parts it expects from the plan and not from the results that arrived, SHALL join the parts of each machine and run the plain gate on them, so a test skipped or left out on one machine still fails, and SHALL then judge the joined receipts and verdicts with the three checks it has today, unchanged"
+      "ears": "THE tests workflow SHALL run the tests of each machine the plan names in 2 parts and the sabotage cases in 4 parts, all at the same time, SHALL fail the merge gate, never skip it, unless every part passed or the plan found the results of this same merge commit, SHALL take the parts it expects from the plan and not from the results that arrived, SHALL join the parts of each machine and run the plain gate on them, so a test skipped or left out on one machine still fails, and SHALL then judge the joined receipts and verdicts with the three checks it has today, unchanged"
     },
     {
       "id": "ci-label",
@@ -70,8 +75,8 @@
     },
     {
       "id": "ci-docs",
-      "from": ["Q1", "Q4", "Q5"],
-      "ears": "WHEN every file a pull request changes is in docs/, spec/, intent/ or sabotage/ or ends in .md THE tests workflow SHALL run the tests on ubuntu with node 22 only, and SHALL run them on all four machines for any other change, when the changed files cannot be listed, and on every push to main"
+      "from": ["Q1", "Q4", "Q5", "Q7"],
+      "ears": "WHEN every file a pull request changes is in docs/, spec/, intent/ or sabotage/ or ends in .md THE tests workflow SHALL run the tests on ubuntu with node 22 only, SHALL run them on ubuntu with node 22 and macos with node 24 for a pull request with any other change or whose changed files cannot be listed, and SHALL run them on all four machines on every push to main"
     }
   ],
   "cases": {
@@ -110,14 +115,18 @@
       ]
     },
     "R:ci-split": {
-      "sees": "the test job has the rows ubuntu-latest and macos-latest with node 22 and 24, each for tests-1-of-2 and tests-2-of-2, and ubuntu-latest node 22 for cases-1-of-4 to cases-4-of-4; its tests step run with WORK tests-2-of-2 starts jest with --shard=2/2 and its cases step run with WORK cases-3-of-4 starts sabotage with --shard 3/4; the join step run on real part folders prints the gate lines of each machine, fails when one machine skipped a test that has passed on the others, fails when the folder of one part is missing, and otherwise leaves the ubuntu node 22 receipts and all verdicts in .receipts and each machine in .receipts/jobs; fails when a four-machine plan has no results at all for both Macs, and passes when a documents plan has only the two ubuntu node 22 test parts and the four cases parts; the merge job runs whenever the run is not cancelled, and its first step fails it unless the test job passed, or was skipped with results found, so a failed plan, a failed part and a cancelled part are all red and never skipped; its three gate steps run the same commands as before",
+      "sees": "the test job has one row for each machine the plan names, each for tests-1-of-2 and tests-2-of-2, and ubuntu-latest node 22 for cases-1-of-4 to cases-4-of-4; its tests step run with WORK tests-2-of-2 starts jest with --shard=2/2 and its cases step run with WORK cases-3-of-4 starts sabotage with --shard 3/4; the join step run on real part folders prints the gate lines of each machine, fails when one machine skipped a test that has passed on the others, fails when the folder of one part is missing, and otherwise leaves the ubuntu node 22 receipts and all verdicts in .receipts and each machine in .receipts/jobs; fails when a four-machine plan has no results at all for both Macs, passes when a two-machine plan has the parts of ubuntu node 22 and macos node 24 only, fails when such a plan has no parts for macos node 24 or misses one of its parts, fails when the plan names no machine or its list does not read, and passes when a documents plan has only the two ubuntu node 22 test parts and the four cases parts; the merge job runs whenever the run is not cancelled, and its first step fails it unless the test job passed, or was skipped with results found, so a failed plan, a failed part and a cancelled part are all red and never skipped; its three gate steps run the same commands as before",
       "tests": [
-        "test/split-ci.test.js > the tests run in 2 parts on each of four machines and the cases in 4 parts",
+        "test/split-ci.test.js > the tests run in 2 parts on each machine the plan names and the cases in 4 parts",
         "test/split-ci.test.js > each part starts jest or sabotage with its own share",
         "test/split-ci.test.js > the join step puts every machine where the merge gate reads it",
         "test/split-ci.test.js > the join step fails when one machine skipped a test that passed on the others",
         "test/split-ci.test.js > the join step fails when the results of one part are missing",
         "test/split-ci.test.js > the join step fails when a whole machine is missing, and passes a documents plan with one machine",
+        "test/split-ci.test.js > the join step passes a two-machine plan with the parts of ubuntu node 22 and macos node 24 only",
+        "test/split-ci.test.js > the join step fails when a two-machine plan has no parts for macos node 24, or misses one of them",
+        "test/split-ci.test.js > the join step fails when the plan names no machine",
+        "test/split-ci.test.js > the join step fails when the plan is not a list that reads",
         "test/split-ci.test.js > the merge gate fails and is never skipped when the plan or a part did not pass, and keeps its three checks"
       ]
     },
@@ -130,10 +139,10 @@
       ]
     },
     "R:ci-docs": {
-      "sees": "the plan step run in a real repository on a pull request merge that changes docs/a.md, spec/b.json, intent/c, sabotage/d.json and README.md gives [\"ubuntu-latest\"] and [22]; a pull request that also changes core/a.mjs, package.json, docs.js, test/docs/a.js or removes a source file, one that renames core/a.mjs to docs/a.md, one that changes no file, a commit whose parent is not there, and any push give [\"ubuntu-latest\",\"macos-latest\"] and [22,24]",
+      "sees": "the plan step run in a real repository on a pull request merge that changes docs/a.md, spec/b.json, intent/c, sabotage/d.json and README.md gives the machines [{\"os\":\"ubuntu-latest\",\"node\":22}]; a pull request that also changes core/a.mjs, package.json, docs.js, test/docs/a.js or removes a source file, one that renames core/a.mjs to docs/a.md, one that changes no file, and a commit whose parent is not there give [{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}]; any push, also one that changes only docs/a.md, gives [{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24},{\"os\":\"macos-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}]",
       "tests": [
         "test/split-ci.test.js > a pull request that changes only documents runs the tests on ubuntu node 22 only",
-        "test/split-ci.test.js > any other file, a rename out of the code, no listed file and a push run all four machines"
+        "test/split-ci.test.js > any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines"
       ]
     },
     "X:stale-proof": {
