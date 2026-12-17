@@ -497,7 +497,7 @@ describe('a sabotage case named by the id of a case', () => {
   });
 
   it('[R:break-by-case] a pytest id runs its own tests only, and a near-miss name that fails beside them counts for nothing', () => {
-    expect(py.pytestReady()).toBe('ok');
+    py.requirePytest();
     const file = 'tests/test_ids.py';
     const dir = py.pytestRepo(
       { '.': 'core' },

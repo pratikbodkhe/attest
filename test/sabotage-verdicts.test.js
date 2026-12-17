@@ -14,7 +14,7 @@ const { basename, join } = require('path');
 const { git, write } = require('./support/repo');
 const {
   attest,
-  pytestReady,
+  requirePytest,
   pytestRepo,
   writeGateSpec,
 } = require('./support/pytest');
@@ -146,7 +146,7 @@ if (n === 3) { ${third} }`;
     };
   };
   const pytestSecond = (third) => {
-    expect(pytestReady()).toBe('ok');
+    requirePytest();
     const marks = scratch('verdicts-marks-');
     const dir = pytestRepo(
       { '.': 'core' },
