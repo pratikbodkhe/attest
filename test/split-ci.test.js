@@ -597,7 +597,7 @@ describe('the tests workflow split over machines', () => {
     });
     expect(res.status).toBe(1);
     expect(res.out).toContain(
-      'INVALID .receipts/jobs/ubuntu-latest-node22: holds no receipts.json and no sabotage.json',
+      `INVALID ${join('.receipts', 'jobs', 'ubuntu-latest-node22')}: holds no receipts.json and no sabotage.json`,
     );
   });
 
