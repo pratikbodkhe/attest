@@ -460,7 +460,14 @@ describe('the judge sees the same task', () => {
 
 describe('stale and partial runs', () => {
   it('[X:stale-proof] a changed source with no run prints the NOT RUN line and exits 1', () => {
-    const repo = passingProject();
+    const repo = project({
+      testFiles: [PRICE],
+      axes: AXES,
+      files: {
+        'src/price.js': { source: 'module.exports = () => 1;\n' },
+        [PRICE]: jestFile(ID_TITLES),
+      },
+    });
     write(repo.dir, 'src/price.js', 'module.exports = () => 2;\n');
     const result = gate(repo);
     expect(result.lines).toEqual([
