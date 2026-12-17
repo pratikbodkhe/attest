@@ -69,7 +69,7 @@
       "devops": "the workflow decides what runs, so a wrong condition quietly runs less",
       "tests": {
         "positive": [
-          "test/split-ci.test.js > the tests run in 2 parts on each of four machines and the cases in 4 parts",
+          "test/split-ci.test.js > the tests run in 2 parts on each machine the plan names and the cases in 4 parts",
           "test/split-ci.test.js > each part starts jest or sabotage with its own share",
           "test/split-ci.test.js > the join step puts every machine where the merge gate reads it"
         ],
@@ -85,7 +85,7 @@
     },
     {
       "id": "SR-4",
-      "requirement": "CI runs less only for a label on the same merge commit or a pull request of documents",
+      "requirement": "CI runs less only for a label on the same merge commit, a pull request of documents (one machine) or another pull request (ubuntu node 22 and macos node 24)",
       "tier": "T2",
       "impact": "code merges that the tests never ran on",
       "blastRadius": "every pull request of a project that splits its run",
@@ -102,7 +102,7 @@
         ],
         "negative": [
           "test/split-ci.test.js > only a label event looks for earlier results, and only for the same merge commit",
-          "test/split-ci.test.js > any other file, a rename out of the code, no listed file and a push run all four machines"
+          "test/split-ci.test.js > any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines"
         ]
       }
     }
@@ -342,11 +342,41 @@
       "name": "a push to main counts as documents",
       "requirement": "SR-4",
       "file": ".github/workflows/test.yml",
-      "find": "if [ \"$EVENT\" = pull_request ] && changed=",
-      "replace": "if changed=",
+      "find": "if [ \"$EVENT\" = pull_request ]; then",
+      "replace": "if true; then",
       "test": "test/split-ci.test.js",
-      "testName": "any other file, a rename out of the code, no listed file and a push run all four machines",
+      "testName": "any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines",
       "why": "main would no longer run every machine"
+    },
+    {
+      "name": "a pull request with code runs on Linux only",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "machines='[{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}]'",
+      "replace": "machines='[{\"os\":\"ubuntu-latest\",\"node\":22}]'",
+      "test": "test/split-ci.test.js",
+      "testName": "any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines",
+      "why": "a change that breaks only on a Mac would merge"
+    },
+    {
+      "name": "a push to main runs two machines",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "machines='[{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24},{\"os\":\"macos-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}]'",
+      "replace": "machines='[{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}]'",
+      "test": "test/split-ci.test.js",
+      "testName": "any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines",
+      "why": "main would no longer test Linux with Node 24 or Mac with Node 22"
+    },
+    {
+      "name": "the join walks no machine",
+      "requirement": "SR-3",
+      "file": ".github/workflows/test.yml",
+      "find": "for machine in $(echo \"$MACHINES\" | jq -r '.[] | \"\\(.os)-node\\(.node)\"'); do",
+      "replace": "for machine in $(echo \"$MACHINES\" | jq -r '.[0] | \"\\(.os)-node\\(.node)\"'); do",
+      "test": "test/split-ci.test.js",
+      "testName": "the join step fails when a two-machine plan has no parts for macos node 24, or misses one of them",
+      "why": "a Mac that sent no results would pass the merge gate"
     },
     {
       "name": "a rename out of the code counts as a document",
@@ -355,7 +385,7 @@
       "find": "changed=$(git diff --name-only --no-renames HEAD^1 HEAD)",
       "replace": "changed=$(git diff --name-only -M HEAD^1 HEAD)",
       "test": "test/split-ci.test.js",
-      "testName": "any other file, a rename out of the code, no listed file and a push run all four machines",
+      "testName": "any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines",
       "why": "removing a source file would run one machine only"
     }
   ]
