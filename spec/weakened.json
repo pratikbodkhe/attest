@@ -359,6 +359,42 @@
     {
       "line": "WEAKENED sabotage split-runs: case a rename out of the code counts as a document changed (testName)",
       "why": "the test has a new name; the break is the same"
+    },
+    {
+      "line": "WEAKENED pytest R:unreadable: no longer proven by test/pytest-ends.test.js > a report of another version prints unknown version",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest R:unreadable: no longer proven by test/pytest-ends.test.js > a record kind attest does not know prints its kind and line",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest R:unreadable: no longer proven by test/pytest-ends.test.js > a known record without a field attest reads, or with a value of the wrong type, prints the line and the field",
+      "why": "the test that looped over a missing field and a wrong type is now two rows of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before'; the case lists both row titles"
+    },
+    {
+      "line": "WEAKENED pytest R:unreadable: no longer proven by test/pytest-ends.test.js > a test whose start record is gone ended without starting",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest R:unreadable: no longer proven by test/pytest-ends.test.js > a report with no end of session prints no end of session",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest X:hostile-input: no longer proven by test/pytest-ends.test.js > a report of another version prints unknown version",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest X:hostile-input: no longer proven by test/pytest-ends.test.js > a record kind attest does not know prints its kind and line",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest X:hostile-input: no longer proven by test/pytest-ends.test.js > a known record without a field attest reads, or with a value of the wrong type, prints the line and the field",
+      "why": "the test that looped over a missing field and a wrong type is now two rows of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before'; the case lists both row titles"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case unknown kind read as known changed (testName)",
+      "why": "the test it names is now the table row 'a report with a record kind attest does not know prints its kind and line, exit 1, receipts byte for byte as before'; same break, same check, and it is caught"
     }
   ]
 }
