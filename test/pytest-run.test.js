@@ -3,6 +3,7 @@
 // A stand-in pytest (test/support/pytest.js) only records how attest called pytest.
 const { spawnSync } = require('child_process');
 const {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -122,6 +123,24 @@ afterAll(() => {
 });
 const fresh = (dir) =>
   rmSync(join(dir, '.receipts'), { recursive: true, force: true });
+const copyOf = (base) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'attest-pytest-')));
+  cpSync(base, dir, { recursive: true });
+  made.push(dir);
+  return dir;
+};
+// Many tests start from one whole run of the core project, run once by a beforeAll. Each test checks how that
+// run exited, so a break that stops it fails the test on a check, then reads it or changes its own copy.
+let whole;
+const wholeRun = () => {
+  if (whole) return;
+  const dir = repo();
+  whole = { dir, out: pytest(dir) };
+};
+const afterWholeRun = () => {
+  expect(whole.out.status).toBe(0);
+  return copyOf(whole.dir);
+};
 const pytest = (dir, args = [], options) =>
   attestRun(dir, ['pytest', ...args], options);
 const gate = (dir, ...args) => attest(dir, ['gate', ...args]);
@@ -146,9 +165,9 @@ const plainPytest = (dir, args = [], env = {}) =>
 
 describe('R:records: one receipt per pytest test function', () => {
   beforeAll(requirePytest);
+  beforeAll(wholeRun);
   test('a full run exits 0, shows pytest output, and writes one receipt per test function and parameter set with its node id, classes, name, outcome, xfail mark and count of checks', () => {
-    const dir = repo();
-    const out = pytest(dir);
+    const { dir, out } = whole;
     expect(out.status).toBe(0);
     expect(
       out.lines.filter((l) =>
@@ -193,9 +212,8 @@ describe('R:records: one receipt per pytest test function', () => {
   });
 
   test('a nested class gives its classes from the outermost in, and a parameter id holding ::, / or a space is kept as pytest prints it', () => {
-    const dir = repo();
-    expect(pytest(dir).status).toBe(0);
-    const files = receiptsOf(dir);
+    expect(whole.out.status).toBe(0);
+    const files = receiptsOf(whole.dir);
     expect(
       testsIn(files, TOTALS).find((t) => t.name === 'test_deep')?.suites,
     ).toEqual(['TestTotals', 'TestInner']);
@@ -335,6 +353,7 @@ describe('R:records: one receipt per pytest test function', () => {
 
 describe('R:command-forms: pytest, python -m pytest and swift test only', () => {
   beforeAll(requirePytest);
+  beforeAll(wholeRun);
   let stand;
   beforeAll(() => {
     stand = standInPytest();
@@ -613,8 +632,7 @@ describe('R:command-forms: pytest, python -m pytest and swift test only', () => 
   });
 
   test('a launcher that is not on the PATH prints the not found line naming it as the only output, exit 127, receipts byte for byte as before', () => {
-    const dir = repo();
-    expect(pytest(dir).status).toBe(0);
+    const dir = afterWholeRun();
     const before = receiptsBytes(dir);
     // A PATH with node and the system tools only: no launcher anywhere on it.
     const bin = realpathSync(mkdtempSync(join(tmpdir(), 'attest-node-only-')));
@@ -653,8 +671,7 @@ describe('R:command-forms: pytest, python -m pytest and swift test only', () => 
   });
 
   test('a launcher that starts but cannot start pytest shows its own error, then the stopped before any test ran line, exit 1, receipts byte for byte as before', () => {
-    const dir = repo();
-    expect(pytest(dir).status).toBe(0);
+    const dir = afterWholeRun();
     const before = receiptsBytes(dir);
     const pytestStand = standInPytest();
     const launchers = standInLaunchers(['poetry']);
@@ -2044,6 +2061,7 @@ describe('R:names and R:count-proof at the gate: pytest refs', () => {
 
 describe('R:not-run-hint and R:stamped: refs with no receipt on the current code', () => {
   beforeAll(requirePytest);
+  beforeAll(wholeRun);
   test('in a repository with no receipts file at all a pytest ref prints NOT RUN with the attest run -- pytest hint, never NO RECEIPTS', () => {
     const dir = repo();
     writeGateSpec(dir, { adds: ADDS_REF });
@@ -2055,8 +2073,7 @@ describe('R:not-run-hint and R:stamped: refs with no receipt on the current code
   });
 
   test('editing the test file or the code after a run prints NOT RUN for the tests of that run until attest run runs again', () => {
-    const dir = repo();
-    expect(pytest(dir).status).toBe(0);
+    const dir = afterWholeRun();
     const refs = { adds: ADDS_REF, name: `${NAMES} > test_name[c/d]` };
     writeGateSpec(dir, refs);
     const original = {
@@ -2107,8 +2124,7 @@ describe('R:not-run-hint and R:stamped: refs with no receipt on the current code
   const BREAKS_ADD = '\nimport totals\n\ntotals.add = lambda a, b: 0\n';
 
   test('editing another test module, one that replaces shared code when pytest imports it, prints NOT RUN for the tests of every test file until attest run runs again', () => {
-    const dir = repo();
-    expect(pytest(dir).status).toBe(0);
+    const dir = afterWholeRun();
     writeGateSpec(dir, { adds: ADDS_REF });
     const before = gate(dir, '--merge');
     put(dir, {
@@ -2134,8 +2150,7 @@ describe('R:not-run-hint and R:stamped: refs with no receipt on the current code
   });
 
   test('after a whole run, editing another test module and running only that file leaves the receipts of the other files NOT RUN, never proven', () => {
-    const dir = repo();
-    expect(pytest(dir).status).toBe(0);
+    const dir = afterWholeRun();
     writeGateSpec(dir, { adds: ADDS_REF });
     put(dir, {
       [NAMES]: `${readFileSync(join(dir, NAMES), 'utf8')}${BREAKS_ADD}`,
@@ -2156,6 +2171,7 @@ describe('R:not-run-hint and R:stamped: refs with no receipt on the current code
 
 describe('R:partial-merge and X:partial-run: a run replaces the receipts of the tests it ran', () => {
   beforeAll(requirePytest);
+  beforeAll(wholeRun);
   const JEST_REF = 'price.test.js > kept';
   const SWIFT_REF = 'swift/Tests/CoreTests/TotalsTests.swift > Totals > adds()';
   const jestReceipt = (dir) => {
@@ -2305,23 +2321,37 @@ describe('R:partial-merge and X:partial-run: a run replaces the receipts of the 
     'tests/test_marks.py':
       'import pytest\n\n\n@pytest.mark.slow\ndef test_slow():\n    total = 1\n    assert total == 1\n',
   };
-  const renamedThenRun = (files, args, env = {}) => {
-    const dir = repo({ ...MARKS, ...files });
-    expect(pytest(dir, [], { env }).status).toBe(0);
+  const renameFree = (dir) =>
     put(dir, {
       [TOTALS]: readFileSync(join(dir, TOTALS), 'utf8').replace(
         'def test_free(',
         'def test_freed(',
       ),
     });
+  const runThenGate = (dir, args, env) => {
     const out = pytest(dir, args, { env });
-    const ref = `${TOTALS} > test_free`;
-    writeGateSpec(dir, { free: ref });
+    writeGateSpec(dir, { free: `${TOTALS} > test_free` });
     return { status: out.status, said: attestSaid(gate(dir).lines) };
+  };
+  const renamedThenRun = (files, args, env) => {
+    const dir = repo({ ...MARKS, ...files });
+    expect(pytest(dir, [], { env }).status).toBe(0);
+    renameFree(dir);
+    return runThenGate(dir, args, env);
+  };
+  let renamed;
+  beforeAll(() => {
+    const dir = repo(MARKS);
+    renamed = { dir, status: pytest(dir).status };
+    renameFree(dir);
+  });
+  const renamedCopyThenRun = (args) => {
+    expect(renamed.status).toBe(0);
+    return runThenGate(copyOf(renamed.dir), args, {});
   };
 
   test('a run with no narrowing is whole: the renamed test leaves no receipt and its ref prints MISSING TEST', () => {
-    expect(renamedThenRun({}, [])).toEqual({
+    expect(renamedCopyThenRun([])).toEqual({
       status: 0,
       said: [missingTest('totals', 'R:free', `${TOTALS} > test_free`)],
     });
@@ -2330,7 +2360,7 @@ describe('R:partial-merge and X:partial-run: a run replaces the receipts of the 
   test('pytest -k, -m, --deselect, --ignore, --lf, --sw, -x, --maxfail, --pyargs, a path or a node id in any spelling make the run partial: the renamed test keeps its receipt and prints NOT RUN', () => {
     const seen = NARROWED.map((args) => ({
       args,
-      ...renamedThenRun({}, args),
+      ...renamedCopyThenRun(args),
     }));
     expect(seen).toEqual(
       NARROWED.map((args) => ({
@@ -2412,8 +2442,7 @@ describe('R:partial-merge and X:partial-run: a run replaces the receipts of the 
   });
 
   test('collect_ignore in a conftest.py leaves the receipts of the ignored file as they were', () => {
-    const dir = repo();
-    expect(pytest(dir).status).toBe(0);
+    const dir = afterWholeRun();
     const before = receiptsOf(dir)[NAMES];
     put(dir, { 'tests/conftest.py': 'collect_ignore = ["test_names.py"]\n' });
     expect(pytest(dir).status).toBe(0);
@@ -2421,8 +2450,7 @@ describe('R:partial-merge and X:partial-run: a run replaces the receipts of the 
   });
 
   test('a test is the same test across runs by file, classes and name, never its line: after a line is added above test_adds, a node id run leaves exactly one test_adds receipt', () => {
-    const dir = repo();
-    expect(pytest(dir).status).toBe(0);
+    const dir = afterWholeRun();
     put(dir, {
       [TOTALS]: readFileSync(join(dir, TOTALS), 'utf8').replace(
         'class TestTotals:\n',
@@ -2440,8 +2468,7 @@ describe('R:partial-merge and X:partial-run: a run replaces the receipts of the 
   });
 
   test('pytest -x with a failing first test writes the receipts of the tests that ran and keeps the others as a partial run', () => {
-    const dir = repo();
-    expect(pytest(dir).status).toBe(0);
+    const dir = afterWholeRun();
     const names = receiptsOf(dir)[NAMES];
     put(dir, {
       [TOTALS]: readFileSync(join(dir, TOTALS), 'utf8').replace(
@@ -2471,9 +2498,9 @@ describe('R:partial-merge and X:partial-run: a run replaces the receipts of the 
 
 describe('R:nothing-ran: a run where no pytest test ran or was skipped', () => {
   beforeAll(requirePytest);
+  beforeAll(wholeRun);
   test('pytest -k that matches nothing and --deselect of every test print the no pytest test ran line, exit 5, receipts as they were', () => {
-    const dir = repo();
-    expect(pytest(dir).status).toBe(0);
+    const dir = afterWholeRun();
     const before = receiptsBytes(dir);
     const seen = [
       ['-k', 'nosuchtest'],
@@ -2536,8 +2563,7 @@ describe('R:nothing-ran: a run where no pytest test ran or was skipped', () => {
   });
 
   test('after every test file was deleted the run prints the no pytest test ran line, exit 5, the old receipts stay, and their refs are not proven', () => {
-    const dir = repo();
-    expect(pytest(dir).status).toBe(0);
+    const dir = afterWholeRun();
     put(dir, { [TOTALS]: null, [NAMES]: null });
     const before = receiptsBytes(dir);
     const out = pytest(dir);
