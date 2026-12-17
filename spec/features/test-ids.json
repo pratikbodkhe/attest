@@ -1,7 +1,7 @@
 {
   "feature": "test-ids",
   "tier": "T3",
-  "status": "building",
+  "status": "done",
   "testFiles": ["test/test-ids.test.js", "test/test-ids-sabotage.test.js"],
   "intent": {
     "sources": ["intent/test-ids/request.md"],
