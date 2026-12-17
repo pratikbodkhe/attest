@@ -43,8 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     name: what to run
     outputs:
-      os: ${{ steps.scope.outputs.os }}
-      node: ${{ steps.scope.outputs.node }}
+      machines: ${{ steps.scope.outputs.machines }}
       proven: ${{ steps.proven.outputs.cache-hit }}
     steps:
       - uses: actions/checkout@v4
@@ -53,14 +52,15 @@ jobs:
           persist-credentials: false
       - id: scope
         run: |
-          os='["ubuntu-latest","macos-latest"]'
-          node='[22,24]'
-          if [ "$EVENT" = pull_request ] && changed=$(git diff --name-only --no-renames HEAD^1 HEAD) &&
-            ! printf '%s\n' "$changed" | grep -qvE '^(docs/|spec/|intent/|sabotage/)|\.md$'; then
-            os='["ubuntu-latest"]'
-            node='[22]'
+          machines='[{"os":"ubuntu-latest","node":22},{"os":"ubuntu-latest","node":24},{"os":"macos-latest","node":22},{"os":"macos-latest","node":24}]'
+          if [ "$EVENT" = pull_request ]; then
+            machines='[{"os":"ubuntu-latest","node":22},{"os":"macos-latest","node":24}]'
+            if changed=$(git diff --name-only --no-renames HEAD^1 HEAD) &&
+              ! printf '%s\n' "$changed" | grep -qvE '^(docs/|spec/|intent/|sabotage/)|\.md$'; then
+              machines='[{"os":"ubuntu-latest","node":22}]'
+            fi
           fi
-          printf 'os=%s\nnode=%s\n' "$os" "$node" >> "$GITHUB_OUTPUT"
+          printf 'machines=%s\n' "$machines" >> "$GITHUB_OUTPUT"
         env:
           EVENT: ${{ github.event_name }}
       - id: proven
@@ -76,16 +76,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.plan.outputs.os) }}
-        node: ${{ fromJSON(needs.plan.outputs.node) }}
+        machine: ${{ fromJSON(needs.plan.outputs.machines) }}
         work: [tests-1-of-2, tests-2-of-2]
         include:
-          - { os: ubuntu-latest, node: 22, work: cases-1-of-4 }
-          - { os: ubuntu-latest, node: 22, work: cases-2-of-4 }
-          - { os: ubuntu-latest, node: 22, work: cases-3-of-4 }
-          - { os: ubuntu-latest, node: 22, work: cases-4-of-4 }
-    runs-on: ${{ matrix.os }}
-    name: ${{ matrix.os }}, node ${{ matrix.node }}, ${{ matrix.work }}
+          - { machine: { os: ubuntu-latest, node: 22 }, work: cases-1-of-4 }
+          - { machine: { os: ubuntu-latest, node: 22 }, work: cases-2-of-4 }
+          - { machine: { os: ubuntu-latest, node: 22 }, work: cases-3-of-4 }
+          - { machine: { os: ubuntu-latest, node: 22 }, work: cases-4-of-4 }
+    runs-on: ${{ matrix.machine.os }}
+    name: ${{ matrix.machine.os }}, node ${{ matrix.machine.node }}, ${{ matrix.work }}
     env:
       # Set the ATTEST_RECEIPT_KEY repository secret to sign receipts. Forks get no secrets, so
       # their runs are unsigned; attest.json turns on signedReceipts once the secret exists.
@@ -101,7 +100,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
+          node-version: ${{ matrix.machine.node }}
           cache: npm
       - run: npm ci
       # The pytest adapter tests run real pytest. Those that need another Python or a plugin build their own
@@ -157,7 +156,7 @@ jobs:
       - name: Keep this job's receipts for the merge gate
         uses: actions/upload-artifact@v4
         with:
-          name: receipts-${{ matrix.os }}-node${{ matrix.node }}-${{ matrix.work }}
+          name: receipts-${{ matrix.machine.os }}-node${{ matrix.machine.node }}-${{ matrix.work }}
           path: .receipts/${{ env.CASES == 'true' && 'sabotage' || 'receipts' }}.json
           include-hidden-files: true
           if-no-files-found: error
@@ -207,20 +206,16 @@ jobs:
       - name: Join the results of every machine
         run: |
           parts="$RUNNER_TEMP/parts/receipts"
-          for os in $(echo "$OS" | jq -r '.[]'); do
-            for node in $(echo "$NODE" | jq -r '.[]'); do
-              machine="$os-node$node"
-              node cli.mjs join "$parts-$machine-tests-1-of-2" "$parts-$machine-tests-2-of-2"
-              node cli.mjs gate
-              mkdir -p ".receipts/jobs/$machine"
-              mv .receipts/receipts.json ".receipts/jobs/$machine/"
-            done
+          for machine in $(echo "$MACHINES" | jq -r '.[] | "\(.os)-node\(.node)"'); do
+            node cli.mjs join "$parts-$machine-tests-1-of-2" "$parts-$machine-tests-2-of-2"
+            node cli.mjs gate
+            mkdir -p ".receipts/jobs/$machine"
+            mv .receipts/receipts.json ".receipts/jobs/$machine/"
           done
           judge=ubuntu-latest-node22
           node cli.mjs join ".receipts/jobs/$judge" "$parts-$judge-cases-"{1,2,3,4}-of-4
         env:
-          OS: ${{ needs.plan.outputs.os }}
-          NODE: ${{ needs.plan.outputs.node }}
+          MACHINES: ${{ needs.plan.outputs.machines }}
           ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
       - name: Keep the signed verdicts for pull requests
         if: github.event_name == 'push'

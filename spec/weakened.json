@@ -327,6 +327,38 @@
     {
       "line": "WEAKENED pytest X:hostile-input: what the person sees changed",
       "why": "the line attest run prints for a command it does not know now names Gradle too, which attest run has supported since the junit feature; what runs and what is refused is as before"
+    },
+    {
+      "line": "WEAKENED split-runs R:ci-split: rule text changed",
+      "why": "a pull request that changes code now runs on ubuntu node 22 and macos node 24 instead of four machines (owner, 2026-12-17: One Linux, one Mac); docs-only pull requests and every push to main are as before"
+    },
+    {
+      "line": "WEAKENED split-runs R:ci-docs: rule text changed",
+      "why": "a pull request that changes code now runs on ubuntu node 22 and macos node 24 instead of four machines (owner, 2026-12-17: One Linux, one Mac); docs-only pull requests and every push to main are as before"
+    },
+    {
+      "line": "WEAKENED split-runs R:ci-split: what the person sees changed",
+      "why": "a pull request that changes code now runs on ubuntu node 22 and macos node 24 instead of four machines (owner, 2026-12-17: One Linux, one Mac); docs-only pull requests and every push to main are as before; the sees adds that a two-machine plan missing its Mac or naming no machine fails"
+    },
+    {
+      "line": "WEAKENED split-runs R:ci-docs: what the person sees changed",
+      "why": "a pull request that changes code now runs on ubuntu node 22 and macos node 24 instead of four machines (owner, 2026-12-17: One Linux, one Mac); docs-only pull requests and every push to main are as before"
+    },
+    {
+      "line": "WEAKENED split-runs R:ci-split: no longer proven by test/split-ci.test.js > the tests run in 2 parts on each of four machines and the cases in 4 parts",
+      "why": "the test has a new name for the machines the plan names; the case lists it under the new name"
+    },
+    {
+      "line": "WEAKENED split-runs R:ci-docs: no longer proven by test/split-ci.test.js > any other file, a rename out of the code, no listed file and a push run all four machines",
+      "why": "the test has a new name for the two-machine pull request; the case lists it under the new name"
+    },
+    {
+      "line": "WEAKENED sabotage split-runs: case a push to main counts as documents changed (find, replace, testName)",
+      "why": "the plan step's lines changed; the case breaks the same branch, the pull request check, and names the renamed test"
+    },
+    {
+      "line": "WEAKENED sabotage split-runs: case a rename out of the code counts as a document changed (testName)",
+      "why": "the test has a new name; the break is the same"
     }
   ]
 }

@@ -17,9 +17,11 @@ const { REPO, git, gitRepo, sha1, treeOf, write } = require('./support/repo');
 jest.setTimeout(120000);
 
 const WORKFLOW = join(REPO, '.github', 'workflows', 'test.yml');
-const OS = ['ubuntu-latest', 'macos-latest'];
-const NODE = [22, 24];
-const MACHINES = OS.flatMap((os) => NODE.map((node) => ({ os, node })));
+const UBUNTU_22 = { os: 'ubuntu-latest', node: 22 };
+const MACOS_24 = { os: 'macos-latest', node: 24 };
+const MACHINES = ['ubuntu-latest', 'macos-latest'].flatMap((os) =>
+  [22, 24].map((node) => ({ os, node })),
+);
 const WORK = ['tests-1-of-2', 'tests-2-of-2'];
 const CASES = ['cases-1-of-4', 'cases-2-of-4', 'cases-3-of-4', 'cases-4-of-4'];
 
@@ -279,26 +281,31 @@ describe('the tests workflow split over machines', () => {
     while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true });
   });
 
-  it('the tests run in 2 parts on each of four machines and the cases in 4 parts', () => {
+  it('the tests run in 2 parts on each machine the plan names and the cases in 4 parts', () => {
     const test = job('test');
     expect([].concat(test.needs ?? [])).toEqual(['plan']);
     const strategy = test.strategy ?? {};
     expect(strategy['fail-fast']).toBe(false);
     const matrix = strategy.matrix ?? {};
-    expect(matrix.os).toBe('${{ fromJSON(needs.plan.outputs.os) }}');
-    expect(matrix.node).toBe('${{ fromJSON(needs.plan.outputs.node) }}');
+    expect(Object.keys(matrix).sort()).toEqual(['include', 'machine', 'work']);
+    expect(matrix.machine).toBe('${{ fromJSON(needs.plan.outputs.machines) }}');
     expect(matrix.work).toEqual(WORK);
-    expect(matrix.include).toEqual([
-      { os: 'ubuntu-latest', node: 22, work: 'cases-1-of-4' },
-      { os: 'ubuntu-latest', node: 22, work: 'cases-2-of-4' },
-      { os: 'ubuntu-latest', node: 22, work: 'cases-3-of-4' },
-      { os: 'ubuntu-latest', node: 22, work: 'cases-4-of-4' },
-    ]);
+    expect(matrix.include).toEqual(
+      CASES.map((work) => ({ machine: UBUNTU_22, work })),
+    );
+    expect(test['runs-on']).toBe('${{ matrix.machine.os }}');
+    expect(test.name).toBe(
+      '${{ matrix.machine.os }}, node ${{ matrix.machine.node }}, ${{ matrix.work }}',
+    );
+    expect(
+      (test.steps ?? []).find((s) => s.uses === 'actions/setup-node@v4')
+        ?.with?.['node-version'],
+    ).toBe('${{ matrix.machine.node }}');
     const upload = (test.steps ?? []).find(
       (s) => s.uses === 'actions/upload-artifact@v4',
     );
     expect(upload?.with?.name).toBe(
-      'receipts-${{ matrix.os }}-node${{ matrix.node }}-${{ matrix.work }}',
+      'receipts-${{ matrix.machine.os }}-node${{ matrix.machine.node }}-${{ matrix.work }}',
     );
   });
 
@@ -355,16 +362,16 @@ describe('the tests workflow split over machines', () => {
   it('the join step puts every machine where the merge gate reads it', () => {
     const merge = job('merge');
     const joinStep = stepIn(merge, 'Join the results of every machine');
-    expect(joinStep.env.OS).toBe('${{ needs.plan.outputs.os }}');
-    expect(joinStep.env.NODE).toBe('${{ needs.plan.outputs.node }}');
+    expect(joinStep.env.MACHINES).toBe('${{ needs.plan.outputs.machines }}');
+    expect(joinStep.env.OS).toBeUndefined();
+    expect(joinStep.env.NODE).toBeUndefined();
     const made = project();
     const runner = tempDir('attest-split-runner-');
     fillParts(made, runner);
     const res = runScript(joinStep.run, {
       cwd: made.root,
       env: {
-        OS: JSON.stringify(OS),
-        NODE: JSON.stringify(NODE),
+        MACHINES: JSON.stringify(MACHINES),
         RUNNER_TEMP: runner,
       },
     });
@@ -423,8 +430,7 @@ describe('the tests workflow split over machines', () => {
     const res = runScript(joinStep.run, {
       cwd: made.root,
       env: {
-        OS: JSON.stringify(OS),
-        NODE: JSON.stringify(NODE),
+        MACHINES: JSON.stringify(MACHINES),
         RUNNER_TEMP: runner,
       },
     });
@@ -450,8 +456,7 @@ describe('the tests workflow split over machines', () => {
     const res = runScript(joinStep.run, {
       cwd: made.root,
       env: {
-        OS: JSON.stringify(OS),
-        NODE: JSON.stringify(NODE),
+        MACHINES: JSON.stringify(MACHINES),
         RUNNER_TEMP: runner,
       },
     });
@@ -474,8 +479,7 @@ describe('the tests workflow split over machines', () => {
     const res = runScript(joinStep.run, {
       cwd: made.root,
       env: {
-        OS: JSON.stringify(OS),
-        NODE: JSON.stringify(NODE),
+        MACHINES: JSON.stringify(MACHINES),
         RUNNER_TEMP: runner,
       },
     });
@@ -493,12 +497,11 @@ describe('the tests workflow split over machines', () => {
 
     const documents = project();
     const documentsRunner = tempDir('attest-split-runner-');
-    fillParts(documents, documentsRunner, [{ os: 'ubuntu-latest', node: 22 }]);
+    fillParts(documents, documentsRunner, [UBUNTU_22]);
     const passed = runScript(joinStep.run, {
       cwd: documents.root,
       env: {
-        OS: JSON.stringify(['ubuntu-latest']),
-        NODE: JSON.stringify([22]),
+        MACHINES: JSON.stringify([UBUNTU_22]),
         RUNNER_TEMP: documentsRunner,
       },
     });
@@ -521,6 +524,81 @@ describe('the tests workflow split over machines', () => {
         (l) => l === 'joined 2 tests from 2 files and 4 sabotage verdicts',
       ),
     ).toHaveLength(1);
+  });
+
+  it('the join step passes a two-machine plan with the parts of ubuntu node 22 and macos node 24 only', () => {
+    const joinStep = stepIn(job('merge'), 'Join the results of every machine');
+    const made = project();
+    const runner = tempDir('attest-split-runner-');
+    fillParts(made, runner, [UBUNTU_22, MACOS_24]);
+    const res = runScript(joinStep.run, {
+      cwd: made.root,
+      env: {
+        MACHINES: JSON.stringify([UBUNTU_22, MACOS_24]),
+        RUNNER_TEMP: runner,
+      },
+    });
+    expect(res.status).toBe(0);
+    const jobs = join(made.root, '.receipts', 'jobs');
+    expect(readdirSync(jobs).sort()).toEqual([
+      'macos-latest-node24',
+      'ubuntu-latest-node22',
+    ]);
+    expect(
+      JSON.parse(
+        readFileSync(join(made.root, '.receipts', 'receipts.json'), 'utf8'),
+      ),
+    ).toEqual({ files: made.entries(UBUNTU_22) });
+    expect(
+      res.out.filter((l) => l === 'prices: 1 cases covered, 0 waived'),
+    ).toHaveLength(2);
+  });
+
+  it('the join step fails when a two-machine plan has no parts for macos node 24, or misses one of them', () => {
+    const joinStep = stepIn(job('merge'), 'Join the results of every machine');
+    const two = JSON.stringify([UBUNTU_22, MACOS_24]);
+    const missingLine = (runner, work) =>
+      `INVALID ${join(runner, 'parts', artifact(MACOS_24, work))}: holds no receipts.json and no sabotage.json`;
+
+    const noMac = project();
+    const noMacRunner = tempDir('attest-split-runner-');
+    fillParts(noMac, noMacRunner, [UBUNTU_22]);
+    const whole = runScript(joinStep.run, {
+      cwd: noMac.root,
+      env: { MACHINES: two, RUNNER_TEMP: noMacRunner },
+    });
+    expect(whole.status).toBe(1);
+    expect(whole.out).toContain(missingLine(noMacRunner, 'tests-1-of-2'));
+
+    const onePart = project();
+    const onePartRunner = tempDir('attest-split-runner-');
+    fillParts(onePart, onePartRunner, [UBUNTU_22, MACOS_24], {
+      skip: 'macos-latest-node24/tests-2-of-2',
+    });
+    const part = runScript(joinStep.run, {
+      cwd: onePart.root,
+      env: { MACHINES: two, RUNNER_TEMP: onePartRunner },
+    });
+    expect(part.status).toBe(1);
+    expect(part.out).toContain(missingLine(onePartRunner, 'tests-2-of-2'));
+  });
+
+  it.each([
+    ['names no machine', '[]'],
+    ['is not a list that reads', 'ubuntu-latest'],
+  ])('the join step fails when the plan %s', (_what, machines) => {
+    const joinStep = stepIn(job('merge'), 'Join the results of every machine');
+    const made = project();
+    const runner = tempDir('attest-split-runner-');
+    fillParts(made, runner, MACHINES);
+    const res = runScript(joinStep.run, {
+      cwd: made.root,
+      env: { MACHINES: machines, RUNNER_TEMP: runner },
+    });
+    expect(res.status).toBe(1);
+    expect(res.out).toContain(
+      `INVALID ${join('.receipts', 'jobs', 'ubuntu-latest-node22')}: holds no receipts.json and no sabotage.json`,
+    );
   });
 
   it('the merge gate fails and is never skipped when the plan or a part did not pass, and keeps its three checks', () => {
@@ -626,8 +704,7 @@ describe('the tests workflow split over machines', () => {
     expect(at('synchronize')).toBe(false);
     expect(at('reopened')).toBe(false);
     expect(plan.outputs).toEqual({
-      os: '${{ steps.scope.outputs.os }}',
-      node: '${{ steps.scope.outputs.node }}',
+      machines: '${{ steps.scope.outputs.machines }}',
       proven: '${{ steps.proven.outputs.cache-hit }}',
     });
     expect(job('plugin').if).toBeUndefined();
@@ -690,12 +767,12 @@ describe('the tests workflow split over machines', () => {
       },
     });
     expect(res.status).toBe(0);
-    expect(outputs).toEqual({ os: ['ubuntu-latest'], node: [22] });
+    expect(outputs).toEqual({ machines: [UBUNTU_22] });
   });
 
-  it('any other file, a rename out of the code, no listed file and a push run all four machines', () => {
+  it('any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines', () => {
     const script = scopeStep();
-    const all = { os: ['ubuntu-latest', 'macos-latest'], node: [22, 24] };
+    const two = { machines: [UBUNTU_22, MACOS_24] };
     const cases = [
       ['another file', { add: { 'core/a.mjs': 'x\n' } }],
       ['package.json', { add: { 'package.json': '{}\n' } }],
@@ -717,14 +794,28 @@ describe('the tests workflow split over machines', () => {
       ],
       ['no changed file', { empty: true }],
       ['a parent that is not there', { single: true }],
-      ['a push', { event: 'push', add: { 'docs/a.md': 'a\n' } }],
     ];
     for (const [name, options] of cases) {
       const { res, outputs } = scope(script, {
         event: options.event ?? 'pull_request',
         ...options,
       });
-      expect([name, res.status, outputs]).toEqual([name, 0, all]);
+      expect([name, res.status, outputs]).toEqual([name, 0, two]);
+    }
+    for (const add of [{ 'docs/a.md': 'a\n' }, { 'core/a.mjs': 'x\n' }]) {
+      const { res, outputs } = scope(script, { event: 'push', add });
+      expect([add, res.status, outputs]).toEqual([
+        add,
+        0,
+        {
+          machines: [
+            UBUNTU_22,
+            { os: 'ubuntu-latest', node: 24 },
+            { os: 'macos-latest', node: 22 },
+            MACOS_24,
+          ],
+        },
+      ]);
     }
   });
 });
