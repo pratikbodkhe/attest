@@ -1,0 +1,124 @@
+{
+  "feature": "test-ids",
+  "tier": "T3",
+  "status": "building",
+  "intent": {
+    "sources": ["intent/test-ids/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/test-ids/request.md",
+        "text": "this should not feel like a burden"
+      },
+      {
+        "id": "Q2",
+        "source": "intent/test-ids/request.md",
+        "text": "yes, go ahead, do not do anything on the AI judge."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/test-ids/request.md",
+        "text": "pytest, swift and gradle, all are being used on work apps"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "test-files",
+      "from": ["Q1"],
+      "ears": "WHERE a spec has testFiles, a list of paths from the repository root, THE gate SHALL look for ids only in the receipts of those files; IF testFiles is not a list of at least one path, or a path leaves the repository, names no file or is in testFiles of another spec, THE gate SHALL print INVALID <spec>: testFiles <problem> and prove no case of that spec; and IF a file of testFiles has no receipt of the current code, THE gate SHALL print NOT RUN <feature> <file>: run <the command of that runner, as today> and prove no case of that spec that lists no tests"
+    },
+    {
+      "id": "id-in-title",
+      "from": ["Q1"],
+      "ears": "WHEN a case has neither tests nor a waiver and the spec has testFiles, THE gate SHALL take as its tests every Jest test in the receipts of those files, stale, skipped and failing ones included, whose own printed title, never a describe title, starts with the whole case id in square brackets, as in [R:tax], with any text or none after it, and SHALL then judge the case as if the spec listed those tests"
+    },
+    {
+      "id": "id-in-function",
+      "from": ["Q1", "Q3"],
+      "ears": "WHEN such a case is looked up in a pytest, Swift, Kotlin or Java file of testFiles, THE gate SHALL take every test, in any class and with every parameter set, whose function name, read before any ( or [ and after a leading test_, is the whole case id with each character that is not a letter or digit written as _, either alone or followed by __ and any text, and for Swift SHALL never read a display name; for Kotlin and Java it reads the name in the Gradle report, which a JUnit 5 display name replaces (stated gap)"
+    },
+    {
+      "id": "no-test",
+      "from": ["Q1"],
+      "ears": "WHEN every file of testFiles has a receipt of the current code and no test in them carries the id of such a case, THE gate SHALL print UNCOVERED <feature> <case>: no test in testFiles carries the id, and WHEN there are no receipts at all THE gate SHALL print NO RECEIPTS: run npm test first one time"
+    },
+    {
+      "id": "same-name",
+      "from": ["Q3"],
+      "ears": "IF the function form of a case id of a spec with testFiles that hold a pytest, Swift, Kotlin or Java file is the same as the function form of another of its ids, or starts with that form followed by __, THE gate SHALL print INVALID <spec>: <id> and <id> are the same name in a function, and prove neither"
+    },
+    {
+      "id": "listed-wins",
+      "from": ["Q1"],
+      "ears": "WHILE a case lists tests or has a waiver THE gate SHALL use only that and print exactly what it prints today, whether or not the spec has testFiles and whether or not a test carries its id"
+    },
+    {
+      "id": "break-by-case",
+      "from": ["Q1"],
+      "ears": "WHEN a sabotage case has case, the id of a case of its feature, in place of test and testName, THE sabotage command SHALL run every test that the id stands for, SHALL call the case caught when each of them passed before the break and at least one failed a check with it; THE gate SHALL count it as the caught case of that rule, and as proof only for the tests that failed with it, on the current code and test file, so a Swift, Kotlin or Java test that did not fail stays UNVERIFIED; for a Kotlin or Java file the case keeps its Gradle cmd and expect, case stands in for testName only, and failed stands for failed a check; and IF the id stands for no test, for tests in more than one file, or the case also has test or testName, THE sabotage command SHALL print MAP: <feature> case <name>: <reason>, run nothing and exit 1"
+    },
+    {
+      "id": "no-requirements",
+      "from": ["Q1", "Q2"],
+      "ears": "WHERE a sabotage map has no requirements, THE sabotage command SHALL accept its cases without requirement, and SHALL still check a map that has requirements as it does today"
+    },
+    {
+      "id": "fewer-tests",
+      "from": ["Q1"],
+      "ears": "WHEN gate --base compares a spec with testFiles and the text of its testFiles holds fewer marks of a case id, as [<id>] after a quote or as its function form, alone or followed by __, than the text of the testFiles of that spec at the base, THE gate SHALL print WEAKENED <feature> <case>: tests with the id: <n>, at <ref>: <m>"
+    },
+    {
+      "id": "judge-same",
+      "from": ["Q2"],
+      "ears": "WHEN attest judge lists a case whose tests come from its id, THE judge SHALL get the same task, with the same question, sentence and test source, as when the spec lists those tests"
+    }
+  ],
+  "cases": {
+    "R:test-files": {
+      "sees": "with testFiles set to the text test/price.test.js, gate prints exactly INVALID spec/features/prices.json: testFiles must be a list of paths and exits 1; with a second spec naming the same file, each spec prints INVALID <spec>: testFiles test/price.test.js is in testFiles of another spec; an empty list prints testFiles must be a list of paths, and a path that is no file prints testFiles test/gone.test.js is not a file"
+    },
+    "R:id-in-title": {
+      "sees": "with six tests titled [R:tax] adds 10% and [X:<axis>] for each of the five axes, and no tests list in any case, gate prints prices: 6 cases covered, 0 waived and exits 0; with the tag moved to the describe title, gate prints UNCOVERED prices R:tax: no test in testFiles carries the id"
+    },
+    "R:id-in-function": {
+      "sees": "with tests/test_price.py holding class TestTax with def test_R_tax__adds(n) run with two parameter sets, gate judges R:tax by both receipts and prints prices: 6 cases covered, 0 waived; a Swift test named other() with the display name [R:tax] proves nothing and prints UNCOVERED prices R:tax: no test in testFiles carries the id"
+    },
+    "R:no-test": {
+      "sees": "with the [R:tax] test deleted and the file run again, gate prints exactly UNCOVERED prices R:tax: no test in testFiles carries the id and exits 1; with .receipts removed, gate prints NO RECEIPTS: run npm test first one time and no UNCOVERED line"
+    },
+    "R:same-name": {
+      "sees": "with rules a and a--b and a pytest file in testFiles, gate prints exactly INVALID spec/features/prices.json: R:a and R:a--b are the same name in a function and exits 1"
+    },
+    "R:listed-wins": {
+      "sees": "with R:tax listing test/price.test.js > old name, which is not in the file, and another test titled [R:tax] passing, gate prints the same MISSING TEST line as today; a spec with no testFiles prints byte for byte what the released gate prints"
+    },
+    "R:break-by-case": {
+      "sees": "a map case with case R:tax and no test, whose break drops the tax, prints exactly 1 of 1 caught and exits 0, and gate --merge with requireSabotage prints no NOT SABOTAGED line; with two [R:tax] tests in two files, sabotage --check prints exactly MAP: prices case tax is dropped: R:tax stands for tests in more than one file and exits 1; with two Swift tests of R:tax in one file and a break that fails only the first, the run prints 1 of 1 caught and gate --merge prints the UNVERIFIED line of the second test alone"
+    },
+    "R:no-requirements": {
+      "sees": "a map with one case and no requirements block prints exactly 1 of 1 caught and exits 0; a map whose T2 requirement names no tests still prints its MAP lines as today"
+    },
+    "R:fewer-tests": {
+      "sees": "with one of two [R:tax] tests deleted since main, gate --base main prints exactly WEAKENED prices R:tax: tests with the id: 1, at main: 2; with a test renamed to [R:tax] another title, it prints no WEAKENED line"
+    },
+    "R:judge-same": {
+      "sees": "attest judge --json for the spec with the id in the title, and for the same spec listing test/price.test.js > [R:tax] adds 10%, print the same bytes"
+    },
+    "X:stale-proof": {
+      "sees": "after src/price.js changes with no new test run, gate prints exactly NOT RUN prices test/price.test.js: run npm test and exits 1"
+    },
+    "X:hostile-input": {
+      "sees": "testFiles holding ../outside.test.js prints exactly INVALID spec/features/prices.json: testFiles ../outside.test.js is outside the repository; a map case with both case and testName prints MAP: prices case tax is dropped: case cannot be used with test or testName"
+    },
+    "X:partial-run": {
+      "sees": "with testFiles naming two files and only the first run on the current code, gate prints exactly NOT RUN prices test/other.test.js: run npm test, and counts no case of prices as proven"
+    },
+    "X:faked-proof": {
+      "sees": "a test titled [R:tax] with no expect prints the NO ASSERTION line for prices R:tax that a listed test prints today; the same test under it.skip prints today's SKIPPED TEST line; neither run prints a covered line"
+    },
+    "X:elsewhere": {
+      "sees": "the passing project of R:id-in-title, checked from another folder with --root, prints exactly prices: 6 cases covered, 0 waived and exits 0"
+    }
+  }
+}
