@@ -24,7 +24,7 @@ const {
   missingTest,
   namingTemp,
   oldPytest,
-  pytestReady,
+  requirePytest,
   pytestRepo,
   pythonWith,
   receiptsBytes,
@@ -308,8 +308,8 @@ describe('R:xdist and X:elsewhere: pytest-xdist', () => {
 });
 
 describe('a test that forks', () => {
+  beforeAll(requirePytest);
   test('a test that calls os.fork() and ends the child with os._exit(0) gives the same receipts as without the fork', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo({
       'tests/test_fork.py':
         'import os\n\nfrom totals import add\n\n\ndef test_fork():\n    pid = os.fork()\n    if pid == 0:\n        os._exit(0)\n    os.waitpid(pid, 0)\n    assert add(1, 2) == 3\n',
@@ -460,6 +460,7 @@ describe('R:outcome and R:unreadable with retry and time limit plugins', () => {
 });
 
 describe('R:old-pytest: pytest older than 8.0, and the oldest supported pair', () => {
+  beforeAll(requirePytest);
   test('with pytest 7.4.4 or 7.0.1 the run runs no test, prints the needs pytest 8.0 line naming the version, exit 1, no receipts written', () => {
     const envs = [
       ['7.4.4', pythonWith({ python: '3.11', packages: ['pytest==7.4.4'] })],
@@ -516,7 +517,6 @@ describe('R:old-pytest: pytest older than 8.0, and the oldest supported pair', (
   });
 
   test('with Python 3.8 and pytest 8.0.0, the oldest pair, the run of the core project writes the same receipts as the newest pytest', () => {
-    expect(pytestReady()).toBe('ok');
     const oldest = pythonWith({ python: '3.8', packages: ['pytest==8.0.0'] });
     expect(oldest.problem ?? 'ok').toBe('ok');
     const newest = repo();

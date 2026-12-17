@@ -53,7 +53,7 @@ const {
   put,
   pyEnv,
   pycacheUnder,
-  pytestReady,
+  requirePytest,
   pytestRepo,
   receiptsBytes,
   receiptsFile,
@@ -126,8 +126,8 @@ const ended = (out, dir, before) => ({
 });
 
 describe('R:collect-error and X:partial-run: pytest could not collect a file', () => {
+  beforeAll(requirePytest);
   test('a test file with a syntax error shows pytest’s collection error, then the could not collect line, exit 2, receipts as they were', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     put(dir, { 'tests/test_broken.py': 'def broken(:\n    pass\n' });
     const out = pytest(dir);
@@ -145,7 +145,6 @@ describe('R:collect-error and X:partial-run: pytest could not collect a file', (
   });
 
   test('with --continue-on-collection-errors the other tests run, the same line prints, exit 1, and no receipts are written', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     put(dir, { 'tests/test_broken.py': 'def broken(:\n    pass\n' });
     const out = pytest(dir, ['--continue-on-collection-errors']);
@@ -163,7 +162,6 @@ describe('R:collect-error and X:partial-run: pytest could not collect a file', (
   });
 
   test('with two broken files the line names the first in byte order, and a broken conftest.py in a subfolder is named by the path pytest reports', () => {
-    expect(pytestReady()).toBe('ok');
     const two = repo({
       'tests/b_test.py': 'def broken(:\n    pass\n',
       'tests/a_test.py': 'def broken(:\n    pass\n',
@@ -182,6 +180,7 @@ describe('R:collect-error and X:partial-run: pytest could not collect a file', (
 });
 
 describe('R:cut-short: pytest stopped before the run ended', () => {
+  beforeAll(requirePytest);
   const STOPS = {
     'tests/test_stops.py': [
       'import pytest',
@@ -207,7 +206,6 @@ describe('R:cut-short: pytest stopped before the run ended', () => {
   };
 
   test('a test that raises KeyboardInterrupt or calls pytest.exit prints the stopped before the run ended line, exits with pytest’s code (2), and writes no receipts', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce(STOPS);
     const seen = ['test_interrupt', 'test_exit'].map((name) =>
       ended(pytest(dir, [`tests/test_stops.py::${name}`]), dir, before),
@@ -219,7 +217,6 @@ describe('R:cut-short: pytest stopped before the run ended', () => {
   });
 
   test('pytest.exit with returncode 0 prints the same line and exits 1; -x where a test calls pytest.exit before any failure prints the same line and writes nothing', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce(STOPS);
     const seen = [
       ['tests/test_stops.py::test_exit_zero'],
@@ -236,7 +233,6 @@ describe('R:cut-short: pytest stopped before the run ended', () => {
   });
 
   test('pytest --pdb with a failing test and standard input at end of file prints the same line, exit 2', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce(STOPS);
     const out = pytest(dir, ['--pdb', 'tests/test_stops.py::test_fails'], {
       input: '',
@@ -249,7 +245,6 @@ describe('R:cut-short: pytest stopped before the run ended', () => {
   });
 
   test('a KeyboardInterrupt raised while a test module is imported during collection prints the same line, exit 2', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     put(dir, { 'tests/test_import_stop.py': 'raise KeyboardInterrupt\n' });
     expect(ended(pytest(dir), dir, before)).toEqual({
@@ -260,7 +255,6 @@ describe('R:cut-short: pytest stopped before the run ended', () => {
   });
 
   test('pytest --sw with a failing first test, and a conftest.py that sets session.shouldstop after the second test, give a partial run with the receipts of the tests that ended', () => {
-    expect(pytestReady()).toBe('ok');
     const AB = {
       'tests/test_ab.py':
         'def test_a():\n    total = 1\n    assert total == 2\n\n\ndef test_b():\n    total = 2\n    assert total == 2\n\n\ndef test_c():\n    total = 3\n    assert total == 3\n',
@@ -316,8 +310,8 @@ describe('R:cut-short: pytest stopped before the run ended', () => {
 });
 
 describe('R:stopped-early: pytest stopped before any test ran', () => {
+  beforeAll(requirePytest);
   test('python -m pytest where pytest is not installed shows python’s own error, then the stopped before any test ran line, exit 1', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     const python = noPytestPython();
     const out = attestRun(dir, [python, '-m', 'pytest']);
@@ -333,7 +327,6 @@ describe('R:stopped-early: pytest stopped before any test ran', () => {
   });
 
   test('an unknown option shows pytest’s usage error, then the same line, exit 4; a conftest.py that raises ImportError gives the same line with pytest’s exit code', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     const nope = pytest(dir, ['--nope']);
     put(dir, { 'conftest.py': 'raise ImportError("top")\n' });
@@ -354,7 +347,6 @@ describe('R:stopped-early: pytest stopped before any test ran', () => {
   });
 
   test('a pytest that is not on the PATH, typed bare or by a path, prints the not found line as the only output, exit 127, receipts byte for byte as before', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     // A PATH with node and the system tools only: no pytest anywhere on it.
     const bin = scratch('attest-node-only-');
@@ -379,8 +371,8 @@ describe('R:stopped-early: pytest stopped before any test ran', () => {
 });
 
 describe('R:internal-error: pytest ends with an internal error', () => {
+  beforeAll(requirePytest);
   test('a conftest.py hook that raises in pytest_runtest_logfinish of the last test prints the internal error line, exit 3, receipts as they were', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     put(dir, {
       'tests/conftest.py':
@@ -400,6 +392,7 @@ describe('R:internal-error: pytest ends with an internal error', () => {
 });
 
 describe('R:stale-run and X:stale-proof: a file of the tree changed while the tests ran', () => {
+  beforeAll(requirePytest);
   const TOUCH = (file) =>
     [
       'from pathlib import Path',
@@ -414,7 +407,6 @@ describe('R:stale-run and X:stale-proof: a file of the tree changed while the te
     ].join('\n');
 
   test('a test that rewrites a source file with the same bytes gives STALE RUN naming that file, exit 1, no receipts written', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce({ 'tests/test_touch.py': TOUCH(SOURCE) });
     const sourceBefore = readFileSync(join(dir, SOURCE));
     const out = pytest(dir);
@@ -430,7 +422,6 @@ describe('R:stale-run and X:stale-proof: a file of the tree changed while the te
   });
 
   test('files git does not track never cause STALE RUN: .pytest_cache, a .coverage file, an htmlcov folder, a new file, and receipts written by another attest command during the run', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo({
       '.gitignore': '.pytest_cache/\n.coverage\nhtmlcov/\n',
       'price.test.js': "test('kept', () => expect(1).toBe(1));\n",
@@ -473,7 +464,6 @@ describe('R:stale-run and X:stale-proof: a file of the tree changed while the te
   });
 
   test('a test that rewrites a tracked coverage.xml gives STALE RUN on every run until attest.json lists it under tree.ignore', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo({
       'coverage.xml': '<coverage/>\n',
       'tests/test_touch.py': TOUCH('coverage.xml'),
@@ -497,7 +487,6 @@ describe('R:stale-run and X:stale-proof: a file of the tree changed while the te
   });
 
   test('a file edited while attest waits for the receipts lock after the tests ended gives STALE RUN naming it, exit 1, receipts as they were', async () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     writeFileSync(join(dir, ...LOCK), 'held by another command');
     const { done, text } = attestRunAsync(dir, ['pytest', TOTALS, NAMES]);
@@ -524,6 +513,7 @@ describe('R:stale-run and X:stale-proof: a file of the tree changed while the te
 });
 
 describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attest cannot read writes nothing', () => {
+  beforeAll(requirePytest);
   let stand;
   beforeAll(() => {
     stand = standInPytest();
@@ -540,7 +530,6 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
   };
 
   test('a report whose last line is cut prints line N is not JSON, exit 1, receipts byte for byte as before; a receipts.json that is itself torn prints INVALID at the gate', () => {
-    expect(pytestReady()).toBe('ok');
     const { out, dir, before, report } = withEdits([{ kind: 'tear' }]);
     expect(report.report).not.toBe(null);
     expect(ended(out, dir, before)).toEqual({
@@ -557,7 +546,6 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
   });
 
   test('a report of another version prints unknown version', () => {
-    expect(pytestReady()).toBe('ok');
     const { out, dir, before, report } = withEdits([
       { kind: 'version', value: 1 },
     ]);
@@ -570,7 +558,6 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
   });
 
   test('a record kind attest does not know prints its kind and line', () => {
-    expect(pytestReady()).toBe('ok');
     const { out, dir, before, report } = withEdits([
       {
         kind: 'insertAfter',
@@ -590,7 +577,6 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
   });
 
   test('a known record without a field attest reads, or with a value of the wrong type, prints the line and the field', () => {
-    expect(pytestReady()).toBe('ok');
     const seen = ['dropField', 'wrongType'].map((kind) => {
       const { out, dir, before, report } = withEdits([{ kind, nodeid: FREE }]);
       return {
@@ -615,7 +601,6 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
   });
 
   test('a test whose start record is gone ended without starting', () => {
-    expect(pytestReady()).toBe('ok');
     const { out, dir, before } = withEdits([
       { kind: 'dropStart', nodeid: FREE },
     ]);
@@ -627,7 +612,6 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
   });
 
   test('a report with no end of session prints no end of session', () => {
-    expect(pytestReady()).toBe('ok');
     const { out, dir, before } = withEdits([{ kind: 'dropLast' }]);
     expect(ended(out, dir, before)).toEqual({
       status: 1,
@@ -637,7 +621,6 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
   });
 
   test('with several problems the first reason in the rule order wins, not the first line', () => {
-    expect(pytestReady()).toBe('ok');
     const { out, dir, before, report } = withEdits([
       { kind: 'dropField', nodeid: FREE },
       {
@@ -659,7 +642,6 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
   });
 
   test('fields attest does not know are ignored and receipts are written as usual', () => {
-    expect(pytestReady()).toBe('ok');
     const { out, dir } = withEdits([{ kind: 'unknownFields' }]);
     expect({
       status: out.status,
@@ -670,7 +652,6 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
   });
 
   test('a test that calls os._exit(1) ends the run with the started and did not end line naming it, receipts byte for byte as before, and they still count at the gate', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce({
       'tests/test_crash.py':
         'import os\n\n\ndef test_crash():\n    os._exit(1)\n',
@@ -690,7 +671,6 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
   });
 
   test('a conftest.py hook that makes test_free end after setup and teardown with no call and no skip prints ended without running, and no receipt says passed', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo({
       'tests/conftest.py': [
         'import pytest',
@@ -727,8 +707,8 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
 });
 
 describe('R:outside-repo and X:hostile-input: a test file outside this repository', () => {
+  beforeAll(requirePytest);
   test('a test file reached through another spelling of the repository path gets its normal key, never one with ../', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo();
     let alias = dir.startsWith('/private/var/')
       ? dir.slice('/private'.length)
@@ -746,7 +726,6 @@ describe('R:outside-repo and X:hostile-input: a test file outside this repositor
   });
 
   test('a test file outside the git top level writes no receipts and names the node id and its path, exit 1', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     const elsewhere = scratch('attest-elsewhere-');
     writeFileSync(
@@ -763,7 +742,6 @@ describe('R:outside-repo and X:hostile-input: a test file outside this repositor
   });
 
   test('a test file inside a folder of the repository that holds a .git of its own counts as outside the repository', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     const nested = join(dir, 'vendor', 'lib');
     mkdirSync(nested, { recursive: true });
@@ -789,7 +767,6 @@ describe('R:outside-repo and X:hostile-input: a test file outside this repositor
   });
 
   test('a test file inside a git submodule counts as outside the repository', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     const lib = scratch('attest-submodule-');
     git(lib, 'init', '-q');
@@ -825,7 +802,6 @@ describe('R:outside-repo and X:hostile-input: a test file outside this repositor
   });
 
   test('on a disk that ignores letter case, a run started in a folder typed with other case gets the normal keys and no outside this repository line', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo();
     const typed = join(dirname(dir), basename(dir).toUpperCase());
     const cwd = existsSync(typed) ? typed : dir;
@@ -838,7 +814,6 @@ describe('R:outside-repo and X:hostile-input: a test file outside this repositor
   });
 
   test('a file git does not track never proves the tracked file whose name differs only by letter case: on a disk that keeps case apart the tracked test stays NOT RUN, on a disk that ignores case the file renamed to other case is still the file git lists', () => {
-    expect(pytestReady()).toBe('ok');
     const tracked = 'tests/test_case.py';
     const ref = `${tracked} > test_x`;
     const dir = repo({
@@ -885,7 +860,6 @@ describe('R:outside-repo and X:hostile-input: a test file outside this repositor
   });
 
   test('a report with a bad line from a run whose test file is also outside the repository prints only the not JSON line', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     const stand = standInPytest({ edits: [{ kind: 'tear' }] });
     try {
@@ -910,11 +884,11 @@ describe('R:outside-repo and X:hostile-input: a test file outside this repositor
 });
 
 describe('R:end-order: at most one attest line, the first that applies', () => {
+  beforeAll(requirePytest);
   const TOUCH_AT_END =
     'from pathlib import Path\n\n\ndef pytest_sessionfinish(session):\n    path = Path(__file__).resolve().parents[1] / "src" / "totals.py"\n    path.write_bytes(path.read_bytes())\n';
 
   test('a collection error while a file also changed prints only the STALE RUN line', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     put(dir, {
       'tests/conftest.py': TOUCH_AT_END,
@@ -928,7 +902,6 @@ describe('R:end-order: at most one attest line, the first that applies', () => {
   });
 
   test('a crash while a file changed prints only the STALE RUN line', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce({
       'tests/test_crash.py': [
         'import os',
@@ -950,7 +923,6 @@ describe('R:end-order: at most one attest line, the first that applies', () => {
   });
 
   test('a run with counting off that also cannot write receipts prints only the could not write line', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     chmodSync(join(dir, '.receipts'), 0o500);
     try {
@@ -970,7 +942,6 @@ describe('R:end-order: at most one attest line, the first that applies', () => {
   });
 
   test('python without pytest prints only the stopped before any test ran line', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo();
     const out = attestRun(dir, [noPytestPython(), '-m', 'pytest']);
     expect(attestSaid(out.lines)).toEqual([STOPPED_EARLY]);
@@ -978,6 +949,7 @@ describe('R:end-order: at most one attest line, the first that applies', () => {
 });
 
 describe('R:report-private: two private temporary folders per run, always removed', () => {
+  beforeAll(requirePytest);
   const PEEK = {
     'tests/test_peek.py': [
       'import json',
@@ -1003,7 +975,6 @@ describe('R:report-private: two private temporary folders per run, always remove
   };
 
   test('during a run two 0700 folders exist in the system temporary folder, one of them the bytecode folder; both are gone after the run and nothing but the receipts folder is new in the project', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo(PEEK);
     const temp = scratchTemp();
     made.push(temp);
@@ -1032,7 +1003,6 @@ describe('R:report-private: two private temporary folders per run, always remove
   });
 
   test('both folders are gone after pytest is not installed, an unknown option, a collection error, a crash, pytest.exit and STALE RUN', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo({
       'tests/test_crash.py':
         'import os\n\n\ndef test_crash():\n    os._exit(1)\n',
@@ -1085,7 +1055,6 @@ describe('R:report-private: two private temporary folders per run, always remove
   });
 
   test('kill -9 of attest during a run can leave its temporary folders behind: they hold only the plugin report and bytecode, and no file in them holds a receipt record', async () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce({
       'tests/test_sleeps.py':
         'import os\nimport time\n\n\ndef test_sleeps():\n    with open(os.environ["SLEEPER_PID"], "w") as out:\n        out.write(str(os.getpid()))\n    time.sleep(120)\n',
@@ -1171,7 +1140,6 @@ describe('R:report-private: two private temporary folders per run, always remove
   });
 
   test('with TMPDIR inside the repository, or a TMPDIR link that leads into it, the run starts nothing and says to set TMPDIR outside it', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo();
     const stand = standInPytest();
     try {
@@ -1202,6 +1170,7 @@ describe('R:report-private: two private temporary folders per run, always remove
 });
 
 describe('R:write-safe and W:receipts:stopped: the receipts lock and the write', () => {
+  beforeAll(requirePytest);
   const lockOf = (dir) => join(dir, ...LOCK);
   const holdLock = (dir) => {
     mkdirSync(join(dir, '.receipts'), { recursive: true });
@@ -1209,7 +1178,6 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
   };
 
   test('a lock another attest command holds for 10 seconds stops the run with the could not write line, although the tests passed', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     holdLock(dir);
     const started = Date.now();
@@ -1230,7 +1198,6 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
   });
 
   test('new receipts replace the file by a rename: a reader holding the old file still has it whole, and no temporary file or lock is left', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     const holder = scratch('attest-holder-');
     require('fs').linkSync(receiptsFile(dir), join(holder, 'old.json'));
@@ -1255,7 +1222,6 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
   });
 
   test('a lock older than 60 seconds is taken over without a line, the receipts are written, and no lock is left', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo();
     holdLock(dir);
     const old = (Date.now() - 120000) / 1000;
@@ -1270,7 +1236,6 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
   });
 
   test('a receipts folder that cannot be written prints the could not write line with the reason, exit 1, although pytest passed', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     chmodSync(join(dir, '.receipts'), 0o500);
     try {
@@ -1288,7 +1253,6 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
   });
 
   test('a receipts.json cut in the middle is left byte for byte while the run shows pytest’s output and prints the could not write line with its reason, exit 1', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     const torn = before.subarray(0, Math.floor(before.length / 2));
     writeFileSync(receiptsFile(dir), torn);
@@ -1305,7 +1269,6 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
   });
 
   test('two pytest runs on different files and a swift test run that end while another command holds the lock all land in receipts.json once it is released', async () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo({}, { '.': 'core', swift: '../swift/core' });
     const fake = fakeSwift({ stream: toText(stream('full')) });
     try {
@@ -1390,17 +1353,16 @@ describe('R:write-safe and W:receipts:stopped: the receipts lock and the write',
   };
 
   test('Ctrl-C during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, and receipts.json holds the new results', async () => {
-    expect(pytestReady()).toBe('ok');
     expect(await stopDuringWrite('SIGINT', true)).toEqual(WRITE_FINISHED);
   });
 
   test('kill -TERM of attest alone during the receipts write lets the write finish, then prints the stopped after the receipts were written line, exit 130, with no lock and no temporary file left', async () => {
-    expect(pytestReady()).toBe('ok');
     expect(await stopDuringWrite('SIGTERM', false)).toEqual(WRITE_FINISHED);
   });
 });
 
 describe('R:stopped and W:receipts:stopped: Ctrl-C, SIGTERM and SIGHUP', () => {
+  beforeAll(requirePytest);
   const SLEEPER = {
     'tests/test_sleeps.py': [
       'import os',
@@ -1454,12 +1416,10 @@ describe('R:stopped and W:receipts:stopped: Ctrl-C, SIGTERM and SIGHUP', () => {
   };
 
   test('Ctrl-C during the run stops pytest, prints the stopped line, exits 130, and leaves receipts and the temporary folder as they were', async () => {
-    expect(pytestReady()).toBe('ok');
     expect(await stopDuringRun('SIGINT', true)).toEqual(STOPPED_RUN);
   });
 
   test('attest sets no time limit of its own: a test that sleeps for 30 seconds keeps attest and pytest running with no attest line, until Ctrl-C prints the stopped line and exits 130', async () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce(SLEEPER);
     const temp = scratchTemp();
     made.push(temp);
@@ -1501,7 +1461,6 @@ describe('R:stopped and W:receipts:stopped: Ctrl-C, SIGTERM and SIGHUP', () => {
   });
 
   test('kill -TERM or -HUP of attest alone during a run gives the same stopped line and exit 130, with no pytest process and no temporary folder left', async () => {
-    expect(pytestReady()).toBe('ok');
     expect([
       await stopDuringRun('SIGTERM', false),
       await stopDuringRun('SIGHUP', false),
@@ -1509,7 +1468,6 @@ describe('R:stopped and W:receipts:stopped: Ctrl-C, SIGTERM and SIGHUP', () => {
   });
 
   test('Ctrl-C while another attest command holds the receipts lock prints the stopped line, exit 130, and leaves that command’s lock alone', async () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce();
     writeFileSync(join(dir, ...LOCK), 'held by another command');
     const { child, done, text } = attestRunAsync(dir, [
@@ -1607,7 +1565,6 @@ exec "${real}" "$@"
   };
 
   test('Ctrl-C while attest reads the tree before pytest runs a test prints the stopped line, exits 130, runs no test and leaves no temporary folder', async () => {
-    expect(pytestReady()).toBe('ok');
     expect(await stopWhileReading('before')).toEqual({
       reading: true,
       status: 130,
@@ -1619,7 +1576,6 @@ exec "${real}" "$@"
   });
 
   test('Ctrl-C while attest reads the tree after pytest ended prints the stopped line, exits 130, writes no receipts and leaves no temporary folder', async () => {
-    expect(pytestReady()).toBe('ok');
     expect(await stopWhileReading('after')).toEqual({
       reading: true,
       status: 130,
@@ -1684,7 +1640,6 @@ exec "${real}" "$@"
   };
 
   test('a git that Ctrl-C kills once while attest lists the files still gets its receipts written, with no attest line and pytest’s exit code', async () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, filesBefore, out } = await killedGit('once');
     expect({
       status: out.status,
@@ -1702,7 +1657,6 @@ exec "${real}" "$@"
   });
 
   test('a git that a signal kills every time leaves receipts.json as it was and prints the could not write line with git was stopped by SIGINT, exit 1', async () => {
-    expect(pytestReady()).toBe('ok');
     const { before, out, dir, calls } = await killedGit('always');
     expect({
       status: out.status,
@@ -1738,7 +1692,6 @@ for (const out of [process.stdout, process.stderr]) {
 `;
 
   test('a Ctrl-C that lands while attest is about to print the stopped early, STALE RUN, UNREADABLE RUN, no test ran or could not write line still prints the stopped line and exits 130', async () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, before } = ranOnce({
       'tests/test_crash.py':
         'import os\n\n\ndef test_crash():\n    os._exit(1)\n',
@@ -1809,6 +1762,7 @@ for (const out of [process.stdout, process.stderr]) {
 });
 
 describe('R:exit-code: the person’s terminal reaches pytest', () => {
+  beforeAll(requirePytest);
   // Runs attest in a pseudo terminal, as a person types in one: each time pytest's debugger prompt shows, it
   // types the next line. Prints what the terminal showed and the exit code as JSON.
   const IN_TERMINAL = `import json, os, pty, select, sys, time
@@ -1839,7 +1793,6 @@ print(json.dumps({"out": out.decode("utf8", "replace"), "code": os.waitstatus_to
 `;
 
   test('attest run -- pytest --pdb in a terminal lets the person use the debugger as without attest, and exits the way pytest exits', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo({
       'tests/test_fails.py':
         'from totals import add\n\n\ndef test_wrong():\n    assert add(1, 2) == 4\n',
@@ -1910,8 +1863,8 @@ describe('R:needs-git: outside a git repository', () => {
 });
 
 describe('R:isolated: the tests see nothing of attest and add nothing to the run', () => {
+  beforeAll(requirePytest);
   test('a test that reads os.environ sees no variable naming a path in the system temporary folder other than the bytecode folder', () => {
-    expect(pytestReady()).toBe('ok');
     const temp = scratchTemp();
     made.push(temp);
     const out = join(scratch('attest-env-'), 'env.json');
@@ -1943,7 +1896,6 @@ describe('R:isolated: the tests see nothing of attest and add nothing to the run
   });
 
   test('a test that runs pytest through pytester adds no receipt for the inner test, and its count holds only its own passing asserts', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo({
       'conftest.py': 'pytest_plugins = ["pytester"]\n',
       'tests/test_outer.py': [
@@ -1973,7 +1925,6 @@ describe('R:isolated: the tests see nothing of attest and add nothing to the run
   });
 
   test('a test that runs pytest in a subprocess with a copy of its environment adds no receipt, also when the person set PYTEST_ADDOPTS', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo({
       'tests/inner_check.py':
         'def test_inner():\n    total = 1\n    assert total == 1\n',
@@ -2014,7 +1965,6 @@ describe('R:isolated: the tests see nothing of attest and add nothing to the run
   });
 
   test('a PYTEST_PLUGINS the person set still loads their plugin', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo({
       'plugins/myplugin.py':
         'def pytest_report_header(config):\n    return "myplugin loaded"\n',
@@ -2061,7 +2011,6 @@ describe('R:isolated: the tests see nothing of attest and add nothing to the run
       .map((line) => JSON.parse(line));
 
   test('code in the active virtual environment never gets the receipt key: a .pth file that runs at every python start finds no key, no key file and no key text, when attest asks that python about pytest and during the run', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo();
     const log = join(scratch('attest-key-spy-'), 'starts.jsonl');
     const { venv, site } = envWithoutPytest(dir, ['import attest_spy']);
@@ -2107,7 +2056,6 @@ describe('R:isolated: the tests see nothing of attest and add nothing to the run
   });
 
   test('attest asks the active virtual environment about pytest without importing from the repository: a pytest.py at the git top level is never imported as pytest and never sees the receipt key', () => {
-    expect(pytestReady()).toBe('ok');
     const log = join(scratch('attest-shadow-'), 'starts.jsonl');
     const dir = repo({
       'pytest.py': [
@@ -2139,8 +2087,8 @@ describe('R:isolated: the tests see nothing of attest and add nothing to the run
 });
 
 describe('R:no-repo-change: attest run changes nothing in the project or in attest itself', () => {
+  beforeAll(requirePytest);
   test('after attest run, git status shows no change to a conftest.py, pytest.ini or test file, the only new paths are .receipts and .pytest_cache, and no __pycache__ appears in the project or in attest', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = repo({ 'tests/conftest.py': 'VALUE = 1\n' });
     const out = pytest(dir);
     expect({

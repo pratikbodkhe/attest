@@ -28,7 +28,7 @@ const {
   gitStatus,
   put,
   pycacheUnder,
-  pytestReady,
+  requirePytest,
   pytestRepo,
   receiptsBytes,
   scratchTemp,
@@ -254,6 +254,7 @@ const EXTRA = {
 };
 
 describe('a real sabotage run on pytest cases', () => {
+  beforeAll(requirePytest);
   const at = {};
   let dir;
   let work;
@@ -449,7 +450,6 @@ describe('a real sabotage run on pytest cases', () => {
   }, 900000);
 
   test('one line per case that is not caught: SURVIVED, FLAKY, BASELINE FAILED, INVALID and TIMEOUT, and the run exits 1 with the caught count', () => {
-    expect(pytestReady()).toBe('ok');
     expect(at.sabotage.lines).toEqual([
       ...EVERY_LINE,
       `10 of ${CASES.length} caught`,
@@ -458,7 +458,6 @@ describe('a real sabotage run on pytest cases', () => {
   });
 
   test('testName with classes runs that one test, a parameter set runs one set, a function runs every set, and a test named without its class or a class alone never counts', () => {
-    expect(pytestReady()).toBe('ok');
     expect(
       [
         'adds is broken',
@@ -490,7 +489,6 @@ describe('a real sabotage run on pytest cases', () => {
   });
 
   test('a break that raises, a break in product code that trips an assert there, and a parameter set that raises are INVALID, never caught', () => {
-    expect(pytestReady()).toBe('ok');
     const other =
       '(the test failed on something other than a failed assert, pytest.raises or pytest.warns)';
     expect(
@@ -505,20 +503,17 @@ describe('a real sabotage run on pytest cases', () => {
   });
 
   test('a test that calls breakpoint() never hangs a case, because standard input is closed', () => {
-    expect(pytestReady()).toBe('ok');
     expect(lineOf(at.sabotage.lines, 'breakpoint never hangs')).toEqual([
       'INVALID: breakpoint never hangs (pytest gave no result for the test before the break)',
     ]);
   });
 
   test('the case runs in the folder of the nearest pytest config above the test file, passing over a pyproject.toml and a tox.ini without a pytest section', () => {
-    expect(pytestReady()).toBe('ok');
     expect(lineOf(at.sabotage.lines, 'config above')).toEqual([]);
     expect(at.verdicts['config above']).toBe('caught');
   });
 
   test('with PYTEST_ADDOPTS in the environment the cases are caught exactly as without it, and a same-size break in the same second is caught', () => {
-    expect(pytestReady()).toBe('ok');
     expect(
       ['adds is broken', 'doubling same size'].map((name) =>
         lineOf(at.sabotage.lines, name),
@@ -531,7 +526,6 @@ describe('a real sabotage run on pytest cases', () => {
   });
 
   test('a break that makes a module level pytest.importorskip skip the file prints the skipped line, never SURVIVED or caught, and does not count', () => {
-    expect(pytestReady()).toBe('ok');
     const name = 'importorskip holds with the break';
     const { dir: at, work: atWork } = sabotageRepo(
       {
@@ -568,7 +562,6 @@ describe('a real sabotage run on pytest cases', () => {
   });
 
   test('sabotage exits 0 only when every selected case is caught', () => {
-    expect(pytestReady()).toBe('ok');
     expect({
       status: at.oneCase.status,
       lines: at.oneCase.lines,
@@ -579,7 +572,6 @@ describe('a real sabotage run on pytest cases', () => {
   });
 
   test('the copy holds no __pycache__, .pytest_cache, .tox, .nox or virtual environment from the repository, has a git history of its own, and its receipts never reach the repository', () => {
-    expect(pytestReady()).toBe('ok');
     const seen = existsSync(at.copySeen)
       ? JSON.parse(readFileSync(at.copySeen, 'utf8'))
       : { found: null, top: '', cwd: null };
@@ -605,7 +597,6 @@ describe('a real sabotage run on pytest cases', () => {
   });
 
   test('a case over its timeoutMs for the baseline and both broken runs together prints TIMEOUT, does not count, and leaves no pytest running and no temporary folder', async () => {
-    expect(pytestReady()).toBe('ok');
     const pids = readdirSync(at.slowPids).map(Number);
     await until(() => pids.every((pid) => !alive(pid)), 5000);
     expect({
@@ -626,7 +617,6 @@ describe('a real sabotage run on pytest cases', () => {
   });
 
   test('a passing test with 0 checks and no caught case prints UNVERIFIED, which fails gate --merge, while a test with checks needs no case', () => {
-    expect(pytestReady()).toBe('ok');
     expect(at.firstRun.status).toBe(1);
     const lines = [
       unverified('totals', 'R:raises', RAISES_REF),
@@ -641,7 +631,6 @@ describe('a real sabotage run on pytest cases', () => {
   });
 
   test('a case caught for one parameter set never proves the function, a case naming the function does, and a case on TestTotals > test_raises proves its ref', () => {
-    expect(pytestReady()).toBe('ok');
     expect({
       halvesOnly: at.halvesOnly.lines,
       gateHalvesOnly: attestSaid(at.gateHalvesOnly.lines).sort(),
@@ -657,7 +646,6 @@ describe('a real sabotage run on pytest cases', () => {
   });
 
   test('after an edit of the broken file and a new run, the UNVERIFIED line of the caught test is back', () => {
-    expect(pytestReady()).toBe('ok');
     expect(at.editedRun.status).toBe(1);
     expect(attestSaid(at.gateEdited.lines)).toEqual([
       unverified('totals', 'R:raises', RAISES_REF),
@@ -665,7 +653,6 @@ describe('a real sabotage run on pytest cases', () => {
   });
 
   test('after attest run and attest sabotage, git status shows no change to the project, only the receipts folder is new, and no __pycache__ appears', () => {
-    expect(pytestReady()).toBe('ok');
     expect({
       receiptsWritten: at.receiptsBefore !== null,
       caught: lineOf(at.sabotage.lines, 'adds is broken'),
@@ -686,6 +673,7 @@ describe('a real sabotage run on pytest cases', () => {
 });
 
 describe('R:sabotage-python: which python runs a pytest case', () => {
+  beforeAll(requirePytest);
   // A python that writes its name to a log, then runs the python that has pytest.
   const loggingPython = (folder, name, log) => {
     mkdirSync(join(folder, 'bin'), { recursive: true });
@@ -704,7 +692,6 @@ describe('R:sabotage-python: which python runs a pytest case', () => {
   const CASES = [pyCase('adds is broken')];
 
   test('with VIRTUAL_ENV set the case runs that environment’s python; without it .venv/bin/python at the git top level; without both python3 on the PATH', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, work } = sabotageRepo({}, CASES);
     const log = join(scratch('attest-py-log-'), 'log');
     const active = scratch('attest-active-venv-');
@@ -741,7 +728,6 @@ describe('R:sabotage-python: which python runs a pytest case', () => {
   });
 
   test('a python that cannot run pytest prints INVALID with its path for each case, the next case still runs, and the gate does not count it', () => {
-    expect(pytestReady()).toBe('ok');
     const { dir, work } = sabotageRepo(
       {},
       [
@@ -775,8 +761,8 @@ describe('R:sabotage-python: which python runs a pytest case', () => {
 });
 
 describe('R:sabotage-imported: a break the run imports from the repository instead of the copy', () => {
+  beforeAll(requirePytest);
   test('in a project installed for editing from the repository, a case whose test imports the code from the repository is INVALID and never counts; the same case in a project that imports from its own folder is caught', () => {
-    expect(pytestReady()).toBe('ok');
     const cases = [
       pyCase('raises is broken', {
         replace: 'return a + (b or 0)',
@@ -832,8 +818,8 @@ describe('R:sabotage-imported: a break the run imports from the repository inste
 });
 
 describe('R:sabotage-test-code: a break in test code is refused', () => {
+  beforeAll(requirePytest);
   test('a case whose file is a test helper, a helper package under tests, a conftest.py, a test file or a *_test.py is REFUSED in a run and in --check, runs nothing and exits 1, while a case on src/totals.py runs', () => {
-    expect(pytestReady()).toBe('ok');
     const files = [
       'tests/helpers.py',
       'tests/helpers/impl.py',
@@ -877,7 +863,6 @@ describe('R:sabotage-test-code: a break in test code is refused', () => {
   // Each spelled path is written with the same bytes as the real one: on a disk that ignores letter case
   // it is the same file, on any other disk it is a file of its own, so every case finds its text.
   test('a case that spells test code with other letter case, such as Tests/helpers.py for tests/helpers.py, is REFUSED in a run and in --check, and the gate keeps UNVERIFIED for the test it names', () => {
-    expect(pytestReady()).toBe('ok');
     const HELPER = 'def check(x):\n    assert x\n';
     const CONFTEST =
       'import pytest\n\n\n@pytest.fixture\ndef one():\n    return 1\n';
@@ -937,6 +922,7 @@ describe('R:sabotage-test-code: a break in test code is refused', () => {
 });
 
 describe('R:proof-inputs and X:stale-proof: a caught case counts only while the files of its proof are unchanged', () => {
+  beforeAll(requirePytest);
   const PROOF = {
     'tests/helpers.py': 'VALUE = 1\n',
     'tests/conftest.py': 'VALUE = 1\n',
@@ -969,7 +955,6 @@ describe('R:proof-inputs and X:stale-proof: a caught case counts only while the 
   };
 
   test('editing a test helper, conftest.py, a data file under tests, pytest.ini, pyproject.toml or requirements.txt brings UNVERIFIED back, while an edit of a file the case does not break leaves it caught', () => {
-    expect(pytestReady()).toBe('ok');
     expect(sabotage(dir, work).lines).toEqual(['1 of 1 caught']);
     expect(attestSaid(attest(dir, ['gate']).lines)).toEqual([]);
     const inputs = [
@@ -995,7 +980,6 @@ describe('R:proof-inputs and X:stale-proof: a caught case counts only while the 
   });
 
   test('sabotage --changed reruns exactly the cases whose files changed, also when one was deleted with git rm, and nothing for a file no case depends on', () => {
-    expect(pytestReady()).toBe('ok');
     const changed = (change) => {
       change();
       try {
@@ -1021,7 +1005,6 @@ describe('R:proof-inputs and X:stale-proof: a caught case counts only while the 
   });
 
   test('a caught pytest verdict written the way attest 0.4.0 wrote it, without the files its proof depends on, never counts: the ref stays UNVERIFIED', () => {
-    expect(pytestReady()).toBe('ok');
     const c = pyCase('raises is broken', {
       replace: 'return a + (b or 0)',
       testName: 'TestTotals > test_raises',
@@ -1059,7 +1042,6 @@ describe('R:proof-inputs and X:stale-proof: a caught case counts only while the 
   });
 
   test('a folder attest cannot read under tests makes the case INVALID naming it, and the next case still runs', () => {
-    expect(pytestReady()).toBe('ok');
     const two = sabotageRepo({ 'tests/data/totals.json': '{"total": 3}\n' }, [
       pyCase('raises is broken', {
         replace: 'return a + (b or 0)',
@@ -1081,7 +1063,6 @@ describe('R:proof-inputs and X:stale-proof: a caught case counts only while the 
   });
 
   test('requirements.txt and uv.lock at the git top level count when pytest runs in py/', () => {
-    expect(pytestReady()).toBe('ok');
     const nested = pytestRepo(
       { py: 'core' },
       { 'requirements.txt': 'pytest\n', 'uv.lock': 'version = 1\n' },
@@ -1119,7 +1100,6 @@ describe('R:proof-inputs and X:stale-proof: a caught case counts only while the 
   });
 
   test('a conftest.py, test file, file under tests or pytest config added after a case was caught brings UNVERIFIED back, and sabotage --changed reruns the case, which a new conftest.py makes survive', () => {
-    expect(pytestReady()).toBe('ok');
     const added = sabotageRepo(
       { 'src/other.py': 'VALUE = 1\n' },
       [

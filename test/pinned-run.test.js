@@ -734,7 +734,7 @@ describe('R:stale-on-pin: receipts of other attest versions, by kind', () => {
   };
 
   test('pytest and Swift receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0', () => {
-    expect(pythonSide.pytestReady()).toBe('ok');
+    pythonSide.requirePytest();
     const py = track(pythonSide.pytestRepo());
     const pyRef = 'tests/test_totals.py > TestTotals > test_adds';
     const pyEnv = pythonSide.pyEnv();

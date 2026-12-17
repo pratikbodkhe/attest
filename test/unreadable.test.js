@@ -9,7 +9,7 @@ const {
 const { tmpdir } = require('os');
 const { join } = require('path');
 const { ALL_IDS, gateRepo } = require('./support/gateRepo');
-const { attestRun, pytestReady, pytestRepo } = require('./support/pytest');
+const { attestRun, requirePytest, pytestRepo } = require('./support/pytest');
 const {
   ADAPTER,
   REPO,
@@ -235,6 +235,7 @@ describe('R:named: a folder or file that cannot be read is named instead of fail
 });
 
 describe('R:named: attest run and the Jest reporter name the folder they cannot read', () => {
+  beforeAll(requirePytest);
   const dirs = [];
   afterAll(() => {
     for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
@@ -258,7 +259,6 @@ describe('R:named: attest run and the Jest reporter name the folder they cannot 
   };
 
   test('attest run -- pytest with the tracked lib unreadable prints INVALID lib: cannot be read once and exits 1', () => {
-    expect(pytestReady()).toBe('ok');
     const dir = pytestRepo(
       {},
       {

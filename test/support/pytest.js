@@ -106,6 +106,12 @@ const pytestReady = (python = PYTHON) => {
     : `the pytest fixture needs pytest 8.0 or newer, found ${out.stdout.trim()}`;
 };
 
+// For beforeAll: a missing pytest fails every test of the block, and the check never counts as one of a test's own checks.
+const requirePytest = () => {
+  const ready = pytestReady();
+  if (ready !== 'ok') throw new Error(ready);
+};
+
 // False when the env's pytest script (an env without one has nothing to check) names a python that no longer exists.
 const scriptsRun = (dir) => {
   try {
@@ -572,6 +578,7 @@ module.exports = {
   pyEnv,
   pycacheUnder,
   pytestReady,
+  requirePytest,
   pytestRepo,
   pythonWith,
   receiptsBytes,
