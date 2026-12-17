@@ -1,7 +1,7 @@
 const { spawnSync } = require('child_process');
 const { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync } = require('fs');
 const { tmpdir } = require('os');
-const { basename, join } = require('path');
+const { basename, dirname, join } = require('path');
 const {
   ADAPTER,
   REPO,
@@ -25,6 +25,8 @@ const {
   swiftRepo,
   unverified,
 } = require('./support/swift');
+
+const py = require('./support/pytest');
 
 jest.setTimeout(180000);
 
@@ -121,7 +123,17 @@ const jestProject = () => {
     jest,
     sabotage,
     gate,
-    test: (titles) => write(dir, 'price.spec.js', sourceOf(titles)),
+    test: (titles) =>
+      write(
+        dir,
+        'price.spec.js',
+        `const { withTax } = require('./src/price');\n${titles
+          .map(
+            (title) =>
+              `test('${title}', () => {\n  expect(withTax(100)).toBeCloseTo(110);\n});\n`,
+          )
+          .join('')}`,
+      ),
     spec: (cases, testFiles) =>
       write(
         dir,
@@ -419,6 +431,89 @@ describe('a sabotage case named by the id of a case', () => {
       });
     } finally {
       repo.cleanup();
+    }
+  });
+
+  it('[R:break-by-case] a pytest id runs its own tests only, and a near-miss name that fails beside them counts for nothing', () => {
+    expect(py.pytestReady()).toBe('ok');
+    const file = 'tests/test_ids.py';
+    const dir = py.pytestRepo(
+      { '.': 'core' },
+      {
+        [file]: `from src.totals import add
+
+
+def test_R_tax__adds():
+    assert add(1, 1) == 2
+
+
+def test_R_tax__zero():
+    assert add(0, 0) == 0
+
+
+def test_R_tax_free():
+    if add(1, 1) != 2:
+        raise RuntimeError('not a check')
+    assert True
+`,
+      },
+    );
+    const work = mkdtempSync(join(tmpdir(), 'attest-test-ids-work-'));
+    try {
+      write(dir, 'spec/hostile-axes.json', '[]');
+      write(
+        dir,
+        'attest.json',
+        JSON.stringify({ requireSabotage: ['prices'] }),
+      );
+      write(
+        dir,
+        'spec/features/prices.json',
+        JSON.stringify({
+          feature: 'prices',
+          tier: 'T1',
+          status: 'done',
+          rules: [{ id: 'tax', ears: 'THE app SHALL add tax' }],
+          testFiles: [file],
+          cases: { 'R:tax': { sees: 'the total with tax' } },
+        }),
+      );
+      write(
+        dir,
+        'sabotage/prices.json',
+        JSON.stringify({
+          feature: 'prices',
+          cases: [
+            {
+              name: 'tax is dropped',
+              case: 'R:tax',
+              file: 'src/totals.py',
+              find: 'return a + b',
+              replace: 'return a - b',
+              why: 'a total without tax',
+            },
+          ],
+        }),
+      );
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', 'fixture');
+      const run = py.attestRun(dir, [py.PYTHON, '-m', 'pytest', '-q', file]);
+      const sabotage = py.attest(dir, ['sabotage', '--work', work], {
+        env: { VIRTUAL_ENV: dirname(dirname(py.PYTHON)) },
+      });
+      const gate = py.attest(dir, ['gate', '--merge']);
+      expect({
+        run: run.status,
+        sabotage: { status: sabotage.status, lines: sabotage.lines },
+        gate: { status: gate.status, lines: gate.lines },
+      }).toEqual({
+        run: 0,
+        sabotage: { status: 0, lines: ['1 of 1 caught'] },
+        gate: { status: 0, lines: ['prices: 1 cases covered, 0 waived'] },
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(work, { recursive: true, force: true });
     }
   });
 

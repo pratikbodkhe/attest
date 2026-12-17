@@ -367,6 +367,26 @@ describe('listed tests win', () => {
   });
 });
 
+describe('a spec that lists every test', () => {
+  it('[R:listed-wins] after an edit it prints only the NOT RUN lines it prints without testFiles', () => {
+    const run = (testFiles) => {
+      const repo = project({
+        testFiles,
+        cases: { 'R:tax': { tests: [`${PRICE} > [R:tax] adds 10%`] } },
+        files: {
+          'src/price.js': { source: 'module.exports = () => 1;\n' },
+          [PRICE]: jestFile(['[R:tax] adds 10%']),
+        },
+      });
+      write(repo.dir, 'src/price.js', 'module.exports = () => 2;\n');
+      return gate(repo);
+    };
+    const listed = run([PRICE]);
+    expect(listed).toEqual(run(undefined));
+    expect(listed.status).toBe(1);
+  });
+});
+
 describe('test ids at the base', () => {
   const commitBase = (repo) => {
     git(repo.dir, 'add', '-A');
@@ -423,6 +443,26 @@ describe('test ids at the base', () => {
     },
   );
 
+  it.each([
+    ['text', PRICE, 'testFiles must be a list of paths'],
+    ['a folder', ['test'], 'testFiles test is not a file'],
+  ])(
+    '[X:hostile-input] testFiles turned into %s since main prints its INVALID line, not a crash',
+    (_what, testFiles, reason) => {
+      const repo = project({
+        testFiles: [PRICE],
+        files: { [PRICE]: jestFile(['[R:tax] adds 10%']) },
+      });
+      commitBase(repo);
+      repo.writeSpec(priceSpec({ testFiles }), 'prices.json');
+      const result = gate(repo, '--base', 'main');
+      expect(result.lines).toContain(
+        `INVALID spec/features/prices.json: ${reason}`,
+      );
+      expect(result.status).toBe(1);
+    },
+  );
+
   it('[R:fewer-tests] a renamed id test prints no WEAKENED line', () => {
     const repo = project({
       testFiles: [PRICE],
@@ -442,6 +482,8 @@ describe('test ids at the base', () => {
 describe('the judge sees the same task', () => {
   it('[R:judge-same] judge prints the same task for an id test and a listed test', () => {
     const repo = passingProject();
+    write(repo.dir, 'attest.json', JSON.stringify({ requireJudge: ['T3'] }));
+    repo.refresh();
     const byId = repo.run('judge', '--json');
     repo.writeSpec(
       priceSpec({
@@ -484,6 +526,7 @@ describe('stale and partial runs', () => {
       files: { [PRICE]: jestFile(ID_TITLES), [other]: jestFile(['adds 1']) },
     });
     write(repo.dir, other, sourceOf(['adds 2']));
+    repo.receipt(PRICE, jestFile(ID_TITLES).tests);
     const result = gate(repo);
     expect(result.lines).toEqual([
       'NOT RUN prices test/other.test.js: run npm test',
