@@ -40,6 +40,7 @@ const TRACKED = [
   'core/eval-run.mjs',
   'core/eval.mjs',
   'core/gate.mjs',
+  'core/ids.mjs',
   'core/init.mjs',
   'core/intent.mjs',
   'core/join.mjs',
