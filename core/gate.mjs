@@ -3,6 +3,7 @@ import { join } from 'path';
 import { approvalProblems } from './approval.mjs';
 import { weakenings } from './base.mjs';
 import { evalGateLines } from './eval.mjs';
+import { linkTests, unlinked } from './ids.mjs';
 import { intentProblems } from './intent.mjs';
 import { judgeProblems } from './judge.mjs';
 import { loadAxes } from './config.mjs';
@@ -102,7 +103,8 @@ function loadSabotage(ctx) {
   return results.cases.filter((r) => fromThisAttest(ctx, r?.attest));
 }
 
-function gateSpec(ctx, spec, ids, merge) {
+// notRun: NOT RUN lines that start the lines; ids with no listed proof stay silent then.
+function gateSpec(ctx, spec, ids, merge, notRun = []) {
   const { feature } = spec;
   const cases = spec.cases ?? {};
   const waived = ids.filter((id) => cases[id]?.waiver).length;
@@ -118,7 +120,7 @@ function gateSpec(ctx, spec, ids, merge) {
       waived,
     };
   }
-  const lines = [];
+  const lines = [...notRun];
   const excused = [];
   const proven = new Set();
   let provenCases = 0;
@@ -126,9 +128,17 @@ function gateSpec(ctx, spec, ids, merge) {
     const entry = cases[id];
     const start = lines.length;
     if (!hasProof(entry)) {
-      lines.push(
-        problem('UNCOVERED', `UNCOVERED ${feature} ${id}`, feature, id),
-      );
+      if (!notRun.length)
+        lines.push(
+          problem(
+            'UNCOVERED',
+            spec.testFiles
+              ? `UNCOVERED ${feature} ${id}: no test in testFiles carries the id`
+              : `UNCOVERED ${feature} ${id}`,
+            feature,
+            id,
+          ),
+        );
     } else if (entry.waiver) {
       const reason = waiverError(ctx, entry.waiver);
       if (reason)
@@ -330,7 +340,10 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
   }
   const jobs = merge ? loadJobs(ctx) : { jobs: [], problems: [] };
   ctx.jobs = jobs.jobs;
-  ctx.sabotage = loadSabotage(ctx);
+  // A case named by an id proves only the tests that failed with it.
+  ctx.sabotage = loadSabotage(ctx).flatMap((r) =>
+    r.case ? (r.failed ?? []).map((testName) => ({ ...r, testName })) : r,
+  );
   // A verdict counts while the case, its code and its test are as they were when it ran.
   const mapped = new Map(
     ctx.sabotage.length
@@ -348,17 +361,21 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
   );
   for (const name of names) {
     try {
-      const spec = loadSpec(root, `spec/features/${name}`);
+      const rel = `spec/features/${name}`;
+      const spec = loadSpec(root, rel);
+      const early = spec.testFiles && generateIds(spec, loadAxes(ctx));
       const refs = Object.values(spec.cases ?? {}).flatMap((c) => [
         ...(c?.tests ?? []),
         c?.waiver?.test ?? '',
       ]);
+      const needsLink = unlinked(spec, early ?? []).length > 0;
       if (
         spec.status !== 'grilling' &&
         !ctx.receipts &&
-        refs.some(
-          (ref) => isJestRef(ref) && !isSwiftRef(ref) && !isClassRef(ref),
-        )
+        (needsLink ||
+          refs.some(
+            (ref) => isJestRef(ref) && !isSwiftRef(ref) && !isClassRef(ref),
+          ))
       ) {
         if (!noReceipts)
           entries.push(
@@ -370,14 +387,18 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
           entries.push(...intentProblems(root, spec), ...approval(spec));
         continue;
       }
-      const ids = generateIds(spec, loadAxes(ctx));
-      const judged = gateSpec(ctx, spec, ids, merge);
+      const ids = early ?? generateIds(spec, loadAxes(ctx));
+      const linked =
+        spec.status === 'grilling'
+          ? { spec, lines: [] }
+          : linkTests(ctx, spec, ids, rel);
+      const judged = gateSpec(ctx, linked.spec, ids, merge, linked.lines);
       // A spec with intent is built only after a person approved it, and keeps tracing to it.
       if (spec.intent && spec.status !== 'grilling')
         entries.push(...intentProblems(root, spec), ...approval(spec));
       entries.push(...judged.entries);
       if (merge && spec.status !== 'grilling')
-        entries.push(...judgeProblems(ctx, spec));
+        entries.push(...judgeProblems(ctx, linked.spec));
       specs.push({
         feature: spec.feature,
         status: spec.status,

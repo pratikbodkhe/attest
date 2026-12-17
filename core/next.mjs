@@ -7,6 +7,7 @@ import { gate } from './gate.mjs';
 import { intentProblems } from './intent.mjs';
 import { judged as isJudged, judgeTasks } from './judge.mjs';
 import { isFailing } from './proof.mjs';
+import { linkedSpec } from './ids.mjs';
 import { generateIds, loadSpec } from './spec.mjs';
 import { filled } from './util.mjs';
 
@@ -212,8 +213,9 @@ export function nextSteps(ctx) {
       );
       continue;
     }
+    const { spec: linked } = linkedSpec(ctx, spec, rel);
     // Tests written first are still marked failing: the feature is what is missing.
-    const red = Object.entries(spec.cases ?? {}).flatMap(([id, entry]) =>
+    const red = Object.entries(linked.cases ?? {}).flatMap(([id, entry]) =>
       (entry?.tests ?? [])
         .filter((ref) => isFailing(ctx, ref))
         .map((ref) => ({ id, ref })),
@@ -231,7 +233,7 @@ export function nextSteps(ctx) {
     }
     // Every test passes and checks something; the judge says whether it checks the right thing.
     if (isJudged(ctx.config, spec)) {
-      const tasks = judgeTasks(ctx, spec);
+      const tasks = judgeTasks(ctx, linked);
       const pending = tasks.filter(
         (t) => t.state === 'missing' || t.state === 'stale',
       );

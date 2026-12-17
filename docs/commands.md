@@ -142,6 +142,7 @@ A vendored `gate` runs the `doctor` check first. If a file in `tools/attest/` or
 - a lower status or tier
 - a removed case, a rewritten rule, or a changed promise (`sees`)
 - a test that no longer proves a case
+- fewer tests that carry a case id, as `WEAKENED <feature> <case>: tests with the id: <n>, at <ref>: <m>`, for a spec with `testFiles`
 - a test that newly carries a `needs` condition, as `WEAKENED <feature> <case>: <test> now needs <condition>`, one line for each new condition
 - a new waiver, also in a new spec
 - a removed spec
@@ -187,7 +188,7 @@ Each problem is one line. The line starts with a code in capital letters.
 
 | Line | Meaning | What to do |
 |---|---|---|
-| `UNCOVERED <feature> <case>` | The case names no test and no waiver. | Write a test and name it in the case. |
+| `UNCOVERED <feature> <case>` | The case names no test and no waiver. With `testFiles`: no test in those files carries the id. | Write a test and name it in the case, or start its name with the id. |
 | `MISSING TEST` | The last run did not include the named test, or the path is outside the repository. | Correct the name, or write the test. |
 | `AMBIGUOUS TEST` | More than one test has that name. | Give the tests different names. |
 | `NOT RUN` | The test file has no receipt, or the test file or the code changed after the run. | Run all the tests again (`attest run -- swift test` for a Swift test, `attest run -- pytest` for a pytest test). |

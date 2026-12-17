@@ -28,6 +28,7 @@ import { gate } from './core/gate.mjs';
 import { KEY_VARS, evalCommand } from './core/eval-run.mjs';
 import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
+import { linkedSpec } from './core/ids.mjs';
 import { findings, generateIds, loadSpec } from './core/spec.mjs';
 import { init, invalid as invalidConfig, releaseCommit } from './core/init.mjs';
 import { join as joinParts } from './core/join.mjs';
@@ -360,6 +361,8 @@ try {
   } else if (command === 'judge') {
     const ctx = { root, config: loadConfig(root) };
     const specs = judgedSpecs(ctx);
+    const linked = (spec) =>
+      linkedSpec(ctx, spec, `spec/features/${spec.feature}.json`);
     if (target) {
       const spec = specs.find((s) => s.feature === target);
       entries = !spec
@@ -373,25 +376,24 @@ try {
           ? [problem('USAGE', USAGE)]
           : recordVerdict(
               ctx,
-              spec,
+              linked(spec).spec,
               parsed.positional[1],
               option('--verdict'),
               option('--reason'),
             );
     } else {
-      judgeResult = specs
+      const wanted = specs
         .filter(
           (s) => !option('--feature') || s.feature === option('--feature'),
         )
-        .flatMap((s) => judgeTasks(ctx, s))
+        .map(linked);
+      judgeResult = wanted
+        .flatMap(({ spec }) => judgeTasks(ctx, spec))
         .filter((t) => !VERDICTS.includes(t.state));
       entries = [
+        ...wanted.flatMap(({ lines }) => lines.map((l) => l.line)),
         ...taskLines(judgeResult),
-        ...specs
-          .filter(
-            (s) => !option('--feature') || s.feature === option('--feature'),
-          )
-          .flatMap((s) => sameAgentLines(root, s.feature)),
+        ...wanted.flatMap(({ spec }) => sameAgentLines(root, spec.feature)),
       ].map(note);
     }
   } else if (command === 'report') {
@@ -401,6 +403,7 @@ try {
       { root, config: loadConfig(root) },
       spec,
       out,
+      target,
     );
     reportResult = data;
     entries = [note(`wrote ${relative(root, file) || file}`)];

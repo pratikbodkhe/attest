@@ -1,0 +1,41 @@
+{
+  "feature": "test-ids",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-17T04:21:05.738Z",
+  "digest": {
+    "v": 1,
+    "sha256": "92fa2dfa2f564f12fa241223a09132ee31a1b6e1083eec6e804aa140fb98a583",
+    "tier": "T3",
+    "items": {
+      "quote Q1": "a2df60e51d56",
+      "quote Q2": "43fe24b6db86",
+      "quote Q3": "34efb81e45ca",
+      "sources": "7c2432a1f73b",
+      "rule test-files": "3d828ed8d0ef",
+      "rule id-in-title": "c702cff7449e",
+      "rule id-in-function": "61d5589e6773",
+      "rule no-test": "e92bdea17926",
+      "rule same-name": "b81a9ce1c917",
+      "rule listed-wins": "913571d1b0d2",
+      "rule break-by-case": "bf384fe441eb",
+      "rule no-requirements": "cea8285c5192",
+      "rule fewer-tests": "dcc2d57f4e64",
+      "rule judge-same": "e9d2cad75431",
+      "sees R:break-by-case": "a4e0c0bfb8d5",
+      "sees R:fewer-tests": "1d178d7bf16b",
+      "sees R:id-in-function": "37f0fcdfb9b4",
+      "sees R:id-in-title": "651ca2fba8ba",
+      "sees R:judge-same": "9c2af6ca17e1",
+      "sees R:listed-wins": "d4e14efccc34",
+      "sees R:no-requirements": "ef0895ef46d7",
+      "sees R:no-test": "a87a02510592",
+      "sees R:same-name": "f19eeaf02f96",
+      "sees R:test-files": "2cf869036494",
+      "sees X:elsewhere": "dea3ffbbac96",
+      "sees X:faked-proof": "e2a7157629ea",
+      "sees X:hostile-input": "977d1aa2bafa",
+      "sees X:partial-run": "8c9ea0d37f3d",
+      "sees X:stale-proof": "ca8512ffdbef"
+    }
+  }
+}

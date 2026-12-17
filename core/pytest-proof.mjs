@@ -8,6 +8,7 @@ import {
 } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join, relative, resolve } from 'path';
+import { carries } from './ids.mjs';
 import receipts from './receipts.cjs';
 
 const CONFIG = ['pytest.ini', '.pytest.ini', 'pytest.toml', '.pytest.toml'];
@@ -170,6 +171,7 @@ export const canRunPytest = (python) =>
 
 /** Whether a test is the one a case names by its classes and name, or a parameter set of it. */
 export const isNamed = (c, file) => {
+  if (c.case) return (t) => t.file === file && carries(c.case, file, t.name);
   const parts = nameParts(c.testName);
   const suites = parts.slice(0, -1);
   const last = parts.at(-1);

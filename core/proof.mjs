@@ -352,7 +352,7 @@ export function waiverError(ctx, waiver) {
 export const isFailing = (ctx, ref, conditions) =>
   isJestRef(ref) && provingTest(ctx, ref, conditions)?.failing;
 
-const notRunFix = (ref) => {
+export const notRunFix = (ref) => {
   if (isSwiftRef(ref)) return 'attest run -- swift test';
   if (isPytestRef(ref)) return 'attest run -- pytest';
   if (isJunitRef(ref)) return 'attest run -- ./gradlew test';

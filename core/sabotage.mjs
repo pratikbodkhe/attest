@@ -49,7 +49,9 @@ import {
   supportFiles,
   swiftPackage,
 } from './swift.mjs';
-import { invalid, readJson } from './util.mjs';
+import { carries, functionForm, marksIn, testTitles } from './ids.mjs';
+import { testFilesWhere } from './spec.mjs';
+import { inside, invalid, readJson } from './util.mjs';
 import { isGradle, isJunitCase, isJunitTestCode } from './junit.mjs';
 
 const KINDS = [
@@ -72,18 +74,6 @@ const ALWAYS_SKIPPED = ['.git', 'node_modules'];
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-const unquote = (text) => text.replace(/\\(.)/g, '$1');
-
-/** Titles of the tests in a file as written, a table test's with its %s placeholders. */
-function testTitles(path) {
-  const source = readFileSync(path, 'utf8');
-  return [
-    ...source.matchAll(
-      /\b(?:it|test)(?:\.(?:only|skip|concurrent|failing))?(\.each\([\s\S]*?\))?\(\s*(['"`])((?:\\.|(?!\2)[^\\])*)\2/g,
-    ),
-  ].map(([, table, , title]) => ({ table: !!table, title: unquote(title) }));
-}
-
 /** A map ref names a test by its title as written; a run names a table test by the title jest prints. */
 function testExists(root, ref, { printed = false } = {}) {
   const [file, ...name] = ref.split(' > ');
@@ -93,7 +83,7 @@ function testExists(root, ref, { printed = false } = {}) {
   if (!title) return /\.(ya?ml|sql)$/.test(file);
   if (['.swift', '.py', '.kt', '.java'].some((ext) => file.endsWith(ext)))
     return true;
-  return testTitles(path).some(
+  return testTitles(readFileSync(path, 'utf8')).some(
     (t) =>
       t.title === title ||
       (printed &&
@@ -152,10 +142,12 @@ function checkMap(root, feature) {
       errors.push(`${where}: no sabotage case`);
   }
   for (const c of feature.cases ?? []) {
-    if (!ids.has(c.requirement))
-      errors.push(
-        `MAP: ${feature.feature} case ${c.name}: unknown requirement ${c.requirement}`,
-      );
+    const why =
+      c.mapError ??
+      (feature.requirements &&
+        !ids.has(c.requirement) &&
+        `unknown requirement ${c.requirement}`);
+    if (why) errors.push(`MAP: ${feature.feature} case ${c.name}: ${why}`);
   }
   return { errors, pending };
 }
@@ -348,7 +340,7 @@ async function runPytestTest(run, c, copy) {
   if (left <= 0) return { passed: false, timedOut: true };
   const imports = join(dirname(copy), 'imports.json');
   rmSync(imports, { force: true });
-  const parts = nameParts(c.testName);
+  const parts = c.case ? [] : nameParts(c.testName);
   const r = await runProcess(
     run,
     process.execPath,
@@ -360,6 +352,7 @@ async function runPytestTest(run, c, copy) {
       '-m',
       'pytest',
       [join(copy, c.test), ...parts].join('::'),
+      ...(c.case ? ['-k', functionForm(c.case)] : []),
     ],
     join(copy, c.pkg.dir),
     left,
@@ -372,13 +365,14 @@ async function runPytestTest(run, c, copy) {
       readFileSync(join(copy, '.receipts', 'receipts.json'), 'utf8'),
     ).files;
   } catch {}
-  const ran = files
+  const found = files
     ? Object.entries(files).flatMap(([file, f]) =>
         f.tests.map((t) => ({ ...t, file })),
       )
     : r.text.includes(PYTEST_NOTHING_RAN)
       ? []
       : null;
+  const ran = c.case ? found?.filter(isNamed(c, c.test)) : found;
   let imported;
   try {
     imported = JSON.parse(readFileSync(imports, 'utf8'));
@@ -439,7 +433,10 @@ async function runSwiftTest(run, c, copy) {
   return {
     ...r,
     ran,
-    passed: ran?.length === 1 && ran[0].outcome === 'passed',
+    passed: c.case
+      ? swiftInvalid(c, { ran }, '') === null &&
+        ran.every((t) => t.outcome === 'passed')
+      : ran?.length === 1 && ran[0].outcome === 'passed',
   };
 }
 
@@ -524,8 +521,32 @@ async function runTest(run, c, copy) {
   const failed = ran
     ? suite.assertionResults.filter((a) => a.status === 'failed')
     : [];
-  return { ...r, passed: !!ran && json.success, ran, failed };
+  const withId = c.case
+    ? (suite?.assertionResults ?? []).filter((a) =>
+        carries(c.case, c.test, a.title),
+      )
+    : [];
+  return {
+    ...r,
+    passed:
+      !!ran &&
+      json.success &&
+      (!c.case ||
+        (withId.length > 0 && withId.every((a) => a.status === 'passed'))),
+    ran,
+    failed,
+  };
 }
+
+// The tests that failed, named as the gate compares them: a title for jest, classes and name otherwise.
+const failedNames = (c, r) =>
+  r.failed
+    ? r.failed
+        .filter((a) => carries(c.case, c.test, a.title))
+        .map((a) => a.title)
+    : (r.ran ?? [])
+        .filter((t) => t.outcome === 'failed')
+        .map((t) => [...t.suites, t.name].join(' > '));
 
 const label = (c) => (c.cmd ? c.cmd.join(' ') : `jest ${c.test}`);
 
@@ -552,6 +573,12 @@ const isAssertion = (a) =>
 // a test of another module.
 function swiftInvalid(c, r, when) {
   if (!r.ran) return `swift test gave no result for the test ${when}`;
+  if (c.case) {
+    if (!r.ran.length) return 'the filter ran 0 tests';
+    return r.ran.every(isNamed(c, c.test))
+      ? null
+      : 'the filter ran a test without the id';
+  }
   const parts = c.testName.split(' > ');
   const [test] = r.ran;
   const named =
@@ -588,7 +615,7 @@ function baselineLine(c, r) {
     ? ['invalid', `INVALID: ${c.name} (${why})`]
     : [
         'baseline',
-        `BASELINE FAILED: ${c.name} (swift test: ${r.ran[0].outcome} before any change)`,
+        `BASELINE FAILED: ${c.name} (swift test: ${(r.ran.find((t) => t.outcome !== 'passed') ?? r.ran[0]).outcome} before any change)`,
       ];
 }
 
@@ -598,14 +625,18 @@ function verdict(c, r) {
   if (isSwift(c)) {
     const why = swiftInvalid(c, r, 'with the break');
     if (why) return `INVALID: ${c.name} (${why})`;
-    const [test] = r.ran;
-    if (test.outcome === 'passed') return null;
-    if (test.outcome === 'failed' && test.failure === 'check') return 'caught';
-    return `INVALID: ${c.name} (${
-      test.outcome === 'failed'
-        ? 'the test failed on something other than a failed #expect or #require'
-        : 'swift test skipped the test with the break'
-    })`;
+    const other = r.ran.find(
+      (t) =>
+        t.outcome !== 'passed' &&
+        !(t.outcome === 'failed' && t.failure === 'check'),
+    );
+    if (other)
+      return `INVALID: ${c.name} (${
+        other.outcome === 'failed'
+          ? 'the test failed on something other than a failed #expect or #require'
+          : 'swift test skipped the test with the break'
+      })`;
+    return r.ran.some((t) => t.outcome === 'failed') ? 'caught' : null;
   }
   if (isJunitCase(c)) {
     const why = junitInvalid(c, r, 'with the break');
@@ -625,8 +656,10 @@ function verdict(c, r) {
       : `INVALID: ${c.name} (failed for another reason)`;
   }
   if (!r.ran) return `INVALID: ${c.name} (the test file did not run)`;
-  const named = r.failed.filter(
-    (a) => a.title === c.testName || a.fullName === c.testName,
+  const named = r.failed.filter((a) =>
+    c.case
+      ? carries(c.case, c.test, a.title)
+      : a.title === c.testName || a.fullName === c.testName,
   );
   if (named.length)
     return named.every(isAssertion)
@@ -756,6 +789,32 @@ function startGit(root, copy) {
   }
 }
 
+// A case named by the id of a spec case runs the one test file of the spec that holds a mark of the id.
+function caseWithTest(root, feature, c) {
+  if (!('case' in c)) return c;
+  if (typeof c.case !== 'string')
+    return { ...c, mapError: 'case must be the id of a case' };
+  if (c.test || c.testName)
+    return { ...c, mapError: 'case cannot be used with test or testName' };
+  const files = testFilesWhere(
+    root,
+    (_path, spec) => spec?.feature === feature,
+  ).filter((file) => {
+    const path = inside(root, file);
+    return (
+      path &&
+      existsSync(path) &&
+      marksIn(c.case, file, readFileSync(path, 'utf8')) > 0
+    );
+  });
+  if (files.length === 1)
+    return { ...c, test: files[0], testName: `[${c.case}]` };
+  return {
+    ...c,
+    mapError: `${c.case} stands for ${files.length ? 'tests in more than one file' : 'no test'}`,
+  };
+}
+
 function loadFeatures(root, config, wanted) {
   const folder = join(root, config.mapsDir);
   if (!existsSync(folder)) return [];
@@ -764,7 +823,12 @@ function loadFeatures(root, config, wanted) {
     .sort()
     .map((name) => {
       const path = `${config.mapsDir}/${name}`;
-      return { path, ...readJson(root, path) };
+      const map = readJson(root, path);
+      return {
+        path,
+        ...map,
+        cases: map.cases?.map((c) => caseWithTest(root, map.feature, c)),
+      };
     })
     .filter((feature) => !wanted || feature.feature === wanted);
 }
@@ -797,6 +861,7 @@ export function caseInputs(root, c, support) {
     cmd,
     expect,
     runAll,
+    case: caseId,
   } = c;
   if (isPytest(c)) {
     const pkg = pytestPackage({ root }, c);
@@ -821,6 +886,7 @@ export function caseInputs(root, c, support) {
           cmd,
           expect,
           runAll,
+          case: caseId,
         },
         code: file ? sha1Of(root, file) : null,
         test: test ? sha1Of(root, test) : null,
@@ -907,6 +973,7 @@ export async function sabotage(root, config, opts = {}) {
   if (opts.check) {
     const problems = [...mapErrors];
     for (const c of cases) {
+      if (c.mapError) continue;
       let why = refusal(root, c, run.testFiles, run.guardRoots);
       const pkg = !why && isSwift(c) ? swiftPackage(run, c) : null;
       why ??= pkg?.refused;
@@ -925,6 +992,7 @@ export async function sabotage(root, config, opts = {}) {
       if (line) problems.push(line);
       if (
         c.test &&
+        !c.case &&
         !testExists(root, `${c.test} > ${c.testName}`, { printed: true })
       )
         problems.push(
@@ -932,7 +1000,9 @@ export async function sabotage(root, config, opts = {}) {
         );
       const twins =
         c.test && existsSync(join(root, c.test))
-          ? testTitles(join(root, c.test)).filter((t) => t.title === c.testName)
+          ? testTitles(readFileSync(join(root, c.test), 'utf8')).filter(
+              (t) => t.title === c.testName,
+            )
           : [];
       if (twins.length > 1)
         problems.push(
@@ -1120,6 +1190,7 @@ function record(run, c, verdict) {
     test: c.test ?? null,
     testName: c.testName ?? null,
     cmd: c.cmd !== undefined,
+    ...(c.case && { case: c.case, failed: c.failed }),
     verdict,
     support: c.pkg?.support,
     inputs: c.inputs,
@@ -1305,14 +1376,20 @@ async function runCase(ctx, c, baselines) {
     writeFileSync(path, broken);
     if (inPlace) run.restore = restore;
     if (c.settleMs) await new Promise((r) => setTimeout(r, c.settleMs));
-    result = verdict(c, await runTest(ctx, c, base));
+    const first = await runTest(ctx, c, base);
+    result = verdict(c, first);
     // A flaky test fails at random; a real catch fails again on the same broken code.
     if (result === 'caught') {
-      const again = verdict(c, await runTest(ctx, c, base));
+      const second = await runTest(ctx, c, base);
+      const again = verdict(c, second);
       if (again !== 'caught')
         result =
           again ??
           `FLAKY: ${c.name} (failed once, then passed on the same broken code)`;
+      else {
+        const both = failedNames(c, second);
+        c.failed = failedNames(c, first).filter((name) => both.includes(name));
+      }
     }
   } finally {
     if (inPlace) failure = restore();

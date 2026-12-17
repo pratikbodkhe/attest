@@ -1,7 +1,7 @@
 import { spawnSync } from 'child_process';
-import { realpathSync, writeFileSync } from 'fs';
+import { realpathSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { join, relative, resolve, sep } from 'path';
-import { invalid, filled, readJson } from './util.mjs';
+import { invalid, filled, inside, isFile, readJson } from './util.mjs';
 import { isClassRef, isJestRef, isPytestRef } from './proof.mjs';
 
 const TIERS = ['T1', 'T2', 'T3', 'T4'];
@@ -107,7 +107,44 @@ export function loadSpec(root, rel) {
     if (!['server', 'phone', 'device'].includes(store))
       bad(`write ${id} store must be server, phone or device`);
   checkIntentShape(spec, bad);
+  if (spec.testFiles !== undefined) {
+    if (
+      !Array.isArray(spec.testFiles) ||
+      !spec.testFiles.length ||
+      spec.testFiles.some((file) => typeof file !== 'string')
+    )
+      bad('testFiles must be a list of paths');
+    const others = testFilesWhere(root, (name) => name !== rel);
+    for (const [at, file] of spec.testFiles.entries()) {
+      if (spec.testFiles.indexOf(file) !== at)
+        bad(`testFiles ${file} is listed twice`);
+      const path = inside(root, file);
+      if (!path) bad(`testFiles ${file} is outside the repository`);
+      if (!isFile(path)) bad(`testFiles ${file} is not a file`);
+      if (others.includes(file))
+        bad(`testFiles ${file} is in testFiles of another spec`);
+    }
+  }
   return spec;
+}
+
+/** The paths in testFiles of the specs that keep(path, spec) accepts; a spec that does not read is skipped. */
+export function testFilesWhere(root, keep) {
+  const dir = join(root, 'spec', 'features');
+  if (!statSync(dir, { throwIfNoEntry: false })) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.json'))
+    .flatMap((name) => {
+      const path = `spec/features/${name}`;
+      try {
+        const spec = readJson(root, path);
+        return keep(path, spec) && Array.isArray(spec?.testFiles)
+          ? spec.testFiles.filter((file) => typeof file === 'string')
+          : [];
+      } catch {
+        return [];
+      }
+    });
 }
 
 // A test is text or {test, needs}.
