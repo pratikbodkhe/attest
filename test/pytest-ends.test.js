@@ -545,80 +545,60 @@ describe('R:unreadable, W:receipts:torn-line and X:hostile-input: a report attes
     expect(gate(dir).lines).toEqual([`INVALID ${RECEIPTS_PATH}: malformed`]);
   });
 
-  test('a report of another version prints unknown version', () => {
-    const { out, dir, before, report } = withEdits([
-      { kind: 'version', value: 1 },
-    ]);
-    expect(report.note.versioned).toBe(true);
-    expect(ended(out, dir, before)).toEqual({
-      status: 1,
-      said: [unreadable('unknown version 1')],
-      kept: true,
-    });
-  });
-
-  test('a record kind attest does not know prints its kind and line', () => {
-    const { out, dir, before, report } = withEdits([
-      {
-        kind: 'insertAfter',
-        nodeid: FREE,
-        record: { version: 0, kind: 'mystery' },
-      },
-    ]);
-    expect(ended(out, dir, before)).toEqual({
-      status: 1,
-      said: [
-        unreadable(
-          `unknown record kind mystery on line ${report.note.insertedLine}`,
-        ),
+  test.each([
+    [
+      'of another version',
+      'unknown version',
+      [{ kind: 'version', value: 1 }],
+      () => 'unknown version 1',
+    ],
+    [
+      'with a record kind attest does not know',
+      'its kind and line',
+      [
+        {
+          kind: 'insertAfter',
+          nodeid: FREE,
+          record: { version: 0, kind: 'mystery' },
+        },
       ],
-      kept: true,
-    });
-  });
-
-  test('a known record without a field attest reads, or with a value of the wrong type, prints the line and the field', () => {
-    const seen = ['dropField', 'wrongType'].map((kind) => {
-      const { out, dir, before, report } = withEdits([{ kind, nodeid: FREE }]);
-      return {
-        kind,
-        ...ended(out, dir, before),
-        expected: [
-          unreadable(
-            `line ${report.note.fieldLine} is missing ${report.note.field}`,
-          ),
-        ],
-      };
-    });
-    expect(seen).toEqual(
-      seen.map((s) => ({
-        kind: s.kind,
+      (note) => `unknown record kind mystery on line ${note.insertedLine}`,
+    ],
+    [
+      'with a known record that lacks a field attest reads',
+      'the line and the field',
+      [{ kind: 'dropField', nodeid: FREE }],
+      (note) => `line ${note.fieldLine} is missing ${note.field}`,
+    ],
+    [
+      'with a field value of the wrong type',
+      'the line and the field',
+      [{ kind: 'wrongType', nodeid: FREE }],
+      (note) => `line ${note.fieldLine} is missing ${note.field}`,
+    ],
+    [
+      'without the start record of a test',
+      'that the test ended without starting',
+      [{ kind: 'dropStart', nodeid: FREE }],
+      () => `${FREE} ended without starting`,
+    ],
+    [
+      'with no end of session',
+      'no end of session',
+      [{ kind: 'dropLast' }],
+      () => 'no end of session',
+    ],
+  ])(
+    'a report %s prints %s, exit 1, receipts byte for byte as before',
+    (_report, _prints, edits, reason) => {
+      const { out, dir, before, report } = withEdits(edits);
+      expect(ended(out, dir, before)).toEqual({
         status: 1,
-        said: s.expected,
+        said: [unreadable(reason(report.note))],
         kept: true,
-        expected: s.expected,
-      })),
-    );
-  });
-
-  test('a test whose start record is gone ended without starting', () => {
-    const { out, dir, before } = withEdits([
-      { kind: 'dropStart', nodeid: FREE },
-    ]);
-    expect(ended(out, dir, before)).toEqual({
-      status: 1,
-      said: [unreadable(`${FREE} ended without starting`)],
-      kept: true,
-    });
-  });
-
-  test('a report with no end of session prints no end of session', () => {
-    const { out, dir, before } = withEdits([{ kind: 'dropLast' }]);
-    expect(ended(out, dir, before)).toEqual({
-      status: 1,
-      said: [unreadable('no end of session')],
-      kept: true,
-    });
-  });
+      });
+    },
+  );
 
   test('with several problems the first reason in the rule order wins, not the first line', () => {
     const { out, dir, before, report } = withEdits([
