@@ -1,7 +1,7 @@
 {
   "feature": "pinned-run",
   "tier": "T3",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": [
       "intent/plugin/request.md",

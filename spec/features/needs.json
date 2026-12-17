@@ -1,7 +1,7 @@
 {
   "feature": "needs",
   "tier": "T3",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/needs/request.md"],
     "quotes": [
