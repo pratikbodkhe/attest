@@ -11,6 +11,7 @@ const {
 } = require('fs');
 const { tmpdir } = require('os');
 const { join } = require('path');
+const { stampOf } = require('../core/receipts.cjs');
 const {
   ADAPTER,
   CLI,
@@ -372,33 +373,85 @@ describe('attest join <folder>...', () => {
     expect(readFileSync(verdictsFile(), 'utf8')).toBe(earlier);
   });
 
-  it('in a pinned project the attest version of each machine travels with its receipts, and a missing one is NOT RUN', () => {
+  it('the attest version of each machine travels inside its receipts, and another version is NOT RUN', () => {
     attestProject(dir, SINGLE_SPEC);
-    write(
-      dir,
-      'attest.json',
-      JSON.stringify({ pin: { tag: 'v0.6.0', commit: 'a'.repeat(40) } }),
-    );
-    git(dir, 'add', '-A');
     expect(jestRun(dir).status).toBe(0);
-    for (const folder of ['with', 'without']) {
+    const writersFile = join(dir, '.receipts', 'attest-versions.json');
+    expect(existsSync(writersFile)).toBe(false);
+    const recorded = JSON.parse(readFileSync(receiptsFile(), 'utf8')).files;
+    expect(recorded['price.spec.js'].attest).toBe(
+      require('../package.json').version,
+    );
+    for (const folder of ['same', 'other', 'pinned']) {
       mkdirSync(join(dir, folder));
       cpSync(receiptsFile(), join(dir, folder, 'receipts.json'));
     }
-    cpSync(
-      join(dir, '.receipts', 'attest-versions.json'),
-      join(dir, 'with', 'attest-versions.json'),
-    );
+    const otherFile = join(dir, 'other', 'receipts.json');
+    const other = JSON.parse(readFileSync(otherFile, 'utf8'));
+    other.files['price.spec.js'].attest = '0.5.0';
+    writeFileSync(otherFile, JSON.stringify(other));
     const joined = {
       status: 0,
       lines: ['joined 2 tests from 1 files and 0 sabotage verdicts'],
     };
-    expect(joinRun('with')).toEqual(joined);
-    expect(runGate(dir)).toEqual({
+    const covered = {
       status: 0,
       lines: ['prices: 1 cases covered, 0 waived'],
+    };
+    expect(joinRun('same')).toEqual(joined);
+    expect(runGate(dir)).toEqual(covered);
+    expect(joinRun('other')).toEqual(joined);
+    expect(runGate(dir)).toEqual({
+      status: 1,
+      lines: [
+        'NOT RUN prices R:tax price.spec.js > tax is added to a price: run npm test',
+      ],
     });
-    expect(joinRun('without')).toEqual(joined);
+    write(
+      dir,
+      'attest.json',
+      JSON.stringify({
+        requireSabotage: ['prices'],
+        pin: { tag: 'v0.6.0', commit: 'a'.repeat(40) },
+      }),
+    );
+    git(dir, 'add', 'attest.json');
+    expect(jestRun(dir).status).toBe(0);
+    expect(
+      JSON.parse(readFileSync(receiptsFile(), 'utf8')).files['price.spec.js']
+        .attest,
+    ).toBe(`${require('../package.json').version} ${'a'.repeat(40)}`);
+    cpSync(receiptsFile(), join(dir, 'pinned', 'receipts.json'));
+    expect(joinRun('pinned')).toEqual(joined);
+    expect(runGate(dir)).toEqual(covered);
+  });
+
+  it('a folder in the 0.6.0 layout joins without INVALID and its tests are NOT RUN', () => {
+    attestProject(dir, SINGLE_SPEC);
+    expect(jestRun(dir).status).toBe(0);
+    const legacy = JSON.parse(readFileSync(receiptsFile(), 'utf8'));
+    for (const entry of Object.values(legacy.files)) delete entry.attest;
+    writeFolders({
+      legacy: {
+        'receipts.json': JSON.stringify(legacy),
+        'attest-versions.json': JSON.stringify({
+          'price.spec.js': stampOf(dir),
+        }),
+      },
+    });
+    const out = joinRun('legacy');
+    expect({
+      status: out.status,
+      lines: out.lines,
+      invalid: out.lines.filter((l) => l.startsWith('INVALID')),
+    }).toEqual({
+      status: 0,
+      lines: ['joined 2 tests from 1 files and 0 sabotage verdicts'],
+      invalid: [],
+    });
+    expect(existsSync(join(dir, '.receipts', 'attest-versions.json'))).toBe(
+      false,
+    );
     expect(runGate(dir)).toEqual({
       status: 1,
       lines: [

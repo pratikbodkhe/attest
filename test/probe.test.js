@@ -313,6 +313,7 @@ describe('where a real jest run leaves its receipts', () => {
     }).toEqual({
       files: {
         'home.test.js': {
+          attest: require('../package.json').version,
           sha1: expect.stringMatching(/^[0-9a-f]{40}$/),
           tree: expect.stringMatching(/^[0-9a-f]{40}$/),
           machine: { os: process.platform, node: process.versions.node },

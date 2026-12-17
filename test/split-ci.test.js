@@ -13,6 +13,7 @@ const { join } = require('path');
 const yaml = require('js-yaml');
 const { evaluate } = require('./support/expression');
 const { REPO, git, gitRepo, sha1, treeOf, write } = require('./support/repo');
+const { stampOf } = require('../core/receipts.cjs');
 
 jest.setTimeout(120000);
 
@@ -138,10 +139,12 @@ const project = () => {
   git(root, 'add', '-A');
   git(root, 'commit', '-q', '-m', 'project');
   const tree = treeOf(root);
+  const attest = stampOf(root);
   const entries = ({ os, node }) => ({
     'test/a.test.js': {
       sha1: sha1(readFileSync(join(root, 'test/a.test.js'))),
       tree,
+      attest,
       machine: { os, node: String(node) },
       tests: [
         {
@@ -157,6 +160,7 @@ const project = () => {
     'test/b.test.js': {
       sha1: sha1(readFileSync(join(root, 'test/b.test.js'))),
       tree,
+      attest,
       machine: { os, node: String(node) },
       tests: [
         {

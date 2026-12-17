@@ -710,10 +710,7 @@ test('runs after it in the same file', () => {
           passed('runs after it in the same file', 3),
         ],
         later: [passed('runs in a later file', 1)],
-        otherFiles: [
-          ['attest-versions.json', '{}'],
-          ['receipts.json', JSON.stringify({ files: {} })],
-        ],
+        otherFiles: [['receipts.json', JSON.stringify({ files: {} })]],
       });
     });
   });

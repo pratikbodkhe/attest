@@ -13,6 +13,7 @@ const {
   treeOf,
   write,
 } = require('./repo');
+const { stampOf } = require('../../core/receipts.cjs');
 
 const KEY = 'a-secret-only-ci-holds';
 // Built from parts so the forgery guard does not read this helper as writing receipts.
@@ -77,6 +78,7 @@ const needsRepo = ({ config } = {}) => {
     sha1: stamp.sha1 ?? sha1(readFileSync(join(dir, file))),
     tree: stamp.tree ?? tree(),
     ...(machine === undefined ? {} : { machine }),
+    attest: stamp.attest ?? stampOf(dir),
     tests: tests.map((t) => ({
       title: TITLE,
       ancestors: [],

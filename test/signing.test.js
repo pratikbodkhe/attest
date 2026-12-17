@@ -11,6 +11,7 @@ const {
   treeOf,
   write,
 } = require('./support/repo');
+const { stampOf } = require('../core/receipts.cjs');
 
 const KEY = 'a-secret-only-ci-holds';
 const hmac = (key, body) =>
@@ -126,6 +127,7 @@ test('cannot see the key', () => {
       JSON.stringify({
         files: {
           'price.test.js': {
+            attest: stampOf(dir),
             sha1: sha1(readFileSync(join(dir, 'price.test.js'))),
             tree: treeOf(dir, {
               ignore: ['spec/', 'docs/', '.receipts/', '*.md'],

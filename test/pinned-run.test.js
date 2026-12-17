@@ -733,6 +733,108 @@ describe('R:stale-on-pin: receipts of other attest versions, by kind', () => {
     };
   };
 
+  const forgetVersion = (dir) => {
+    const receipts = receiptsIn(dir);
+    delete receipts.files['price.test.js'].attest;
+    writeFileSync(
+      join(dir, RECEIPTS, 'receipts.json'),
+      JSON.stringify(receipts),
+    );
+  };
+
+  const FIXTURE = join(__dirname, 'support', 'sabotage-project');
+  const TEST = 'price.spec.js > tax is added to a price';
+  const NOT_SABOTAGED =
+    'NOT SABOTAGED prices R:tax: no sabotage case caught on the current code and test names one of its tests; run attest sabotage';
+  const scenario = (sabotagedBy) => {
+    const dir = track(gitRepo('attest-stale-sabotage-'));
+    const link = join(track(temp('attest-stale-adapter-')), 'jest');
+    const adapterOf = (plugin) => {
+      rmSync(link, { recursive: true, force: true });
+      symlinkSync(join(plugin, 'adapters', 'jest'), link);
+    };
+    adapterOf(sabotagedBy);
+    const work = track(temp('attest-stale-sabotage-work-'));
+    cpSync(join(FIXTURE, 'src'), join(dir, 'src'), { recursive: true });
+    cpSync(join(FIXTURE, 'price.spec.js'), join(dir, 'price.spec.js'));
+    write(
+      dir,
+      'jest.config.json',
+      JSON.stringify({
+        transform: {},
+        setupFilesAfterEnv: [join(link, 'setup.js')],
+        reporters: [join(link, 'reporter.cjs')],
+        modulePaths: [join(REPO, 'node_modules')],
+      }),
+    );
+    write(dir, '.gitignore', '.receipts\nnode_modules\n');
+    symlinkSync(join(REPO, 'node_modules'), join(dir, 'node_modules'));
+    write(dir, 'attest.json', JSON.stringify({ requireSabotage: ['prices'] }));
+    write(dir, 'spec/hostile-axes.json', '[]');
+    write(
+      dir,
+      'spec/features/prices.json',
+      JSON.stringify({
+        feature: 'prices',
+        tier: 'T1',
+        status: 'done',
+        rules: [{ id: 'tax', ears: 'THE app SHALL add tax' }],
+        cases: { 'R:tax': { sees: 'tax added', tests: [TEST] } },
+      }),
+    );
+    write(
+      dir,
+      'sabotage/prices.json',
+      JSON.stringify({
+        feature: 'prices',
+        requirements: [
+          {
+            id: 'P-1',
+            requirement: 'Prices show tax',
+            tier: 'T1',
+            impact: 'i',
+            blastRadius: 'b',
+            security: 's',
+            ui: 'u',
+            devops: 'd',
+            tests: {
+              positive: [TEST],
+              edge: ['price.spec.js > a zero price is free'],
+            },
+          },
+        ],
+        cases: [
+          {
+            name: 'tax is dropped',
+            requirement: 'P-1',
+            file: 'src/price.js',
+            find: 'return amount * 1.1;',
+            replace: 'return amount;',
+            test: 'price.spec.js',
+            testName: 'tax is added to a price',
+            why: 'a price without tax undercharges',
+          },
+        ],
+      }),
+    );
+    git(dir, 'add', '-A');
+    const envOf = () => cleanEnv();
+    const jestBy = (plugin) => {
+      adapterOf(plugin);
+      return spawnSync(
+        process.execPath,
+        [require.resolve('jest/bin/jest'), '--config', 'jest.config.json'],
+        { cwd: dir, encoding: 'utf8', timeout: 120000, env: envOf() },
+      ).status;
+    };
+    const cliBy = (plugin, args) => inherit(plugin, dir, args, envOf());
+    expect(jestBy(sabotagedBy)).toBe(0);
+    expect(cliBy(sabotagedBy, ['sabotage', '--work', work]).lines).toEqual([
+      '1 of 1 caught',
+    ]);
+    return { jestBy, cliBy, dir };
+  };
+
   test('pytest and Swift receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0', () => {
     pythonSide.requirePytest();
     const py = track(pythonSide.pytestRepo());
@@ -780,102 +882,6 @@ describe('R:stale-on-pin: receipts of other attest versions, by kind', () => {
   });
 
   test('a sabotage result written by v0.5.0 shows NOT RUN on a machine whose plugin updated to v0.6.0', () => {
-    const FIXTURE = join(__dirname, 'support', 'sabotage-project');
-    const TEST = 'price.spec.js > tax is added to a price';
-    const NOT_SABOTAGED =
-      'NOT SABOTAGED prices R:tax: no sabotage case caught on the current code and test names one of its tests; run attest sabotage';
-    const scenario = (sabotagedBy) => {
-      const dir = track(gitRepo('attest-stale-sabotage-'));
-      const link = join(track(temp('attest-stale-adapter-')), 'jest');
-      const adapterOf = (plugin) => {
-        rmSync(link, { recursive: true, force: true });
-        symlinkSync(join(plugin, 'adapters', 'jest'), link);
-      };
-      adapterOf(sabotagedBy);
-      const work = track(temp('attest-stale-sabotage-work-'));
-      cpSync(join(FIXTURE, 'src'), join(dir, 'src'), { recursive: true });
-      cpSync(join(FIXTURE, 'price.spec.js'), join(dir, 'price.spec.js'));
-      write(
-        dir,
-        'jest.config.json',
-        JSON.stringify({
-          transform: {},
-          setupFilesAfterEnv: [join(link, 'setup.js')],
-          reporters: [join(link, 'reporter.cjs')],
-          modulePaths: [join(REPO, 'node_modules')],
-        }),
-      );
-      write(dir, '.gitignore', '.receipts\nnode_modules\n');
-      symlinkSync(join(REPO, 'node_modules'), join(dir, 'node_modules'));
-      write(
-        dir,
-        'attest.json',
-        JSON.stringify({ requireSabotage: ['prices'] }),
-      );
-      write(dir, 'spec/hostile-axes.json', '[]');
-      write(
-        dir,
-        'spec/features/prices.json',
-        JSON.stringify({
-          feature: 'prices',
-          tier: 'T1',
-          status: 'done',
-          rules: [{ id: 'tax', ears: 'THE app SHALL add tax' }],
-          cases: { 'R:tax': { sees: 'tax added', tests: [TEST] } },
-        }),
-      );
-      write(
-        dir,
-        'sabotage/prices.json',
-        JSON.stringify({
-          feature: 'prices',
-          requirements: [
-            {
-              id: 'P-1',
-              requirement: 'Prices show tax',
-              tier: 'T1',
-              impact: 'i',
-              blastRadius: 'b',
-              security: 's',
-              ui: 'u',
-              devops: 'd',
-              tests: {
-                positive: [TEST],
-                edge: ['price.spec.js > a zero price is free'],
-              },
-            },
-          ],
-          cases: [
-            {
-              name: 'tax is dropped',
-              requirement: 'P-1',
-              file: 'src/price.js',
-              find: 'return amount * 1.1;',
-              replace: 'return amount;',
-              test: 'price.spec.js',
-              testName: 'tax is added to a price',
-              why: 'a price without tax undercharges',
-            },
-          ],
-        }),
-      );
-      git(dir, 'add', '-A');
-      const envOf = () => cleanEnv();
-      const jestBy = (plugin) => {
-        adapterOf(plugin);
-        return spawnSync(
-          process.execPath,
-          [require.resolve('jest/bin/jest'), '--config', 'jest.config.json'],
-          { cwd: dir, encoding: 'utf8', timeout: 120000, env: envOf() },
-        ).status;
-      };
-      const cliBy = (plugin, args) => inherit(plugin, dir, args, envOf());
-      expect(jestBy(sabotagedBy)).toBe(0);
-      expect(cliBy(sabotagedBy, ['sabotage', '--work', work]).lines).toEqual([
-        '1 of 1 caught',
-      ]);
-      return { jestBy, cliBy };
-    };
     const COVERED = {
       status: 0,
       lines: ['prices: 1 cases covered, 0 waived'],
@@ -904,27 +910,45 @@ describe('R:stale-on-pin: receipts of other attest versions, by kind', () => {
     const dir = provenProject('v0.5.0');
     const plugin = copies['0.5.0'];
     expect(jestWith(dir, plugin).status).toBe(0);
-    const recorded = join(dir, RECEIPTS, 'attest-versions.json');
-    expect(existsSync(recorded)).toBe(true);
+    expect(receiptsIn(dir).files['price.test.js'].attest).toBe(
+      `0.5.0 ${up.commits['v0.5.0']}`,
+    );
     expect(run(['gate'], { plugin, cwd: dir }).status).toBe(0);
-    rmSync(recorded);
+    forgetVersion(dir);
     const out = run(['gate'], { plugin, cwd: dir });
-    expect(out.status).toBe(1);
-    expect(out.lines).toContain(NOT_RUN);
+    expect({ status: out.status, lines: out.lines }).toEqual({
+      status: 1,
+      lines: [NOT_RUN],
+    });
   });
 
-  test('in a project without a pin, a receipt with no recorded attest version still counts', () => {
+  test('in a project without a pin, a receipt with no recorded attest version shows NOT RUN', () => {
     const dir = provenProject(null);
     const plugin = copies['0.5.0'];
     expect(jestWith(dir, plugin).status).toBe(0);
-    const recorded = join(dir, RECEIPTS, 'attest-versions.json');
-    expect(existsSync(recorded)).toBe(true);
-    rmSync(recorded);
+    expect(run(['gate'], { plugin, cwd: dir }).status).toBe(0);
+    forgetVersion(dir);
     const out = run(['gate'], { plugin, cwd: dir });
-    expect([
-      out.status,
-      out.lines.filter((l) => l.startsWith('NOT RUN')),
-    ]).toEqual([0, []]);
+    expect({ status: out.status, lines: out.lines }).toEqual({
+      status: 1,
+      lines: [NOT_RUN],
+    });
+  });
+
+  test('in a project without a pin, a sabotage result with no recorded attest version shows NOT RUN', () => {
+    const { cliBy, dir } = scenario(copies['0.6.0']);
+    expect(cliBy(copies['0.6.0'], ['gate', '--merge'])).toEqual({
+      status: 0,
+      lines: ['prices: 1 cases covered, 0 waived'],
+    });
+    const file = join(dir, RECEIPTS, 'sabotage.json');
+    const written = JSON.parse(readFileSync(file, 'utf8'));
+    for (const verdict of written.cases) delete verdict.attest;
+    writeFileSync(file, JSON.stringify(written));
+    expect(cliBy(copies['0.6.0'], ['gate', '--merge'])).toEqual({
+      status: 1,
+      lines: [NOT_SABOTAGED],
+    });
   });
 
   test('after attest pin every receipt shows NOT RUN in a project whose tree.extensions leaves attest.json out', () => {
