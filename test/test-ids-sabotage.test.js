@@ -392,6 +392,71 @@ describe('a sabotage case named by the id of a case', () => {
     }
   });
 
+  it.each([
+    [
+      'a case that is a number',
+      5,
+      ['tests/test_price.py'],
+      'case must be the id of a case',
+    ],
+    [
+      'a case that is a list',
+      ['R:tax'],
+      ['tests/test_price.py'],
+      'case must be the id of a case',
+    ],
+    [
+      'a testFiles entry that is no text',
+      'R:tax',
+      [5],
+      'R:tax stands for no test',
+    ],
+  ])(
+    '[R:break-by-case] %s prints its MAP line, and the other cases are still checked',
+    (_what, id, testFiles, reason) => {
+      const repo = priceRepo({
+        testFiles,
+        files: {
+          'tests/test_price.py': {
+            source: 'def test_R_tax():\n    assert 1\n',
+          },
+          'src/price.js': { source: 'exports.withTax = (a) => a * 1.1;\n' },
+        },
+      });
+      const breakIn = (name, extra) => ({
+        name,
+        file: 'src/price.js',
+        find: 'a * 1.1',
+        replace: 'a',
+        why: 'a price without tax undercharges',
+        ...extra,
+      });
+      try {
+        write(
+          repo.dir,
+          'sabotage/prices.json',
+          JSON.stringify({
+            feature: 'prices',
+            cases: [
+              breakIn('tax is dropped', { case: id }),
+              breakIn('no test named', {}),
+            ],
+          }),
+        );
+        git(repo.dir, 'add', '-A');
+        expect(repo.run('sabotage', '--check')).toEqual({
+          status: 1,
+          lines: [
+            `MAP: prices case tax is dropped: ${reason}`,
+            'REFUSED: no test named (needs a test or a cmd)',
+          ],
+        });
+      } finally {
+        repo.cleanup();
+      }
+    },
+  );
+
   it('[R:break-by-case] an id no test carries is refused with the MAP line', () => {
     const repo = priceRepo({
       testFiles: ['test/a.test.js'],

@@ -117,6 +117,18 @@ describe('test files', () => {
     expect(result.status).toBe(1);
   });
 
+  it('[R:test-files] a file listed twice prints the INVALID line and exits 1', () => {
+    const repo = project({
+      testFiles: [PRICE, PRICE],
+      files: { [PRICE]: jestFile(['[R:tax] adds 10%']) },
+    });
+    const result = gate(repo);
+    expect(result.lines).toEqual([
+      'INVALID spec/features/prices.json: testFiles test/price.test.js is listed twice',
+    ]);
+    expect(result.status).toBe(1);
+  });
+
   it('[R:test-files] a file named by two specs prints INVALID for each and exits 1', () => {
     const repo = project({
       testFiles: [PRICE],
@@ -515,6 +527,30 @@ describe('test ids at the base', () => {
       'old = "def test_R_tax__b():"\n',
     ],
     [
+      'a comment with no space before it',
+      PRICE,
+      "test('[R:tax] adds 20%', () => {});\n",
+      "foo();// test('[R:tax] adds 20%', () => {});\n",
+    ],
+    [
+      'a text that looks like a test call',
+      PRICE,
+      "test('[R:tax] adds 20%', () => {});\n",
+      'const s = "test(\'[R:tax] adds 20%\', () => {})";\n',
+    ],
+    [
+      'a template of several lines that looks like a test call',
+      PRICE,
+      "test('[R:tax] adds 20%', () => {});\n",
+      "const s = `\ntest('[R:tax] adds 20%', () => {});\n`;\n",
+    ],
+    [
+      'a Python comment after code',
+      'tests/test_price.py',
+      'def test_R_tax__b():\n    assert True\n',
+      'tax = 1  # def test_R_tax__b():\n',
+    ],
+    [
       'a Python comment',
       'tests/test_price.py',
       'def test_R_tax__b():\n    assert True\n',
@@ -547,6 +583,47 @@ describe('test ids at the base', () => {
       ]);
     },
   );
+
+  it('[R:fewer-tests] a Kotlin comment with no space before it hides no deleted test', () => {
+    const named = (name) => `@Test fun ${name}() = check(1 == 1)\n`;
+    const tests = [pytestTest('R_tax__a', { suites: [] })];
+    const repo = project({
+      testFiles: [KOTLIN_FILE],
+      files: {
+        [KOTLIN_FILE]: { source: named('R_tax__a') + named('R_tax__b'), tests },
+      },
+    });
+    commitBase(repo);
+    repo.put(
+      KOTLIN_FILE,
+      `${named('R_tax__a')}val x = 1;// fun R_tax__b() {\n`,
+      tests,
+    );
+    expect(weakened(gate(repo, '--base', 'main'))).toEqual([
+      'WEAKENED prices R:tax: tests with the id: 1, at main: 2',
+    ]);
+  });
+
+  it('[R:fewer-tests] listing one of two tagged tests is fewer tests, and listing both is not', () => {
+    const two = ['[R:tax] adds 10%', '[R:tax] adds 20%'];
+    const repo = project({
+      testFiles: [PRICE],
+      files: { [PRICE]: jestFile(two) },
+    });
+    commitBase(repo);
+    const list = (titles) => {
+      const tests = titles.map((title) => `${PRICE} > ${title}`);
+      repo.writeSpec(
+        priceSpec({ testFiles: [PRICE], cases: { 'R:tax': { tests } } }),
+        'prices.json',
+      );
+      return weakened(gate(repo, '--base', 'main'));
+    };
+    expect(list(two)).toEqual([]);
+    expect(list(two.slice(0, 1))).toEqual([
+      'WEAKENED prices R:tax: tests with the id: 1, at main: 2',
+    ]);
+  });
 
   it('[R:fewer-tests] a title with // in it still counts', () => {
     const two = ['[R:tax] adds 10%', '[R:tax] 5 // 2 is 2'];
