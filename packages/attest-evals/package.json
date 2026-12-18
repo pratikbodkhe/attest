@@ -1,0 +1,19 @@
+{
+  "name": "attest-evals",
+  "version": "0.6.0",
+  "description": "Runs attest eval: each agent prompt does its job, checked by code, and a weakened copy of the prompt fails.",
+  "license": "MIT",
+  "author": "Pratik Bodkhe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pratikbodkhe/attest.git",
+    "directory": "packages/attest-evals"
+  },
+  "type": "module",
+  "files": [
+    "run.mjs"
+  ],
+  "peerDependencies": {
+    "attest-cli": "0.6.0"
+  }
+}

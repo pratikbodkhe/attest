@@ -24,6 +24,18 @@ The name `attest` is already taken on npm by another package, so `npx attest` wo
 
 So the npm package is named `attest-cli`, and the command it installs stays `attest` (the bin name). A person with no install runs `npx attest-cli <command>`; in a project where attest-cli is installed, `npx attest <command>` runs it.
 
+## The evals package (2026-12-18)
+
+Asked where the evals should live (their own package, kept in attest, or dropped), the owner chose:
+
+> Own package
+
+and asked:
+
+> If someone else wants to run the evals then? Should they clone another one?
+
+The answer he was given (not his words): no second clone. The eval runner stays in the attest repository under `packages/attest-evals` and is published to npm as its own package; `attest eval` keeps working by handing off to it, and an attest installed from npm without it says which package to install. An attest-cli and attest-evals of different versions are kept apart by the peer pin alone; anything past that is out of scope.
+
 ## Out of scope
 
 Decided for the owner by the delegated approver on 2026-12-10 (not the owner's words):

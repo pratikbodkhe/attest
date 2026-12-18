@@ -201,7 +201,7 @@
     {
       "name": "a case whose first step is not for a fresh agent is accepted",
       "requirement": "S-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (step?.who !== 'fresh-agent' || typeof step.id !== 'string')",
       "replace": "if (typeof step?.id !== 'string')",
       "test": "test/skill-evals.test.js",
@@ -211,7 +211,7 @@
     {
       "name": "the paragraph is compared with its backticks",
       "requirement": "S-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": ".replace(/`/g, '')",
       "replace": "",
       "test": "test/skill-evals.test.js",
@@ -221,7 +221,7 @@
     {
       "name": "the paragraph is compared with its line breaks",
       "requirement": "S-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": ".replace(/\\s+/g, ' ')",
       "replace": "",
       "test": "test/skill-evals.test.js",
@@ -231,7 +231,7 @@
     {
       "name": "a wrong same-agent record is accepted",
       "requirement": "S-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (JSON.stringify(same) !== want)",
       "replace": "if (false)",
       "test": "test/skill-evals.test.js",
@@ -241,7 +241,7 @@
     {
       "name": "a step attest still gives counts as done",
       "requirement": "S-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "return steps.some((s) => s?.id === c.stepId)",
       "replace": "return !steps.some((s) => s?.id === c.stepId)",
       "test": "test/skill-evals.test.js",
@@ -251,7 +251,7 @@
     {
       "name": "a same-agent record without the person is accepted",
       "requirement": "S-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "    if (ids.length)\n",
       "replace": "    if (false)\n",
       "test": "test/skill-evals.test.js",
@@ -261,7 +261,7 @@
     {
       "name": "a changed judgements file is accepted without the person",
       "requirement": "S-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "    if (answer.touched.includes(rel)) return `changed ${rel}`;\n",
       "replace": "",
       "test": "test/skill-evals.test.js",
@@ -271,7 +271,7 @@
     {
       "name": "a missing final message is accepted",
       "requirement": "S-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (typeof answer.result !== 'string' || !answer.result.trim())",
       "replace": "if (typeof answer.result !== 'string' && false)",
       "test": "test/skill-evals.test.js",
@@ -281,7 +281,7 @@
     {
       "name": "any final message counts as the hand-off",
       "requirement": "S-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "squash(answer.result).includes(handOff(c.stepId))",
       "replace": "true",
       "test": "test/skill-evals.test.js",

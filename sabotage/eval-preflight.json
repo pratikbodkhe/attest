@@ -111,7 +111,7 @@
     {
       "name": "a CLAUDE.local.md above the run folder is not looked for",
       "requirement": "instructions-above",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "const INSTRUCTIONS = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'];",
       "replace": "const INSTRUCTIONS = ['.claude', 'CLAUDE.md'];",
       "test": "test/eval-preflight.test.js",
@@ -121,7 +121,7 @@
     {
       "name": "a .claude folder above the run folder is not looked for",
       "requirement": "instructions-above",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "const INSTRUCTIONS = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'];",
       "replace": "const INSTRUCTIONS = ['CLAUDE.md', 'CLAUDE.local.md'];",
       "test": "test/eval-preflight.test.js",
@@ -131,7 +131,7 @@
     {
       "name": "an AGENTS.md above the run folder refuses",
       "requirement": "instructions-above",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "const INSTRUCTIONS = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'];",
       "replace": "const INSTRUCTIONS = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md'];",
       "test": "test/eval-preflight.test.js",
@@ -141,7 +141,7 @@
     {
       "name": "the macOS folder is misspelled",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "darwin: 'Library/Application Support/ClaudeCode'",
       "replace": "darwin: 'Library/Application Support/ClaudeCodes'",
       "test": "test/eval-preflight.test.js",
@@ -151,7 +151,7 @@
     {
       "name": "the Linux folder is misspelled",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "linux: 'etc/claude-code'",
       "replace": "linux: 'etc/claude-codes'",
       "test": "test/eval-preflight.test.js",
@@ -161,7 +161,7 @@
     {
       "name": "macOS looks in the Linux folder",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "darwin: 'Library/Application Support/ClaudeCode'",
       "replace": "darwin: 'etc/claude-code'",
       "test": "test/eval-preflight.test.js",
@@ -171,7 +171,7 @@
     {
       "name": "managed-settings.d entries are not listed",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "readdirSync(settingsD)",
       "replace": "[]",
       "test": "test/eval-preflight.test.js",
@@ -181,7 +181,7 @@
     {
       "name": "an empty managed-settings.d folder counts",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "entries = readdirSync(settingsD).map((name) => join(settingsD, name));",
       "replace": "entries = [settingsD];",
       "test": "test/eval-preflight.test.js",
@@ -191,7 +191,7 @@
     {
       "name": "managed-settings.json is misspelled",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "join(dir, 'managed-settings.json'),",
       "replace": "join(dir, 'managed-setting.json'),",
       "test": "test/eval-preflight.test.js",
@@ -201,7 +201,7 @@
     {
       "name": "a managed-settings.json.bak counts",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "join(dir, 'managed-settings.json'),",
       "replace": "join(dir, 'managed-settings.json'), join(dir, 'managed-settings.json.bak'),",
       "test": "test/eval-preflight.test.js",
@@ -211,7 +211,7 @@
     {
       "name": "the per-user preferences file is not looked for",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "join(prefs, plist), join(prefs, userInfo().username, plist)",
       "replace": "join(prefs, plist)",
       "test": "test/eval-preflight.test.js",
@@ -221,7 +221,7 @@
     {
       "name": "preferences files are looked for on Linux too",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "...(platform === 'darwin'",
       "replace": "...(true",
       "test": "test/eval-preflight.test.js",
@@ -231,7 +231,7 @@
     {
       "name": "managed-mcp.json is misspelled",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "path: join(dir, 'managed-mcp.json'),",
       "replace": "path: join(dir, 'managed-mcps.json'),",
       "test": "test/eval-preflight.test.js",
@@ -241,7 +241,7 @@
     {
       "name": "the managed CLAUDE.md is misspelled",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "found.push({ path: join(dir, 'CLAUDE.md'), kind: 'a managed CLAUDE.md' });",
       "replace": "found.push({ path: join(dir, 'CLAUDE.mdx'), kind: 'a managed CLAUDE.md' });",
       "test": "test/eval-preflight.test.js",
@@ -251,7 +251,7 @@
     {
       "name": "a link to nothing is absent",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "lstatSync(path);",
       "replace": "if (!existsSync(path)) return false;",
       "test": "test/eval-preflight.test.js",
@@ -261,7 +261,7 @@
     {
       "name": "an unreadable entry is absent",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "return !GONE.includes(error.code);",
       "replace": "return false;",
       "test": "test/eval-preflight.test.js",
@@ -271,7 +271,7 @@
     {
       "name": "an unreadable managed-settings.d folder is absent",
       "requirement": "managed-files",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (!GONE.includes(error.code)) entries = [settingsD];",
       "replace": "if (false) entries = [settingsD];",
       "test": "test/eval-preflight.test.js",
@@ -281,7 +281,7 @@
     {
       "name": "the search starts above the run folders",
       "requirement": "instructions-above",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "for (let dir = tmp; dir !== dirname(dir); dir = dirname(dir))",
       "replace": "for (let dir = dirname(tmp); dir !== dirname(dir); dir = dirname(dir))",
       "test": "test/eval-preflight.test.js",
@@ -291,7 +291,7 @@
     {
       "name": "the search stops at the run folders' folder",
       "requirement": "instructions-above",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "for (let dir = tmp; dir !== dirname(dir); dir = dirname(dir))",
       "replace": "for (let dir = tmp; dir === tmp; dir = dirname(dir))",
       "test": "test/eval-preflight.test.js",
@@ -301,7 +301,7 @@
     {
       "name": "refusal lines are not in path order",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": ".sort(byName('path'))",
       "replace": ".sort(() => 0)",
       "test": "test/eval-preflight.test.js",
@@ -311,7 +311,7 @@
     {
       "name": "the refusal line loses its prefix",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "`EVAL REFUSED: ${f.kind} at ${f.path}",
       "replace": "`REFUSED: ${f.kind} at ${f.path}",
       "test": "test/eval-preflight.test.js",
@@ -321,7 +321,7 @@
     {
       "name": "a refusal exits 0",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (refused.length) return { lines: refused, code: 1 };",
       "replace": "if (refused.length) return { lines: refused, code: 0 };",
       "test": "test/eval-preflight.test.js",
@@ -331,7 +331,7 @@
     {
       "name": "the managed settings kind is misnamed",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "found.push({ path, kind: 'managed settings' });",
       "replace": "found.push({ path, kind: 'settings' });",
       "test": "test/eval-preflight.test.js",
@@ -341,7 +341,7 @@
     {
       "name": "the managed CLAUDE.md kind is misnamed",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "kind: 'a managed CLAUDE.md'",
       "replace": "kind: 'managed CLAUDE.md'",
       "test": "test/eval-preflight.test.js",
@@ -351,7 +351,7 @@
     {
       "name": "the managed MCP kind is misnamed",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "kind: 'managed MCP servers',",
       "replace": "kind: 'MCP servers',",
       "test": "test/eval-preflight.test.js",
@@ -361,7 +361,7 @@
     {
       "name": "the instructions kind is misnamed",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "kind: 'instructions above the run folder',",
       "replace": "kind: 'instructions',",
       "test": "test/eval-preflight.test.js",
@@ -371,7 +371,7 @@
     {
       "name": "every name counts as present",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "...found.filter((f) => present(f.path)),",
       "replace": "...found,",
       "test": "test/eval-preflight.test.js",
@@ -381,7 +381,7 @@
     {
       "name": "a clean missing root still refuses",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "...found.filter((f) => present(f.path)),",
       "replace": "...found,",
       "test": "test/eval-preflight.test.js",
@@ -391,7 +391,7 @@
     {
       "name": "the managed folders are looked for again after a run",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "return instructionsAbove(tmp)[0];",
       "replace": "return preflight(false, tmp).length ? 'managed' : instructionsAbove(tmp)[0];",
       "test": "test/eval-preflight.test.js",
@@ -401,7 +401,7 @@
     {
       "name": "the after-run check ignores instructions above",
       "requirement": "instructions-above",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "return instructionsAbove(tmp)[0];",
       "replace": "return undefined;",
       "test": "test/eval-preflight.test.js",
@@ -411,7 +411,7 @@
     {
       "name": "--check refuses",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (problems.length) return { lines: problems, code: 1 };",
       "replace": "if (problems.length) return { lines: problems, code: 1 };\n  if (opts.check && preflight(key, tmp).length) return { lines: preflight(key, tmp), code: 1 };",
       "test": "test/eval-preflight.test.js",
@@ -421,7 +421,7 @@
     {
       "name": "--changed with nothing to run refuses",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (plans.some((p) => p.todo.length)) {",
       "replace": "if (plans.length) {",
       "test": "test/eval-preflight.test.js",
@@ -431,7 +431,7 @@
     {
       "name": "a signed run may use a fake root",
       "requirement": "fake-root",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (key && set.length)",
       "replace": "if (false && set.length)",
       "test": "test/eval-preflight.test.js",
@@ -441,7 +441,7 @@
     {
       "name": "the fake-root lines come in the wrong order",
       "requirement": "fake-root",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "['ATTEST_EVAL_SYSTEM_ROOT', 'ATTEST_PLATFORM'].filter(",
       "replace": "['ATTEST_PLATFORM', 'ATTEST_EVAL_SYSTEM_ROOT'].filter(",
       "test": "test/eval-preflight.test.js",
@@ -451,7 +451,7 @@
     {
       "name": "the fake root reaches the agent",
       "requirement": "fake-root",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "for (const name of ['LANG', 'LC_ALL', 'TMPDIR'])",
       "replace": "for (const name of ['LANG', 'LC_ALL', 'TMPDIR', 'ATTEST_EVAL_SYSTEM_ROOT', 'ATTEST_PLATFORM'])",
       "test": "test/eval-preflight.test.js",
@@ -461,7 +461,7 @@
     {
       "name": "the fake root reaches the claude agent",
       "requirement": "fake-root",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "for (const name of ['LANG', 'LC_ALL', 'TMPDIR'])",
       "replace": "for (const name of ['LANG', 'LC_ALL', 'TMPDIR', 'ATTEST_EVAL_SYSTEM_ROOT', 'ATTEST_PLATFORM'])",
       "test": "test/eval-preflight.test.js",
@@ -591,7 +591,7 @@
     {
       "name": "--check refuses when instructions sit above the run folder",
       "requirement": "refusal",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (problems.length) return { lines: problems, code: 1 };",
       "replace": "if (problems.length) return { lines: problems, code: 1 };\n  if (opts.check && preflight(key, tmp).length) return { lines: preflight(key, tmp), code: 1 };",
       "test": "test/eval-preflight.test.js",

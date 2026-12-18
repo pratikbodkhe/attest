@@ -11,7 +11,7 @@ import { fileURLToPath } from 'url';
 import { note, problem } from './util.mjs';
 
 // attest eval: the suites under evals/, the results signed with the eval key in evals/results.json, and
-// what the gate reads from them. Running the agents lives in eval-run.mjs.
+// what the gate reads from them. Running the agents lives in the attest-evals package.
 
 export const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The attest files a run's launcher and graders use, copied with node_modules into the toolchain. Every result
@@ -25,6 +25,13 @@ export const ATTEST_FILES = [
   'defaults',
 ];
 export const RESULTS = 'evals/results.json';
+// Keys every attest command takes out of the environment before it starts git or an agent.
+export const KEY_VARS = [
+  'ATTEST_EVAL_KEY',
+  'ATTEST_EVAL_KEY_FILE',
+  'ATTEST_RECEIPT_KEY',
+  'ATTEST_RECEIPT_KEY_FILE',
+];
 // Where a run without the eval key writes; no gate reads it.
 export const UNSIGNED = '.receipts/evals.json';
 export const GRADERS = [
@@ -298,9 +305,11 @@ export function stampOf(root, name, config) {
     JSON.stringify([config.evals?.agent, config.evals?.env ?? []]),
   );
   // Every attest file a run uses, and the lock that decides its dependencies.
-  for (const rel of [...ATTEST_FILES, 'package-lock.json'].flatMap((n) =>
-    filesUnder(HERE, n),
-  ))
+  for (const rel of [
+    ...ATTEST_FILES,
+    'packages/attest-evals',
+    'package-lock.json',
+  ].flatMap((n) => filesUnder(HERE, n)))
     if (!/(^|\/)(__pycache__|node_modules)\//.test(rel))
       stamp[`attest#${rel}`] = sha256(bytesOf(join(HERE, rel)));
   return Object.fromEntries(
@@ -379,7 +388,8 @@ export function readResults(root, key) {
 export const signedEntry = (root, key, name) =>
   readResults(root, key).find((e) => e?.suite === name && entryOk(e));
 
-const EVAL_CODE = /^attest#(core\/eval(-run)?\.mjs$|defaults\/)/;
+const EVAL_CODE =
+  /^attest#(core\/eval\.mjs$|packages\/attest-evals\/|defaults\/)/;
 // What a changed stamp key means for the gate, or null for attest code that only a release needs a new run for.
 // A release always changes the version, so no release passes the gate on an old run.
 const staleWhat = (key) => {

@@ -330,6 +330,7 @@ const ATTEST_OWN = [
   'core',
   'adapters',
   'defaults',
+  'packages/attest-evals',
 ];
 
 const evalRepo = ({

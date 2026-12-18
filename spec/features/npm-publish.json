@@ -35,6 +35,11 @@
         "id": "Q6",
         "source": "intent/npm-publish/request.md",
         "text": "ours is indeed a cli, so attest-cli makes sense"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/npm-publish/request.md",
+        "text": "Own package"
       }
     ]
   },
@@ -58,6 +63,11 @@
       "id": "readme-install",
       "from": ["Q5", "Q6"],
       "ears": "THE README install section SHALL show npx attest-cli init as its first command and SHALL still show the github pin command npx github:pratikbodkhe/attest#v<version> sync v<version> after it"
+    },
+    {
+      "id": "evals-package",
+      "from": ["Q7"],
+      "ears": "THE eval runner SHALL ship as its own package, attest-evals, packed from packages/attest-evals at the version of attest, and WHEN an attest installed from its tarball runs attest eval THE command SHALL run the attest-evals installed in the project, or, with none installed, print exactly attest eval needs the attest-evals package: npm install --save-dev attest-evals, exit 1 and write nothing"
     }
   ],
   "cases": {
@@ -121,6 +131,14 @@
       "sees": "npx attest --version run from a subfolder of the project the tarball is installed in prints attest <version> and exits 0, the same as from its top level",
       "tests": [
         "test/npm-publish.test.js > the installed attest answers the same from a subfolder of the project"
+      ]
+    },
+    "R:evals-package": {
+      "sees": "npm pack --dry-run --json in packages/attest-evals lists exactly package.json and run.mjs; its package.json names attest-evals at the version in the repository's package.json and asks for attest-cli at that same version as a peer; in a project with attest-cli installed from its tarball and one suite of attest's own (evals/test-judge with its prompt claude/agents/test-judge.md), npx attest eval --check and npx attest eval each print exactly attest eval needs the attest-evals package: npm install --save-dev attest-evals and exit 1, and no file in the project outside node_modules and .git changes its name or bytes; after npm install --offline of the attest-evals tarball, npx attest eval --check prints exactly test-judge: ready, cases <n>, removals <r> (the suite's case folders and removals) and exits 0, the same line the repository's cli.mjs prints there",
+      "tests": [
+        "test/npm-publish.test.js > npm pack of attest-evals puts in exactly its package.json and run.mjs, at the version of attest",
+        "test/npm-publish.test.js > attest eval and attest eval --check from the tarball with no attest-evals installed print the install line, exit 1 and write nothing",
+        "test/npm-publish.test.js > with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does"
       ]
     }
   }

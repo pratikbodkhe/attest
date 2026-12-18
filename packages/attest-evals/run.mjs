@@ -17,10 +17,24 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'fs';
+import { createRequire } from 'module';
 import { tmpdir, userInfo } from 'os';
 import { delimiter, dirname, join, resolve } from 'path';
-import { loadAxes, loadConfig } from './config.mjs';
-import {
+import { fileURLToPath, pathToFileURL } from 'url';
+// attest's own code: the core folder of the attest repository or plugin this package sits in, else the
+// attest-cli package installed beside it.
+const beside = fileURLToPath(new URL('../../core/', import.meta.url));
+const CORE = existsSync(join(beside, 'eval.mjs'))
+  ? beside
+  : join(
+      dirname(
+        createRequire(import.meta.url).resolve('attest-cli/package.json'),
+      ),
+      'core',
+    );
+const fromCore = (name) => import(pathToFileURL(join(CORE, name)).href);
+const { loadAxes, loadConfig } = await fromCore('config.mjs');
+const {
   HERE,
   OUTPUTS,
   RESULTS,
@@ -42,20 +56,15 @@ import {
   trimSlash,
   within,
   ATTEST_FILES,
-} from './eval.mjs';
-import receipts from './receipts.cjs';
-import { findings, generateIds, loadSpec } from './spec.mjs';
+  KEY_VARS,
+} = await fromCore('eval.mjs');
+const { default: receipts } = await fromCore('receipts.cjs');
+const { findings, generateIds, loadSpec } = await fromCore('spec.mjs');
 
 const GRACE_MS = 2000;
 const NO_AGENT =
   'NO AGENT: set evals.agent in attest.json to the command that runs one agent';
 const NO_KEY = 'NO EVAL KEY: ATTEST_EVAL_KEY_FILE names no readable key';
-export const KEY_VARS = [
-  'ATTEST_EVAL_KEY',
-  'ATTEST_EVAL_KEY_FILE',
-  'ATTEST_RECEIPT_KEY',
-  'ATTEST_RECEIPT_KEY_FILE',
-];
 const REPO_CHANGED = 'not run: the repository changed during the eval';
 // Claude Code reads these from its working folder and from every folder above it.
 const INSTRUCTIONS = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'];
