@@ -455,6 +455,322 @@
     {
       "line": "WEAKENED sabotage jest-adapter: case setup reads the run folder at each write changed (testName)",
       "why": "row-test-names: the bare title now matches two tests (AMBIGUOUS TEST), so the case names the same test by its full row name; the break is unchanged and still caught"
+    },
+    {
+      "line": "WEAKENED agent-evals R:eval-due: what the person sees changed",
+      "why": "evals-package: the case names the eval code by its new place (the files in packages/attest-evals/) and states that an attest installed from npm covers the runner by its version; the gate lines and exit codes are unchanged"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case toolchain never checked changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case git settings never checked changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case testPaths may hold the sabotage file changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case anchor lines hidden behind broken cases changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case agent inherits every variable changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case TMPDIR inside the repository accepted changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case prompt copy never compared changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case assertion count ignored changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a wrong verdict passes changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case too many findings allowed changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a finding needs every planted word changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case the planted axis alone names the gap changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a planted word under another axis counts changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case an agent that cannot start is not named changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case one run fewer is enough changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case cache tokens optional changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case budget never stops runs changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case the removal text is never cut changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a caught removal reported as not run changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case --changed runs recorded failures again changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a signal leaves agents running and run folders behind changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a key file left on disk changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case results signed with the wrong key changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case signed results written beside the unsigned ones changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a missing eval key runs unsigned without a word changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case no login starts the agents anyway changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case the eval own results count as a change changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a replayed signed results file passes the repository check changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case the run folder keeps its Claude Code files changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a pipe key is deleted like a file changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case key variables stay in the environment of attest's own git calls changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a stopped run counts as done under --changed changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case a CLAUDE.local.md above the run folder is not looked for changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case a .claude folder above the run folder is not looked for changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case an AGENTS.md above the run folder refuses changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the macOS folder is misspelled changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the Linux folder is misspelled changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case macOS looks in the Linux folder changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case managed-settings.d entries are not listed changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case an empty managed-settings.d folder counts changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case managed-settings.json is misspelled changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case a managed-settings.json.bak counts changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the per-user preferences file is not looked for changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case preferences files are looked for on Linux too changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case managed-mcp.json is misspelled changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the managed CLAUDE.md is misspelled changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case a link to nothing is absent changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case an unreadable entry is absent changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case an unreadable managed-settings.d folder is absent changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the search starts above the run folders changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the search stops at the run folders' folder changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case refusal lines are not in path order changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the refusal line loses its prefix changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case a refusal exits 0 changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the managed settings kind is misnamed changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the managed CLAUDE.md kind is misnamed changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the managed MCP kind is misnamed changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the instructions kind is misnamed changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case every name counts as present changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case a clean missing root still refuses changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the managed folders are looked for again after a run changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the after-run check ignores instructions above changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case --check refuses changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case --changed with nothing to run refuses changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case a signed run may use a fake root changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the fake-root lines come in the wrong order changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the fake root reaches the agent changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case the fake root reaches the claude agent changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage eval-preflight: case --check refuses when instructions sit above the run folder changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a case whose first step is not for a fresh agent is accepted changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case the paragraph is compared with its backticks changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case the paragraph is compared with its line breaks changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a wrong same-agent record is accepted changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a step attest still gives counts as done changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a same-agent record without the person is accepted changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a changed judgements file is accepted without the person changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a missing final message is accepted changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case any final message counts as the hand-off changed (file)",
+      "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
     }
   ]
 }
