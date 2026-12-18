@@ -294,8 +294,8 @@
       "test": "test/sabotage-verdicts.test.js",
       "timeoutMs": 240000,
       "name": "the test name is passed as a separate -t argument",
-      "find": "[`--testNamePattern=${escapeRegExp(c.testName)}`]",
-      "replace": "[\"-t\", escapeRegExp(c.testName)]",
+      "find": "`--testNamePattern=${escapeRegExp(c.testName).replaceAll(' > ', '(?: > | )')}`",
+      "replace": "\"-t\", escapeRegExp(c.testName)",
       "testName": "a broken \"-x drops tax\" is caught and no other test in the file runs",
       "why": "jest reads a name starting with a dash as an option"
     },
