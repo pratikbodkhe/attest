@@ -222,7 +222,7 @@
       "find": "appendFileSync(join(eventsDir,",
       "replace": "appendFileSync(join(process.env.ATTEST_EVENTS ?? eventsDir,",
       "test": "test/runs.test.js",
-      "testName": "keeps its own checks, and every later test's, in the run they belong to, and leaves nothing of that run in the other root",
+      "testName": "a test that starts a reporter run of its own, in one process > keeps its own checks, and every later test's, in the run they belong to, and leaves nothing of that run in the other root",
       "why": "a test that starts its own reporter run moves its checks out of its run",
       "timeoutMs": 240000
     },

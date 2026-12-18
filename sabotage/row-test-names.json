@@ -1,0 +1,93 @@
+{
+  "feature": "row-test-names",
+  "cases": [
+    {
+      "name": "a row name runs the whole table",
+      "case": "R:row-name",
+      "file": "core/sabotage.mjs",
+      "find": "escapeRegExp(c.testName).replaceAll(' > ', '(?: > | )')",
+      "replace": "escapeRegExp(c.testName.split(' > ').at(-1))",
+      "why": "every row would run under a row name, so a break in another row would decide"
+    },
+    {
+      "name": "the named row is not the one that decides",
+      "case": "X:hostile-input",
+      "file": "core/sabotage.mjs",
+      "find": "c.case ? carries(c.case, c.test, a.title) : a === picked[0],",
+      "replace": "c.case ? carries(c.case, c.test, a.title) : true,",
+      "why": "a failure in any row would count as a catch of the named row"
+    },
+    {
+      "name": "a name that picks two tests is accepted",
+      "case": "R:one-test",
+      "file": "core/sabotage.mjs",
+      "find": "if (picked?.length > 1) return",
+      "replace": "if (false) return",
+      "why": "a bare title hiding two rows could pass as caught"
+    },
+    {
+      "name": "a name that picks no test survives quietly",
+      "case": "R:one-test",
+      "file": "core/sabotage.mjs",
+      "find": "if (picked?.length === 0)\n    return",
+      "replace": "if (false)\n    return",
+      "why": "a row that is gone or misspelt would read as SURVIVED, not as a wrong name"
+    },
+    {
+      "name": "the full name is not tried first",
+      "case": "R:one-test",
+      "file": "core/proof.mjs",
+      "find": "return exact.length ? exact : tests.filter((t) => t.title === name);",
+      "replace": "return tests.filter((t) => t.title === name || full(t) === name);",
+      "why": "a row name would pick every row with that title"
+    },
+    {
+      "name": "the map reads only the whole name",
+      "case": "R:map-row",
+      "file": "core/sabotage.mjs",
+      "find": "const titles = name.map((_, i) => name.slice(i).join(' > '));",
+      "replace": "const titles = [name.join(' > ')];",
+      "why": "a map naming a row of a table would print test not found"
+    },
+    {
+      "name": "the map accepts any name",
+      "case": "R:map-row",
+      "file": "core/sabotage.mjs",
+      "find": "const titles = name.map((_, i) => name.slice(i).join(' > '));\n  return testTitles",
+      "replace": "const titles = name.map((_, i) => name.slice(i).join(' > '));\n  if (titles.length > 1) return true;\n  return testTitles",
+      "why": "a row of a title the file does not hold would pass the map check"
+    },
+    {
+      "name": "the gate does not read a row name",
+      "case": "R:gate-row",
+      "file": "core/gate.mjs",
+      "find": ": [names.at(-1), names.join(' '), names.join(' > ')];",
+      "replace": ": [names.at(-1), names.join(' ')];",
+      "why": "a caught row case would prove no spec case"
+    },
+    {
+      "name": "a plain title with the separator runs nothing",
+      "case": "R:row-name",
+      "file": "core/sabotage.mjs",
+      "find": "replaceAll(' > ', '(?: > | )')",
+      "replace": "replaceAll(' > ', ' ')",
+      "why": "a test whose own title holds \" > \" would never run under the break, and its case would read as survived"
+    },
+    {
+      "name": "a test that did not run decides the case",
+      "case": "R:row-name",
+      "file": "core/sabotage.mjs",
+      "find": "if (picked && !['passed', 'failed'].includes(picked[0].status))",
+      "replace": "if (false)",
+      "why": "a skipped test would read as survived, as if the break went unseen"
+    },
+    {
+      "name": "the gate credits a bare title to any row",
+      "case": "R:gate-row",
+      "file": "core/gate.mjs",
+      "find": "(!row || !r.picked || r.picked === row) &&",
+      "replace": "",
+      "why": "a break that failed a plain test would prove a row of the table that never failed"
+    }
+  ]
+}

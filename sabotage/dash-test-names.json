@@ -30,7 +30,7 @@
       "name": "a dash title is read as an option",
       "requirement": "D-1",
       "file": "core/sabotage.mjs",
-      "find": "`--testNamePattern=${escapeRegExp(c.testName)}`",
+      "find": "`--testNamePattern=${escapeRegExp(c.testName).replaceAll(' > ', '(?: > | )')}`",
       "replace": "'-t', escapeRegExp(c.testName)",
       "test": "test/dash-test-names.test.js",
       "testName": "a case naming --tax is added to a price is caught when that test fails under the break",

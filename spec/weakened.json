@@ -407,6 +407,54 @@
     {
       "line": "WEAKENED sabotage split-runs: case the attest version of each machine is dropped removed",
       "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so join writes no version file any more; replaced by the case join drops the version of each file"
+    },
+    {
+      "line": "WEAKENED pytest R:unreadable: no longer proven by test/pytest-ends.test.js > a report of another version prints unknown version",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest R:unreadable: no longer proven by test/pytest-ends.test.js > a record kind attest does not know prints its kind and line",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest R:unreadable: no longer proven by test/pytest-ends.test.js > a known record without a field attest reads, or with a value of the wrong type, prints the line and the field",
+      "why": "the test that looped over a missing field and a wrong type is now two rows of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before'; the case lists both row titles"
+    },
+    {
+      "line": "WEAKENED pytest R:unreadable: no longer proven by test/pytest-ends.test.js > a test whose start record is gone ended without starting",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest R:unreadable: no longer proven by test/pytest-ends.test.js > a report with no end of session prints no end of session",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest X:hostile-input: no longer proven by test/pytest-ends.test.js > a report of another version prints unknown version",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest X:hostile-input: no longer proven by test/pytest-ends.test.js > a record kind attest does not know prints its kind and line",
+      "why": "the test is now a row of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before' with the same check; the case lists the printed row title"
+    },
+    {
+      "line": "WEAKENED pytest X:hostile-input: no longer proven by test/pytest-ends.test.js > a known record without a field attest reads, or with a value of the wrong type, prints the line and the field",
+      "why": "the test that looped over a missing field and a wrong type is now two rows of the table test 'a report %s prints %s, exit 1, receipts byte for byte as before'; the case lists both row titles"
+    },
+    {
+      "line": "WEAKENED sabotage pytest: case unknown kind read as known changed (testName)",
+      "why": "the test it names is now the table row 'a report with a record kind attest does not know prints its kind and line, exit 1, receipts byte for byte as before'; same break, same check, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage attest: case the test name is passed as a separate -t argument changed (find, replace)",
+      "why": "row-test-names: the jest name argument is now built from the escaped full name, so the break targets the new line; it still drops the separate -t argument and the test still catches it"
+    },
+    {
+      "line": "WEAKENED sabotage dash-test-names: case a dash title is read as an option changed (find)",
+      "why": "row-test-names: the same jest argument line moved, so the find text follows it; the break and the test that catches it are unchanged"
+    },
+    {
+      "line": "WEAKENED sabotage jest-adapter: case setup reads the run folder at each write changed (testName)",
+      "why": "row-test-names: the bare title now matches two tests (AMBIGUOUS TEST), so the case names the same test by its full row name; the break is unchanged and still caught"
     }
   ]
 }

@@ -486,7 +486,7 @@
       "find": "const fields = Object.hasOwn(FIELDS, r.kind) ? FIELDS[r.kind] : null;",
       "replace": "const fields = Object.hasOwn(FIELDS, r.kind) ? FIELDS[r.kind] : [];",
       "test": "test/pytest-ends.test.js",
-      "testName": "a record kind attest does not know prints its kind and line",
+      "testName": "a report with a record kind attest does not know prints its kind and line, exit 1, receipts byte for byte as before",
       "why": "a forged record would pass"
     },
     {

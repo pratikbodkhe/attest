@@ -1,0 +1,30 @@
+{
+  "feature": "row-test-names",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-17T10:34:16.557Z",
+  "digest": {
+    "v": 1,
+    "sha256": "e81f016629d8f1fc261a5f3e2492e2c4c2f565a20e6d549fb3b34a94422a5008",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "68c7b831d178",
+      "quote Q2": "4840ce28bfa7",
+      "quote Q3": "0f12d98e4fda",
+      "quote Q4": "0e63fef132a0",
+      "sources": "70c71fff84eb",
+      "rule row-name": "370d387998e7",
+      "rule one-test": "c65cf75c72aa",
+      "rule map-row": "bd65a1741111",
+      "rule gate-row": "2ad9026b72b5",
+      "sees R:gate-row": "20a7852ff032",
+      "sees R:map-row": "1b9bac9f5737",
+      "sees R:one-test": "e8e6aee5efe1",
+      "sees R:row-name": "8aaa93705760",
+      "sees X:elsewhere": "3e01f6111e7b",
+      "sees X:faked-proof": "49c273a0aea2",
+      "sees X:hostile-input": "3e38dc8d2176",
+      "sees X:partial-run": "98062419d81c",
+      "sees X:stale-proof": "d75e7e85db13"
+    }
+  }
+}
