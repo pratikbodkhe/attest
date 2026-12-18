@@ -473,13 +473,11 @@ try {
     failed = result.code !== 0;
   } else if (command === 'eval') {
     // The runner is the attest-evals package: beside this file in the attest repository or plugin, else
-    // installed in the project.
+    // installed beside this attest, never taken from the project being evaluated.
     let runner = join(here, 'packages', 'attest-evals', 'run.mjs');
     if (!existsSync(runner))
       try {
-        runner = createRequire(join(root, 'package.json')).resolve(
-          'attest-evals/run.mjs',
-        );
+        runner = createRequire(import.meta.url).resolve('attest-evals/run.mjs');
       } catch {
         runner = undefined;
       }

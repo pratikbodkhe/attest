@@ -22,9 +22,20 @@ import { tmpdir, userInfo } from 'os';
 import { delimiter, dirname, join, resolve } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 // attest's own code: the core folder of the attest repository or plugin this package sits in, else the
-// attest-cli package installed beside it.
+// attest-cli package installed beside it. From node_modules, ../../core is the project's own folder, so it
+// counts only when the package.json above it is attest's.
 const beside = fileURLToPath(new URL('../../core/', import.meta.url));
-const CORE = existsSync(join(beside, 'eval.mjs'))
+const isAttest = (dir) => {
+  try {
+    return (
+      JSON.parse(readFileSync(join(dir, '..', 'package.json'), 'utf8')).name ===
+      'attest-cli'
+    );
+  } catch {
+    return false;
+  }
+};
+const CORE = isAttest(beside)
   ? beside
   : join(
       dirname(

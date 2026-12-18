@@ -36,6 +36,8 @@ and asked:
 
 The answer he was given (not his words): no second clone. The eval runner stays in the attest repository under `packages/attest-evals` and is published to npm as its own package; `attest eval` keeps working by handing off to it, and an attest installed from npm without it says which package to install. An attest-cli and attest-evals of different versions are kept apart by the peer pin alone; anything past that is out of scope.
 
+Decided for the owner by the delegated approver on 2026-12-18 after a security review (not the owner's words): the eval runner holds the eval key, so an attest installed from npm takes attest-evals only from beside its own install, never from the project being evaluated, and the runner loads only attest's own code, never a `core/` folder of that project.
+
 ## Out of scope
 
 Decided for the owner by the delegated approver on 2026-12-10 (not the owner's words):

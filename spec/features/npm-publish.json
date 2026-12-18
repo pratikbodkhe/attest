@@ -67,7 +67,7 @@
     {
       "id": "evals-package",
       "from": ["Q7"],
-      "ears": "THE eval runner SHALL ship as its own package, attest-evals, packed from packages/attest-evals at the version of attest, and WHEN an attest installed from its tarball runs attest eval THE command SHALL run the attest-evals installed in the project, or, with none installed, print exactly attest eval needs the attest-evals package: npm install --save-dev attest-evals, exit 1 and write nothing"
+      "ears": "THE eval runner SHALL ship as its own package, attest-evals, packed from packages/attest-evals at the version of attest, and WHEN an attest installed from its tarball runs attest eval THE command SHALL run the attest-evals installed beside that attest, and the runner SHALL load only attest's own core, or, with none installed, print exactly attest eval needs the attest-evals package: npm install --save-dev attest-evals, exit 1 and write nothing"
     }
   ],
   "cases": {
@@ -134,11 +134,12 @@
       ]
     },
     "R:evals-package": {
-      "sees": "npm pack --dry-run --json in packages/attest-evals lists exactly package.json and run.mjs; its package.json names attest-evals at the version in the repository's package.json and asks for attest-cli at that same version as a peer; in a project with attest-cli installed from its tarball and one suite of attest's own (evals/test-judge with its prompt claude/agents/test-judge.md), npx attest eval --check and npx attest eval each print exactly attest eval needs the attest-evals package: npm install --save-dev attest-evals and exit 1, and no file in the project outside node_modules and .git changes its name or bytes; after npm install --offline of the attest-evals tarball, npx attest eval --check prints exactly test-judge: ready, cases <n>, removals <r> (the suite's case folders and removals) and exits 0, the same line the repository's cli.mjs prints there",
+      "sees": "npm pack --dry-run --json in packages/attest-evals lists exactly package.json and run.mjs; its package.json names attest-evals at the version in the repository's package.json and asks for attest-cli at that same version as a peer; in a project with attest-cli installed from its tarball and one suite of attest's own (evals/test-judge with its prompt claude/agents/test-judge.md), npx attest eval --check and npx attest eval each print exactly attest eval needs the attest-evals package: npm install --save-dev attest-evals and exit 1, and no file in the project outside node_modules and .git changes its name or bytes; after npm install --offline of the attest-evals tarball, npx attest eval --check prints exactly test-judge: ready, cases <n>, removals <r> (the suite's case folders and removals) and exits 0, the same line the repository's cli.mjs prints there, and it does so with a core folder in the project whose eval.mjs, config.mjs, spec.mjs and receipts.cjs throw when loaded; attest takes attest-evals from beside its own install, never from the project being evaluated; an attest installed from its tarball in one folder and started by its file path on a second git project, whose node_modules/attest-evals/run.mjs throws when loaded, prints exactly the install line, exits 1, and no file of that project outside node_modules and .git changes",
       "tests": [
         "test/npm-publish.test.js > npm pack of attest-evals puts in exactly its package.json and run.mjs, at the version of attest",
         "test/npm-publish.test.js > attest eval and attest eval --check from the tarball with no attest-evals installed print the install line, exit 1 and write nothing",
-        "test/npm-publish.test.js > with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does"
+        "test/npm-publish.test.js > with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does, and the project's own core folder is never loaded",
+        "test/npm-publish.test.js > an attest installed in one folder, run on another project that holds its own attest-evals, never loads that one: it prints the install line, exits 1 and writes nothing"
       ]
     }
   }

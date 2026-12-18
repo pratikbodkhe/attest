@@ -1,10 +1,10 @@
 {
   "feature": "npm-publish",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-18T08:47:59.752Z",
+  "at": "2026-12-18T08:57:03.409Z",
   "digest": {
     "v": 1,
-    "sha256": "05deb13a6c897f3ca6cec7f6ffc25007964e1cd6ff4707aa30e89410c5b6406b",
+    "sha256": "098e7114b77d2354d257cfead5efef617cee7a0003b23849a440c73d555a5096",
     "tier": "T2",
     "items": {
       "quote Q1": "2b2f4e7124c1",
@@ -19,8 +19,8 @@
       "rule runs-installed": "86ed711541a9",
       "rule version-agrees": "bcbbdd36aade",
       "rule readme-install": "2ab477d60cce",
-      "rule evals-package": "977b42f79509",
-      "sees R:evals-package": "0c76ea0bfec3",
+      "rule evals-package": "11844226267a",
+      "sees R:evals-package": "8c90b4f73398",
       "sees R:package-surface": "6a68372100d9",
       "sees R:readme-install": "97166b6363ee",
       "sees R:runs-installed": "a67949c0fd54",

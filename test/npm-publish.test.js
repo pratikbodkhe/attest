@@ -641,7 +641,7 @@ test('attest eval and attest eval --check from the tarball with no attest-evals 
   });
 });
 
-test('with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does', () => {
+test("with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does, and the project's own core folder is never loaded", () => {
   const dir = consumer(tarball());
   const ready = withSuite(dir);
   const out = run(
@@ -650,10 +650,44 @@ test('with the attest-evals tarball installed beside it, attest eval --check rea
     { cwd: dir },
   );
   expect(out.status).toBe(0);
+  // The project's own core folder, where ../../core points from node_modules/attest-evals, is never loaded.
+  mkdirSync(join(dir, 'core'), { recursive: true });
+  for (const name of ['eval.mjs', 'config.mjs', 'spec.mjs', 'receipts.cjs'])
+    writeFileSync(
+      join(dir, 'core', name),
+      "throw new Error('planted core loaded');\n",
+    );
   const installed = npxAttest(dir, ['eval', '--check']);
   const fromRepo = run('node', [join(REPO, 'cli.mjs'), 'eval', '--check'], {
     cwd: dir,
   });
   expect([installed.stdout, installed.status]).toEqual([ready, 0]);
   expect([fromRepo.stdout, fromRepo.status]).toEqual([ready, 0]);
+});
+
+test('an attest installed in one folder, run on another project that holds its own attest-evals, never loads that one: it prints the install line, exits 1 and writes nothing', () => {
+  const installed = consumer(tarball());
+  const project = scratch('npm-publish-evaluated-');
+  git(project, 'init', '-q');
+  withSuite(project);
+  mkdirSync(join(project, 'node_modules/attest-evals'), { recursive: true });
+  writeFileSync(
+    join(project, 'node_modules/attest-evals/package.json'),
+    '{"name":"attest-evals","version":"0.0.0"}\n',
+  );
+  writeFileSync(
+    join(project, 'node_modules/attest-evals/run.mjs'),
+    "throw new Error('planted runner loaded');\n",
+  );
+  const before = filesOf(project);
+  const out = run(
+    'node',
+    [join(installed, 'node_modules/attest-cli/cli.mjs'), 'eval', '--check'],
+    { cwd: project },
+  );
+  expect({
+    stdout: out.stdout,
+    status: out.status,
+    files: filesOf(project),
+  }).toEqual({ stdout: NEEDS_EVALS, status: 1, files: before });
 });

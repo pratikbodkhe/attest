@@ -100,10 +100,11 @@
       "tests": {
         "positive": [
           "test/npm-publish.test.js > npm pack of attest-evals puts in exactly its package.json and run.mjs, at the version of attest",
-          "test/npm-publish.test.js > with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does"
+          "test/npm-publish.test.js > with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does, and the project's own core folder is never loaded"
         ],
         "negative": [
-          "test/npm-publish.test.js > attest eval and attest eval --check from the tarball with no attest-evals installed print the install line, exit 1 and write nothing"
+          "test/npm-publish.test.js > attest eval and attest eval --check from the tarball with no attest-evals installed print the install line, exit 1 and write nothing",
+          "test/npm-publish.test.js > an attest installed in one folder, run on another project that holds its own attest-evals, never loads that one: it prints the install line, exits 1 and writes nothing"
         ],
         "edge": [
           "test/npm-publish.test.js > attest eval and attest eval --check from the tarball with no attest-evals installed print the install line, exit 1 and write nothing"
@@ -233,14 +234,34 @@
       "why": "attest-evals and attest of one release carry different versions"
     },
     {
-      "name": "attest eval stops looking in the project",
+      "name": "attest eval stops looking beside its install",
       "requirement": "N-5",
       "file": "cli.mjs",
-      "find": "'attest-evals/run.mjs',",
-      "replace": "'attest-evals/missing.mjs',",
+      "find": "resolve('attest-evals/run.mjs')",
+      "replace": "resolve('attest-evals/missing.mjs')",
       "test": "test/npm-publish.test.js",
-      "testName": "with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does",
+      "testName": "with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does, and the project's own core folder is never loaded",
       "why": "an attest installed from npm never finds the attest-evals installed beside it"
+    },
+    {
+      "name": "the runner loads any core folder above it",
+      "requirement": "N-5",
+      "file": "packages/attest-evals/run.mjs",
+      "find": "const CORE = isAttest(beside)",
+      "replace": "const CORE = existsSync(join(beside, 'eval.mjs'))",
+      "test": "test/npm-publish.test.js",
+      "testName": "with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does, and the project's own core folder is never loaded",
+      "why": "the evaluated project's own core folder runs inside attest eval, which holds the eval key"
+    },
+    {
+      "name": "attest eval takes the runner from the evaluated project",
+      "requirement": "N-5",
+      "file": "cli.mjs",
+      "find": "createRequire(import.meta.url).resolve('attest-evals/run.mjs')",
+      "replace": "createRequire(join(root, 'package.json')).resolve('attest-evals/run.mjs')",
+      "test": "test/npm-publish.test.js",
+      "testName": "an attest installed in one folder, run on another project that holds its own attest-evals, never loads that one: it prints the install line, exits 1 and writes nothing",
+      "why": "a project being evaluated supplies the runner that holds the eval key"
     }
   ]
 }
