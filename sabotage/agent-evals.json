@@ -152,7 +152,7 @@
     {
       "name": "a link in a case repo allowed",
       "requirement": "A-2",
-      "file": "core/eval.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (link) return { problem: `repo holds a link: ${link}` };",
       "replace": "if (false) return { problem: link };",
       "test": "test/agent-evals.validate.test.js",

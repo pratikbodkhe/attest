@@ -771,6 +771,42 @@
     {
       "line": "WEAKENED sabotage skill-evals: case any final message counts as the hand-off changed (file)",
       "why": "evals-package: the eval runner moved from core/eval-run.mjs to packages/attest-evals/run.mjs, so the case names the new file; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage agent-evals: case a link in a case repo allowed changed (file)",
+      "why": "evals-package: the code this case breaks moved from core/eval.mjs into packages/attest-evals/run.mjs, since only the eval runner uses it; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a consent true run may not change its spec's tests list changed (file)",
+      "why": "evals-package: the code this case breaks moved from core/eval.mjs into packages/attest-evals/run.mjs, since only the eval runner uses it; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a consent true run may not write under testPaths changed (file)",
+      "why": "evals-package: the code this case breaks moved from core/eval.mjs into packages/attest-evals/run.mjs, since only the eval runner uses it; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a consent true run may not leave files in the results folder changed (file)",
+      "why": "evals-package: the code this case breaks moved from core/eval.mjs into packages/attest-evals/run.mjs, since only the eval runner uses it; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a consent false run may not change its judgements file changed (file)",
+      "why": "evals-package: the code this case breaks moved from core/eval.mjs into packages/attest-evals/run.mjs, since only the eval runner uses it; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case consent is not checked for a true or false value changed (file)",
+      "why": "evals-package: the code this case breaks moved from core/eval.mjs into packages/attest-evals/run.mjs, since only the eval runner uses it; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case the consent kind is worded differently changed (file)",
+      "why": "evals-package: the code this case breaks moved from core/eval.mjs into packages/attest-evals/run.mjs, since only the eval runner uses it; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a consent false case may carry testPaths changed (file)",
+      "why": "evals-package: the code this case breaks moved from core/eval.mjs into packages/attest-evals/run.mjs, since only the eval runner uses it; find, replace and the test are unchanged and the case is still caught"
+    },
+    {
+      "line": "WEAKENED sabotage skill-evals: case a consent true case may lack testPaths changed (file)",
+      "why": "evals-package: the code this case breaks moved from core/eval.mjs into packages/attest-evals/run.mjs, since only the eval runner uses it; find, replace and the test are unchanged and the case is still caught"
     }
   ]
 }

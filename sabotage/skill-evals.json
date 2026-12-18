@@ -111,7 +111,7 @@
     {
       "name": "a consent true run may not change its spec's tests list",
       "requirement": "S-5",
-      "file": "core/eval.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "          `spec/features/${c.feature}.json`,\n",
       "replace": "",
       "test": "test/skill-evals.test.js",
@@ -121,7 +121,7 @@
     {
       "name": "a consent true run may not write under testPaths",
       "requirement": "S-5",
-      "file": "core/eval.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "          ...c.testPaths.map(trimSlash),\n          `spec",
       "replace": "          `spec",
       "test": "test/skill-evals.test.js",
@@ -131,7 +131,7 @@
     {
       "name": "a consent true run may not leave files in the results folder",
       "requirement": "S-5",
-      "file": "core/eval.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "          '.receipts',\n",
       "replace": "",
       "test": "test/skill-evals.test.js",
@@ -141,7 +141,7 @@
     {
       "name": "a consent false run may not change its judgements file",
       "requirement": "S-5",
-      "file": "core/eval.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": ": [`spec/judgements/${c.feature}.json`],",
       "replace": ": [],",
       "test": "test/skill-evals.test.js",
@@ -161,7 +161,7 @@
     {
       "name": "consent is not checked for a true or false value",
       "requirement": "S-1",
-      "file": "core/eval.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (typeof c.consent !== 'boolean')",
       "replace": "if (c.consent === undefined)",
       "test": "test/skill-evals.test.js",
@@ -171,7 +171,7 @@
     {
       "name": "the consent kind is worded differently",
       "requirement": "S-1",
-      "file": "core/eval.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "return kind('consent', 'true or false');",
       "replace": "return kind('consent', 'a boolean');",
       "test": "test/skill-evals.test.js",
@@ -181,7 +181,7 @@
     {
       "name": "a consent false case may carry testPaths",
       "requirement": "S-1",
-      "file": "core/eval.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (!c.consent && c.testPaths !== undefined)",
       "replace": "if (false)",
       "test": "test/skill-evals.test.js",
@@ -191,7 +191,7 @@
     {
       "name": "a consent true case may lack testPaths",
       "requirement": "S-1",
-      "file": "core/eval.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (c.consent && !pathList(c.testPaths))",
       "replace": "if (false)",
       "test": "test/skill-evals.test.js",
