@@ -15,9 +15,9 @@
     },
     "R:built-after-approval": {
       "verdict": "match",
-      "reason": "checks NOT APPROVED alone for a done and for a building spec, and each rule, fact, write, quote and sees change on its own producing only the exact CHANGED SINCE APPROVAL lines",
-      "hash": "a35be346749d4556a4538fbb4d110cfd80b35ba3",
-      "at": "2026-12-14T22:01:53.451Z"
+      "reason": "Checks NOT APPROVED as the only failure for a building or done spec nobody approved, then each rule, fact, write, quote and sees change, addition and removal as its own exact CHANGED SINCE APPROVAL line.",
+      "hash": "0175ff5a3009934825717bef475c1fc1eece79c9",
+      "at": "2026-12-18T06:04:56.331Z"
     },
     "R:evidence": {
       "verdict": "match",
@@ -33,33 +33,33 @@
     },
     "R:judge-gate": {
       "verdict": "match",
-      "reason": "checks merge exits 1 with only the exact NOT JUDGED, JUDGED PARTIAL or JUDGED MISMATCH line for a missing, stale, partial or mismatched verdict, exits 0 when all match, and plain gate still passes",
-      "hash": "b76aa934cd7186617ab36b9ce1a7d22152076001",
-      "at": "2026-12-14T22:01:55.175Z"
+      "reason": "Checks that under --merge each of no verdict, partial, mismatch and stale alone exits 1 with only its exact JUDGED or NOT JUDGED line, that it exits 0 once every case matches, and that plain gate still exits 0 with any verdict.",
+      "hash": "054a5bc69846e2f06438253f80d26376a2ff2331",
+      "at": "2026-12-18T06:05:01.904Z"
     },
     "R:judge-subagent": {
       "verdict": "match",
-      "reason": "reads the shipped claude/agents/test-judge.md and compares its name with test-judge and its whole tools list with exactly Read, Grep, Glob and Bash, so an added Write or Edit fails, and it also checks the prompt records through the attest judge command",
-      "hash": "488f39c7b4017bd72141e459cb1083d5990ae9fd",
-      "at": "2026-12-15T17:06:23.186Z"
+      "reason": "Checks claude/agents/test-judge.md names test-judge with exactly Read, Grep, Glob and Bash, no Write or Edit, and the attest judge record command.",
+      "hash": "231cab77dd846f20ac5fdbd58b933788fb96cd04",
+      "at": "2026-12-18T06:05:03.103Z"
     },
     "R:judge-tasks": {
       "verdict": "match",
-      "reason": "the readable list is compared header by header with every case id so a missing or extra block fails, the first block is exact line by line, and the JSON tasks pin the sees, tests, table rows and quotes of each case",
-      "hash": "8c318a967ef28c2491617b94b13f368299c166ea",
-      "at": "2026-12-14T22:14:23.906Z"
+      "reason": "Checks one block per case that names a test and is not waived, with the case, the person's own words, what they see and the exact full source of each named test, including the right table rows when two tables share a title.",
+      "hash": "825b8f5dcf97d040b4c895bfeb48c64f406be1a2",
+      "at": "2026-12-18T06:04:59.333Z"
     },
     "R:judge-verdicts": {
       "verdict": "match",
-      "reason": "checks the exact recorded line and stamp, staleness after a test, helper, sees or quote change, keeping the verdict after a re-wrap or another test change, and that a refused verdict records nothing",
-      "hash": "5a8a50f3625752ed29bf06a82202acc43224ef95",
-      "at": "2026-12-14T22:01:55.104Z"
+      "reason": "Checks the exact recorded partial line and stamp, staleness after a test, a shared helper, the sees or a quote changes, no staleness after a re-wrap or another test change, and nothing recorded when a verdict is refused.",
+      "hash": "ca5b209cced900cfac24ef69dc79fe33337a96b5",
+      "at": "2026-12-18T06:05:00.760Z"
     },
     "R:next-step": {
       "verdict": "match",
-      "reason": "checks the exact single next line at every stage from a saved request through approval, failing tests, the judge and set status to done, the ASK THE PERSON line, and one line per feature",
-      "hash": "fe54fdb349f4cceb92f7be0dd183b330aca1c0c3",
-      "at": "2026-12-14T22:01:53.521Z"
+      "reason": "Checks the exact one-line next step per feature at every stage, from a saved request through approval, building while tests still fail, the judge, to set status to done, including the ASK THE PERSON approval step.",
+      "hash": "e4ff80be8ca1203ce4be1115f7317affbae86bf9",
+      "at": "2026-12-18T06:04:58.110Z"
     },
     "R:quotes-real": {
       "verdict": "match",
@@ -99,21 +99,21 @@
     },
     "X:hostile-input": {
       "verdict": "match",
-      "reason": "wrongly typed and malformed intent blocks, quote links, judgement files and now an approval with a number as approver are each refused with the exact INVALID line by file name, both MISSING SOURCE lines are exact, and a malformed approval gives INVALID as the only line",
-      "hash": "0ab69c24f55b4791f57b3cd54a1b631c54d3856f",
-      "at": "2026-12-14T22:14:23.977Z"
+      "reason": "Checks malformed or wrongly typed intent blocks, quote links, approval files and judgement files are refused with their exact INVALID or MISSING SOURCE line, and that a malformed approval is never read as approved, INVALID being the only line.",
+      "hash": "360d872605ea238f8783fcdb4b6b50b62f5d85b4",
+      "at": "2026-12-18T06:05:05.570Z"
     },
     "X:partial-run": {
       "verdict": "match",
-      "reason": "a refused approval is shown to save no file, a cut-off approval gives the exact INVALID line and exit 1 in place of approved, and after one of two verdicts is recorded the list holds exactly the other case",
-      "hash": "33ec12013427489499855c9ae68c6367e93c992f",
-      "at": "2026-12-14T22:14:24.050Z"
+      "reason": "Checks an approval refused for gaps saves nothing and names each exact gap, a cut-off approval is refused as INVALID, and a judging run that recorded only some verdicts leaves exactly the unjudged case listed.",
+      "hash": "09cba78b2d2801a953437e3c5d197f63f4371e4d",
+      "at": "2026-12-18T06:05:06.686Z"
     },
     "X:stale-proof": {
       "verdict": "match",
-      "reason": "checks an approved edit, a lost quote and a judged test or promise change each fail on their own with only their line, and that code, attest.json, app config and attest itself changes make every receipt NOT RUN and nothing else",
-      "hash": "80eed5d594d9c731dd388cad8d138cdb176680b5",
-      "at": "2026-12-14T22:01:56.888Z"
+      "reason": "Checks each stale proof alone fails the gate with its exact CHANGED SINCE APPROVAL, QUOTE NOT FOUND or NOT JUDGED line, and that changed code, attest.json, a tracked app config or attest itself makes every receipt NOT RUN with nothing else.",
+      "hash": "c6e7ecc396414c2c44ead38c5087fcff3967696c",
+      "at": "2026-12-18T06:05:04.412Z"
     }
   }
 }
