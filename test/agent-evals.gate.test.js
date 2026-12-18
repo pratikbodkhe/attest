@@ -328,8 +328,8 @@ describe('the gate reads the signed eval results for every suite requireEvals li
         status: 1,
       },
       {
-        name: 'core/eval-run.mjs',
-        keys: ['attest#core/eval-run.mjs'],
+        name: 'packages/attest-evals/run.mjs',
+        keys: ['attest#packages/attest-evals/run.mjs'],
         lines: [EVAL_CODE],
         status: 1,
       },

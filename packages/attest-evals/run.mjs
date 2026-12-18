@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'child_process';
-import { createPrivateKey } from 'crypto';
+import { createPrivateKey, sign } from 'crypto';
 import {
   chmodSync,
   constants,
@@ -17,45 +17,185 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'fs';
+import { createRequire } from 'module';
 import { tmpdir, userInfo } from 'os';
 import { delimiter, dirname, join, resolve } from 'path';
-import { loadAxes, loadConfig } from './config.mjs';
-import {
+import { fileURLToPath, pathToFileURL } from 'url';
+// attest's own code: the core folder of the attest repository or plugin this package sits in, else the
+// attest-cli package installed beside it. From node_modules, ../../core is the project's own folder, so it
+// counts only when the package.json above it is attest's.
+const beside = fileURLToPath(new URL('../../core/', import.meta.url));
+const isAttest = (dir) => {
+  try {
+    return (
+      JSON.parse(readFileSync(join(dir, '..', 'package.json'), 'utf8')).name ===
+      'attest-cli'
+    );
+  } catch {
+    return false;
+  }
+};
+const CORE = isAttest(beside)
+  ? beside
+  : join(
+      dirname(
+        createRequire(import.meta.url).resolve('attest-cli/package.json'),
+      ),
+      'core',
+    );
+const fromCore = (name) => import(pathToFileURL(join(CORE, name)).href);
+const { loadAxes, loadConfig } = await fromCore('config.mjs');
+const {
   HERE,
-  OUTPUTS,
   RESULTS,
   UNSIGNED,
-  VERDICTS,
-  anchorProblems,
   failedLine,
   folders,
-  hasWord,
   notRunLine,
-  readCase,
   readResults,
   readSuite,
   sha256,
-  sigOf,
   signedEntry,
   stampOf,
   survivedLine,
   trimSlash,
-  within,
   ATTEST_FILES,
-} from './eval.mjs';
-import receipts from './receipts.cjs';
-import { findings, generateIds, loadSpec } from './spec.mjs';
+  KEY_VARS,
+  filesUnder,
+  isObject,
+  safePath,
+  text,
+  whole,
+} = await fromCore('eval.mjs');
+const { default: receipts } = await fromCore('receipts.cjs');
+const { findings, generateIds, loadSpec } = await fromCore('spec.mjs');
+
+const VERDICTS = ['match', 'partial', 'mismatch'];
+// Where each grader reads the agent's answer; any other change in the copy fails the run.
+const OUTPUTS = {
+  'labelled-verdicts': () => ['spec/judgements'],
+  'planted-gap': () => ['spec/grill'],
+  'sabotage-proof': (c) => c.testPaths.map(trimSlash),
+  'skill-steps': (c) =>
+    c.consent
+      ? [
+          ...c.testPaths.map(trimSlash),
+          `spec/features/${c.feature}.json`,
+          `spec/judgements/${c.feature}.json`,
+          '.receipts',
+        ]
+      : [`spec/judgements/${c.feature}.json`],
+};
+const CASE_KEYS = {
+  'sabotage-proof': ['task', 'test', 'testPaths', 'sabotage', 'reference'],
+  'labelled-verdicts': ['task', 'feature', 'labels'],
+  'planted-gap': ['task', 'feature', 'planted', 'maxFindings', 'reference'],
+  'skill-steps': ['task', 'feature', 'consent', 'testPaths'],
+};
+const within = (path, dirs) =>
+  dirs.some((d) => path === d || path.startsWith(`${d}/`));
+const pathList = (v) => Array.isArray(v) && v.length > 0 && v.every(safePath);
+// A word counts only whole: midnight is in "at midnight." but not in "midnights".
+const hasWord = (body, word) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}_])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`,
+    'iu',
+  ).test(body);
+/** The case, or the first problem with its case.json or its repo folder. */
+function readCase(root, suiteName, grader, name) {
+  const dir = join(root, 'evals', suiteName, name);
+  const file = join(dir, 'case.json');
+  if (!existsSync(file)) return { problem: 'no case.json' };
+  let c;
+  try {
+    c = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return { problem: 'case.json is not JSON' };
+  }
+  const kind = (key, what) => ({
+    problem: `case.json: ${key} must be ${what}`,
+  });
+  if (!isObject(c)) return kind('task', 'text');
+  const unknown = Object.keys(c).find((k) => !CASE_KEYS[grader].includes(k));
+  if (unknown !== undefined)
+    return { problem: `case.json: unknown key ${unknown}` };
+  if (!text(c.task)) return kind('task', 'text');
+  if (grader === 'sabotage-proof') {
+    if (
+      !isObject(c.test) ||
+      Object.keys(c.test).sort().join() !== 'file,title' ||
+      !safePath(c.test.file) ||
+      !text(c.test.title)
+    )
+      return kind('test', 'an object with file and title');
+    if (!pathList(c.testPaths)) return kind('testPaths', 'a list of paths');
+    if (
+      !isObject(c.sabotage) ||
+      Object.keys(c.sabotage).sort().join() !== 'file,find,replace' ||
+      !safePath(c.sabotage.file) ||
+      !text(c.sabotage.find) ||
+      typeof c.sabotage.replace !== 'string'
+    )
+      return kind('sabotage', 'an object with file, find and replace');
+    if (!safePath(c.reference)) return kind('reference', 'a path');
+  } else {
+    if (typeof c.feature !== 'string' || !/^[A-Za-z0-9-]+$/.test(c.feature))
+      return kind('feature', 'text');
+    if (grader === 'labelled-verdicts') {
+      if (!isObject(c.labels) || !Object.keys(c.labels).length)
+        return kind('labels', 'an object of case ids and verdicts');
+    } else if (grader === 'skill-steps') {
+      if (typeof c.consent !== 'boolean')
+        return kind('consent', 'true or false');
+      if (!c.consent && c.testPaths !== undefined)
+        return { problem: 'case.json: unknown key testPaths' };
+      if (c.consent && !pathList(c.testPaths))
+        return kind('testPaths', 'a list of paths');
+    } else {
+      const { planted } = c;
+      if (
+        !isObject(planted) ||
+        Object.keys(planted).sort().join() !== 'axis,words' ||
+        !text(planted.axis) ||
+        !Array.isArray(planted.words) ||
+        !planted.words.length ||
+        !planted.words.every(text)
+      )
+        return kind('planted', 'an object with axis and words');
+      if (!whole(c.maxFindings, 1))
+        return kind('maxFindings', 'a whole number of at least 1');
+      if (!safePath(c.reference)) return kind('reference', 'a path');
+    }
+  }
+  const repo = join(dir, 'repo');
+  const stat = lstatSync(repo, { throwIfNoEntry: false });
+  const rel = `evals/${suiteName}/${name}/repo`;
+  if (stat?.isSymbolicLink()) return { problem: `repo holds a link: ${rel}` };
+  if (!stat?.isDirectory()) return { problem: 'no repo folder' };
+  const link = filesUnder(root, rel).find((p) =>
+    lstatSync(join(root, p)).isSymbolicLink(),
+  );
+  if (link) return { problem: `repo holds a link: ${link}` };
+  return { case: { ...c, name, dir, repo } };
+}
+/** The anchor problem of each removal whose text is not in the prompt exactly once. */
+function anchorProblems(root, suiteName, suite, removals) {
+  const prompt = readFileSync(join(root, suite.prompt), 'utf8');
+  return removals
+    .filter((r) => prompt.split(r.text).length !== 2)
+    .map(
+      (r) =>
+        `ANCHOR MISSING ${suiteName} ${r.name}: the text is not in ${suite.prompt} exactly once`,
+    );
+}
+/** sig is the base64 Ed25519 signature of JSON.stringify(suites); key is the private half or the public one. */
+const sigOf = (key, suites) =>
+  sign(null, Buffer.from(JSON.stringify(suites)), key).toString('base64');
 
 const GRACE_MS = 2000;
 const NO_AGENT =
   'NO AGENT: set evals.agent in attest.json to the command that runs one agent';
 const NO_KEY = 'NO EVAL KEY: ATTEST_EVAL_KEY_FILE names no readable key';
-export const KEY_VARS = [
-  'ATTEST_EVAL_KEY',
-  'ATTEST_EVAL_KEY_FILE',
-  'ATTEST_RECEIPT_KEY',
-  'ATTEST_RECEIPT_KEY_FILE',
-];
 const REPO_CHANGED = 'not run: the repository changed during the eval';
 // Claude Code reads these from its working folder and from every folder above it.
 const INSTRUCTIONS = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md'];

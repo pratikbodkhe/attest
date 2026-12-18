@@ -87,6 +87,29 @@
           "test/npm-publish.test.js > the README install section shows npx attest-cli init first, then the github pin command"
         ]
       }
+    },
+    {
+      "id": "N-5",
+      "requirement": "The eval runner ships as attest-evals; attest eval hands off to it or names the package to install",
+      "tier": "T2",
+      "impact": "a person running evals from npm gets no runner, the wrong one, or no hint",
+      "blastRadius": "every project that runs attest eval from an npm install",
+      "security": "a published package that carries more than intended",
+      "ui": "none, a CLI",
+      "devops": "what npm publish ships for attest-evals differs from what the tests saw",
+      "tests": {
+        "positive": [
+          "test/npm-publish.test.js > npm pack of attest-evals puts in exactly its package.json and run.mjs, at the version of attest",
+          "test/npm-publish.test.js > with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does, and the project's own core folder is never loaded"
+        ],
+        "negative": [
+          "test/npm-publish.test.js > attest eval and attest eval --check from the tarball with no attest-evals installed print the install line, exit 1 and write nothing",
+          "test/npm-publish.test.js > an attest installed in one folder, run on another project that holds its own attest-evals, never loads that one: it prints the install line, exits 1 and writes nothing"
+        ],
+        "edge": [
+          "test/npm-publish.test.js > attest eval and attest eval --check from the tarball with no attest-evals installed print the install line, exit 1 and write nothing"
+        ]
+      }
     }
   ],
   "cases": [
@@ -169,6 +192,76 @@
       "test": "test/npm-publish.test.js",
       "testName": "the README install section shows npx attest-cli init first, then the github pin command",
       "why": "the first command a person copies is not the npm one"
+    },
+    {
+      "name": "the missing package line names another package",
+      "requirement": "N-5",
+      "file": "cli.mjs",
+      "find": "npm install --save-dev attest-evals'",
+      "replace": "npm install --save-dev attest-cli'",
+      "test": "test/npm-publish.test.js",
+      "testName": "attest eval and attest eval --check from the tarball with no attest-evals installed print the install line, exit 1 and write nothing",
+      "why": "a person installs the wrong package and attest eval still fails"
+    },
+    {
+      "name": "a missing package exits 0",
+      "requirement": "N-5",
+      "file": "cli.mjs",
+      "find": "          code: 1,\n        };",
+      "replace": "          code: 0,\n        };",
+      "test": "test/npm-publish.test.js",
+      "testName": "attest eval and attest eval --check from the tarball with no attest-evals installed print the install line, exit 1 and write nothing",
+      "why": "a CI step that runs attest eval passes with no eval run"
+    },
+    {
+      "name": "attest-evals drops its peer pin",
+      "requirement": "N-5",
+      "file": "packages/attest-evals/package.json",
+      "find": "\"peerDependencies\"",
+      "replace": "\"optionalDependencies\"",
+      "test": "test/npm-publish.test.js",
+      "testName": "npm pack of attest-evals puts in exactly its package.json and run.mjs, at the version of attest",
+      "why": "an attest-evals of one version runs on an attest of another"
+    },
+    {
+      "name": "attest-evals carries another version",
+      "requirement": "N-5",
+      "file": "packages/attest-evals/package.json",
+      "find": "\"version\": \"0.6.0\"",
+      "replace": "\"version\": \"0.6.1\"",
+      "test": "test/npm-publish.test.js",
+      "testName": "npm pack of attest-evals puts in exactly its package.json and run.mjs, at the version of attest",
+      "why": "attest-evals and attest of one release carry different versions"
+    },
+    {
+      "name": "attest eval stops looking beside its install",
+      "requirement": "N-5",
+      "file": "cli.mjs",
+      "find": "resolve('attest-evals/run.mjs')",
+      "replace": "resolve('attest-evals/missing.mjs')",
+      "test": "test/npm-publish.test.js",
+      "testName": "with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does, and the project's own core folder is never loaded",
+      "why": "an attest installed from npm never finds the attest-evals installed beside it"
+    },
+    {
+      "name": "the runner loads any core folder above it",
+      "requirement": "N-5",
+      "file": "packages/attest-evals/run.mjs",
+      "find": "const CORE = isAttest(beside)",
+      "replace": "const CORE = existsSync(join(beside, 'eval.mjs'))",
+      "test": "test/npm-publish.test.js",
+      "testName": "with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does, and the project's own core folder is never loaded",
+      "why": "the evaluated project's own core folder runs inside attest eval, which holds the eval key"
+    },
+    {
+      "name": "attest eval takes the runner from the evaluated project",
+      "requirement": "N-5",
+      "file": "cli.mjs",
+      "find": "createRequire(import.meta.url).resolve('attest-evals/run.mjs')",
+      "replace": "createRequire(join(root, 'package.json')).resolve('attest-evals/run.mjs')",
+      "test": "test/npm-publish.test.js",
+      "testName": "an attest installed in one folder, run on another project that holds its own attest-evals, never loads that one: it prints the install line, exits 1 and writes nothing",
+      "why": "a project being evaluated supplies the runner that holds the eval key"
     }
   ]
 }

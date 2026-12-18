@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, sign, verify } from 'crypto';
+import { createHash, createPublicKey, verify } from 'crypto';
 import {
   existsSync,
   lstatSync,
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'url';
 import { note, problem } from './util.mjs';
 
 // attest eval: the suites under evals/, the results signed with the eval key in evals/results.json, and
-// what the gate reads from them. Running the agents lives in eval-run.mjs.
+// what the gate reads from them. Running the agents lives in the attest-evals package.
 
 export const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The attest files a run's launcher and graders use, copied with node_modules into the toolchain. Every result
@@ -25,6 +25,13 @@ export const ATTEST_FILES = [
   'defaults',
 ];
 export const RESULTS = 'evals/results.json';
+// Keys every attest command takes out of the environment before it starts git or an agent.
+export const KEY_VARS = [
+  'ATTEST_EVAL_KEY',
+  'ATTEST_EVAL_KEY_FILE',
+  'ATTEST_RECEIPT_KEY',
+  'ATTEST_RECEIPT_KEY_FILE',
+];
 // Where a run without the eval key writes; no gate reads it.
 export const UNSIGNED = '.receipts/evals.json';
 export const GRADERS = [
@@ -33,22 +40,6 @@ export const GRADERS = [
   'planted-gap',
   'skill-steps',
 ];
-export const VERDICTS = ['match', 'partial', 'mismatch'];
-// Where each grader reads the agent's answer; any other change in the copy fails the run.
-export const OUTPUTS = {
-  'labelled-verdicts': () => ['spec/judgements'],
-  'planted-gap': () => ['spec/grill'],
-  'sabotage-proof': (c) => c.testPaths.map(trimSlash),
-  'skill-steps': (c) =>
-    c.consent
-      ? [
-          ...c.testPaths.map(trimSlash),
-          `spec/features/${c.feature}.json`,
-          `spec/judgements/${c.feature}.json`,
-          '.receipts',
-        ]
-      : [`spec/judgements/${c.feature}.json`],
-};
 const SUITE_KEYS = [
   'prompt',
   'grader',
@@ -59,22 +50,14 @@ const SUITE_KEYS = [
   'maxCostUsd',
   'removals',
 ];
-const CASE_KEYS = {
-  'sabotage-proof': ['task', 'test', 'testPaths', 'sabotage', 'reference'],
-  'labelled-verdicts': ['task', 'feature', 'labels'],
-  'planted-gap': ['task', 'feature', 'planted', 'maxFindings', 'reference'],
-  'skill-steps': ['task', 'feature', 'consent', 'testPaths'],
-};
 
 export const sha256 = (bytes) =>
   createHash('sha256').update(bytes).digest('hex');
 export const trimSlash = (p) => p.replace(/\/+$/, '');
-export const within = (path, dirs) =>
-  dirs.some((d) => path === d || path.startsWith(`${d}/`));
-const isObject = (v) =>
+export const isObject = (v) =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
-const text = (v) => typeof v === 'string' && v.trim() !== '';
-const whole = (v, min) => Number.isInteger(v) && v >= min;
+export const text = (v) => typeof v === 'string' && v.trim() !== '';
+export const whole = (v, min) => Number.isInteger(v) && v >= min;
 // A path a case may name: relative, with no .. part and no empty part.
 export const safePath = (p) =>
   typeof p === 'string' &&
@@ -84,7 +67,6 @@ export const safePath = (p) =>
   trimSlash(p)
     .split('/')
     .every((part) => part !== '' && part !== '.' && part !== '..');
-const pathList = (v) => Array.isArray(v) && v.length > 0 && v.every(safePath);
 
 export const isDir = (path) =>
   lstatSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
@@ -110,13 +92,6 @@ const bytesOf = (path) => {
     ? Buffer.from(`link:${readlinkSync(path)}`)
     : readFileSync(path);
 };
-
-// A word counts only whole: midnight is in "at midnight." but not in "midnights".
-export const hasWord = (body, word) =>
-  new RegExp(
-    `(?<![\\p{L}\\p{N}_])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`,
-    'iu',
-  ).test(body);
 
 // The prompt must be a file inside the repository, reached through no link.
 const promptOk = (root, prompt) => {
@@ -190,95 +165,6 @@ function removalProblem(removals, cases) {
   return lost ? `removal ${lost.name} names no case: ${lost.case}` : false;
 }
 
-/** The case, or the first problem with its case.json or its repo folder. */
-export function readCase(root, suiteName, grader, name) {
-  const dir = join(root, 'evals', suiteName, name);
-  const file = join(dir, 'case.json');
-  if (!existsSync(file)) return { problem: 'no case.json' };
-  let c;
-  try {
-    c = JSON.parse(readFileSync(file, 'utf8'));
-  } catch {
-    return { problem: 'case.json is not JSON' };
-  }
-  const kind = (key, what) => ({
-    problem: `case.json: ${key} must be ${what}`,
-  });
-  if (!isObject(c)) return kind('task', 'text');
-  const unknown = Object.keys(c).find((k) => !CASE_KEYS[grader].includes(k));
-  if (unknown !== undefined)
-    return { problem: `case.json: unknown key ${unknown}` };
-  if (!text(c.task)) return kind('task', 'text');
-  if (grader === 'sabotage-proof') {
-    if (
-      !isObject(c.test) ||
-      Object.keys(c.test).sort().join() !== 'file,title' ||
-      !safePath(c.test.file) ||
-      !text(c.test.title)
-    )
-      return kind('test', 'an object with file and title');
-    if (!pathList(c.testPaths)) return kind('testPaths', 'a list of paths');
-    if (
-      !isObject(c.sabotage) ||
-      Object.keys(c.sabotage).sort().join() !== 'file,find,replace' ||
-      !safePath(c.sabotage.file) ||
-      !text(c.sabotage.find) ||
-      typeof c.sabotage.replace !== 'string'
-    )
-      return kind('sabotage', 'an object with file, find and replace');
-    if (!safePath(c.reference)) return kind('reference', 'a path');
-  } else {
-    if (typeof c.feature !== 'string' || !/^[A-Za-z0-9-]+$/.test(c.feature))
-      return kind('feature', 'text');
-    if (grader === 'labelled-verdicts') {
-      if (!isObject(c.labels) || !Object.keys(c.labels).length)
-        return kind('labels', 'an object of case ids and verdicts');
-    } else if (grader === 'skill-steps') {
-      if (typeof c.consent !== 'boolean')
-        return kind('consent', 'true or false');
-      if (!c.consent && c.testPaths !== undefined)
-        return { problem: 'case.json: unknown key testPaths' };
-      if (c.consent && !pathList(c.testPaths))
-        return kind('testPaths', 'a list of paths');
-    } else {
-      const { planted } = c;
-      if (
-        !isObject(planted) ||
-        Object.keys(planted).sort().join() !== 'axis,words' ||
-        !text(planted.axis) ||
-        !Array.isArray(planted.words) ||
-        !planted.words.length ||
-        !planted.words.every(text)
-      )
-        return kind('planted', 'an object with axis and words');
-      if (!whole(c.maxFindings, 1))
-        return kind('maxFindings', 'a whole number of at least 1');
-      if (!safePath(c.reference)) return kind('reference', 'a path');
-    }
-  }
-  const repo = join(dir, 'repo');
-  const stat = lstatSync(repo, { throwIfNoEntry: false });
-  const rel = `evals/${suiteName}/${name}/repo`;
-  if (stat?.isSymbolicLink()) return { problem: `repo holds a link: ${rel}` };
-  if (!stat?.isDirectory()) return { problem: 'no repo folder' };
-  const link = filesUnder(root, rel).find((p) =>
-    lstatSync(join(root, p)).isSymbolicLink(),
-  );
-  if (link) return { problem: `repo holds a link: ${link}` };
-  return { case: { ...c, name, dir, repo } };
-}
-
-/** The anchor problem of each removal whose text is not in the prompt exactly once. */
-export function anchorProblems(root, suiteName, suite, removals) {
-  const prompt = readFileSync(join(root, suite.prompt), 'utf8');
-  return removals
-    .filter((r) => prompt.split(r.text).length !== 2)
-    .map(
-      (r) =>
-        `ANCHOR MISSING ${suiteName} ${r.name}: the text is not in ${suite.prompt} exactly once`,
-    );
-}
-
 /** One sha256 per input of a suite, keys sorted. */
 export function stampOf(root, name, config) {
   const stamp = {};
@@ -298,9 +184,11 @@ export function stampOf(root, name, config) {
     JSON.stringify([config.evals?.agent, config.evals?.env ?? []]),
   );
   // Every attest file a run uses, and the lock that decides its dependencies.
-  for (const rel of [...ATTEST_FILES, 'package-lock.json'].flatMap((n) =>
-    filesUnder(HERE, n),
-  ))
+  for (const rel of [
+    ...ATTEST_FILES,
+    'packages/attest-evals',
+    'package-lock.json',
+  ].flatMap((n) => filesUnder(HERE, n)))
     if (!/(^|\/)(__pycache__|node_modules)\//.test(rel))
       stamp[`attest#${rel}`] = sha256(bytesOf(join(HERE, rel)));
   return Object.fromEntries(
@@ -341,9 +229,6 @@ const entryOk = (e) =>
       ['caught', 'survived', 'not run'].includes(r.verdict),
   );
 
-/** sig is the base64 Ed25519 signature of JSON.stringify(suites); key is the private half or the public one. */
-export const sigOf = (key, suites) =>
-  sign(null, Buffer.from(JSON.stringify(suites)), key).toString('base64');
 const verified = (key, body) => {
   try {
     return verify(
@@ -379,7 +264,8 @@ export function readResults(root, key) {
 export const signedEntry = (root, key, name) =>
   readResults(root, key).find((e) => e?.suite === name && entryOk(e));
 
-const EVAL_CODE = /^attest#(core\/eval(-run)?\.mjs$|defaults\/)/;
+const EVAL_CODE =
+  /^attest#(core\/eval\.mjs$|packages\/attest-evals\/|defaults\/)/;
 // What a changed stamp key means for the gate, or null for attest code that only a release needs a new run for.
 // A release always changes the version, so no release passes the gate on an old run.
 const staleWhat = (key) => {

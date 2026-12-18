@@ -152,7 +152,7 @@
     {
       "name": "a link in a case repo allowed",
       "requirement": "A-2",
-      "file": "core/eval.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (link) return { problem: `repo holds a link: ${link}` };",
       "replace": "if (false) return { problem: link };",
       "test": "test/agent-evals.validate.test.js",
@@ -162,7 +162,7 @@
     {
       "name": "toolchain never checked",
       "requirement": "A-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "const path = firstChange(state.toolchain.dir, state.toolchain.files);",
       "replace": "const path = null;",
       "test": "test/agent-evals.runs.test.js",
@@ -172,7 +172,7 @@
     {
       "name": "git settings never checked",
       "requirement": "A-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "/^\\.git\\/(objects|refs|logs)(\\/|$)|",
       "replace": "/^\\.git(\\/|$)|",
       "test": "test/agent-evals.runs.test.js",
@@ -192,7 +192,7 @@
     {
       "name": "testPaths may hold the sabotage file",
       "requirement": "A-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (within(trimSlash(c.sabotage.file), paths))",
       "replace": "if (false)",
       "test": "test/agent-evals.architect.test.js",
@@ -202,7 +202,7 @@
     {
       "name": "anchor lines hidden behind broken cases",
       "requirement": "A-1",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "problems.push(...anchorProblems(root, name, suite, removals));",
       "replace": "if (good.length === picked.length) problems.push(...anchorProblems(root, name, suite, removals));",
       "test": "test/agent-evals.validate.test.js",
@@ -212,7 +212,7 @@
     {
       "name": "agent inherits every variable",
       "requirement": "A-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "const env = { PATH: cleanPath(root), HOME: home };",
       "replace": "const env = { ...process.env, PATH: cleanPath(root), HOME: home };",
       "test": "test/agent-evals.runs.test.js",
@@ -222,7 +222,7 @@
     {
       "name": "TMPDIR inside the repository accepted",
       "requirement": "A-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (insideOf(root, tmp))",
       "replace": "if (false)",
       "test": "test/agent-evals.validate.test.js",
@@ -232,7 +232,7 @@
     {
       "name": "prompt copy never compared",
       "requirement": "A-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (prompt !== written) return record('changed the prompt');",
       "replace": "if (false) return record('changed the prompt');",
       "test": "test/agent-evals.runs.test.js",
@@ -242,7 +242,7 @@
     {
       "name": "assertion count ignored",
       "requirement": "A-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (!(test.numPassingAsserts > 0)) return { why: 'nothing' };",
       "replace": "if (false) return { why: 'nothing' };",
       "test": "test/agent-evals.architect.test.js",
@@ -252,7 +252,7 @@
     {
       "name": "a wrong verdict passes",
       "requirement": "A-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (verdict !== c.labels[id])",
       "replace": "if (false)",
       "test": "test/agent-evals.runs.test.js",
@@ -262,7 +262,7 @@
     {
       "name": "too many findings allowed",
       "requirement": "A-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (list.length > c.maxFindings)\n      return `more than ${c.maxFindings} findings`;",
       "replace": "if (false) return `more than ${c.maxFindings} findings`;",
       "test": "test/agent-evals.runs.test.js",
@@ -272,7 +272,7 @@
     {
       "name": "a finding needs every planted word",
       "requirement": "A-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "planted.words.some((w) =>",
       "replace": "planted.words.every((w) =>",
       "test": "test/agent-evals.runs.test.js",
@@ -282,7 +282,7 @@
     {
       "name": "the planted axis alone names the gap",
       "requirement": "A-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "planted.words.some((w) =>",
       "replace": "[''].some((w) => !w ||",
       "test": "test/agent-evals.runs.test.js",
@@ -292,7 +292,7 @@
     {
       "name": "a planted word under another axis counts",
       "requirement": "A-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "f?.axis === planted.axis &&",
       "replace": "f &&",
       "test": "test/agent-evals.runs.test.js",
@@ -302,7 +302,7 @@
     {
       "name": "an agent that cannot start is not named",
       "requirement": "A-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (r.error) return unjudgedRun('agent could not start');",
       "replace": "if (false) return unjudgedRun('agent could not start');",
       "test": "test/agent-evals.runs.test.js",
@@ -312,7 +312,7 @@
     {
       "name": "one run fewer is enough",
       "requirement": "A-3",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "verdict: passed >= p.suite.pass ? 'passed' : 'failed',",
       "replace": "verdict: passed >= p.suite.pass - 1 ? 'passed' : 'failed',",
       "test": "test/agent-evals.runs.test.js",
@@ -322,7 +322,7 @@
     {
       "name": "cache tokens optional",
       "requirement": "A-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "!count(u.cache_read_input_tokens) ||",
       "replace": "",
       "test": "test/agent-evals.runs.test.js",
@@ -332,7 +332,7 @@
     {
       "name": "budget never stops runs",
       "requirement": "A-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "else if (spent >= p.suite.maxCostUsd) {",
       "replace": "else if (spent >= p.suite.maxCostUsd * 100) {",
       "test": "test/agent-evals.runs.test.js",
@@ -362,7 +362,7 @@
     {
       "name": "the removal text is never cut",
       "requirement": "A-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "? promptText.replace(removal.text, () => '')",
       "replace": "? promptText",
       "test": "test/agent-evals.runs.test.js",
@@ -372,7 +372,7 @@
     {
       "name": "a caught removal reported as not run",
       "requirement": "A-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "else if (got?.verdict !== 'caught')",
       "replace": "else",
       "test": "test/agent-evals.runs.test.js",
@@ -392,7 +392,7 @@
     {
       "name": "--changed runs recorded failures again",
       "requirement": "A-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "(c) => !(opts.changed && done('cases', 'case').includes(c.name)),",
       "replace": "(c) => !(opts.changed && false),",
       "test": "test/agent-evals.runs.test.js",
@@ -432,7 +432,7 @@
     {
       "name": "a signal leaves agents running and run folders behind",
       "requirement": "A-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "  const onSignal = () => {",
       "replace": "  const onSignal = () => {\n    process.exit(1);",
       "test": "test/agent-evals.runs.test.js",
@@ -442,7 +442,7 @@
     {
       "name": "a key file left on disk",
       "requirement": "A-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "      if (path) rmSync(path, { force: true });",
       "replace": "      if (path) void path;",
       "test": "test/agent-evals.runs.test.js",
@@ -452,7 +452,7 @@
     {
       "name": "results signed with the wrong key",
       "requirement": "A-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "sig: sigOf(key, next)",
       "replace": "sig: sigOf(key, [])",
       "test": "test/agent-evals.runs.test.js",
@@ -462,7 +462,7 @@
     {
       "name": "signed results written beside the unsigned ones",
       "requirement": "A-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "join(root, key ? RESULTS : UNSIGNED)",
       "replace": "join(root, UNSIGNED)",
       "test": "test/agent-evals.runs.test.js",
@@ -472,7 +472,7 @@
     {
       "name": "a missing eval key runs unsigned without a word",
       "requirement": "A-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "if (!opts.check && file && !key) return { lines: [NO_KEY], code: 1 };",
       "replace": "if (false) return { lines: [NO_KEY], code: 1 };",
       "test": "test/agent-evals.runs.test.js",
@@ -482,7 +482,7 @@
     {
       "name": "no login starts the agents anyway",
       "requirement": "A-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "logins.every((name) => process.env[name] === undefined)",
       "replace": "false",
       "test": "test/agent-evals.login.test.js",
@@ -502,7 +502,7 @@
     {
       "name": "the eval own results count as a change",
       "requirement": "A-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "resultsBytes(root) !== state.results && RESULTS",
       "replace": "RESULTS",
       "test": "test/agent-evals.runs.test.js",
@@ -552,7 +552,7 @@
     {
       "name": "a replayed signed results file passes the repository check",
       "requirement": "A-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "resultsBytes(root) !== state.results && RESULTS",
       "replace": "false && RESULTS",
       "test": "test/agent-evals.runs.test.js",
@@ -572,7 +572,7 @@
     {
       "name": "the run folder keeps its Claude Code files",
       "requirement": "A-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "for (const name of INSTRUCTIONS)\n      rmSync(join(copy, name)",
       "replace": "for (const name of [])\n      rmSync(join(copy, name)",
       "test": "test/agent-evals.login.test.js",
@@ -582,7 +582,7 @@
     {
       "name": "a pipe key is deleted like a file",
       "requirement": "A-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "regular = lstatSync(file).isFile();",
       "replace": "regular = true;",
       "test": "test/agent-evals.runs.test.js",
@@ -652,7 +652,7 @@
     {
       "name": "key variables stay in the environment of attest's own git calls",
       "requirement": "A-2",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "for (const name of KEY_VARS) delete process.env[name];",
       "replace": "void KEY_VARS;",
       "test": "test/agent-evals.runs.test.js",
@@ -672,7 +672,7 @@
     {
       "name": "a stopped run counts as done under --changed",
       "requirement": "A-4",
-      "file": "core/eval-run.mjs",
+      "file": "packages/attest-evals/run.mjs",
       "find": "!e.runs.some((r) => r.reason === REPO_CHANGED),",
       "replace": "true,",
       "test": "test/eval-preflight.test.js",

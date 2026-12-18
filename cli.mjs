@@ -7,8 +7,9 @@ import {
   realpathSync,
   statSync,
 } from 'fs';
+import { createRequire } from 'module';
 import { dirname, join, relative, resolve } from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { approve } from './core/approval.mjs';
 import { collect } from './core/collect.mjs';
 import { intentProblems, traceLines } from './core/intent.mjs';
@@ -25,7 +26,7 @@ import { nextLines, nextSteps } from './core/next.mjs';
 import { writeReport } from './core/report.mjs';
 import { loadAxes, loadConfig } from './core/config.mjs';
 import { gate } from './core/gate.mjs';
-import { KEY_VARS, evalCommand } from './core/eval-run.mjs';
+import { KEY_VARS } from './core/eval.mjs';
 import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
 import { linkedSpec } from './core/ids.mjs';
@@ -471,13 +472,31 @@ try {
     entries = result.lines.map(note);
     failed = result.code !== 0;
   } else if (command === 'eval') {
-    const result = await evalCommand(root, {
-      suites: parsed.lists['--suite'] ?? [],
-      case: option('--case'),
-      check: flag('--check'),
-      sabotage: flag('--sabotage'),
-      changed: flag('--changed'),
-    });
+    // The runner is the attest-evals package: beside this file in the attest repository or plugin, else
+    // installed beside this attest, never taken from the project being evaluated.
+    let runner = join(here, 'packages', 'attest-evals', 'run.mjs');
+    if (!existsSync(runner))
+      try {
+        runner = createRequire(import.meta.url).resolve('attest-evals/run.mjs');
+      } catch {
+        runner = undefined;
+      }
+    const result = runner
+      ? await (
+          await import(pathToFileURL(runner).href)
+        ).evalCommand(root, {
+          suites: parsed.lists['--suite'] ?? [],
+          case: option('--case'),
+          check: flag('--check'),
+          sabotage: flag('--sabotage'),
+          changed: flag('--changed'),
+        })
+      : {
+          lines: [
+            'attest eval needs the attest-evals package: npm install --save-dev attest-evals',
+          ],
+          code: 1,
+        };
     entries = result.lines.map(note);
     failed = result.code !== 0;
   } else if (command === 'doctor') {

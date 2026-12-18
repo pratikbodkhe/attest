@@ -37,7 +37,6 @@ const TRACKED = [
   'core/base.mjs',
   'core/collect.mjs',
   'core/config.mjs',
-  'core/eval-run.mjs',
   'core/eval.mjs',
   'core/gate.mjs',
   'core/ids.mjs',
@@ -568,4 +567,127 @@ test('the installed attest answers the same from a subfolder of the project', ()
   const sub = npxAttest(dir, ['--version'], { cwd: join(dir, 'sub') });
   expect([top.stdout.trim(), top.status]).toEqual([`attest ${VERSION}`, 0]);
   expect([sub.stdout.trim(), sub.status]).toEqual([`attest ${VERSION}`, 0]);
+});
+
+// The eval runner ships as its own package, attest-evals, packed from packages/attest-evals.
+const EVALS = join(REPO, 'packages', 'attest-evals');
+const NEEDS_EVALS =
+  'attest eval needs the attest-evals package: npm install --save-dev attest-evals\n';
+const packEvals = () => {
+  const dest = scratch('npm-publish-evals-tgz-');
+  const out = run('npm', ['pack', '--pack-destination', dest, '--json'], {
+    cwd: EVALS,
+  });
+  const [entry] = JSON.parse(out.stdout);
+  expect(entry.filename).toBe(`attest-evals-${VERSION}.tgz`);
+  return join(dest, entry.filename);
+};
+// One of attest's own suites with its prompt, so attest eval --check has something to read.
+const withSuite = (dir) => {
+  cpSync(join(REPO, 'evals/test-judge'), join(dir, 'evals/test-judge'), {
+    recursive: true,
+  });
+  mkdirSync(join(dir, 'claude/agents'), { recursive: true });
+  cpSync(
+    join(REPO, 'claude/agents/test-judge.md'),
+    join(dir, 'claude/agents/test-judge.md'),
+  );
+  const suite = JSON.parse(
+    readFileSync(join(REPO, 'evals/test-judge/suite.json'), 'utf8'),
+  );
+  const cases = readdirSync(join(REPO, 'evals/test-judge'), {
+    withFileTypes: true,
+  }).filter((e) => e.isDirectory()).length;
+  return `test-judge: ready, cases ${cases}, removals ${suite.removals.length}\n`;
+};
+// Every file of the project outside node_modules and .git, with its bytes, so a write shows.
+const filesOf = (dir) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => join(e.parentPath, e.name).slice(dir.length + 1))
+    .filter((f) => !/^(node_modules|\.git)\//.test(f))
+    .sort()
+    .map((f) => [f, readFileSync(join(dir, f), 'utf8')]);
+
+test('npm pack of attest-evals puts in exactly its package.json and run.mjs, at the version of attest', () => {
+  const pkg = pkgOf(EVALS);
+  expect({
+    name: pkg.name,
+    version: pkg.version,
+    peer: pkg.peerDependencies,
+    files: dryRun(EVALS).files,
+  }).toEqual({
+    name: 'attest-evals',
+    version: VERSION,
+    peer: { 'attest-cli': VERSION },
+    files: ['package.json', 'run.mjs'],
+  });
+});
+
+test('attest eval and attest eval --check from the tarball with no attest-evals installed print the install line, exit 1 and write nothing', () => {
+  const dir = consumer(tarball());
+  withSuite(dir);
+  const before = filesOf(dir);
+  const seen = [['eval', '--check'], ['eval']].map((args) => {
+    const out = npxAttest(dir, args);
+    return [out.stdout, out.status];
+  });
+  expect({ seen, files: filesOf(dir) }).toEqual({
+    seen: [
+      [NEEDS_EVALS, 1],
+      [NEEDS_EVALS, 1],
+    ],
+    files: before,
+  });
+});
+
+test("with the attest-evals tarball installed beside it, attest eval --check reads the suite as the repository does, and the project's own core folder is never loaded", () => {
+  const dir = consumer(tarball());
+  const ready = withSuite(dir);
+  const out = run(
+    'npm',
+    ['install', '--offline', '--no-audit', '--no-fund', packEvals()],
+    { cwd: dir },
+  );
+  expect(out.status).toBe(0);
+  // The project's own core folder, where ../../core points from node_modules/attest-evals, is never loaded.
+  mkdirSync(join(dir, 'core'), { recursive: true });
+  for (const name of ['eval.mjs', 'config.mjs', 'spec.mjs', 'receipts.cjs'])
+    writeFileSync(
+      join(dir, 'core', name),
+      "throw new Error('planted core loaded');\n",
+    );
+  const installed = npxAttest(dir, ['eval', '--check']);
+  const fromRepo = run('node', [join(REPO, 'cli.mjs'), 'eval', '--check'], {
+    cwd: dir,
+  });
+  expect([installed.stdout, installed.status]).toEqual([ready, 0]);
+  expect([fromRepo.stdout, fromRepo.status]).toEqual([ready, 0]);
+});
+
+test('an attest installed in one folder, run on another project that holds its own attest-evals, never loads that one: it prints the install line, exits 1 and writes nothing', () => {
+  const installed = consumer(tarball());
+  const project = scratch('npm-publish-evaluated-');
+  git(project, 'init', '-q');
+  withSuite(project);
+  mkdirSync(join(project, 'node_modules/attest-evals'), { recursive: true });
+  writeFileSync(
+    join(project, 'node_modules/attest-evals/package.json'),
+    '{"name":"attest-evals","version":"0.0.0"}\n',
+  );
+  writeFileSync(
+    join(project, 'node_modules/attest-evals/run.mjs'),
+    "throw new Error('planted runner loaded');\n",
+  );
+  const before = filesOf(project);
+  const out = run(
+    'node',
+    [join(installed, 'node_modules/attest-cli/cli.mjs'), 'eval', '--check'],
+    { cwd: project },
+  );
+  expect({
+    stdout: out.stdout,
+    status: out.status,
+    files: filesOf(project),
+  }).toEqual({ stdout: NEEDS_EVALS, status: 1, files: before });
 });
