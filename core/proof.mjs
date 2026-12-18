@@ -73,10 +73,15 @@ const testsFor = (ref, tests) => {
       .filter((t) => Array.isArray(t.suites) && Array.isArray(t.suiteNames))
       .filter(swiftMatches(name))
       .map((t) => ({ ...t, status: t.outcome, layers: [] }));
-  const title = name.join(' > ');
-  const full = (t) => [...(t.ancestors ?? []), t.title].join(' > ');
-  const exact = tests.filter((t) => full(t) === title);
-  return exact.length ? exact : tests.filter((t) => t.title === title);
+  return testsNamed(tests, name.join(' > '));
+};
+
+/** The jest tests a name picks: the one with that full name, row included, else every test with that title. */
+export const testsNamed = (tests, name) => {
+  const full = (t) =>
+    [...(t.ancestors ?? t.ancestorTitles ?? []), t.title].join(' > ');
+  const exact = tests.filter((t) => full(t) === name);
+  return exact.length ? exact : tests.filter((t) => t.title === name);
 };
 
 // Swift Testing reports no passing checks, so a Swift pass needs no assertion count.

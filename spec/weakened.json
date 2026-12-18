@@ -395,6 +395,18 @@
     {
       "line": "WEAKENED sabotage pytest: case unknown kind read as known changed (testName)",
       "why": "the test it names is now the table row 'a report with a record kind attest does not know prints its kind and line, exit 1, receipts byte for byte as before'; same break, same check, and it is caught"
+    },
+    {
+      "line": "WEAKENED sabotage attest: case the test name is passed as a separate -t argument changed (find, replace)",
+      "why": "row-test-names: the jest name argument is now built from the escaped full name, so the break targets the new line; it still drops the separate -t argument and the test still catches it"
+    },
+    {
+      "line": "WEAKENED sabotage dash-test-names: case a dash title is read as an option changed (find)",
+      "why": "row-test-names: the same jest argument line moved, so the find text follows it; the break and the test that catches it are unchanged"
+    },
+    {
+      "line": "WEAKENED sabotage jest-adapter: case setup reads the run folder at each write changed (testName)",
+      "why": "row-test-names: the bare title now matches two tests (AMBIGUOUS TEST), so the case names the same test by its full row name; the break is unchanged and still caught"
     }
   ]
 }
