@@ -70,7 +70,7 @@
     },
     {
       "line": "WEAKENED pinned-run R:stale-on-pin: what the person sees changed",
-      "why": "ATT-010: in a project without a pin, proof written before version stamps existed still counts; pinned projects and CI stay strict and read unstamped proof as NOT RUN"
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so a receipt or sabotage result with no recorded version is now NOT RUN in a project without a pin too; this is stricter, and receipts written by 0.6.0 already read NOT RUN under any newer version"
     },
     {
       "line": "WEAKENED pinned-run R:vendored-still-works: what the person sees changed",
@@ -359,6 +359,54 @@
     {
       "line": "WEAKENED sabotage split-runs: case a rename out of the code counts as a document changed (testName)",
       "why": "the test has a new name; the break is the same"
+    },
+    {
+      "line": "WEAKENED needs R:proven-where-held: what the person sees changed",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so a job from another attest version is named with the new reason another attest version and proves nothing; every other reason is as before"
+    },
+    {
+      "line": "WEAKENED pinned-run R:stale-on-pin: no longer proven by test/pinned-run.test.js > in a project without a pin, a receipt with no recorded attest version still counts",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so the test is renamed to in a project without a pin, a receipt with no recorded attest version shows NOT RUN, and now asserts the stricter result"
+    },
+    {
+      "line": "WEAKENED split-runs R:join: rule text changed",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so join keeps the version as part of each entry and copies no version file; what it refuses is as before"
+    },
+    {
+      "line": "WEAKENED split-runs R:join: what the person sees changed",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so join keeps the version as part of each entry, with a pin and without, and a folder in the 0.6.0 layout joins and reads NOT RUN"
+    },
+    {
+      "line": "WEAKENED split-runs R:join: no longer proven by test/split-runs.test.js > in a pinned project the attest version of each machine travels with its receipts, and a missing one is NOT RUN",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so the test is renamed to the attest version of each machine travels inside its receipts, and another version is NOT RUN, and now covers projects with and without a pin"
+    },
+    {
+      "line": "WEAKENED sabotage needs: case the machine is not stamped changed (find, replace)",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so the receipt entry gained an attest line, so the anchor of this case moved; the break is the same"
+    },
+    {
+      "line": "WEAKENED sabotage pinned-run: case receipts are written with no stamp changed (find, replace)",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so the break now removes the version from the fresh entry itself, the only place it is written"
+    },
+    {
+      "line": "WEAKENED sabotage pinned-run: case a missing stamp counts as current changed (find, replace)",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so the code it breaks is now one strict comparison; the break still lets a missing version count"
+    },
+    {
+      "line": "WEAKENED sabotage pinned-run: case receipts of another attest count changed (find)",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so the gate now reads the version from the entry; the break still lets receipts of another attest count"
+    },
+    {
+      "line": "WEAKENED sabotage pinned-run: case an unpinned project drops unstamped receipts removed",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so dropping unstamped receipts in a project without a pin is now the intended behavior, guarded by the new case a stamp-free receipt counts in an unpinned project"
+    },
+    {
+      "line": "WEAKENED sabotage pinned-run: case the stamp lands before the receipts removed",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so there is no second file to write in the wrong order any more"
+    },
+    {
+      "line": "WEAKENED sabotage split-runs: case the attest version of each machine is dropped removed",
+      "why": "ATT-087: the attest version that wrote each test file now lives inside its signed receipt instead of a separate unsigned file, so join writes no version file any more; replaced by the case join drops the version of each file"
     },
     {
       "line": "WEAKENED pytest R:unreadable: no longer proven by test/pytest-ends.test.js > a report of another version prints unknown version",

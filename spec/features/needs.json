@@ -133,7 +133,7 @@
       ]
     },
     "R:proven-where-held": {
-      "sees": "gate --merge on a linux node 22 run with a test that needs darwin and no other receipt prints \"PROVEN NOWHERE <feature> <id> <ref>: needs darwin, and no run on such a machine passed it (this run: linux node 22, needs not met)\" and exits 1; each job read is added the same way after a semicolon, by its folder name, with needs not met, skipped, failed, no assertion, not run, older code or no machine recorded; the same test passing on linux still prints PROVEN NOWHERE; a darwin receipt where it passed clears the line and its layers count; node >= 999 always prints PROVEN NOWHERE; a rule under requireSabotage whose only tests have needs this run does not meet prints NOT SABOTAGED; one job on a matching machine that passed it is enough, even when another matching job skipped or failed it",
+      "sees": "gate --merge on a linux node 22 run with a test that needs darwin and no other receipt prints \"PROVEN NOWHERE <feature> <id> <ref>: needs darwin, and no run on such a machine passed it (this run: linux node 22, needs not met)\" and exits 1; each job read is added the same way after a semicolon, by its folder name, with needs not met, skipped, failed, no assertion, not run, older code, another attest version or no machine recorded; the same test passing on linux still prints PROVEN NOWHERE; a darwin receipt where it passed clears the line and its layers count; node >= 999 always prints PROVEN NOWHERE; a rule under requireSabotage whose only tests have needs this run does not meet prints NOT SABOTAGED; one job on a matching machine that passed it is enough, even when another matching job skipped or failed it",
       "tests": [
         "test/needs.test.js > gate --merge asks for a pass on a machine that meets the needs > prints PROVEN NOWHERE when the only run was on linux and skipped the test",
         "test/needs.test.js > gate --merge asks for a pass on a machine that meets the needs > still prints PROVEN NOWHERE when the test passed on linux",
@@ -145,7 +145,8 @@
         "test/needs.test.js > a pass held in another job brings its own layers and red flag > prints WRONG LAYER when the darwin job recorded no screen layer",
         "test/needs.test.js > a pass held in another job brings its own layers and red flag > prints STILL RED when the darwin pass was a test marked failing",
         "test/needs.test.js > a rule under requireSabotage still needs a caught sabotage case > prints NOT SABOTAGED for a rule whose only test has needs this run does not meet",
-        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > never clears PROVEN NOWHERE with a darwin job whose pass has a negative assertion count"
+        "test/needs.test.js > a pass counts only with at least one assertion, everywhere > never clears PROVEN NOWHERE with a darwin job whose pass has a negative assertion count",
+        "test/receipt-versions.test.js > a job's receipt written by another attest version proves no needs test"
       ]
     },
     "R:job-receipts": {

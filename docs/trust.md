@@ -30,7 +30,7 @@ A branch of the same repository can read a key that CI gives to its runs. The br
 
 ### The machine in receipts
 
-Each file entry in `.receipts/receipts.json` records the system and the node version of the run. It records the swift version too, when a spec names a swift condition. The signature covers the machine, so editing it gives `UNSIGNED RECEIPTS`. The gate judges a `needs` condition by this record, never by the machine that runs the gate.
+Each file entry in `.receipts/receipts.json` records the system and the node version of the run. It records the swift version too, when a spec names a swift condition. The signature covers the machine, so editing it gives `UNSIGNED RECEIPTS`. The gate judges a `needs` condition by this record, never by the machine that runs the gate. Each entry also records the attest version that wrote it, with the pinned commit in a pinned project; a file written by another attest version, or with none, is `NOT RUN`, and when a test run reruns only some tests of a file, the other tests of that file that another attest version or pin recorded stay `NOT RUN` until they run under this one.
 
 ### Receipts from other CI jobs
 
@@ -51,7 +51,7 @@ attest join part-1 part-2
 attest gate
 ```
 
-- Each entry stays exactly as its machine recorded it, so a result that was out of date before the join is out of date after it. When a folder holds `attest-versions.json`, the attest version of each test file travels too. A pinned project needs that file.
+- Each entry stays exactly as its machine recorded it, so a result that was out of date before the join is out of date after it. The attest version that wrote each test file is part of its entry, so it travels too, and a file written by another attest version stays NOT RUN.
 - `join` writes `.receipts/receipts.json` only when a folder holds receipts, and `.receipts/sabotage.json` only when a folder holds verdicts.
 - With a receipt key set, every file must be signed with it, and `join` signs what it writes. An unsigned or edited file gives `UNSIGNED RECEIPTS`.
 - A folder with neither file, a malformed file, or a test file or case that two folders hold gives `INVALID`. `join` then changes nothing and exits 1.

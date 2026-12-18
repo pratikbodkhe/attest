@@ -16,6 +16,7 @@ const { basename, join } = require('path');
 const { ADAPTER, sha1, treeOf } = require('./support/repo');
 
 const MACHINE = { os: process.platform, node: process.versions.node };
+const ATTEST = require('../package.json').version;
 
 const ABC_SHA1 = 'a9993e364706816aba3e25717850c26c9cd0d89d';
 
@@ -130,6 +131,7 @@ describe('the jest adapter reporter', () => {
           sha1: ABC_SHA1,
           tree: treeOf(root),
           machine: MACHINE,
+          attest: ATTEST,
           tests: [
             {
               title: 'last week shows',
@@ -254,7 +256,7 @@ describe('the jest adapter reporter', () => {
       }).toEqual({
         readerSaw: before,
         nowHolds: ['a.test.ts', 'test/db/kept.test.ts'],
-        besideIt: ['attest-versions.json', 'receipts.json'],
+        besideIt: ['receipts.json'],
       });
     } finally {
       closeSync(reader);
@@ -446,6 +448,7 @@ describe('the jest adapter reporter', () => {
           sha1: ABC_SHA1,
           tree: treeOf(root),
           machine: MACHINE,
+          attest: ATTEST,
           tests: [
             {
               title: 'last week shows',
@@ -601,6 +604,7 @@ describe('the jest adapter reporter', () => {
           sha1: ABC_SHA1,
           tree: treeOf(root),
           machine: MACHINE,
+          attest: ATTEST,
           tests: [
             {
               title: 'new',

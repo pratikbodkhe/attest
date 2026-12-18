@@ -85,11 +85,10 @@ const unproven = (ctx, ref) => {
   );
 };
 
-// Proof counts only from this attest version and this pin. In a pinned project proof with no stamp
-// is NOT RUN too; a project without a pin still reads proof written before stamps existed.
+// Proof counts only from this attest version and this pin; proof with no stamp is NOT RUN too.
 const fromThisAttest = (ctx, stamp) => {
   ctx.stamp ??= receipts.stampOf(ctx.root);
-  return (stamp ?? (ctx.config.pin ? undefined : ctx.stamp)) === ctx.stamp;
+  return stamp === ctx.stamp;
 };
 
 function loadSabotage(ctx) {
@@ -337,9 +336,8 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
     };
   if (ctx.receipts) {
     ctx.tree = receipts.treeOf(root, ctx.config.tree);
-    const writers = receipts.writersOf(root);
-    for (const name of Object.keys(ctx.receipts.files))
-      if (!fromThisAttest(ctx, writers[name])) delete ctx.receipts.files[name];
+    for (const [name, entry] of Object.entries(ctx.receipts.files))
+      if (!fromThisAttest(ctx, entry?.attest)) delete ctx.receipts.files[name];
   }
   const jobs = merge ? loadJobs(ctx) : { jobs: [], problems: [] };
   ctx.jobs = jobs.jobs;

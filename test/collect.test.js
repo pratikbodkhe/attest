@@ -10,6 +10,7 @@ const { tmpdir } = require('os');
 const { join } = require('path');
 const { runCli, sha1, treeOf, write } = require('./support/repo');
 const { ALL_IDS, baseSpec, gateRepo, provenBy } = require('./support/gateRepo');
+const { stampOf } = require('../core/receipts.cjs');
 
 const MACHINE = { os: process.platform, node: process.versions.node };
 
@@ -103,6 +104,7 @@ describe('collecting receipts written by any runner', () => {
         files: {
           'test/kept.spec.js': KEPT,
           [A]: {
+            attest: stampOf(repo.dir),
             sha1: sha1(readFileSync(join(repo.dir, A))),
             tree: treeOf(repo.dir),
             machine: MACHINE,
@@ -126,6 +128,7 @@ describe('collecting receipts written by any runner', () => {
             ],
           },
           [B]: {
+            attest: stampOf(repo.dir),
             sha1: sha1(readFileSync(join(repo.dir, B))),
             tree: treeOf(repo.dir),
             machine: MACHINE,
@@ -234,6 +237,7 @@ describe('collecting receipts written by any runner', () => {
           'test/kept.spec.js': KEPT,
           [A]: { sha1: 'old-sha', tree: 'old-tree', tests: [] },
           [C]: {
+            attest: stampOf(repo.dir),
             sha1: sha1(readFileSync(join(repo.dir, C))),
             tree: treeOf(repo.dir),
             machine: MACHINE,

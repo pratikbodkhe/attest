@@ -19,6 +19,7 @@ const {
 } = require('fs');
 const { tmpdir } = require('os');
 const { join } = require('path');
+const { stampOf } = require('../core/receipts.cjs');
 
 const AXES = [
   {
@@ -124,7 +125,11 @@ describe("spec cases and the coverage gate, with a mobile app's attest.json", ()
 
   const writeReceipts = (all) => {
     const tree = treeOf(dir);
-    for (const entry of Object.values(all.files)) entry.tree = tree;
+    const attest = stampOf(dir);
+    for (const entry of Object.values(all.files)) {
+      entry.tree = tree;
+      entry.attest = attest;
+    }
     mkdirSync(join(dir, '.receipts'), { recursive: true });
     writeFileSync(receiptsFile(), JSON.stringify(all));
   };

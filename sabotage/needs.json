@@ -214,8 +214,8 @@
       "name": "the machine is not stamped",
       "requirement": "N-2",
       "file": "core/receipts.cjs",
-      "find": "machine,\n        tests: partial",
-      "replace": "tests: partial",
+      "find": "machine,\n          attest,\n          tests: partial",
+      "replace": "attest,\n          tests: partial",
       "test": "test/needs.test.js",
       "testName": "writes this machine operating system and node version into every file entry, and no swift when no spec names a swift condition",
       "why": "the gate would have no machine to judge a condition by"

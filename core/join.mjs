@@ -5,7 +5,6 @@ import { wellFormed } from './proof.mjs';
 import receipts from './receipts.cjs';
 import { isFile, note, problem } from './util.mjs';
 
-const VERSIONS = 'attest-versions.json';
 const KINDS = [
   { file: 'receipts.json', field: 'files', valid: wellFormed },
   {
@@ -35,7 +34,6 @@ export function join(root, folders) {
   for (const folder of folders)
     if (!KINDS.some(({ file }) => isFile(resolve(folder, file))))
       invalid(`INVALID ${folder}: holds no receipts.json and no sabotage.json`);
-  const versions = [];
   const [files, cases] = KINDS.map(({ file, field, valid }) => {
     const given = folders.filter((f) => isFile(resolve(f, file)));
     const from = new Map();
@@ -64,12 +62,6 @@ export function join(root, folders) {
         from.set(name, folder);
         entries.push([name, entry]);
       }
-      if (field === 'files')
-        versions.push(
-          ...Object.entries(read(resolve(folder, VERSIONS)) ?? {}).filter(
-            ([name]) => Object.hasOwn(part.files, name),
-          ),
-        );
     }
     return given.length ? entries : undefined;
   });
@@ -81,10 +73,7 @@ export function join(root, folders) {
     [field]: body,
     ...(key && { sig: receipts.signatureOf(key, body) }),
   });
-  if (files) {
-    save('receipts.json', sign('files', Object.fromEntries(files)));
-    save(VERSIONS, Object.fromEntries(versions));
-  }
+  if (files) save('receipts.json', sign('files', Object.fromEntries(files)));
   if (cases)
     save(
       'sabotage.json',

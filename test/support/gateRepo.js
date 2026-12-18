@@ -16,6 +16,7 @@ const {
   treeOf,
   write,
 } = require('./repo');
+const { stampOf } = require('../../core/receipts.cjs');
 
 const AXES = [
   {
@@ -74,7 +75,10 @@ const gateRepo = ({ config, axes = AXES } = {}) => {
       : { files: {} };
   const writeReceipts = (all) => {
     const now = treeOf(dir, tree);
-    for (const entry of Object.values(all.files)) entry.tree = now;
+    for (const entry of Object.values(all.files)) {
+      entry.tree = now;
+      if (!Object.hasOwn(entry, 'attest')) entry.attest = stampOf(dir);
+    }
     mkdirSync(join(dir, '.receipts'), { recursive: true });
     writeFileSync(receiptsFile, JSON.stringify(all));
   };

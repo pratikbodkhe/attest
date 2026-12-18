@@ -1,10 +1,10 @@
 {
   "feature": "needs",
   "by": "Pratik Bodkhe",
-  "at": "2026-12-09T12:51:37.136Z",
+  "at": "2026-12-17T09:21:46.751Z",
   "digest": {
     "v": 1,
-    "sha256": "75c84686d1bbae975ffba995d059dbfcce4d251c2592e4cef8bb815ee9c8abd6",
+    "sha256": "e0ad427634f0163c69e330f49b5e900d06e310228849febb19cc0a2a02e31c34",
     "tier": "T3",
     "items": {
       "quote Q1": "f15d2f604073",
@@ -26,7 +26,7 @@
       "sees R:needs-shape": "27b03a8e9f12",
       "sees R:needs-weakens": "41b286baf8c9",
       "sees R:no-other-excuse": "a0f9b6e5af0b",
-      "sees R:proven-where-held": "480483ecebb4",
+      "sees R:proven-where-held": "5120e1118b23",
       "sees R:skip-excused": "f554efdfa423",
       "sees X:elsewhere": "279d809d6bf4",
       "sees X:faked-proof": "85ee160cf0ce",

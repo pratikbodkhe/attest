@@ -62,18 +62,18 @@
       "name": "receipts are written with no stamp",
       "requirement": "PR-1",
       "file": "core/receipts.cjs",
-      "find": "writers[name] = stampOf(root);",
-      "replace": "writers[name] = undefined;",
+      "find": "          machine,\n          attest,\n          tests: partial",
+      "replace": "          machine,\n          tests: partial",
       "test": "test/pinned-run.test.js",
       "testName": "after attest pin every receipt shows NOT RUN until the tests run again, and the approval still counts",
-      "why": "a pinned project would show every fresh receipt as NOT RUN, or none would be tied to a version"
+      "why": "a fresh receipt would carry no version, so every Jest run would read NOT RUN"
     },
     {
       "name": "a missing stamp counts as current",
       "requirement": "PR-1",
       "file": "core/gate.mjs",
-      "find": "return (stamp ?? (ctx.config.pin ? undefined : ctx.stamp)) === ctx.stamp;",
-      "replace": "return (stamp ?? ctx.stamp) === ctx.stamp;",
+      "find": "  return stamp === ctx.stamp;",
+      "replace": "  return (stamp ?? ctx.stamp) === ctx.stamp;",
       "test": "test/pinned-run.test.js",
       "testName": "a receipt with no recorded attest version shows NOT RUN in a pinned project",
       "why": "a receipt nobody can trace to an attest version would pass in a pinned project"
@@ -92,7 +92,7 @@
       "name": "receipts of another attest count",
       "requirement": "PR-1",
       "file": "core/gate.mjs",
-      "find": "if (!fromThisAttest(ctx, writers[name])) delete ctx.receipts.files[name];",
+      "find": "if (!fromThisAttest(ctx, entry?.attest)) delete ctx.receipts.files[name];",
       "replace": "if (false) delete ctx.receipts.files[name];",
       "test": "test/pinned-run.test.js",
       "testName": "receipts written by v0.5.0 show NOT RUN on a machine whose plugin updated to v0.6.0",
@@ -319,26 +319,6 @@
       "why": "an agent could move the pin by editing attest.json"
     },
     {
-      "name": "an unpinned project drops unstamped receipts",
-      "requirement": "PR-1",
-      "file": "core/gate.mjs",
-      "find": "return (stamp ?? (ctx.config.pin ? undefined : ctx.stamp)) === ctx.stamp;",
-      "replace": "return stamp === ctx.stamp;",
-      "test": "test/pinned-run.test.js",
-      "testName": "in a project without a pin, a receipt with no recorded attest version still counts",
-      "why": "a project that never pinned would lose every receipt written before stamps existed"
-    },
-    {
-      "name": "the stamp lands before the receipts",
-      "requirement": "PR-1",
-      "file": "core/receipts.cjs",
-      "find": "        renameSync(temp, join(dir, 'receipts.json'));\n        // Stamped only after the receipts landed, so a failed write never marks old receipts current.\n        writeFileSync(temp, JSON.stringify(writers));\n        renameSync(temp, join(dir, WRITERS));",
-      "replace": "        writeFileSync(join(dir, WRITERS), JSON.stringify(writers));\n        renameSync(temp, join(dir, 'receipts.json'));",
-      "test": "test/swift-stream.test.js",
-      "testName": "a rename that fails prints the could not write line with the reason, and .receipts then holds only receipts.json as it was",
-      "why": "a failed receipts write would mark the old receipts as written by this attest"
-    },
-    {
       "name": "the ahead and behind advice swap",
       "requirement": "PR-1",
       "file": "cli.mjs",
@@ -557,6 +537,136 @@
       "test": "test/pinned-run.test.js",
       "testName": "a forged tools/attest/cli.mjs with a guard entry in .claude/settings.json, not committed, leaves the plugin's hooks on",
       "why": "an agent could fake a vendored attest with a cli.mjs and a settings entry and switch the plugin's hooks off"
+    },
+    {
+      "name": "a partial pytest run keeps tests of another attest as fresh",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": "            entry?.attest !== attest ||\n",
+      "replace": "",
+      "test": "test/partial-run-versions.test.js",
+      "testName": "after an upgrade, rerunning only test_a of a pytest file leaves test_b NOT RUN",
+      "why": "after an upgrade, a pytest test that never ran again would count once another test of its file ran"
+    },
+    {
+      "name": "a partial Swift Testing run keeps tests of another attest as fresh",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": "            entry?.attest !== attest ||\n",
+      "replace": "",
+      "test": "test/partial-run-versions.test.js",
+      "testName": "after an upgrade, rerunning only one Swift Testing test leaves the other test of its file NOT RUN",
+      "why": "after an upgrade, a Swift Testing test that never ran again would count once another test of its file ran"
+    },
+    {
+      "name": "a partial Gradle run keeps tests of another attest as fresh",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": "            entry?.attest !== attest ||\n",
+      "replace": "",
+      "test": "test/partial-run-versions.test.js",
+      "testName": "after an upgrade, rerunning only one Gradle test leaves the other test of its class NOT RUN",
+      "why": "after an upgrade, a Gradle test that never ran again would count once another test of its file ran"
+    },
+    {
+      "name": "a stamp-free receipt counts in an unpinned project",
+      "requirement": "PR-1",
+      "file": "core/gate.mjs",
+      "find": "  return stamp === ctx.stamp;",
+      "replace": "  return (stamp ?? (ctx.config.pin ? undefined : ctx.stamp)) === ctx.stamp;",
+      "test": "test/pinned-run.test.js",
+      "testName": "in a project without a pin, a receipt with no recorded attest version shows NOT RUN",
+      "why": "deleting a receipt's version would make old proof pass in a project without a pin"
+    },
+    {
+      "name": "the fresh entry holds no version",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": "          machine,\n          attest,\n          tests: partial",
+      "replace": "          machine,\n          tests: partial",
+      "test": "test/receipt-versions.test.js",
+      "testName": "each file entry in receipts.json holds the attest version and pin that wrote it, and no attest-versions.json is written",
+      "why": "pytest receipts would hold no version and read NOT RUN"
+    },
+    {
+      "name": "the gate reads the old version file again",
+      "requirement": "PR-1",
+      "file": "core/gate.mjs",
+      "find": "if (!fromThisAttest(ctx, entry?.attest)) delete ctx.receipts.files[name];",
+      "replace": "if (\n        !fromThisAttest(\n          ctx,\n          entry.attest ??\n            (() => {\n              try {\n                return JSON.parse(\n                  readFileSync(join(root, '.receipts', 'attest-versions.json'), 'utf8'),\n                )[name];\n              } catch {}\n            })(),\n        )\n      )\n        delete ctx.receipts.files[name];",
+      "test": "test/receipt-versions.test.js",
+      "testName": "with a receipt key, an old attest-versions.json edited to the running version or deleted never turns NOT RUN into a pass",
+      "why": "an unsigned version file could again turn old proof into a pass"
+    },
+    {
+      "name": "the signature leaves the version out",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": "update(JSON.stringify(body))",
+      "replace": "update(JSON.stringify(body, (k, v) => (k === 'attest' ? undefined : v)))",
+      "test": "test/receipt-versions.test.js",
+      "testName": "with a receipt key, a file entry whose version was changed by hand is UNSIGNED RECEIPTS",
+      "why": "a version edited by hand would still verify under the receipt key"
+    },
+    {
+      "name": "a skipped file entry holds no version",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": "          attest,\n          tests: [],\n          skipped: true,",
+      "replace": "          tests: [],\n          skipped: true,",
+      "test": "test/receipt-versions.test.js",
+      "testName": "a file pytest skipped as a whole records the attest version and still shows as skipped",
+      "why": "a file pytest skipped would read NOT RUN in place of its skipped line"
+    },
+    {
+      "name": "a job of another attest proves a needs test",
+      "requirement": "PR-1",
+      "file": "core/proof.mjs",
+      "find": "if (entry.attest !== (ctx.stamp ??= receipts.stampOf(root)))",
+      "replace": "if (false)",
+      "test": "test/receipt-versions.test.js",
+      "testName": "a job's receipt written by another attest version proves no needs test",
+      "why": "a job folder from an older attest would prove a needs test at gate --merge"
+    },
+    {
+      "name": "a partial run after a pin move keeps the old pin's tests",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": "return pinned ? `${ATTEST} ${pinned}` : ATTEST;",
+      "replace": "return ATTEST;",
+      "test": "test/partial-run-versions.test.js",
+      "testName": "after attest pin, rerunning only test_a leaves test_b NOT RUN in a project whose tree.extensions leaves attest.json out",
+      "why": "after the pin moves, a test that never ran again would count once another test of its file ran"
+    },
+    {
+      "name": "a partial run over 0.6.0 receipts keeps their tests as fresh",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": "            entry?.attest !== attest ||\n",
+      "replace": "",
+      "test": "test/partial-run-versions.test.js",
+      "testName": "rerunning only test_a over receipts in the 0.6.0 layout leaves test_b NOT RUN",
+      "why": "after the upgrade from 0.6.0, a test that never ran again would count once another test of its file ran"
+    },
+    {
+      "name": "a later partial run clears the stale mark",
+      "requirement": "PR-1",
+      "file": "core/receipts.cjs",
+      "find": ".map((t) => (stale.has(name) ? { ...t, stale: true } : t))",
+      "replace": ".map((t) => ({ ...t, stale: stale.has(name) }))",
+      "test": "test/partial-run-versions.test.js",
+      "testName": "a second partial rerun of test_a still leaves test_b NOT RUN",
+      "why": "a second rerun of one test would revive the other tests of its file"
+    },
+    {
+      "name": "a sabotage result with no stamp counts as current",
+      "requirement": "PR-1",
+      "file": "core/gate.mjs",
+      "find": "  return stamp === ctx.stamp;",
+      "replace": "  return (stamp ?? ctx.stamp) === ctx.stamp;",
+      "test": "test/pinned-run.test.js",
+      "testName": "in a project without a pin, a sabotage result with no recorded attest version shows NOT RUN",
+      "why": "deleting a sabotage result's version would make it prove the code again"
     }
   ]
 }
