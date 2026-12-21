@@ -1,6 +1,6 @@
 # Design: the proof card
 
-Status: draft, 2026-12-21. Look approved by the owner on 2026-12-21 (mockup: "attest proof card" artifact, two boards). Epic E10 in Paperclip.
+Status: approved by the owner on 2026-12-21, screenshots included. Look approved the same day (mockup: "attest proof card" artifact, two boards). Epic E10 in Paperclip.
 
 ## Why
 
