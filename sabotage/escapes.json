@@ -20,15 +20,18 @@
           "test/escapes.test.js > [R:count] features renamed to one name join their histories, and a new holder of the old name starts from it",
           "test/escapes.test.js > [R:count] a draft renamed to the name of a deleted done spec takes over its escapes and its done",
           "test/escapes.test.js > [R:count] a done spec deleted by the renaming commit was there, one deleted before it was not",
+          "test/escapes.test.js > [R:count] a done spec that moves, or splits into two names, hides no new case",
           "test/escapes.test.js > [R:added] counts a new rule, fact surface, write failure and dependency state, and does not count questions, edits, removals, renames or mixes of states that were there",
           "test/escapes.test.js > [R:added] a renamed dependency or rule is matched to the case it came from",
           "test/escapes.test.js > [R:added] a rename stays within its kind, ignores the order of states, and takes the closest text",
+          "test/escapes.test.js > [R:added] a new state counts although another dependency with the same states is gone",
           "test/escapes.test.js > [R:closes] names a case this change adds to a done spec as closing an escape, before the counts, and names nothing the branch did not add",
           "test/escapes.test.js > [R:closes] a rule the base dropped after this branch left it is not one this change adds",
           "test/escapes.test.js > [R:closes] a spec in the working tree that cannot be read is left to the gate",
           "test/escapes.test.js > [R:closes] a rule added to a spec that was done and is building again is named",
           "test/escapes.test.js > [R:json] prints one JSON object on stdout, full commits newest first, and the not counted body with no features key",
           "test/escapes.test.js > [R:json] a broken attest.json is told as JSON, and a refused command line as its usage",
+          "test/escapes.test.js > [R:json] a folder git cannot place is told as JSON",
           "test/escapes.test.js > [R:base] takes the base from --base, then sabotage.base in attest.json, then origin/main"
         ],
         "negative": [
@@ -50,6 +53,46 @@
     }
   ],
   "cases": [
+    {
+      "name": "a done spec that moves counts as gone",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "spec.feature === feature && !before.has(file),",
+      "replace": "false,",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] a done spec that moves, or splits into two names, hides no new case",
+      "why": "moving the file would hide a rule that a draft brings in"
+    },
+    {
+      "name": "the first of two new names takes the whole history",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "      for (const name of renamed) left.add(name);\n",
+      "replace": "      for (const name of renamed) features.delete(name);\n",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] a done spec that moves, or splits into two names, hides no new case",
+      "why": "the escape of the second name would be lost"
+    },
+    {
+      "name": "a new state hides behind a dependency that is gone",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": " &&\n      lacks(old, 'dependency')(to),",
+      "replace": ",",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] a new state counts although another dependency with the same states is gone",
+      "why": "a missed state would never show"
+    },
+    {
+      "name": "a folder git cannot place is told as text",
+      "requirement": "ES-1",
+      "file": "cli.mjs",
+      "find": "statsJson() ? statsText(notCounted(line)) : line",
+      "replace": "line",
+      "test": "test/escapes.test.js",
+      "testName": "[R:json] a folder git cannot place is told as JSON",
+      "why": "a script would choke on text where it expects JSON"
+    },
     {
       "name": "an escape before the spec was done counts",
       "requirement": "ES-1",

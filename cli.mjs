@@ -199,6 +199,14 @@ const [, part, parts] = (
   /^(\d+)\/(\d+)$/.exec(option('--shard') ?? '') ?? []
 ).map(Number);
 const shard = part >= 1 && part <= parts ? { part, parts } : undefined;
+// The proof card and scripts read this, so every cause of no count comes as JSON too.
+const statsJson = () => flag('--json') && command === 'stats' && !parsed.wrong;
+const notCounted = (reason) => ({
+  counted: false,
+  base: option('--base') ?? null,
+  reason,
+});
+const statsText = (escapes) => JSON.stringify({ schema: 1, escapes });
 let root;
 const clean = { ...process.env, LC_ALL: 'C' };
 delete clean.GIT_DIR;
@@ -222,11 +230,10 @@ if (
   top.error?.code !== 'ENOENT' &&
   !top.stderr?.includes('not a git repository (or any')
 ) {
-  console.log(
-    `NO PROJECT: git could not name the top folder (${
-      top.stderr?.split('\n')[0] || top.error?.message || 'git said nothing'
-    }); fix that or pass --root <folder>`,
-  );
+  const line = `NO PROJECT: git could not name the top folder (${
+    top.stderr?.split('\n')[0] || top.error?.message || 'git said nothing'
+  }); fix that or pass --root <folder>`;
+  console.log(statsJson() ? statsText(notCounted(line)) : line);
   process.exit(1);
 }
 try {
@@ -574,15 +581,11 @@ if (command !== 'run' || entries.length)
           ? JSON.stringify(reportResult)
           : flag('--json') && command === 'judge' && judgeResult
             ? JSON.stringify({ tasks: judgeResult })
-            : flag('--json') && command === 'stats' && !parsed.wrong
-              ? JSON.stringify({
-                  schema: 1,
-                  escapes: statsResult ?? {
-                    counted: false,
-                    base: option('--base') ?? null,
-                    reason: entries.map((e) => e.line).join('\n'),
-                  },
-                })
+            : statsJson()
+              ? statsText(
+                  statsResult ??
+                    notCounted(entries.map((e) => e.line).join('\n')),
+                )
               : entries.map((e) => e.line).join('\n'),
   );
 

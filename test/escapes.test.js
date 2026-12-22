@@ -2142,4 +2142,86 @@ describe('attest stats counts escapes', () => {
       },
     });
   }, 60000);
+
+  it('[R:count] a done spec that moves, or splits into two names, hides no new case', () => {
+    const X = 'spec/features/x.json';
+    const draft = { status: 'building' };
+    const moved = changed(
+      {
+        [A]: named('prices', [baseRule]),
+        [X]: named('extras', [feeRule], draft),
+      },
+      {
+        [A]: null,
+        [B]: named('prices', [baseRule]),
+        [X]: named('prices', [feeRule], draft),
+      },
+    );
+    const split = changed(
+      { [A]: named('prices', [baseRule]), [B]: named('prices', [totalRule]) },
+      {
+        [A]: named('left', [baseRule]),
+        [B]: named('right', [totalRule, feeRule]),
+      },
+    );
+    expect({ moved: moved.out, split: split.out }).toEqual({
+      moved: {
+        status: 0,
+        lines: [
+          'prices: 1 escape since it was done',
+          lineOf(moved.made, ['R:fee']),
+          '1 of 1 done features had escapes',
+        ],
+      },
+      split: {
+        status: 0,
+        lines: [
+          'right: 1 escape since it was done',
+          lineOf(split.made, ['R:fee']),
+          '1 of 2 done features had escapes',
+        ],
+      },
+    });
+  }, 60000);
+
+  it('[R:added] a new state counts although another dependency with the same states is gone', () => {
+    const on = (...dependencies) =>
+      prices({
+        dependencies: dependencies.map(([id, ...states]) => ({ id, states })),
+        cases: {},
+      });
+    const grown = changed(
+      { [A]: on(['net', 'on', 'off', 'slow'], ['cache', 'on', 'off']) },
+      { [A]: on(['cache', 'on', 'off', 'slow']) },
+    );
+    expect(grown.out).toEqual({
+      status: 0,
+      lines: [
+        'prices: 1 escape since it was done',
+        lineOf(grown.made, ['D:cache=slow']),
+        '1 of 1 done features had escapes',
+      ],
+    });
+  }, 60000);
+
+  it('[R:json] a folder git cannot place is told as JSON', () => {
+    const bare = tempFolder('attest-escapes-bare-');
+    git(bare, 'init', '--bare', '-q', '.');
+    const run = (...args) =>
+      spawnSync(process.execPath, [CLI, 'stats', '--base', 'main', ...args], {
+        cwd: bare,
+        encoding: 'utf8',
+      });
+    const reason =
+      'NO PROJECT: git could not name the top folder (fatal: this operation must be run in a work tree); fix that or pass --root <folder>';
+    const told = ({ status, stdout, stderr }) => ({ status, stdout, stderr });
+    expect({ json: told(run('--json')), text: told(run()) }).toEqual({
+      json: {
+        status: 1,
+        stdout: `${JSON.stringify({ schema: 1, escapes: { counted: false, base: 'main', reason } })}\n`,
+        stderr: '',
+      },
+      text: { status: 1, stdout: `${reason}\n`, stderr: '' },
+    });
+  }, 60000);
 });

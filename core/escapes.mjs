@@ -90,7 +90,11 @@ function follow(versions) {
     const stays = (feature) =>
       [...before].some(
         ([file, spec]) => spec.feature === feature && files.has(file),
+      ) ||
+      [...files].some(
+        ([file, spec]) => spec.feature === feature && !before.has(file),
       );
+    const left = new Set();
     const moves = changes.map(({ name }) => ({
       was: before.get(name)?.feature,
       now: files.get(name)?.feature,
@@ -128,12 +132,13 @@ function follow(versions) {
       );
       if (added.length)
         escapes.unshift({ feature, commit, date, cases: added });
-      for (const name of past) features.delete(name);
+      for (const name of renamed) left.add(name);
       features.set(feature, {
         done: wasDone || specs.some((spec) => spec.status === 'done'),
         cases,
       });
     }
+    for (const name of left) features.delete(name);
   }
   return { features, unreadable, escapes };
 }
