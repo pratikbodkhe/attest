@@ -1,0 +1,654 @@
+{
+  "feature": "escapes",
+  "requirements": [
+    {
+      "id": "ES-1",
+      "requirement": "attest stats shows, from git alone, every case that was added to a feature after attest called it done",
+      "tier": "T2",
+      "impact": "a person believes that done features missed nothing, or that they missed something that was only a rename",
+      "blastRadius": "every repository that reads its escape count, and the proof card that will show it",
+      "security": "a replace ref, a graft or GIT_DIR could hide an escape; the command only reads",
+      "ui": "a wrong number, a wrong date or an escape under the wrong feature in the terminal",
+      "devops": "a shallow clone in CI must say that nothing was counted, never print zero",
+      "tests": {
+        "positive": [
+          "test/escapes.test.js > [R:count] prints one line per feature with its escapes newest first, ends with how many done features had escapes, and follows a spec through deletes, moves and renames",
+          "test/escapes.test.js > [R:count] lists the features by name, whatever their files are called",
+          "test/escapes.test.js > [R:count] a feature renamed onto the name of a deleted draft keeps its history",
+          "test/escapes.test.js > [R:count] two files with one feature name are one feature",
+          "test/escapes.test.js > [R:count] the day shown is the commit date in UTC",
+          "test/escapes.test.js > [R:count] features renamed to one name join their histories, and a new holder of the old name starts from it",
+          "test/escapes.test.js > [R:count] a draft renamed to the name of a deleted done spec takes over its escapes and its done",
+          "test/escapes.test.js > [R:count] a done spec deleted by the renaming commit was there, one deleted before it was not",
+          "test/escapes.test.js > [R:added] counts a new rule, fact surface, write failure and dependency state, and does not count questions, edits, removals, renames or mixes of states that were there",
+          "test/escapes.test.js > [R:added] a renamed dependency or rule is matched to the case it came from",
+          "test/escapes.test.js > [R:added] a rename stays within its kind, ignores the order of states, and takes the closest text",
+          "test/escapes.test.js > [R:closes] names a case this change adds to a done spec as closing an escape, before the counts, and names nothing the branch did not add",
+          "test/escapes.test.js > [R:closes] a rule the base dropped after this branch left it is not one this change adds",
+          "test/escapes.test.js > [R:closes] a spec in the working tree that cannot be read is left to the gate",
+          "test/escapes.test.js > [R:closes] a rule added to a spec that was done and is building again is named",
+          "test/escapes.test.js > [R:json] prints one JSON object on stdout, full commits newest first, and the not counted body with no features key",
+          "test/escapes.test.js > [R:json] a broken attest.json is told as JSON, and a refused command line as its usage",
+          "test/escapes.test.js > [R:base] takes the base from --base, then sabotage.base in attest.json, then origin/main"
+        ],
+        "negative": [
+          "test/escapes.test.js > [R:not-counted] prints only Escapes not counted with the reason and exits 1 when the history or the repository is not there",
+          "test/escapes.test.js > [R:not-counted] says why when no single commit is where the branch left",
+          "test/escapes.test.js > [R:not-counted] a base that holds no spec files is not a zero",
+          "test/escapes.test.js > [R:unreadable] compares the next readable version with the last readable one and names the versions it could not read",
+          "test/escapes.test.js > [R:unreadable] the files stand in order of name, and one that was never readable is still named",
+          "test/escapes.test.js > [X:hostile-input] a feature that is a sentence, a list or missing and a __proto__ case or constructor rule do not crash stats, and a file name with spaces, quotes or letters outside ASCII is read like any other",
+          "test/escapes.test.js > [X:faked-proof] a replace ref, a graft or GIT_DIR pointing at another repository does not change what stats counts"
+        ],
+        "edge": [
+          "test/escapes.test.js > [X:stale-proof] an uncommitted spec edit changes only the closes line, and a second run prints the same text",
+          "test/escapes.test.js > [X:partial-run] a spec that is deleted and added back with one more rule is an escape with that rule, and a file that is not a .json file is ignored",
+          "test/escapes.test.js > [X:elsewhere] --root prints the same from the top, another folder and inside the repo, and a repo whose specs sit in a subfolder counts only its own",
+          "test/escapes.test.js > [X:elsewhere] git settings of the person do not change the count"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "an escape before the spec was done counts",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "wasDone ? addedCases(old, cases) : []",
+      "replace": "addedCases(old, cases)",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] prints one line per feature with its escapes newest first, ends with how many done features had escapes, and follows a spec through deletes, moves and renames",
+      "why": "ordinary work on a new feature would be shown as an escape"
+    },
+    {
+      "name": "a reopened spec stops counting",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "done: wasDone || specs.some(",
+      "replace": "done: specs.some(",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] prints one line per feature with its escapes newest first, ends with how many done features had escapes, and follows a spec through deletes, moves and renames",
+      "why": "setting a spec back to building would hide every escape found after it"
+    },
+    {
+      "name": "a feature renamed in its file loses its history",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "was && now === feature && !holding(files, was).length,",
+      "replace": "false,",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] prints one line per feature with its escapes newest first, ends with how many done features had escapes, and follows a spec through deletes, moves and renames",
+      "why": "renaming a feature would hide its escapes and count it twice"
+    },
+    {
+      "name": "a rename takes the history of a feature that is still there",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "was && now === feature && !holding(files, was).length,",
+      "replace": "was && now === feature,",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] features renamed to one name join their histories, and a new holder of the old name starts from it",
+      "why": "a case added to the feature that keeps its name would not count"
+    },
+    {
+      "name": "a new file is read as a rename",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "was && now === feature && !holding(files, was).length,",
+      "replace": "now === feature && !holding(files, was).length,",
+      "test": "test/escapes.test.js",
+      "testName": "[X:partial-run] a spec that is deleted and added back with one more rule is an escape with that rule, and a file that is not a .json file is ignored",
+      "why": "a spec added back would show an old case as a new escape"
+    },
+    {
+      "name": "a feature loses its done when it is renamed",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "past.some((name) => features.get(name).done)",
+      "replace": "features.get(feature)?.done",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] features renamed to one name join their histories, and a new holder of the old name starts from it",
+      "why": "a rename would be a way to add cases that nobody sees"
+    },
+    {
+      "name": "a spec deleted long ago hides a new case",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "(name) => !renamed.length || holding(before, name).length,",
+      "replace": "() => true,",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] a done spec deleted by the renaming commit was there, one deleted before it was not",
+      "why": "an old spec that no longer exists would hide an escape"
+    },
+    {
+      "name": "a done spec that is gone makes a draft count as added",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": " && files.has(file),",
+      "replace": ",",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] a done spec deleted by the renaming commit was there, one deleted before it was not",
+      "why": "a new spec that reuses a dead name would start with escapes"
+    },
+    {
+      "name": "a draft hides the cases it brings into a done spec",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "done || !joinsDone",
+      "replace": "true",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] features renamed to one name join their histories, and a new holder of the old name starts from it",
+      "why": "a new rule could enter a done spec through a draft without a trace"
+    },
+    {
+      "name": "escapes stay under the old name",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "renamed.includes(e.feature) ? { ...e, feature } : e,",
+      "replace": "e,",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] a feature renamed onto the name of a deleted draft keeps its history",
+      "why": "the escapes would stand under a feature that no longer exists"
+    },
+    {
+      "name": "a new feature takes the history of a deleted one",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "was: before.get(name)?.feature,",
+      "replace": "was: before.get(name)?.feature ?? [...features.keys()].find((f) => !holding(files, f).length),",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] prints one line per feature with its escapes newest first, ends with how many done features had escapes, and follows a spec through deletes, moves and renames",
+      "why": "a brand new feature would start with the escapes of another"
+    },
+    {
+      "name": "rule text is matched before what the person sees",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "['sees'], ['ears']].map(",
+      "replace": "['ears'], ['sees']].map(",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] a renamed dependency or rule is matched to the case it came from",
+      "why": "two renamed rules with one text would show a false escape"
+    },
+    {
+      "name": "the closest rename is not taken first",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "[['sees', 'ears'], ['sees']",
+      "replace": "[['sees']",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] a rename stays within its kind, ignores the order of states, and takes the closest text",
+      "why": "a renamed rule would be shown as an escape because another has the same text"
+    },
+    {
+      "name": "a rule can be renamed into a write failure",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "        from.kind === to.kind &&\n",
+      "replace": "",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] a rename stays within its kind, ignores the order of states, and takes the closest text",
+      "why": "a new failure of a save would hide behind a removed rule"
+    },
+    {
+      "name": "the order of the states matters",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "[...d.states].sort().join()",
+      "replace": "d.states.join()",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] a rename stays within its kind, ignores the order of states, and takes the closest text",
+      "why": "renaming a dependency would be shown as an escape when its states stand in another order"
+    },
+    {
+      "name": "a case added to a reopened spec does not count",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "wasDone ? addedCases(old, cases) : []",
+      "replace": "wasDone && specs.some((s) => s.status === 'done') ? addedCases(old, cases) : []",
+      "test": "test/escapes.test.js",
+      "testName": "[R:closes] a rule added to a spec that was done and is building again is named",
+      "why": "reopening the spec first would hide the case"
+    },
+    {
+      "name": "the files stand in the order git met them",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "(a < b ? -1 : 1)",
+      "replace": "0",
+      "test": "test/escapes.test.js",
+      "testName": "[R:unreadable] the files stand in order of name, and one that was never readable is still named",
+      "why": "the list would change its order from one change to the next"
+    },
+    {
+      "name": "a base whose only spec is broken is not counted",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "!merged.features.size && !merged.unreadable.size",
+      "replace": "!merged.features.size",
+      "test": "test/escapes.test.js",
+      "testName": "[R:unreadable] the files stand in order of name, and one that was never readable is still named",
+      "why": "the person would read that there are no specs instead of which file is broken"
+    },
+    {
+      "name": "oldest escape first",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "escapes.unshift({ feature, commit, date, cases: added })",
+      "replace": "escapes.push({ feature, commit, date, cases: added })",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] prints one line per feature with its escapes newest first, ends with how many done features had escapes, and follows a spec through deletes, moves and renames",
+      "why": "a person would read an old escape as the latest one"
+    },
+    {
+      "name": "features in the order git met them",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "[...new Set(escapes.map((e) => e.feature))].sort()",
+      "replace": "[...new Set(escapes.map((e) => e.feature))].reverse()",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] lists the features by name, whatever their files are called",
+      "why": "the list would change its order from one change to the next"
+    },
+    {
+      "name": "commits inside a merged branch count one by one",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "      '--first-parent',\n",
+      "replace": "",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] prints one line per feature with its escapes newest first, ends with how many done features had escapes, and follows a spec through deletes, moves and renames",
+      "why": "one merged change would count as many escapes"
+    },
+    {
+      "name": "the last file with the name wins",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "specs.flatMap(casesOf)",
+      "replace": "specs.slice(-1).flatMap(casesOf)",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] two files with one feature name are one feature",
+      "why": "two files with one name would invent escapes"
+    },
+    {
+      "name": "one escape written as many",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "n === 1 ? one : many",
+      "replace": "many",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] prints one line per feature with its escapes newest first, ends with how many done features had escapes, and follows a spec through deletes, moves and renames",
+      "why": "the line would read 1 escapes"
+    },
+    {
+      "name": "every feature counts as done",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "[...merged.features.values()].filter((f) => f.done).length",
+      "replace": "merged.features.size + 1",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] prints one line per feature with its escapes newest first, ends with how many done features had escapes, and follows a spec through deletes, moves and renames",
+      "why": "the share of done features with escapes would be wrong"
+    },
+    {
+      "name": "the day of the machine",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": ".toISOString().slice(0, 10)",
+      "replace": ".toLocaleDateString('sv')",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] the day shown is the commit date in UTC",
+      "why": "two people would read two different days for one escape"
+    },
+    {
+      "name": "an impossible date stops the count",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "(Number.isNaN(+date) ? new Date(0) : date)",
+      "replace": "date",
+      "test": "test/escapes.test.js",
+      "testName": "[R:count] the day shown is the commit date in UTC",
+      "why": "one damaged commit would take the whole count away"
+    },
+    {
+      "name": "a rename counts as an escape",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "return at === -1;",
+      "replace": "return true;",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] counts a new rule, fact surface, write failure and dependency state, and does not count questions, edits, removals, renames or mixes of states that were there",
+      "why": "tidying an id would be shown as a bug attest missed"
+    },
+    {
+      "name": "one removed case covers two new ones",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "if (at !== -1) removed.splice(at, 1);",
+      "replace": "",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] counts a new rule, fact surface, write failure and dependency state, and does not count questions, edits, removals, renames or mixes of states that were there",
+      "why": "a real new case would hide behind a rename"
+    },
+    {
+      "name": "two cases with no text match as a rename",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "filled(to[key]) && from[key] === to[key]",
+      "replace": "from[key] === to[key]",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] counts a new rule, fact surface, write failure and dependency state, and does not count questions, edits, removals, renames or mixes of states that were there",
+      "why": "a new case with no text would never count"
+    },
+    {
+      "name": "a new state of a dependency is not counted",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "    ...(spec.dependencies ?? []).flatMap((d) =>",
+      "replace": "    ...[].flatMap((d) =>",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] counts a new rule, fact surface, write failure and dependency state, and does not count questions, edits, removals, renames or mixes of states that were there",
+      "why": "a missed state such as a slow network would never show"
+    },
+    {
+      "name": "a write failure is not counted",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "    ...(spec.writes ?? []).flatMap((w) =>",
+      "replace": "    ...[].flatMap((w) =>",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] counts a new rule, fact surface, write failure and dependency state, and does not count questions, edits, removals, renames or mixes of states that were there",
+      "why": "a missed failed save would never show"
+    },
+    {
+      "name": "a fact on a new surface is not counted",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "    ...(spec.facts ?? []).flatMap((f) =>",
+      "replace": "    ...[].flatMap((f) =>",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] counts a new rule, fact surface, write failure and dependency state, and does not count questions, edits, removals, renames or mixes of states that were there",
+      "why": "a wrong number on a second screen would never show"
+    },
+    {
+      "name": "a renamed dependency counts as new",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "      same('states')(from, to) &&",
+      "replace": "      false &&",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] counts a new rule, fact surface, write failure and dependency state, and does not count questions, edits, removals, renames or mixes of states that were there",
+      "why": "renaming a dependency would count every state as an escape"
+    },
+    {
+      "name": "a dependency that stays covers a new one",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "      lacks(now, 'dependency')(from) &&\n",
+      "replace": "",
+      "test": "test/escapes.test.js",
+      "testName": "[R:added] a renamed dependency or rule is matched to the case it came from",
+      "why": "a new dependency would hide behind one that is still there"
+    },
+    {
+      "name": "the closes line is dropped",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "here.escapes.filter((e) => !e.commit)",
+      "replace": "here.escapes.filter(() => false)",
+      "test": "test/escapes.test.js",
+      "testName": "[R:closes] names a case this change adds to a done spec as closing an escape, before the counts, and names nothing the branch did not add",
+      "why": "a person would not see that this change closes an escape"
+    },
+    {
+      "name": "escapes already on the base count as closed by this change",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "here.escapes.filter((e) => !e.commit)",
+      "replace": "here.escapes",
+      "test": "test/escapes.test.js",
+      "testName": "[X:stale-proof] an uncommitted spec edit changes only the closes line, and a second run prints the same text",
+      "why": "every change would claim escapes that others closed"
+    },
+    {
+      "name": "the change is compared with the tip of the base",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "const versions = history(root, points[0]);",
+      "replace": "const versions = history(root, commit);",
+      "test": "test/escapes.test.js",
+      "testName": "[R:closes] a rule the base dropped after this branch left it is not one this change adds",
+      "why": "a branch behind the base would claim the wrong cases"
+    },
+    {
+      "name": "a folder named like a spec stops the count",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "  } catch {\n    return '';\n  }",
+      "replace": "  } catch (error) {\n    throw error;\n  }",
+      "test": "test/escapes.test.js",
+      "testName": "[R:closes] a spec in the working tree that cannot be read is left to the gate",
+      "why": "one odd folder would take the whole count away"
+    },
+    {
+      "name": "--base is ignored",
+      "requirement": "ES-1",
+      "file": "cli.mjs",
+      "find": "option('--base') ?? loadConfig(root).sabotage.base",
+      "replace": "loadConfig(root).sabotage.base",
+      "test": "test/escapes.test.js",
+      "testName": "[R:base] takes the base from --base, then sabotage.base in attest.json, then origin/main",
+      "why": "the count would be about another branch than the person asked for"
+    },
+    {
+      "name": "the base in attest.json is ignored",
+      "requirement": "ES-1",
+      "file": "cli.mjs",
+      "find": "option('--base') ?? loadConfig(root).sabotage.base",
+      "replace": "option('--base') ?? 'origin/main'",
+      "test": "test/escapes.test.js",
+      "testName": "[R:base] takes the base from --base, then sabotage.base in attest.json, then origin/main",
+      "why": "a project with another main branch would get a wrong count"
+    },
+    {
+      "name": "a shallow clone is counted",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "  if (shallow)\n",
+      "replace": "  if (false)\n",
+      "test": "test/escapes.test.js",
+      "testName": "[R:not-counted] prints only Escapes not counted with the reason and exits 1 when the history or the repository is not there",
+      "why": "CI with a short clone would get no reason it can act on"
+    },
+    {
+      "name": "an unknown base is not named",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "if (!commit) return",
+      "replace": "if (false) return",
+      "test": "test/escapes.test.js",
+      "testName": "[R:not-counted] prints only Escapes not counted with the reason and exits 1 when the history or the repository is not there",
+      "why": "the person would not learn which name git does not know"
+    },
+    {
+      "name": "no count still passes",
+      "requirement": "ES-1",
+      "file": "cli.mjs",
+      "find": "failed = !statsResult.counted;",
+      "replace": "",
+      "test": "test/escapes.test.js",
+      "testName": "[R:not-counted] prints only Escapes not counted with the reason and exits 1 when the history or the repository is not there",
+      "why": "a script would read a missing count as success"
+    },
+    {
+      "name": "any branch point will do",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "if (points.length !== 1)",
+      "replace": "if (!points.length)",
+      "test": "test/escapes.test.js",
+      "testName": "[R:not-counted] says why when no single commit is where the branch left",
+      "why": "the closes line would depend on which branch point git names first"
+    },
+    {
+      "name": "a base without specs is a zero",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "if (!merged.features.size && !merged.unreadable.size)",
+      "replace": "if (false)",
+      "test": "test/escapes.test.js",
+      "testName": "[R:not-counted] a base that holds no spec files is not a zero",
+      "why": "a folder git does not hold would read as no escapes"
+    },
+    {
+      "name": "an unreadable version is not named",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "else unreadable.set(name, (unreadable.get(name) ?? 0) + 1);",
+      "replace": "",
+      "test": "test/escapes.test.js",
+      "testName": "[R:unreadable] compares the next readable version with the last readable one and names the versions it could not read",
+      "why": "an escape could be missing without a word"
+    },
+    {
+      "name": "an unreadable version ends the history",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "else unreadable.set(name, (unreadable.get(name) ?? 0) + 1);",
+      "replace": "else (unreadable.set(name, (unreadable.get(name) ?? 0) + 1), features.delete(files.get(name)?.feature), files.delete(name));",
+      "test": "test/escapes.test.js",
+      "testName": "[R:unreadable] compares the next readable version with the last readable one and names the versions it could not read",
+      "why": "a broken version would wipe the escapes after it"
+    },
+    {
+      "name": "--json prints text",
+      "requirement": "ES-1",
+      "file": "cli.mjs",
+      "find": "flag('--json') && command === 'stats' && !parsed.wrong",
+      "replace": "false && command === 'stats' && !parsed.wrong",
+      "test": "test/escapes.test.js",
+      "testName": "[R:json] prints one JSON object on stdout, full commits newest first, and the not counted body with no features key",
+      "why": "the proof card and scripts could not read the count"
+    },
+    {
+      "name": "a broken attest.json is told as text",
+      "requirement": "ES-1",
+      "file": "cli.mjs",
+      "find": "command === 'stats' && !parsed.wrong",
+      "replace": "command === 'stats' && statsResult",
+      "test": "test/escapes.test.js",
+      "testName": "[R:json] a broken attest.json is told as JSON, and a refused command line as its usage",
+      "why": "a script would choke on text where it expects JSON"
+    },
+    {
+      "name": "JSON holds the short commit",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "commit: words[i],\n",
+      "replace": "commit: words[i].slice(0, 7),\n",
+      "test": "test/escapes.test.js",
+      "testName": "[R:json] prints one JSON object on stdout, full commits newest first, and the not counted body with no features key",
+      "why": "a script could not find the commit for certain"
+    },
+    {
+      "name": "an uncommitted edit changes the counts",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "features: byFeature(merged.escapes),",
+      "replace": "features: byFeature(here.escapes.map((e) => ({ commit: '0000000', ...e }))),",
+      "test": "test/escapes.test.js",
+      "testName": "[X:stale-proof] an uncommitted spec edit changes only the closes line, and a second run prints the same text",
+      "why": "work in progress would be counted as history"
+    },
+    {
+      "name": "file names are read the way git quotes them",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "  '-z',\n",
+      "replace": "",
+      "test": "test/escapes.test.js",
+      "testName": "[X:hostile-input] a feature that is a sentence, a list or missing and a __proto__ case or constructor rule do not crash stats, and a file name with spaces, quotes or letters outside ASCII is read like any other",
+      "why": "a spec with an accent in its name would be skipped"
+    },
+    {
+      "name": "one bad spec stops the count",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "  } catch {\n    return undefined;\n  }",
+      "replace": "  } catch (error) {\n    throw error;\n  }",
+      "test": "test/escapes.test.js",
+      "testName": "[X:hostile-input] a feature that is a sentence, a list or missing and a __proto__ case or constructor rule do not crash stats, and a file name with spaces, quotes or letters outside ASCII is read like any other",
+      "why": "one broken file in the history would take the whole count away"
+    },
+    {
+      "name": "a deleted spec is forgotten",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "else if (text === undefined) files.delete(name);",
+      "replace": "else if (text === undefined) (features.delete(files.get(name)?.feature), files.delete(name));",
+      "test": "test/escapes.test.js",
+      "testName": "[X:partial-run] a spec that is deleted and added back with one more rule is an escape with that rule, and a file that is not a .json file is ignored",
+      "why": "deleting a spec and adding it back would hide what was missed"
+    },
+    {
+      "name": "a note in the folder is read as a spec",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "path.endsWith('.json') && !path.includes('/')",
+      "replace": "!path.includes('/')",
+      "test": "test/escapes.test.js",
+      "testName": "[X:partial-run] a spec that is deleted and added back with one more rule is an escape with that rule, and a file that is not a .json file is ignored",
+      "why": "a readme would be reported as a spec that could not be read"
+    },
+    {
+      "name": "replace refs are followed",
+      "requirement": "ES-1",
+      "file": "core/base.mjs",
+      "find": "spawnSync('git', ['--no-replace-objects', ...args], {",
+      "replace": "spawnSync('git', [...args], {",
+      "test": "test/escapes.test.js",
+      "testName": "[X:faked-proof] a replace ref, a graft or GIT_DIR pointing at another repository does not change what stats counts",
+      "why": "one local git command could hide an escape"
+    },
+    {
+      "name": "GIT_DIR from the environment is used",
+      "requirement": "ES-1",
+      "file": "core/base.mjs",
+      "find": "    env: CLEAN,\n",
+      "replace": "    env: process.env,\n",
+      "test": "test/escapes.test.js",
+      "testName": "[X:faked-proof] a replace ref, a graft or GIT_DIR pointing at another repository does not change what stats counts",
+      "why": "the count could come from another repository"
+    },
+    {
+      "name": "specs of the whole repository are read",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "  '--relative',\n",
+      "replace": "",
+      "test": "test/escapes.test.js",
+      "testName": "[X:elsewhere] --root prints the same from the top, another folder and inside the repo, and a repo whose specs sit in a subfolder counts only its own",
+      "why": "a project in a subfolder would get no count or the count of another project"
+    },
+    {
+      "name": "git runs in the current folder",
+      "requirement": "ES-1",
+      "file": "core/base.mjs",
+      "find": "    cwd: root,\n",
+      "replace": "",
+      "test": "test/escapes.test.js",
+      "testName": "[X:elsewhere] --root prints the same from the top, another folder and inside the repo, and a repo whose specs sit in a subfolder counts only its own",
+      "why": "the answer would depend on the folder the person stands in"
+    },
+    {
+      "name": "merges are read the way the person set git up",
+      "requirement": "ES-1",
+      "file": "core/escapes.mjs",
+      "find": "  'diff-tree',\n  '--stdin',\n  '--root',\n",
+      "replace": "  'log',\n  '--stdin',\n  '--no-walk=unsorted',\n  '-m',\n  '--raw',\n  '--format=%H',\n",
+      "test": "test/escapes.test.js",
+      "testName": "[X:elsewhere] git settings of the person do not change the count",
+      "why": "a common git setting would turn every merged escape into a silent zero"
+    }
+  ]
+}

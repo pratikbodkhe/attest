@@ -37,6 +37,7 @@ const TRACKED = [
   'core/base.mjs',
   'core/collect.mjs',
   'core/config.mjs',
+  'core/escapes.mjs',
   'core/eval-run.mjs',
   'core/eval.mjs',
   'core/gate.mjs',

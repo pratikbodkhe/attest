@@ -31,6 +31,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `judge [--feature f] [--json]` | Lists the cases that wait for the judge, with the data that the judge needs. |
 | `judge <feature> <case> --verdict <v> --reason <text>` | Records one verdict. |
 | `report <spec> [--out file] [--json]` | Writes the proof report for one feature. The default file is `.receipts/report/<feature>.html`. |
+| `stats [--base <ref>] [--json]` | Shows the escapes: cases that someone added to a feature after attest called it done. Read [stats](#stats). |
 | `findings <file>` | Checks a grill findings file against the hostile axes. For a valid file directly in `spec/grill/` of a git repository, it also creates `spec/grill/.gitignore` when missing, so grill notes stay on the machine that ran the grill. It adds one line when the file is in git (with the `git rm --cached` command to run) or not ignored by git. |
 | `collect` | Merges the `.receipts/events/*.jsonl` files from an adapter into `.receipts/receipts.json`. |
 | `run -- swift test [options]`, `run -- pytest [options]` | Runs `swift test` or pytest and writes one receipt for each test. Read [run](#run). |
@@ -67,6 +68,28 @@ node tools/attest/cli.mjs <command> [--root dir]
 - An `attest.json` that attest cannot read exits 1 with the line `INVALID attest.json: <what>. A person must fix it.`
 
 `attest same-agent <step id>` takes the id of a `fresh-agent` step that `next --json` gives now, and adds it to `sameAgent` in `spec/judgements/<feature>.json`. `report` and `judge` then show `SAME AGENT <feature> <step id>: done by the agent that wrote the code, a person chose to continue`. The gate passes or fails the same as without it.
+
+## stats
+
+An escape is a case that someone added to a spec after the spec was `done`. Each one is something attest did not catch the first time. attest reads the escapes from the git history, so nobody has to report them.
+
+```
+This change closes an escape in checkout: R:refund
+prices: 2 escapes since it was done
+  4f1c2ab 2026-11-09 R:fee R:total
+  91b03de 2026-10-28 D:network=slow
+1 of 12 done features had escapes
+```
+
+- The base branch is `--base`, or `sabotage.base` in `attest.json`, or `origin/main`. attest follows its first-parent line, so a merge commit or a squashed commit is one escape for each feature it adds cases to, and a rebase merge can be several. The date is the commit date in UTC. Your git settings change nothing.
+- A new rule, fact on a surface, dependency state or write failure counts, also while the spec is open again. A renamed or reworded case, a removed case and the generated `X:` cases do not count.
+- A feature is followed by its name. Its history stays when its file moves, or when the feature gets a new name in the same file. Spec files with one feature name count as one feature.
+- `This change closes an escape` names the cases that your branch adds to a done spec, committed or not. They are not in the counts below it.
+- `1 version of prices.json could not be read` names a file with a version in the history that is not a valid spec. attest compares the versions before and after it.
+- When attest cannot count, for example in a shallow clone or when the base branch holds no spec files, it prints only `Escapes not counted: <reason>` and exits 1. It never prints a zero that it did not count.
+- `--json` prints `{"schema": 1, "escapes": {"counted", "base", "done", "features", "closes", "unreadable"}}` with full commit ids, or `{"counted": false, "base", "reason"}` as `escapes`.
+
+A change can hide an escape from this count. Read [the threat model](trust.md#threat-model).
 
 ## Spec status and tier
 
