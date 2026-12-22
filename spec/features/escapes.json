@@ -2,6 +2,7 @@
   "feature": "escapes",
   "tier": "T2",
   "status": "done",
+  "testFiles": ["test/escapes.test.js"],
   "intent": {
     "sources": ["intent/escapes/request.md"],
     "quotes": [
@@ -91,7 +92,7 @@
     {
       "id": "json",
       "from": ["Q10"],
-      "ears": "WHEN --json is given THE command SHALL print one JSON object and nothing else on stdout: {schema: 1, escapes: {counted, base, done, features: [{feature, escapes: [{commit, date, cases}]}], closes: [{feature, cases}], unreadable: [{spec, versions}]}}, and {schema: 1, escapes: {counted: false, base, reason}} when they were not counted"
+      "ears": "WHEN --json is given THE command SHALL print one JSON object and nothing else on stdout: {schema: 1, escapes: {counted, base, done, features: [{feature, escapes: [{commit, date, cases}]}], closes: [{feature, cases}], unreadable: [{spec, versions}]}}, and {schema: 1, escapes: {counted: false, base, reason}} when they were not counted, whatever the cause; only a command line attest refuses prints its usage as text"
     }
   ],
   "cases": {
@@ -114,7 +115,7 @@
       "sees": "a done spec, then a commit that leaves it as text that is not JSON, then a commit that repairs it and adds rule fee: the repair is an escape with R:fee, and stats prints 1 version of prices.json could not be read; a version that is JSON but whose rules are a number is treated the same"
     },
     "R:json": {
-      "sees": "for the repo of the count case attest stats --json prints one JSON object whose escapes hold counted true, base main, done 2, features with prices and its two escapes newest first, each {commit: 40 characters, date: YYYY-MM-DD, cases}, closes [] and unreadable []; in a shallow clone it holds counted false, the base and the reason, and no features key; the error stream is empty in both"
+      "sees": "for the repo of the count case attest stats --json prints one JSON object whose escapes hold counted true, base main, done 2, features with prices and its two escapes newest first, each {commit: 40 characters, date: YYYY-MM-DD, cases}, closes [] and unreadable []; in a shallow clone it holds counted false, the base and the reason, and no features key; with an attest.json that is not JSON it holds counted false, base null when --base is not given, and as reason the line that attest gate prints for it, and exits 1; the error stream is empty in all three"
     },
     "X:stale-proof": {
       "sees": "editing a spec without committing changes only the This change closes line, never the counts of the base branch; a second run right after the first prints the same text"
