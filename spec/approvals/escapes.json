@@ -1,0 +1,42 @@
+{
+  "feature": "escapes",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-22T05:15:34.506Z",
+  "digest": {
+    "v": 1,
+    "sha256": "969768fe1e10bec09a7de7511f6ef4dbdd272204c7c2e587234ec23a605ec1b8",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "8a6613d9c21a",
+      "quote Q2": "04cdf7659c2b",
+      "quote Q3": "308cb01742f9",
+      "quote Q4": "6e03bd9a663e",
+      "quote Q5": "aecff3c0df99",
+      "quote Q6": "9f44ee11fd83",
+      "quote Q7": "37f16b985ed0",
+      "quote Q8": "39f1d8ff2d03",
+      "quote Q9": "15e9a649972d",
+      "quote Q10": "edc7c22c6b2a",
+      "sources": "15b315cf324d",
+      "rule count": "73e4f149b2db",
+      "rule added": "c6cf9172b876",
+      "rule closes": "80de7ee02aa4",
+      "rule base": "35ea1e1693e9",
+      "rule not-counted": "3316db129449",
+      "rule unreadable": "0aca85eaab07",
+      "rule json": "409c5aa78bfb",
+      "sees R:added": "2c88ac2d6158",
+      "sees R:base": "e3523fffb400",
+      "sees R:closes": "1d40ae251402",
+      "sees R:count": "30d5746533d8",
+      "sees R:json": "27e697260114",
+      "sees R:not-counted": "757d6b6ef733",
+      "sees R:unreadable": "4e060e027c83",
+      "sees X:elsewhere": "b51952428dd5",
+      "sees X:faked-proof": "924eb0b7b2aa",
+      "sees X:hostile-input": "b036541192af",
+      "sees X:partial-run": "cb15a0f72760",
+      "sees X:stale-proof": "1564651b87c3"
+    }
+  }
+}

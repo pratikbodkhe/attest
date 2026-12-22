@@ -1,0 +1,135 @@
+{
+  "feature": "escapes",
+  "tier": "T2",
+  "status": "building",
+  "intent": {
+    "sources": ["intent/escapes/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/escapes/request.md",
+        "text": "An escape is a case id that a commit adds to a spec whose status on that commit's parent is done."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/escapes/request.md",
+        "text": "New scope belongs in a new spec. So any case added to a done spec counts, whether it is a new rule or a new edge of an old one. This keeps the count free of judgment."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/escapes/request.md",
+        "text": "\"Escapes since merge\" for a feature is the number of such commits on the base branch after the spec first became done."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/escapes/request.md",
+        "text": "The PR's own escape is found by comparing the spec on the base branch with the spec on the head."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/escapes/request.md",
+        "text": "With a shallow checkout the record says \"escapes not counted\" rather than 0."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/escapes/request.md",
+        "text": "Squash and rebase merges work: the rule reads the status on the parent of each commit on the base branch, whatever made the commit."
+      },
+      {
+        "id": "Q7",
+        "source": "intent/escapes/request.md",
+        "text": "It reads specs through the spec reader, not raw text."
+      },
+      {
+        "id": "Q8",
+        "source": "intent/escapes/request.md",
+        "text": "A removed or renamed case is not an escape."
+      },
+      {
+        "id": "Q9",
+        "source": "intent/escapes/request.md",
+        "text": "An anti-goal: an \"escape\" count a person can forget to file."
+      },
+      {
+        "id": "Q10",
+        "source": "intent/escapes/request.md",
+        "text": "attest stats prints escapes per feature from git; --json prints only JSON on stdout."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "count",
+      "from": ["Q1", "Q2", "Q3", "Q9", "Q10"],
+      "ears": "WHEN attest stats runs THE command SHALL print one line for each feature that has escapes, <feature>: <n> escapes since it was done, then one indented line per escape, newest first by place on that line, <commit, 7 characters> <commit date in UTC, YYYY-MM-DD> <case ids it added>, where an escape is a commit on the first-parent line of the base branch that adds a case to a spec that was done at an earlier commit of that line, also when the spec was set back to building in between; and SHALL end with <m> of <d> done features had escapes, counting the features that were ever done on that line; features in alphabetical order; a spec is followed through the history by its feature name, so a spec file that moves or is renamed keeps its history; a feature renamed inside the same file keeps its history under the new name; a spec whose file and feature name both change in one commit starts as a new feature"
+    },
+    {
+      "id": "added",
+      "from": ["Q1", "Q2", "Q8"],
+      "ears": "THE count SHALL take as the cases of a spec its rules (R:), each state of a fact on each surface (F:), each failure of a write (W:) and each state of a dependency (D:<dependency>=<state>), and SHALL not count a case that comes from anywhere else: a hostile question added for the whole project, or a new mix of dependency states that were there before; a case is renamed, not added, when a case of the same kind that the same commit removed from the same spec had the same sees text or the same rule text, text that is empty or missing never matching; a dependency state is renamed, not added, when the same commit removed a state of that dependency, or removed a dependency that had the same states; each removed case or state standing for one added one"
+    },
+    {
+      "id": "closes",
+      "from": ["Q4"],
+      "ears": "WHEN the spec in the working tree has a case that is added, by the test of rule added applied between the two versions, to the spec at the commit where this branch left the base branch, and that spec was done at that commit or an earlier one on the base branch, THE command SHALL print This change closes an escape in <feature>: <case ids>, before the counts; and SHALL not count it among the escapes of the base branch"
+    },
+    {
+      "id": "base",
+      "from": ["Q3", "Q6"],
+      "ears": "THE command SHALL take the base branch from --base <ref>, or from sabotage.base in attest.json, or origin/main"
+    },
+    {
+      "id": "not-counted",
+      "from": ["Q5"],
+      "ears": "IF the history needed is not there (a shallow clone, a ref git does not know, no git repository, or no single commit where this branch left the base) THE command SHALL print Escapes not counted: <reason>, SHALL print no number, and SHALL exit 1"
+    },
+    {
+      "id": "unreadable",
+      "from": ["Q7"],
+      "ears": "IF a version of a spec in the history cannot be read as a spec THE count SHALL compare the next readable version with the last readable one, and SHALL print <n> versions of <feature file name> could not be read, so an escape is never lost without a word"
+    },
+    {
+      "id": "json",
+      "from": ["Q10"],
+      "ears": "WHEN --json is given THE command SHALL print one JSON object and nothing else on stdout: {schema: 1, escapes: {counted, base, done, features: [{feature, escapes: [{commit, date, cases}]}], closes: [{feature, cases}], unreadable: [{spec, versions}]}}, and {schema: 1, escapes: {counted: false, base, reason}} when they were not counted"
+    }
+  ],
+  "cases": {
+    "R:count": {
+      "sees": "a repo whose main has a done spec prices, then a merge commit that adds rule tax, then a squashed commit that adds rules fee and total: attest stats prints prices: 2 escapes since it was done, then the squashed commit with R:fee R:total, then the merge commit with R:tax, each with its 7 character commit and its date, then 1 of 2 done features had escapes (a second done spec without additions), and exits 0; the commit that first sets a spec to done and adds rules to it is not an escape; rules added while the spec was building before it was ever done are not; three commits of a merged branch that each add a rule count once, as the merge; a spec set back to building in one commit and given a rule in the next counts, and so does one set back to building and then set to done again by the commit that adds the rule; one escape prints 1 escape since it was done; a repo with no escapes prints only 0 of 2 done features had escapes; a done spec whose file is deleted afterwards still shows its escapes; moving spec/features/prices.json to spec/features/pricing-rules.json with the feature still prices, and adding rule fee in a later commit, gives an escape R:fee under prices; changing the feature from prices to pricing in the same file and adding rule fee in that commit gives an escape R:fee under pricing, and no line for prices; a commit that deletes the done spec prices and adds a done spec pricing in another file gives pricing no escapes and leaves those of prices as they were"
+    },
+    "R:added": {
+      "sees": "on a done spec, one commit each: a new rule, a new surface of a fact, a new failure of a write and a new state of a dependency are escapes named R:fee, F:total@receipt:loaded and F:total@receipt:failed, W:save:full and D:network=slow; a new question in spec/hostile-axes.json, a changed rule text, a changed sees text, a removed rule and a removed dependency state are none; a rule renamed from tax to vat with the same rule text is none, and one whose rule text changed too but whose sees text is the same is none; renaming tax to vat and adding fee in one commit gives one escape with R:fee only; replacing tax by fee with another rule text and another sees text is an escape R:fee; one removed rule and two added ones that both copy its text give one escape; renaming the state offline of network to no-network, and renaming the dependency network to connection with its states as they were, are none; removing one state and adding two in one commit gives one escape; a fact given a new name while neither the old nor the new cases have sees text is an escape"
+    },
+    "R:closes": {
+      "sees": "on a branch that adds rule fee to the done spec prices, committed or not, attest stats --base main prints This change closes an escape in prices: R:fee first, and the counts of main without it; when main gained rule tax after the branch left it, tax is not named as closed by the branch; a branch that adds a new spec, or a rule to a spec that was never done, prints no such line; on main itself with nothing changed there is no such line; a branch that only renames rule tax to vat with the same rule text prints no such line"
+    },
+    "R:base": {
+      "sees": "without --base in a repo whose origin/main has an escape and whose current branch is another one, stats counts the one on origin/main; sabotage.base set to trunk in attest.json makes it count trunk; --base release wins over both"
+    },
+    "R:not-counted": {
+      "sees": "in a shallow clone of a repo with two escapes attest stats prints Escapes not counted: this clone has no full history; fetch it with git fetch --unshallow, no line with a number of escapes, and exits 1; with --base nope it prints Escapes not counted: git does not know nope and exits 1; in a folder that is not a git repository it prints Escapes not counted: this is not a git repository and exits 1; a ref that starts with a dash is refused as unknown and never read by git as an option"
+    },
+    "R:unreadable": {
+      "sees": "a done spec, then a commit that leaves it as text that is not JSON, then a commit that repairs it and adds rule fee: the repair is an escape with R:fee, and stats prints 1 version of prices.json could not be read; a version that is JSON but whose rules are a number is treated the same"
+    },
+    "R:json": {
+      "sees": "for the repo of the count case attest stats --json prints one JSON object whose escapes hold counted true, base main, done 2, features with prices and its two escapes newest first, each {commit: 40 characters, date: YYYY-MM-DD, cases}, closes [] and unreadable []; in a shallow clone it holds counted false, the base and the reason, and no features key; the error stream is empty in both"
+    },
+    "X:stale-proof": {
+      "sees": "editing a spec without committing changes only the This change closes line, never the counts of the base branch; a second run right after the first prints the same text"
+    },
+    "X:hostile-input": {
+      "sees": "a spec in the history whose feature is a sentence, a list or missing, a case key __proto__ and a rule id constructor neither crash stats nor print anything but the escapes that are there; a spec file name with spaces, quotes or letters outside ASCII is read like any other"
+    },
+    "X:partial-run": {
+      "sees": "a spec added, deleted and added again with one more rule after it had been done is an escape with that rule; a file in spec/features that is not a .json file is ignored"
+    },
+    "X:faked-proof": {
+      "sees": "a git replace ref or a graft that hides the commit that added the case does not change the count, and GIT_DIR set to another repository does not make stats count that one"
+    },
+    "X:elsewhere": {
+      "sees": "attest stats --root <repo> from another folder, and from a folder inside the repo, prints the same as from its top; a repo whose spec folder sits in a subfolder of a bigger git repository, given with --root, counts its own specs only"
+    }
+  }
+}
