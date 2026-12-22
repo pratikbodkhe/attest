@@ -25,6 +25,7 @@ import { nextLines, nextSteps } from './core/next.mjs';
 import { writeReport } from './core/report.mjs';
 import { loadAxes, loadConfig } from './core/config.mjs';
 import { gate } from './core/gate.mjs';
+import { recordGate } from './core/ledger.mjs';
 import { KEY_VARS, evalCommand } from './core/eval-run.mjs';
 import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
@@ -279,6 +280,7 @@ const judgedSpecs = (ctx) => {
 };
 let specs = [];
 let approved;
+let judgedIds;
 let failed = false;
 let runCode;
 try {
@@ -325,7 +327,7 @@ try {
         : [];
     if (bad.length) entries = bad;
     else {
-      ({ entries, specs, approved } = gate(
+      ({ entries, specs, approved, judgedIds } = gate(
         { root, config: loadConfig(root) },
         flag('--merge'),
         option('--base'),
@@ -532,6 +534,19 @@ try {
   ];
 }
 const problems = entries.filter((e) => e.code);
+if (command === 'gate' && !parsed.wrong)
+  try {
+    recordGate(root, entries, {
+      specs,
+      judgedIds,
+      merge: flag('--merge'),
+      base: option('--base'),
+    });
+  } catch (error) {
+    console.error(
+      `attest could not write .receipts/ledger.jsonl: ${error.message}`,
+    );
+  }
 if (runCode !== undefined) process.exitCode = runCode;
 else if (problems.length || failed) process.exitCode = 1;
 if (command !== 'run' || entries.length)

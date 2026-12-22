@@ -5,10 +5,16 @@
 // already blocked once in a row (stop_hook_active), so it never loops.
 import { spawnSync } from 'child_process';
 import { createHash } from 'crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'fs';
 import { homedir, tmpdir } from 'os';
-import { join, resolve } from 'path';
-import { fileURLToPath } from 'url';
+import { dirname, join, resolve } from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
 
 // As a plugin the hook runs in every project, so it stands down unless the project has
 // attest.json, and while a vendored attest decides there: tools/attest/ holds a synced copy (its
@@ -53,8 +59,7 @@ let input = {};
 try {
   input = JSON.parse(readFileSync(0, 'utf8'));
 } catch {}
-if (input.stop_hook_active || process.env.ATTEST_GUARD === 'off')
-  process.exit(0);
+if (process.env.ATTEST_GUARD === 'off') process.exit(0);
 
 const root = resolve(
   process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),
@@ -69,11 +74,27 @@ const cli = [
 ].find((path) => path && existsSync(path));
 if (!cli) process.exit(0);
 
-const run = (args) =>
+// The ledger is the found attest's own. An older attest has none, and no ledger trouble may change
+// the answer: a hook that breaks here would let the agent stop unchecked.
+const claim = async (outcome, detail) => {
+  try {
+    const ledger = join(dirname(realpathSync(cli)), 'core', 'ledger.mjs');
+    const { recordClaim } = await import(pathToFileURL(ledger));
+    recordClaim(root, { outcome, ...detail });
+  } catch {}
+};
+const run = (args, timeout = 120000) =>
   spawnSync(process.execPath, [cli, ...args, '--root', root], {
     encoding: 'utf8',
-    timeout: 120000,
+    timeout,
   });
+// When the agent may stop, the gate runs only so the ledger shows what was fixed.
+const recordFixes = () => run(['gate', '--json'], 10000);
+if (input.stop_hook_active) {
+  recordFixes();
+  await claim('let stop', { checked: false });
+  process.exit(0);
+}
 const json = (out) => {
   try {
     return JSON.parse(out.stdout);
@@ -133,15 +154,25 @@ const answer = (decision = {}) => {
   if (Object.keys(out).length) process.stdout.write(JSON.stringify(out));
   process.exit(0);
 };
-if (!next)
+if (!next) {
   // attest could not say what is next: block once, so the agent sees why rather than stop blind.
+  await claim('sent back', { checked: false });
   answer({
     decision: 'block',
     reason: `attest next did not answer (${cli}); run it, fix what it says, then stop again.`,
   });
+}
 const mine = next.steps.filter((s) => s.who !== 'person');
-if (!mine.length) answer();
+if (!mine.length) {
+  recordFixes();
+  await claim('let stop');
+  answer();
+}
 const verdict = json(run(['gate', '--json']));
+await claim(
+  'sent back',
+  verdict ? { problems: verdict.problems } : { checked: false },
+);
 const lines = (verdict?.problems ?? []).map((p) => p.line);
 const shown = lines.slice(0, 20);
 if (lines.length > shown.length)

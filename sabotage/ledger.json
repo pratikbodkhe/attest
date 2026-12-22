@@ -1,0 +1,579 @@
+{
+  "feature": "ledger",
+  "requirements": [
+    {
+      "id": "ML-1",
+      "requirement": "The machine keeps a record of every refusal, every fix and every time an agent said it was done, in names and codes only",
+      "tier": "T2",
+      "impact": "a person reads that a problem was fixed when it was not, or that an agent was right when it was sent back",
+      "blastRadius": "every repository that uses attest on that machine",
+      "security": "rule text, file paths or test names of a private repository could leave through a committed ledger or a shared card",
+      "ui": "none, a file later read by attest stats and the proof card",
+      "devops": "the stop hook and the gate must answer the same when the ledger cannot be written, git is slow or an older attest has none",
+      "tests": {
+        "positive": [
+          "test/ledger.test.js > [R:open] a new problem gets one open line, merge and base marked, and a repeat run writes nothing",
+          "test/ledger.test.js > [R:closed] a fixed problem gets its closed line on a full run, and only when nothing of that feature, case or code is left",
+          "test/ledger.test.js > [R:claim] a stop is sent back with the problems it was shown, or let stop, one claim line each time",
+          "test/ledger.test.js > [R:claim] the stop after a block records what the agent fixed"
+        ],
+        "edge": [
+          "test/ledger.test.js > [R:not-full] a run that could not judge everything closes nothing, and a typo writes nothing",
+          "test/ledger.test.js > [R:not-full] a problem waits for a run that looks for it",
+          "test/ledger.test.js > [R:not-full] a test this machine excused does not close its problem",
+          "test/ledger.test.js > [R:not-full] a case called UNVERIFIED closes nothing",
+          "test/ledger.test.js > [R:not-full] a run with no trusted receipts or a changed attest closes nothing",
+          "test/ledger.test.js > [R:unchanged] nothing to record writes nothing",
+          "test/ledger.test.js > [R:unchanged] a slow git and a named pipe never hold up an answer",
+          "test/ledger.test.js > [R:unreadable] a torn last line and junk lines are kept, and the gate still knows what is open around them",
+          "test/ledger.test.js > [X:stale-proof] an edited file with no test run opens NOT RUN and never closes the older refusal",
+          "test/ledger.test.js > [X:partial-run] one test file run closes nothing, both files run closes both",
+          "test/ledger.test.js > [X:elsewhere] the ledger lands at the top of the repo from anywhere, and two runs at once leave whole lines",
+          "test/ledger.test.js > [R:off] with the ledger off, the gate and the hook say the same and write nothing",
+          "test/ledger.test.js > [R:never-committed] the ledger appears only where git ignores it, and a tracked or unignored file is left alone"
+        ],
+        "negative": [
+          "test/ledger.test.js > [R:names-only] the ledger holds codes, feature names and case ids only, never a test title, path or sentence",
+          "test/ledger.test.js > [R:names-only] a code attest does not define is written as OTHER",
+          "test/ledger.test.js > [R:unchanged] the gate, next, trace, report and the hook say the same with the ledger on, off, or impossible to write",
+          "test/ledger.test.js > [R:claim] a claim names each case once, and says when the gate gave no answer",
+          "test/ledger.test.js > [X:hostile-input] wrong types, an unknown kind and a claim with no outcome are ignored, and a bad feature name is INVALID",
+          "test/ledger.test.js > [X:hostile-input] a damaged line is never closed",
+          "test/ledger.test.js > [X:faked-proof] a hand-written closed line cannot make a gate pass"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "an open problem is opened again",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": ".filter((p) => !open.has(keyOf(p)))",
+      "replace": ".filter(() => true)",
+      "test": "test/ledger.test.js",
+      "testName": "[R:open] a new problem gets one open line, merge and base marked, and a repeat run writes nothing",
+      "why": "every gate run would add the same refusal again, so refusals would be counted many times"
+    },
+    {
+      "name": "a problem shared by two tests is written twice",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "...new Map(problems.map(named).map((p) => [keyOf(p), p])).values(),",
+      "replace": "...problems.map(named),",
+      "test": "test/ledger.test.js",
+      "testName": "[R:open] a new problem gets one open line, merge and base marked, and a repeat run writes nothing",
+      "why": "one failing case would count as several refusals"
+    },
+    {
+      "name": "the merge mark is lost",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "merge: (merge && !PLAIN.has(code)) || undefined,",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:open] a new problem gets one open line, merge and base marked, and a repeat run writes nothing",
+      "why": "a plain run would call a merge-only problem fixed without looking for it"
+    },
+    {
+      "name": "the base mark is lost",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "base: AGAINST_BASE.has(code) ? baseMark : undefined,",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:open] a new problem gets one open line, merge and base marked, and a repeat run writes nothing",
+      "why": "a run without --base would call a loosened check fixed without looking for it"
+    },
+    {
+      "name": "the name of the base is written",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "base && createHash('sha256').update(base).digest('hex').slice(0, 12);",
+      "replace": "base;",
+      "test": "test/ledger.test.js",
+      "testName": "[R:open] a new problem gets one open line, merge and base marked, and a repeat run writes nothing",
+      "why": "a private branch name would reach a file made to be shared"
+    },
+    {
+      "name": "STILL RED closes in a run that does not look for it",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "if (line.code === 'STILL RED' && !merge && !isDone(line.feature))\n      return false;",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a problem waits for a run that looks for it",
+      "why": "setting a finished spec back to building would record a test that still fails as fixed"
+    },
+    {
+      "name": "every problem of a merge run waits for a merge run",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "(merge && !PLAIN.has(code))",
+      "replace": "merge",
+      "test": "test/ledger.test.js",
+      "testName": "[R:open] a problem is marked only when some runs cannot see it",
+      "why": "a problem fixed in minutes would look open until the next merge check"
+    },
+    {
+      "name": "a fixed problem never closes",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "const fixed = seen.some((p) => PARTIAL.has(p.code))",
+      "replace": "const fixed = true",
+      "test": "test/ledger.test.js",
+      "testName": "[R:closed] a fixed problem gets its closed line on a full run, and only when nothing of that feature, case or code is left",
+      "why": "time to fix could never be shown"
+    },
+    {
+      "name": "a problem hidden by another one closes",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "? p.feature === line.feature && (!line.id || p.id === line.id)",
+      "replace": "? p.code === line.code && p.feature === line.feature && (!line.id || p.id === line.id)",
+      "test": "test/ledger.test.js",
+      "testName": "[R:closed] a fixed problem gets its closed line on a full run, and only when nothing of that feature, case or code is left",
+      "why": "a failing test turned into a skipped one would be recorded as fixed"
+    },
+    {
+      "name": "a closed line does not end the problem",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "if (line.kind === 'closed') open.delete(keyOf(line));",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:closed] a fixed problem gets its closed line on a full run, and only when nothing of that feature, case or code is left",
+      "why": "a problem that comes back would not be recorded, and a fixed one would close at every run"
+    },
+    {
+      "name": "a run that did not judge everything closes lines",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "const fixed = seen.some((p) => PARTIAL.has(p.code))",
+      "replace": "const fixed = false",
+      "test": "test/ledger.test.js",
+      "testName": "[X:partial-run] one test file run closes nothing, both files run closes both",
+      "why": "running one test file would record every other failure as fixed"
+    },
+    {
+      "name": "NOT RUN counts as a full run",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "const PARTIAL = new Set([\n  'NOT RUN',\n",
+      "replace": "const PARTIAL = new Set([\n",
+      "test": "test/ledger.test.js",
+      "testName": "[X:partial-run] one test file run closes nothing, both files run closes both",
+      "why": "a run of one test file would record the failures of the others as fixed"
+    },
+    {
+      "name": "receipts nobody can trust count as a full run",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "  'NO RECEIPT KEY',\n  'UNSIGNED RECEIPTS',\n",
+      "replace": "  'NO RECEIPT KEY',\n",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run with no trusted receipts or a changed attest closes nothing",
+      "why": "receipts written by hand would record every failure as fixed"
+    },
+    {
+      "name": "a changed attest counts as a full run",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "  'BASE UNREADABLE',\n  'TAMPERED',\n",
+      "replace": "  'BASE UNREADABLE',\n",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run with no trusted receipts or a changed attest closes nothing",
+      "why": "an attest someone edited would record every failure as fixed"
+    },
+    {
+      "name": "a run without receipts counts as a full run",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "  'NOT RUN',\n  'NO RECEIPTS',\n",
+      "replace": "  'NOT RUN',\n",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run with no trusted receipts or a changed attest closes nothing",
+      "why": "deleting the receipts would record every failure as fixed"
+    },
+    {
+      "name": "a run without the receipt key counts as a full run",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "  'NO RECEIPT KEY',\n",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run with no trusted receipts or a changed attest closes nothing",
+      "why": "a machine without the key would record every failure as fixed"
+    },
+    {
+      "name": "an attest with no version counts as a full run",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "  'NO VERSION',\n  'FAILED',\n]);",
+      "replace": "  'FAILED',\n]);",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run with no trusted receipts or a changed attest closes nothing",
+      "why": "a copy of attest nobody can check would record every failure as fixed"
+    },
+    {
+      "name": "a merge-only problem closes in a plain run",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "if (line.merge && !merge) return false;",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run that could not judge everything closes nothing, and a typo writes nothing",
+      "why": "a plain gate would record NOT DONE as fixed without checking it"
+    },
+    {
+      "name": "a base-only problem closes in a plain run",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "if (line.base && line.base !== baseMark) return false;",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run that could not judge everything closes nothing, and a typo writes nothing",
+      "why": "a plain gate would record a loosened check as put back"
+    },
+    {
+      "name": "any base closes a problem found against another",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "if (line.base && line.base !== baseMark) return false;",
+      "replace": "if (line.base && !baseMark) return false;",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a problem waits for a run that looks for it",
+      "why": "comparing with the wrong commit would record a loosened check as put back"
+    },
+    {
+      "name": "a removed case counts as fixed",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "return !!ids && (!line.id || line.code === 'STALE' || ids.has(line.id));",
+      "replace": "return !!ids;",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run that could not judge everything closes nothing, and a typo writes nothing",
+      "why": "deleting a rule would be recorded as fixing it"
+    },
+    {
+      "name": "a stale entry never closes",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": " || line.code === 'STALE'",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a problem waits for a run that looks for it",
+      "why": "an entry someone cleaned up would stay open for ever"
+    },
+    {
+      "name": "a deleted spec counts as fixed",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "return !!ids && (",
+      "replace": "return !ids || (",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run that could not judge everything closes nothing, and a typo writes nothing",
+      "why": "deleting a spec would be recorded as fixing every problem in it"
+    },
+    {
+      "name": "a draft someone listed never closes",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "new Set([...AGAINST_BASE, 'DRAFT'])",
+      "replace": "new Set(AGAINST_BASE)",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a problem waits for a run that looks for it",
+      "why": "a draft a person allowed would stay open for ever"
+    },
+    {
+      "name": "a spec set back to grilling counts as judged",
+      "requirement": "ML-1",
+      "file": "core/gate.mjs",
+      "find": "if (spec.status !== 'grilling')\n        judgedIds.set(",
+      "replace": "judgedIds.set(",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run that could not judge everything closes nothing, and a typo writes nothing",
+      "why": "setting a spec back to grilling would be recorded as fixing its problems"
+    },
+    {
+      "name": "an excused test counts as fixed",
+      "requirement": "ML-1",
+      "file": "core/gate.mjs",
+      "find": "new Set(ids.filter((id) => !excused.includes(id))),",
+      "replace": "new Set(ids),",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a test this machine excused does not close its problem",
+      "why": "moving to a machine that cannot run a test would record its failure as fixed"
+    },
+    {
+      "name": "a case the gate stopped looking at counts as fixed",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "(BEHIND_UNVERIFIED.has(line.code) && unverified.some(about(line)))",
+      "replace": "false",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a case called UNVERIFIED closes nothing",
+      "why": "an edit that puts a proof out of date would record a wrong layer as fixed"
+    },
+    {
+      "name": "an accepted weakening never closes",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "new Set([...AGAINST_BASE, 'DRAFT'])",
+      "replace": "new Set(['DRAFT'])",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run that could not judge everything closes nothing, and a typo writes nothing",
+      "why": "a removal a person accepted would stay open for ever"
+    },
+    {
+      "name": "a mistyped option closes lines",
+      "requirement": "ML-1",
+      "file": "cli.mjs",
+      "find": "if (command === 'gate' && !parsed.wrong)\n  try {",
+      "replace": "if (command === 'gate')\n  try {",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a run that could not judge everything closes nothing, and a typo writes nothing",
+      "why": "a typo would record every open problem as fixed"
+    },
+    {
+      "name": "a second stop is not recorded",
+      "requirement": "ML-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "  await claim('let stop', { checked: false });\n",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:claim] a stop is sent back with the problems it was shown, or let stop, one claim line each time",
+      "why": "a stop nobody checked would leave no trace"
+    },
+    {
+      "name": "a second stop looks checked",
+      "requirement": "ML-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "  await claim('let stop', { checked: false });\n",
+      "replace": "  await claim('let stop');\n",
+      "test": "test/ledger.test.js",
+      "testName": "[R:claim] a stop is sent back with the problems it was shown, or let stop, one claim line each time",
+      "why": "a stop nobody checked would count as a passed one"
+    },
+    {
+      "name": "a blocked stop loses its problems",
+      "requirement": "ML-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "verdict ? { problems: verdict.problems } : { checked: false },",
+      "replace": "{ checked: false },",
+      "test": "test/ledger.test.js",
+      "testName": "[R:claim] a stop is sent back with the problems it was shown, or let stop, one claim line each time",
+      "why": "the record would not say why the agent was sent back"
+    },
+    {
+      "name": "a stop with nothing left is not recorded",
+      "requirement": "ML-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "  await claim('let stop');\n  answer();\n",
+      "replace": "  answer();\n",
+      "test": "test/ledger.test.js",
+      "testName": "[R:claim] a stop is sent back with the problems it was shown, or let stop, one claim line each time",
+      "why": "only refusals would be counted, so every claim would look wrong"
+    },
+    {
+      "name": "the stop after a block does not record the fix",
+      "requirement": "ML-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "  recordFixes();\n  await claim('let stop', { checked: false });",
+      "replace": "  await claim('let stop', { checked: false });",
+      "test": "test/ledger.test.js",
+      "testName": "[R:claim] the stop after a block records what the agent fixed",
+      "why": "the time a person was away would count as time the agent needed to fix a problem"
+    },
+    {
+      "name": "a claim names one case several times",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "problems: problems && distinct(problems),",
+      "replace": "problems: problems?.map(named),",
+      "test": "test/ledger.test.js",
+      "testName": "[R:claim] a claim names each case once, and says when the gate gave no answer",
+      "why": "one refusal would be counted several times"
+    },
+    {
+      "name": "a gate that did not answer looks like a pass",
+      "requirement": "ML-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "verdict ? { problems: verdict.problems } : { checked: false },",
+      "replace": "{ problems: verdict?.problems ?? [] },",
+      "test": "test/ledger.test.js",
+      "testName": "[R:claim] a claim names each case once, and says when the gate gave no answer",
+      "why": "a broken gate would be recorded as one that found nothing"
+    },
+    {
+      "name": "a free text case key is written",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "id: matching(CASE_ID, id),",
+      "replace": "id: id ?? null,",
+      "test": "test/ledger.test.js",
+      "testName": "[R:names-only] the ledger holds codes, feature names and case ids only, never a test title, path or sentence",
+      "why": "a sentence or a file name from a private spec would reach the ledger"
+    },
+    {
+      "name": "a code from the settings of a project is written",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "code: KNOWN.has(code) ? code : 'OTHER',",
+      "replace": "code,",
+      "test": "test/ledger.test.js",
+      "testName": "[R:names-only] a code attest does not define is written as OTHER",
+      "why": "any text a private project puts in its settings would reach the ledger"
+    },
+    {
+      "name": "ATTEST_LEDGER=off is ignored",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "process.env.ATTEST_LEDGER === 'off' || ",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:off] with the ledger off, the gate and the hook say the same and write nothing",
+      "why": "a person who turned the record off would still be recorded"
+    },
+    {
+      "name": "git is not asked",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": " || !staysLocal(root)",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:never-committed] the ledger appears only where git ignores it, and a tracked or unignored file is left alone",
+      "why": "the ledger would show up in git status and could be committed"
+    },
+    {
+      "name": "another repository decides",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "!/^GIT_/i.test(name)",
+      "replace": "name",
+      "test": "test/ledger.test.js",
+      "testName": "[R:never-committed] the ledger appears only where git ignores it, and a tracked or unignored file is left alone",
+      "why": "inside a git hook another repository would decide whether the ledger may be written"
+    },
+    {
+      "name": "a ledger that cannot be written breaks the gate",
+      "requirement": "ML-1",
+      "file": "cli.mjs",
+      "find": "    console.error(\n      `attest could not write",
+      "replace": "    process.exit(1);\n    console.error(\n      `attest could not write",
+      "test": "test/ledger.test.js",
+      "testName": "[R:unchanged] the gate, next, trace, report and the hook say the same with the ledger on, off, or impossible to write",
+      "why": "a full disk or a wrong folder would stop the gate from answering"
+    },
+    {
+      "name": "a missing ledger breaks the stop hook",
+      "requirement": "ML-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "recordClaim(root, { outcome, ...detail });\n  } catch {}",
+      "replace": "recordClaim(root, { outcome, ...detail });\n  } catch {\n    process.exit(1);\n  }",
+      "test": "test/ledger.test.js",
+      "testName": "[R:unchanged] the gate, next, trace, report and the hook say the same with the ledger on, off, or impossible to write",
+      "why": "an older attest would let every agent stop unchecked"
+    },
+    {
+      "name": "a run with nothing to record touches the file",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "  if (!lines.length) return;\n",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:unchanged] nothing to record writes nothing",
+      "why": "a project with no problems would still get a ledger"
+    },
+    {
+      "name": "a git that never answers is waited for",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "    timeout: 2000,\n    killSignal: 'SIGKILL',\n",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:unchanged] a slow git and a named pipe never hold up an answer",
+      "why": "an agent would hang at every stop"
+    },
+    {
+      "name": "a pipe in place of the ledger is read",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "  if (!found.isFile()) throw new Error('not a regular file');\n",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:unchanged] a slow git and a named pipe never hold up an answer",
+      "why": "the gate would wait for ever for a file that never ends"
+    },
+    {
+      "name": "a passing test stays recorded as failing",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "BEHIND_UNVERIFIED.has(line.code) && ",
+      "replace": "",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a case called UNVERIFIED closes nothing",
+      "why": "on Swift and Gradle a fix would count only when the breaks last ran, so time to fix would be wrong"
+    },
+    {
+      "name": "a base nobody could read closes in a run without one",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "if (NO_BASE.has(line.code)) return !!base;",
+      "replace": "if (NO_BASE.has(line.code)) return true;",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a problem waits for a run that looks for it",
+      "why": "a check against the base that never ran would be recorded as put right"
+    },
+    {
+      "name": "a mistyped base stays open for ever",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "if (NO_BASE.has(line.code)) return !!base;",
+      "replace": "if (NO_BASE.has(line.code)) return false;",
+      "test": "test/ledger.test.js",
+      "testName": "[R:not-full] a problem waits for a run that looks for it",
+      "why": "one typo would show as a problem nobody ever fixed"
+    },
+    {
+      "name": "a gate that only records holds up the agent",
+      "requirement": "ML-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "run(['gate', '--json'], 10000)",
+      "replace": "run(['gate', '--json'])",
+      "test": "test/ledger.test.js",
+      "testName": "[R:unchanged] a slow git and a named pipe never hold up an answer",
+      "why": "a git that hangs would hold the agent for two minutes after its work is done"
+    },
+    {
+      "name": "a cut line swallows the next one",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "`${text && !text.endsWith('\\n') ? '\\n' : ''}${lines.join('')}`,",
+      "replace": "lines.join(''),",
+      "test": "test/ledger.test.js",
+      "testName": "[R:unreadable] a torn last line and junk lines are kept, and the gate still knows what is open around them",
+      "why": "the first problem after a crash would be lost"
+    },
+    {
+      "name": "a line with wrong types counts as open",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "if (!line || keyOf(named(line)) !== keyOf(line)) continue;",
+      "replace": "if (!line) continue;",
+      "test": "test/ledger.test.js",
+      "testName": "[X:hostile-input] a damaged line is never closed",
+      "why": "a damaged line would be closed as if attest had written it"
+    },
+    {
+      "name": "the ledger is written where the command runs",
+      "requirement": "ML-1",
+      "file": "core/ledger.mjs",
+      "find": "const file = join(root, LEDGER);",
+      "replace": "const file = LEDGER;",
+      "test": "test/ledger.test.js",
+      "testName": "[X:elsewhere] the ledger lands at the top of the repo from anywhere, and two runs at once leave whole lines",
+      "why": "each folder would get a ledger of its own"
+    }
+  ]
+}

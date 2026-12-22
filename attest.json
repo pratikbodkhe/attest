@@ -46,7 +46,8 @@
     "agent-evals",
     "eval-preflight",
     "skill-evals",
-    "junit"
+    "junit",
+    "ledger"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],

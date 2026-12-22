@@ -2,6 +2,7 @@
   "feature": "ledger",
   "tier": "T2",
   "status": "done",
+  "testFiles": ["test/ledger.test.js"],
   "intent": {
     "sources": ["intent/ledger/request.md"],
     "quotes": [

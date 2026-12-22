@@ -214,3 +214,21 @@ Each problem is one line. The line starts with a code in capital letters.
 verified against <N> human-approved specs: how many specs match an approval on file, shown when at least one does. attest records the name given to attest approve and cannot tell who typed it.
 
 [Sabotage](sabotage.md#sabotage-lines) lists the lines that `sabotage` prints.
+
+## The ledger
+
+`gate` and the stop hook keep a record in `.receipts/ledger.jsonl`, one JSON object on each line. It shows what attest refused, when each problem was fixed, and how often an agent said it was done too early.
+
+| `kind` | Written when | Fields |
+|---|---|---|
+| `open` | `gate` prints a problem that is not open yet. | `code`, `feature`, `id`, and `merge` or `base` when only a run with that option can prove the fix |
+| `closed` | A full run no longer reports a problem on that case, or on that feature when the line names no case. | `code`, `feature`, `id` |
+| `claim` | An agent tries to stop and the stop hook answers. | `outcome` (`sent back` or `let stop`), `problems`, and `checked: false` when the hook answered without the gate |
+
+- Each line also has `at` (the time) and `attest` (the version).
+- A line holds codes, feature names and case ids only. A code that attest does not define is written as `OTHER`, and `base` is a hash of the ref. It never holds the text of a gate line or a rule, a file path or a test name.
+- A run that could not judge everything closes nothing, for example a run that prints `NOT RUN` or `INVALID`. A problem that only `--merge` or `--base` looks for closes only in a run with that option and the same base ref, so a loosened check also closes once that ref holds the change itself. A problem stays open when its spec goes back to `grilling`, or when its spec or case is removed.
+- A few lines can close too soon: a problem in a file that only `--merge` or `--base` reads (under `.receipts/jobs`, or `spec/weakened.json`), and `UNSIGNED RECEIPTS` when the next run has no receipt key. They open again at the next run that looks.
+- attest writes the ledger only where git ignores the file, so it is never committed. Put `.receipts/` in `.gitignore`.
+- The ledger stays on this machine, and you can change it. It never changes what `gate` decides.
+- `ATTEST_LEDGER=off` stops all writes. If you delete `.receipts/`, you delete the ledger too.

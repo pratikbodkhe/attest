@@ -46,6 +46,7 @@ const TRACKED = [
   'core/join.mjs',
   'core/judge.mjs',
   'core/junit.mjs',
+  'core/ledger.mjs',
   'core/next.mjs',
   'core/pin.mjs',
   'core/proof.mjs',
