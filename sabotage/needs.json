@@ -414,7 +414,7 @@
       "name": "the excused note hides the case checks",
       "requirement": "N-3",
       "file": "core/gate.mjs",
-      "find": "excused.push(note(found[1]));",
+      "find": "excused.push({ ...note(found[1]), excused: id });",
       "replace": "lines.push(note(found[1]));",
       "test": "test/needs.test.js",
       "testName": "prints STILL RED for a sibling test marked failing next to the EXCUSED note, and fails",
