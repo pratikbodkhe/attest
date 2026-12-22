@@ -2106,6 +2106,46 @@ describe('the ledger records every refusal, fix and done claim', () => {
     expect(ledgerLines(repo.dir)).toEqual([open]);
   });
 
+  it('[R:off] with the ledger off, a stop does not wait for a gate that nobody needs', () => {
+    const repo = fresh({ config: {} });
+    const wrapper = temp('attest-ledger-off-');
+    write(
+      wrapper,
+      'cli.mjs',
+      `import { appendFileSync } from 'fs';
+const args = process.argv.slice(2);
+appendFileSync(${JSON.stringify(join(wrapper, 'asked.txt'))}, args[0] + '\\n');
+if (args[0] === 'next')
+  process.stdout.write(JSON.stringify({ schema: 1, enrolled: true, steps: [] }));
+`,
+    );
+    symlinkSync(join(REPO, 'core'), join(wrapper, 'core'), 'dir');
+    const asked = (ledger, input) => {
+      writeFileSync(join(wrapper, 'asked.txt'), '');
+      const out = stopRun(repo, {
+        input,
+        env: { ATTEST_CLI: join(wrapper, 'cli.mjs'), ATTEST_LEDGER: ledger },
+      });
+      expect({ status: out.status, stdout: out.stdout }).toEqual({
+        status: 0,
+        stdout: '',
+      });
+      return readFileSync(join(wrapper, 'asked.txt'), 'utf8');
+    };
+    const again = { stop_hook_active: true };
+    expect({
+      on: asked(undefined, {}),
+      onAgain: asked(undefined, again),
+      off: asked('off', {}),
+      offAgain: asked('off', again),
+    }).toEqual({
+      on: 'next\ngate\n',
+      onAgain: 'gate\n',
+      off: 'next\n',
+      offAgain: '',
+    });
+  });
+
   it('[R:not-full] a case called UNVERIFIED closes nothing', () => {
     const SWIFT = 'Tests/app.swift';
     const REF = `${SWIFT} > LockApp > adds tax`;

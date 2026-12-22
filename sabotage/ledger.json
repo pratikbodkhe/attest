@@ -30,7 +30,8 @@
           "test/ledger.test.js > [X:partial-run] one test file run closes nothing, both files run closes both",
           "test/ledger.test.js > [X:elsewhere] the ledger lands at the top of the repo from anywhere, and two runs at once leave whole lines",
           "test/ledger.test.js > [R:off] with the ledger off, the gate and the hook say the same and write nothing",
-          "test/ledger.test.js > [R:never-committed] the ledger appears only where git ignores it, and a tracked or unignored file is left alone"
+          "test/ledger.test.js > [R:never-committed] the ledger appears only where git ignores it, and a tracked or unignored file is left alone",
+          "test/ledger.test.js > [R:off] with the ledger off, a stop does not wait for a gate that nobody needs"
         ],
         "negative": [
           "test/ledger.test.js > [R:names-only] the ledger holds codes, feature names and case ids only, never a test title, path or sentence",
@@ -574,6 +575,16 @@
       "test": "test/ledger.test.js",
       "testName": "[X:elsewhere] the ledger lands at the top of the repo from anywhere, and two runs at once leave whole lines",
       "why": "each folder would get a ledger of its own"
+    },
+    {
+      "name": "a stop waits for the gate although the ledger is off",
+      "requirement": "ML-1",
+      "file": "claude/hooks/attest-stop.mjs",
+      "find": "if (process.env.ATTEST_LEDGER !== 'off') run(",
+      "replace": "run(",
+      "test": "test/ledger.test.js",
+      "testName": "[R:off] with the ledger off, a stop does not wait for a gate that nobody needs",
+      "why": "a person who turned the ledger off would still wait for it at every stop"
     }
   ]
 }

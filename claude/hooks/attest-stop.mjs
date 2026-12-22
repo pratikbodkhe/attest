@@ -89,7 +89,9 @@ const run = (args, timeout = 120000) =>
     timeout,
   });
 // When the agent may stop, the gate runs only so the ledger shows what was fixed.
-const recordFixes = () => run(['gate', '--json'], 10000);
+const recordFixes = () => {
+  if (process.env.ATTEST_LEDGER !== 'off') run(['gate', '--json'], 10000);
+};
 if (input.stop_hook_active) {
   recordFixes();
   await claim('let stop', { checked: false });
