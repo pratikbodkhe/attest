@@ -1,7 +1,7 @@
 {
   "feature": "escapes",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "intent": {
     "sources": ["intent/escapes/request.md"],
     "quotes": [
@@ -86,7 +86,7 @@
     {
       "id": "unreadable",
       "from": ["Q7"],
-      "ears": "IF a version of a spec in the history cannot be read as a spec THE count SHALL compare the next readable version with the last readable one, and SHALL print <n> versions of <feature file name> could not be read, so an escape is never lost without a word"
+      "ears": "IF a version of a spec in the history cannot be read as a spec THE count SHALL compare the next readable version with the last readable one, and SHALL print <n> versions of <feature file name> could not be read, one line for each file by name, so an escape is never lost without a word"
     },
     {
       "id": "json",
@@ -120,7 +120,7 @@
       "sees": "editing a spec without committing changes only the This change closes line, never the counts of the base branch; a second run right after the first prints the same text"
     },
     "X:hostile-input": {
-      "sees": "a spec in the history whose feature is a sentence, a list or missing, a case key __proto__ and a rule id constructor neither crash stats nor print anything but the escapes that are there; a spec file name with spaces, quotes or letters outside ASCII is read like any other"
+      "sees": "a spec in the history whose feature is a sentence, a list or missing does not crash stats, adds no escape, and has its file named as 1 version that could not be read; a case key __proto__ does not crash stats and adds no escape; a rule with the id constructor counts like any other rule: R:constructor is an escape when it is added to a done spec and none when it was there before the spec was done; a spec file name with spaces, quotes or letters outside ASCII is read like any other"
     },
     "X:partial-run": {
       "sees": "a spec added, deleted and added again with one more rule after it had been done is an escape with that rule; a file in spec/features that is not a .json file is ignored"
