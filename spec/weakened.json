@@ -463,6 +463,30 @@
     {
       "line": "WEAKENED sabotage trust: case an unknown base finds nothing changed (find, replace)",
       "why": "escapes: finding the base commit moved into a function that attest stats uses too, so the find text follows the check; the break still turns it off and the same test catches it"
+    },
+    {
+      "line": "WEAKENED escapes R:count: rule text changed",
+      "why": "stats: the escapes now stand after the ledger part and an empty line, and --since leaves out older ones; what counts as an escape is unchanged"
+    },
+    {
+      "line": "WEAKENED escapes R:not-counted: rule text changed",
+      "why": "stats: no number became no number of escapes, because the ledger part above it still prints its own"
+    },
+    {
+      "line": "WEAKENED escapes R:json: rule text changed",
+      "why": "stats: the JSON object now also holds since and ledger; the escapes part is unchanged"
+    },
+    {
+      "line": "WEAKENED escapes R:count: what the person sees changed",
+      "why": "stats: the words after the ledger part were added to one sentence; every example is unchanged"
+    },
+    {
+      "line": "WEAKENED escapes R:closes: what the person sees changed",
+      "why": "stats: the words after the ledger part were added to one sentence; every example is unchanged"
+    },
+    {
+      "line": "WEAKENED sabotage escapes: case no count still passes changed (find)",
+      "why": "stats: the escapes result has its own name in the command now, so the find text follows it; the break and the test that catches it are unchanged"
     }
   ]
 }
