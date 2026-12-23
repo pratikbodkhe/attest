@@ -232,6 +232,19 @@ const partsText = (escape) => [
   '1 of 1 done features had escapes',
 ];
 
+/** One claim, one refusal and its fix from 2026-12-05 on, and one of each kind before it. */
+const aroundTheDay = () => [
+  claimLine('2026-12-04T09:00:00.000Z', 'sent back', { problems: [] }),
+  claimLine('2026-12-04T10:00:00.000Z', 'let stop', { checked: false }),
+  claimLine('2026-12-04T23:59:59.999Z', 'let stop'),
+  claimLine('2026-12-05T00:00:00.000Z', 'let stop'),
+  openLine('2026-12-04T23:00:00.000Z', 'UNCOVERED', 'prices', 'R:tax'),
+  openLine('2026-12-05T10:00:00.000Z', 'UNCOVERED', 'prices', 'R:tax'),
+  closedLine('2026-12-06T10:00:00.000Z', 'UNCOVERED', 'prices', 'R:tax'),
+  openLine('2026-12-05T00:00:00.000Z', 'UNCOVERED', 'other', 'R:quiet'),
+  closedLine('2026-12-06T00:00:00.000Z', 'UNCOVERED', 'other', 'R:quiet'),
+];
+
 const bodyOf = (out) => JSON.parse(out.lines.join('\n'));
 
 describe('attest stats reads the machine ledger', () => {
@@ -416,10 +429,11 @@ describe('attest stats reads the machine ledger', () => {
       openLine('2026-12-22T11:00:00.000Z', 'UNCOVERED', 'prices', 'R:tax'),
     ]);
 
-    const twoIds = doneRepo();
-    ledger(twoIds.root, [
+    const threeNames = doneRepo();
+    ledger(threeNames.root, [
       openLine('2026-12-22T10:00:00.000Z', 'UNCOVERED', 'prices', 'R:tax'),
       openLine('2026-12-22T10:00:00.000Z', 'UNCOVERED', 'prices', 'R:fee'),
+      openLine('2026-12-22T10:00:00.000Z', 'UNCOVERED', 'other', 'R:tax'),
     ]);
 
     const mixed = doneRepo();
@@ -442,6 +456,7 @@ describe('attest stats reads the machine ledger', () => {
     const noFeature = doneRepo();
     ledger(noFeature.root, [
       openLine('2026-12-22T10:00:00.000Z', 'NOT RUN', null, null),
+      openLine('2026-12-22T10:00:00.000Z', 'OTHER', null, null),
     ]);
 
     const escapes = ['0 of 1 done features had escapes'];
@@ -453,7 +468,7 @@ describe('attest stats reads the machine ledger', () => {
     expect({
       twice: counted(stats(twice.root, '--base', 'main')),
       reopened: counted(stats(reopened.root, '--base', 'main')),
-      twoIds: counted(stats(twoIds.root, '--base', 'main')),
+      threeNames: counted(stats(threeNames.root, '--base', 'main')),
       mixed: counted(stats(mixed.root, '--base', 'main')),
       claimsOnly: counted(stats(claimsOnly.root, '--base', 'main')),
       noFeature: counted(stats(noFeature.root, '--base', 'main')),
@@ -486,16 +501,16 @@ describe('attest stats reads the machine ledger', () => {
           ...escapes,
         ],
       },
-      twoIds: {
+      threeNames: {
         status: 0,
         stderr: '',
         lines: [
           VERIFIED,
           'No done claims',
           'Refusals by gate code',
-          '  2 UNCOVERED',
+          '  3 UNCOVERED',
           'No refusals fixed',
-          '2 refusals not seen fixed yet (only a full gate run sees a fix)',
+          '3 refusals not seen fixed yet (only a full gate run sees a fix)',
           '',
           ...escapes,
         ],
@@ -535,8 +550,9 @@ describe('attest stats reads the machine ledger', () => {
           'No done claims',
           'Refusals by gate code',
           '  1 NOT RUN',
+          '  1 OTHER',
           'No refusals fixed',
-          '1 refusal not seen fixed yet (only a full gate run sees a fix)',
+          '2 refusals not seen fixed yet (only a full gate run sees a fix)',
           '',
           ...escapes,
         ],
@@ -676,9 +692,10 @@ describe('attest stats reads the machine ledger', () => {
 
     const strayCloses = doneRepo();
     ledger(strayCloses.root, [
+      closedLine('2026-12-22T10:05:00.000Z', 'UNCOVERED', 'prices', 'R:tax'),
       openLine('2026-12-22T10:00:00.000Z', 'UNCOVERED', 'prices', 'R:tax'),
       closedLine('2026-12-22T10:05:00.000Z', 'UNCOVERED', 'prices', 'R:fee'),
-      closedLine('2026-12-22T10:05:00.000Z', 'UNCOVERED', 'prices', 'R:base'),
+      closedLine('2026-12-22T10:05:00.000Z', 'UNCOVERED', 'other', 'R:tax'),
     ]);
 
     const escapes = ['0 of 1 done features had escapes'];
@@ -724,15 +741,7 @@ describe('attest stats reads the machine ledger', () => {
 
   it('[R:since] counts only the claims, refusals and fixes from the start of that day in UTC', () => {
     const repo = doneRepo();
-    ledger(repo.root, [
-      claimLine('2026-12-04T23:59:59.999Z', 'let stop'),
-      claimLine('2026-12-05T00:00:00.000Z', 'let stop'),
-      openLine('2026-12-04T23:00:00.000Z', 'UNCOVERED', 'prices', 'R:tax'),
-      openLine('2026-12-05T10:00:00.000Z', 'UNCOVERED', 'prices', 'R:tax'),
-      closedLine('2026-12-06T10:00:00.000Z', 'UNCOVERED', 'prices', 'R:tax'),
-      openLine('2026-12-05T00:00:00.000Z', 'UNCOVERED', 'other', 'R:quiet'),
-      closedLine('2026-12-06T00:00:00.000Z', 'UNCOVERED', 'other', 'R:quiet'),
-    ]);
+    ledger(repo.root, aroundTheDay());
     const expected = {
       status: 0,
       stderr: '',
@@ -1339,11 +1348,8 @@ describe('attest stats reads the machine ledger', () => {
     ]);
     const shortBody = bodyOf(stats(short.root, '--base', 'main', '--json'));
 
-    const since = doneRepo();
-    ledger(since.root, [
-      claimLine('2026-12-04T23:59:59.999Z', 'let stop'),
-      claimLine('2026-12-05T00:00:00.000Z', 'let stop'),
-    ]);
+    const { repo: since } = partsRepo();
+    ledger(since.root, aroundTheDay());
     const sinceOut = seen(
       stats(since.root, '--base', 'main', '--since', '2026-12-05', '--json'),
     );
@@ -1359,8 +1365,7 @@ describe('attest stats reads the machine ledger', () => {
       since: {
         status: sinceOut.status,
         stderr: sinceOut.stderr,
-        since: bodyOf(sinceOut).since,
-        claims: bodyOf(sinceOut).ledger.claims,
+        body: bodyOf(sinceOut),
       },
       absent: {
         status: absentOut.status,
@@ -1389,8 +1394,23 @@ describe('attest stats reads the machine ledger', () => {
       since: {
         status: 0,
         stderr: '',
-        since: '2026-12-05',
-        claims: { made: 1, sentBack: 0, notChecked: 0 },
+        body: {
+          schema: 1,
+          since: '2026-12-05',
+          ledger: {
+            counted: true,
+            claims: { made: 1, sentBack: 0, notChecked: 0 },
+            refusals: [{ code: 'UNCOVERED', count: 1 }],
+            fixes: {
+              fixed: 1,
+              notSeenFixed: 0,
+              medianSeconds: 86400,
+              slowestSeconds: 86400,
+            },
+            unreadable: [],
+          },
+          escapes: { ...escapes, features: [] },
+        },
       },
       absent: {
         status: 0,
@@ -1428,10 +1448,12 @@ describe('attest stats reads the machine ledger', () => {
   it('[R:json] a folder git cannot place holds neither part, with the same reason', () => {
     const bare = tempFolder('attest-stats-bare-');
     git(bare, 'init', '--bare', '-q', '.');
-    const out = spawnSync('node', [CLI, 'stats', '--base', 'main', '--json'], {
-      cwd: bare,
-      encoding: 'utf8',
-    });
+    const statsHere = (...flags) =>
+      spawnSync('node', [CLI, 'stats', '--base', 'main', ...flags], {
+        cwd: bare,
+        encoding: 'utf8',
+      });
+    const out = statsHere('--json');
     const reason =
       'NO PROJECT: git could not name the top folder (fatal: this operation must be run in a work tree); fix that or pass --root <folder>';
     expect({
@@ -1447,6 +1469,11 @@ describe('attest stats reads the machine ledger', () => {
         ledger: { counted: false, reason },
         escapes: { counted: false, base: 'main', reason },
       },
+    });
+    const asText = statsHere();
+    expect({ status: asText.status, stdout: asText.stdout }).toEqual({
+      status: 1,
+      stdout: `${reason}\n`,
     });
   }, 120000);
 

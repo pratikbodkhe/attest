@@ -750,6 +750,56 @@
       "test": "test/stats.test.js",
       "testName": "[R:no-ledger] a folder or a file it may not read, and git that does not answer",
       "why": "the person would wait for a ledger that can never be written"
+    },
+    {
+      "name": "one case id in two features is one refusal",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "    const key = keyOf(line);",
+      "replace": "    const key = keyOf({ ...line, feature: null });",
+      "test": "test/stats.test.js",
+      "testName": "[R:refusals] counts each refusal once, in count order then name order, and prints no total",
+      "why": "a refusal in another feature would be missing from the count"
+    },
+    {
+      "name": "a close before its open line fixes it",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "refusalsOf(lines).filter(isRecent)",
+      "replace": "refusalsOf(\n    [...lines].sort((a, b) => (a.kind === 'open' ? 0 : 1) - (b.kind === 'open' ? 0 : 1)),\n  ).filter(isRecent)",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] a refusal with no closed line is shown as not seen fixed yet",
+      "why": "a problem that came back would look fixed"
+    },
+    {
+      "name": "a code of a newer attest is called unreadable",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "keyOf(named(line)) === keyOf(line)",
+      "replace": "line.code !== 'OTHER' && keyOf(named(line)) === keyOf(line)",
+      "test": "test/stats.test.js",
+      "testName": "[R:refusals] counts each refusal once, in count order then name order, and prints no total",
+      "why": "refusals the gate wrote itself would be called damage"
+    },
+    {
+      "name": "sent back claims before the day count",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "claims.filter((l) => l.outcome === 'sent back').length",
+      "replace": "lines.filter((l) => l.outcome === 'sent back' && l.checked !== false)\n        .length",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] counts only the claims, refusals and fixes from the start of that day in UTC",
+      "why": "2 of 1 done claims sent back could be printed"
+    },
+    {
+      "name": "unchecked stops before the day count",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "stops.length - claims.length",
+      "replace": "lines.filter((l) => l.checked === false).length",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] counts only the claims, refusals and fixes from the start of that day in UTC",
+      "why": "last month would be in this week"
     }
   ]
 }
