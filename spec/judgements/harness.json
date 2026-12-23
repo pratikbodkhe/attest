@@ -111,9 +111,9 @@
     },
     "X:stale-proof": {
       "verdict": "match",
-      "reason": "Checks each stale proof alone fails the gate with its exact CHANGED SINCE APPROVAL, QUOTE NOT FOUND or NOT JUDGED line, and that changed code, attest.json, a tracked app config or attest itself makes every receipt NOT RUN with nothing else.",
-      "hash": "c6e7ecc396414c2c44ead38c5087fcff3967696c",
-      "at": "2026-12-18T06:05:04.412Z"
+      "reason": "each promise is asserted exactly: edited rule gives CHANGED SINCE APPROVAL, removed quote gives QUOTE NOT FOUND, changed judged test and changed promise give NOT JUDGED under --merge, and code, attest.json, app.config.json and attest itself each turn every receipt NOT RUN with no other line",
+      "hash": "e1ec8ed170c833e75b05d2f4bc128ef6c4412b88",
+      "at": "2026-12-22T06:47:43.867Z"
     }
   }
 }

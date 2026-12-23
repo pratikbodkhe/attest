@@ -1,0 +1,137 @@
+{
+  "feature": "ledger",
+  "tier": "T2",
+  "status": "done",
+  "testFiles": ["test/ledger.test.js"],
+  "intent": {
+    "sources": ["intent/ledger/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/ledger/request.md",
+        "text": "The stop hook appends one claim line each time the agent tries to stop: sent back with the {code, feature, id} of each gate problem, or let stop."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/ledger/request.md",
+        "text": "gate appends an open line when a {code, feature, id} first appears and a closed line when a later full run no longer reports it; a partial run never closes a line."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/ledger/request.md",
+        "text": "Lines carry codes, feature names and case ids only: never line text, rule text, paths or test names."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/ledger/request.md",
+        "text": "A torn last line is skipped; any other unreadable line is reported, never hidden."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/ledger/request.md",
+        "text": "ATTEST_LEDGER=off writes nothing."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/ledger/request.md",
+        "text": "The file is .receipts/ledger.jsonl and is never committed."
+      },
+      {
+        "id": "Q7",
+        "source": "intent/ledger/request.md",
+        "text": "Every line carries at (ISO time), attest (version) and kind."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "open",
+      "from": ["Q2", "Q7"],
+      "ears": "WHEN attest gate prints a problem whose code, feature and case id have no open line in .receipts/ledger.jsonl THE gate SHALL append one line {at, attest, kind: \"open\", code, feature, id}, with at the time in ISO form, attest the version, and null for a feature or id the problem does not have; SHALL add base, the first 12 characters of the sha256 of the given ref, to WEAKENED, NEW ACCEPTANCE and NEW APPROVAL and to nothing else; SHALL add merge: true to every other problem of a run with --merge, except those that a run without --merge looks for too: STILL RED, NO RECEIPTS, UNSIGNED RECEIPTS, INVALID, TAMPERED, NO VERSION, FAILED, BASE FAILED, BASE UNREADABLE, UNCOVERED, MISSING TEST, AMBIGUOUS TEST, NOT RUN, FAILED TEST, SKIPPED TEST, NO ASSERTION, WRONG LAYER, NO SEES, BAD WAIVER, STALE, TOO MANY WAIVERS, NOT APPROVED, CHANGED SINCE APPROVAL, MISSING SOURCE, QUOTE NOT FOUND, UNADDRESSED, UNSOURCED, UNKNOWN NAME and FORGED RECEIPT; SHALL append one line when several problems share the three; and SHALL append nothing for one that is already open"
+    },
+    {
+      "id": "closed",
+      "from": ["Q2"],
+      "ears": "WHEN a full run of attest gate reports nothing more about an open line THE gate SHALL append one line {at, attest, kind: \"closed\", code, feature, id}, where nothing more means: no problem of that feature and case for a line that names a case, no problem of that feature for a line that names only a feature, and no problem with that code and no feature for a line that names neither; and the same problem seen again later SHALL get a new open line; a closed line never carries merge or base"
+    },
+    {
+      "id": "not-full",
+      "from": ["Q2"],
+      "ears": "IF a run of attest gate could not judge everything THE gate SHALL append no closed line: a run with a problem of code NOT RUN, NO RECEIPTS, NO RECEIPT KEY, UNSIGNED RECEIPTS, INVALID, BASE FAILED, BASE UNREADABLE, TAMPERED, NO VERSION or FAILED closes nothing; a gate refused for its options (USAGE) writes no line at all; a line with merge closes only in a run with --merge, a line with base only in a run with --base and the same ref, and BASE FAILED and BASE UNREADABLE only in a run with --base; STILL RED closes only in a run with --merge or while its spec is done; WRONG LAYER and STILL RED do not close in a run that says UNVERIFIED for their case, nor TOO MANY WAIVERS in one that says it for their feature, because the gate does not look for them then; a line of a feature closes only in a run that judged the spec of that feature, so not while the spec is grilling or gone; a line that names a case closes only while the spec still has that case and this run excused none of its tests; except that a WEAKENED, NEW ACCEPTANCE, NEW APPROVAL or DRAFT line does not wait for the spec or the case, and a STALE line does not wait for the case"
+    },
+    {
+      "id": "claim",
+      "from": ["Q1", "Q7"],
+      "ears": "WHEN Claude Code runs the stop hook in a project that uses attest THE hook SHALL append one line {at, attest, kind: \"claim\", outcome}: outcome \"sent back\" when it blocks the stop, with problems, the list of {code, feature, id} of the gate, each once and empty when the gate passes; outcome \"let stop\" when it lets the agent stop, after running the gate once so that what the agent fixed is closed; and \"let stop\" with checked: false when it lets the agent stop whatever the gate says because it already blocked that stop once, after running the gate once for the ledger only; and \"sent back\" with checked: false and no problems when it blocks without an answer from the gate"
+    },
+    {
+      "id": "names-only",
+      "from": ["Q3"],
+      "ears": "THE ledger SHALL hold only the fields named in these rules, SHALL write OTHER for a code that attest itself does not define, SHALL write null for a feature that is not a plain name (letters, digits and dashes) and for an id that is not in the form of a case id (R:, F:, D:, W: or X: followed by plain names joined by : @ = or +), and SHALL compare a problem with the open lines after these nulls, so no gate line, rule text, sees text, file path or test name reaches it and no problem is opened twice"
+    },
+    {
+      "id": "off",
+      "from": ["Q5"],
+      "ears": "WHILE ATTEST_LEDGER is off THE gate and THE stop hook SHALL write nothing to the ledger and SHALL create no folder"
+    },
+    {
+      "id": "never-committed",
+      "from": ["Q6"],
+      "ears": "IF git does not ignore .receipts/ledger.jsonl in the project, git tracks it, or the project is not in a git repository THE gate and THE stop hook SHALL write no ledger and SHALL say nothing about it, and SHALL decide this from the project itself, never from a GIT_DIR or GIT_WORK_TREE it inherits"
+    },
+    {
+      "id": "unchanged",
+      "from": ["Q2", "Q1"],
+      "ears": "THE gate SHALL print the same stdout and exit with the same code, and THE stop hook SHALL give the same answer, with the ledger on, off, impossible to write, not a regular file, or missing from the attest the hook found, and SHALL wait at most 2 seconds for git to say whether the ledger is ignored, writing none when git does not answer, and at most 10 seconds for a gate that THE stop hook runs only to record what was fixed; and IF the ledger cannot be written THE gate SHALL say so in one line on the error stream: attest could not write .receipts/ledger.jsonl: <reason>"
+    },
+    {
+      "id": "unreadable",
+      "from": ["Q4"],
+      "ears": "IF a line of the ledger is not a JSON object THE gate SHALL carry on with every other line, SHALL leave that line in the file, and SHALL start its own lines on a new line when the file does not end with one, so a torn last line never swallows the next; reporting the unreadable lines to the person belongs to attest stats; a blank line is no line at all"
+    }
+  ],
+  "cases": {
+    "R:open": {
+      "sees": "in a repo with a building spec prices that has rules tax and total and no tests, attest gate prints UNCOVERED prices R:tax and UNCOVERED prices R:total and exits 1; .receipts/ledger.jsonl then holds exactly two lines, in that order, each {\"at\": the time of the run in ISO form, \"attest\": the version attest --version prints, \"kind\": \"open\", \"code\": \"UNCOVERED\", \"feature\": \"prices\", \"id\": \"R:tax\" or \"R:total\"}; a second attest gate leaves the file byte for byte the same; a case that names two failing tests gives one FAILED TEST open line, not two; attest gate --merge on the spec adds an open line for NOT DONE prices with id null and merge true and no second UNCOVERED line; UNCOVERED first seen by gate --merge or gate --base main has neither merge nor base; WEAKENED first seen by gate --base main has base set to the first 12 characters of the sha256 of the text main, and the ref name nowhere; STILL RED, INVALID and NO RECEIPTS first seen by gate --merge have neither merge nor base; NOT DONE first seen by gate --merge --base main has merge true and no base, and WEAKENED first seen by it has base and no merge; BASE FAILED has neither"
+    },
+    "R:closed": {
+      "sees": "a gate that said UNCOVERED prices R:tax and FAILED TEST prices R:total, then a passing test for R:total and a full test run: the next attest gate adds exactly one line, kind closed, code FAILED TEST, feature prices, id R:total, and R:tax stays open; when R:tax is proven too the next gate adds its closed line and the one after adds nothing; when the test for R:total fails again the gate adds a new open line after the closed one; a case whose FAILED TEST turned into SKIPPED TEST gets an open line for SKIPPED TEST and no closed line for FAILED TEST until the case has no problem at all; an open NOT APPROVED prices closes only when prices has no problem left; an open UNKNOWN NAME (no feature) closes when the gate no longer prints UNKNOWN NAME, even while prices still has problems; docs/commands.md under gate says what the ledger is, when a line closes, ATTEST_LEDGER=off, and that deleting .receipts deletes it"
+    },
+    "R:not-full": {
+      "sees": "with FAILED TEST prices R:total open and its test fixed, but the code changed after another test file ran, attest gate prints NOT RUN for the other case and adds no closed line; after a full run it does; a spec file that is not JSON gives INVALID and no closed line for any feature; a NOT SABOTAGED or NOT DONE line opened by gate --merge does not close in a plain passing attest gate and closes in the next passing gate --merge; a WEAKENED line opened by gate --base main does not close in a plain gate, nor in gate --base with a ref git does not know (BASE FAILED), and closes in gate --base main once the change is undone; setting the spec of an open UNCOVERED line to grilling, or deleting the spec file, adds no closed line, in a plain gate and in gate --base main alike; removing rule tax from the spec adds no closed line for UNCOVERED prices R:tax; a WEAKENED prices R:tax (case removed) opened by gate --base main closes in gate --base main --accept-new once spec/weakened.json accepts that line; attest gate --mrege, with FAILED TEST prices R:total open and its test fixed, prints UNKNOWN OPTION --mrege for gate and leaves the file byte for byte the same; an UNCOVERED line first seen by gate --merge closes in a plain passing gate; a WEAKENED line opened by gate --base main does not close in gate --base HEAD; a FAILED TEST whose test has needs and was then skipped on a machine that does not meet them (EXCUSED) does not close; STILL RED does not close when the spec goes from done back to building, closes in the next plain gate that passes with the spec done, and closes in a passing gate --merge; BASE FAILED opened by gate --base nope does not close in a plain gate and closes in a passing gate --base main; NOT DONE first seen by gate --merge --base main closes in a passing gate --merge; INVALID and NO RECEIPTS first seen by gate --merge close in a passing plain gate; STALE prices R:old closes in the next gate once that entry is taken out of the spec; DRAFT prices closes in gate --merge once attest.json lists prices in drafts, while the spec is still grilling; a WRONG LAYER and a STILL RED prices R:total and a TOO MANY WAIVERS prices do not close in a plain gate that prints UNVERIFIED prices R:total (its Swift test passes but its sabotage case is out of date), and close in the first gate that prints neither them nor UNVERIFIED, while a FAILED TEST prices R:total does close in the first of the two; a run that prints TAMPERED, NO RECEIPTS, NO RECEIPT KEY, UNSIGNED RECEIPTS, NO VERSION or FAILED closes no open FAILED TEST line"
+    },
+    "R:claim": {
+      "sees": "the stop hook on a project whose gate says UNCOVERED prices R:tax blocks with the same reason as before, and the ledger gains the line {\"at\", \"attest\", \"kind\": \"claim\", \"outcome\": \"sent back\", \"problems\": [{\"code\": \"UNCOVERED\", \"feature\": \"prices\", \"id\": \"R:tax\"}]}; the hook run again with stop_hook_active true prints nothing and adds {\"kind\": \"claim\", \"outcome\": \"let stop\", \"checked\": false}; on a project where nothing is left for the agent, or only the approval of the person, it prints nothing and adds {\"kind\": \"claim\", \"outcome\": \"let stop\"}; when the gate passes but a step is left it adds outcome sent back with problems []; with ATTEST_GUARD=off, or with the plugin in a project that has no attest.json, no line is added; the hook started as the plugin adds exactly one claim line for each stop; in a project whose last commit holds attest in tools/attest, the plugin adds none and the copy of the hook in .claude/hooks adds exactly one; in a project whose attest.json is not JSON the hook blocks as before and adds {\"kind\": \"claim\", \"outcome\": \"sent back\", \"checked\": false} with no problems; after a stop blocked by UNCOVERED prices R:tax, with R:tax then proven and no attest gate run by hand, the very next stop, with stop_hook_active true, prints nothing and adds the closed line for UNCOVERED prices R:tax before its claim line with checked false; a later stop with nothing left for the agent adds only its claim line; with stop_hook_active true and a gate that still fails or does not answer, the hook still prints nothing; a gate that names one case twice gives that case once in problems; when attest next answers but gate --json does not, the claim is sent back with checked false and no problems"
+    },
+    "R:names-only": {
+      "sees": "after gate runs that print NOT RUN prices test/prices.test.js, FAILED TEST with a test title, NEW APPROVAL spec/approvals/prices.json, STALE with a case key that is a sentence, and a changed rule, no line of the ledger holds the test title, any file path, the sentence, the rule text or the sees text; the NEW APPROVAL line has feature prices and id null; the STALE line has feature prices and id null, also for a stale key with no space or slash such as prices.test.js; running each gate a second time adds no line; every open line has only the keys at, attest, kind, code, feature, id and at most merge and base, every closed line only the first six, and every claim line only at, attest, kind, outcome and at most problems and checked; a T4 spec with a needs.top code of its own in attest.json (Acme merger src/billing/secret.ts, or the number 7) gives one open line with code OTHER, and a second gate adds none"
+    },
+    "R:off": {
+      "sees": "with ATTEST_LEDGER=off, a failing attest gate and a blocked stop print what they print with it on, the exit codes are the same, and no .receipts folder appears in a project that had none; in a project with a ledger the file stays byte for byte the same"
+    },
+    "R:never-committed": {
+      "sees": "in a git repo whose .gitignore does not name .receipts, a failing attest gate and a blocked stop write no .receipts/ledger.jsonl and git status shows nothing new; in one that ignores .receipts/ but where someone added the ledger with git add -f, the file stays byte for byte the same; in a folder that is not a git repository no ledger appears; with GIT_DIR set to another repository, as inside a git hook, the project own .gitignore still decides; in none of these does the gate write anything on the error stream"
+    },
+    "R:unchanged": {
+      "sees": "for a passing and a failing repo, attest gate, gate --json, gate --merge and next --json give the same stdout and exit code with the ledger on, with ATTEST_LEDGER=off, and with a folder standing where .receipts/ledger.jsonl should be; in the last case the error stream of the gate has exactly one line, starting attest could not write .receipts/ledger.jsonl: and stdout of gate --json is still one JSON object; the stop hook gives the same answer in all three; attest next, trace and report never add a line; a gate with nothing to record creates no ledger, and adds nothing to one whose last line was cut off; a hook whose attest has no core/ledger.mjs beside its cli.mjs gives the same answer as before and adds no line; with a git that never answers check-ignore, the second stop and the gate still answer the same, within 10 seconds, and write no ledger; with a git that never answers anything, the second stop in a project with receipts still ends within 20 seconds and prints nothing; with a named pipe at .receipts/ledger.jsonl the gate and both stops answer the same and do not wait for it"
+    },
+    "R:unreadable": {
+      "sees": "a ledger whose last line was cut off in the middle ({\"at\":\"2026-12-22T0) with no line end, after an open line for UNCOVERED prices R:tax: the next attest gate that finds one new problem adds its whole line on a line of its own, the cut line is still there as it was, and R:tax gets no second open line; a ledger with a line of garbage, a line holding null and a line holding a number in the middle behaves the same: attest gate exits as before, keeps those lines, and still knows what is open before and after them"
+    },
+    "X:stale-proof": {
+      "sees": "a FAILED TEST prices R:total is open; the code is then edited with no test run, so its receipt is stale: attest gate prints NOT RUN prices R:total, adds an open line for NOT RUN, and adds no closed line for FAILED TEST"
+    },
+    "X:hostile-input": {
+      "sees": "a ledger that holds an open line with the wrong types (code a number, feature an object, id a list), a line with kind \"opened\", and a claim with no outcome: attest gate prints and exits as it does with no ledger, writes only whole lines, and never writes a closed line for those; a spec file name or feature that is not a plain name gives INVALID and an open line with feature null; an open line whose code is FAILED TEST, whose feature is null and whose id is the list [\"R:tax\"] gets no closed line in a passing gate"
+    },
+    "X:partial-run": {
+      "sees": "with two open FAILED TEST lines in two test files, both fixed, running only the first test file and then attest gate adds no closed line while the gate prints NOT RUN for the second; running both and then attest gate adds both closed lines in one go"
+    },
+    "X:faked-proof": {
+      "sees": "a hand-written closed line in the ledger for a case that still fails does not change what attest gate prints or its exit code, and the gate opens the problem again with a new open line, so the hand-written line cannot make a gate pass"
+    },
+    "X:elsewhere": {
+      "sees": "attest gate --root <repo> run from another folder, and attest gate run from a folder inside the repo, both write to .receipts/ledger.jsonl at the top of the repo and nowhere else; two attest gate runs started at the same time on a repo with two problems leave a file in which every line is whole JSON and both problems have an open line"
+    }
+  }
+}

@@ -403,6 +403,7 @@ const mergeReceipts = (
 };
 
 module.exports = {
+  ATTEST,
   stampOf,
   cannotRead,
   signatureOf,

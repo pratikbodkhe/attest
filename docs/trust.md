@@ -134,6 +134,7 @@ The stop hook keeps the agent at work until its part is done.
 - If the agent has steps of its own, the hook blocks the stop. Examples are failing tests, cases to judge, sabotage to run or a spec to set to `done`. The hook shows the gate lines and the next steps of the agent.
 - The hook lets the agent stop when only a step for the person is left, for example an approval.
 - The hook blocks the same stop only one time, so it cannot loop.
+- Where the [ledger](commands.md#the-ledger) is on, the hook records each stop in it.
 - It runs only a vendored attest, or the attest repository.
 
 The `test-architect` agent runs the stop hook from its own settings. It cannot return while the gate fails.

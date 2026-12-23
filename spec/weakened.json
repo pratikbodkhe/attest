@@ -78,7 +78,7 @@
     },
     {
       "line": "WEAKENED sabotage trust: case the stop hook never blocks changed (find, replace)",
-      "why": "ATT-012: the stop hook now lets the agent stop through answer(), which also shows notes once, instead of a bare exit; the case still turns the same check off so the hook never blocks, and the same test still catches it"
+      "why": "ledger: the stop hook now writes a ledger line before it lets the agent stop, so that decision is a block of its own; the break still turns the same check off, so the hook never blocks, and the same test catches it"
     },
     {
       "line": "WEAKENED attest.json: recorders adds test/unreadable.test.js",
@@ -455,6 +455,10 @@
     {
       "line": "WEAKENED sabotage jest-adapter: case setup reads the run folder at each write changed (testName)",
       "why": "row-test-names: the bare title now matches two tests (AMBIGUOUS TEST), so the case names the same test by its full row name; the break is unchanged and still caught"
+    },
+    {
+      "line": "WEAKENED sabotage needs: case the excused note hides the case checks changed (find)",
+      "why": "ledger: the excused note now also carries its case id, so the find text follows the line; the break and the test that catches it are unchanged"
     }
   ]
 }

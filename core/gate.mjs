@@ -158,7 +158,7 @@ function gateSpec(ctx, spec, ids, merge, notRun = []) {
       for (const ref of entry.tests) {
         const found = refProblem(ctx, spec, id, ref);
         if (found?.[0] === 'EXCUSED') {
-          excused.push(note(found[1]));
+          excused.push({ ...note(found[1]), excused: id });
           skipped.add(ref);
         } else if (found)
           lines.push(problem(found[0], found[1], feature, id, ref));
@@ -292,6 +292,7 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
     : [];
   const entries = [];
   const specs = [];
+  const judgedIds = new Map();
   let approved = 0;
   const approval = (spec) => {
     const found = approvalProblems(root, spec);
@@ -394,6 +395,12 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
           ? { spec, lines: [] }
           : linkTests(ctx, spec, ids, rel);
       const judged = gateSpec(ctx, linked.spec, ids, merge, linked.lines);
+      const excused = judged.entries.map((e) => e.excused);
+      if (spec.status !== 'grilling')
+        judgedIds.set(
+          spec.feature,
+          new Set(ids.filter((id) => !excused.includes(id))),
+        );
       // A spec with intent is built only after a person approved it, and keeps tracing to it.
       if (spec.intent && spec.status !== 'grilling')
         entries.push(...intentProblems(root, spec), ...approval(spec));
@@ -461,5 +468,5 @@ export function gate(ctx, merge, base, { acceptNew = false } = {}) {
   for (const rel of forgeries(ctx))
     entries.push(problem('FORGED RECEIPT', `FORGED RECEIPT ${rel}`));
   if (base) entries.push(...weakenings(root, base, { acceptNew }));
-  return { entries, specs, approved };
+  return { entries, specs, approved, judgedIds };
 }
