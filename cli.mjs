@@ -26,6 +26,7 @@ import { writeReport } from './core/report.mjs';
 import { loadAxes, loadConfig } from './core/config.mjs';
 import { gate } from './core/gate.mjs';
 import { recordGate } from './core/ledger.mjs';
+import { ledgerLines, readLedger } from './core/ledger-stats.mjs';
 import { countEscapes, escapeLines } from './core/escapes.mjs';
 import { KEY_VARS, evalCommand } from './core/eval-run.mjs';
 import { sabotage } from './core/sabotage.mjs';
@@ -46,7 +47,7 @@ import {
 import { DEFAULT_SOURCE, readVersion, sync, tampered } from './core/vendor.mjs';
 
 const USAGE =
-  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | pin <tag> | join <folder>... | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] [--shard <part>/<parts>] | eval [--suite <name>]... [--case <name>] [--check | --sabotage] [--changed] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | stats [--base <ref>] [--json] | --help | --version';
+  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | pin <tag> | join <folder>... | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] [--shard <part>/<parts>] | eval [--suite <name>]... [--case <name>] [--check | --sabotage] [--changed] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | stats [--base <ref>] [--since <day>] [--json] | --help | --version';
 
 // Every option a command takes, and whether it is followed by a value. An option a command
 // does not take is refused, so a typo such as --mrege can never quietly run a weaker gate.
@@ -88,7 +89,7 @@ const OPTIONS = {
   next: { '--json': false },
   'same-agent': {},
   report: { '--out': VALUE, '--json': false },
-  stats: { '--base': VALUE, '--json': false },
+  stats: { '--base': VALUE, '--since': VALUE, '--json': false },
   judge: {
     '--json': false,
     '--feature': VALUE,
@@ -118,6 +119,12 @@ const TAKES_VALUE = new Set([
 ]);
 const commandAt = (argv) =>
   argv.findIndex((a, i) => !a.startsWith('-') && !TAKES_VALUE.has(argv[i - 1]));
+
+// JavaScript reads 2026-02-30 as 2 March, so the day has to come back as it was given.
+const isDay = (text) => {
+  const date = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(+date) && date.toISOString().slice(0, 10) === text;
+};
 
 function parseArgs(all) {
   // Everything after -- belongs to the command attest run wraps, and is never read as attest options.
@@ -176,6 +183,8 @@ function parseArgs(all) {
     else if (options['--case'] && (lists['--suite'] ?? []).length !== 1)
       wrong = 'MISSING VALUE --case needs one --suite';
   }
+  if (command === 'stats' && '--since' in options && !isDay(options['--since']))
+    wrong ??= 'MISSING VALUE --since needs a day: YYYY-MM-DD';
   if (dash !== -1 && command !== 'run')
     wrong ??= `UNKNOWN OPTION --${command ? ` for ${command}` : ''}`;
   return {
@@ -202,11 +211,11 @@ const shard = part >= 1 && part <= parts ? { part, parts } : undefined;
 // The proof card and scripts read this, so every cause of no count comes as JSON too.
 const statsJson = () => flag('--json') && command === 'stats' && !parsed.wrong;
 const notCounted = (reason) => ({
-  counted: false,
-  base: option('--base') ?? null,
-  reason,
+  ledger: { counted: false, reason },
+  escapes: { counted: false, base: option('--base') ?? null, reason },
 });
-const statsText = (escapes) => JSON.stringify({ schema: 1, escapes });
+const statsText = (parts) =>
+  JSON.stringify({ schema: 1, since: option('--since') ?? null, ...parts });
 let root;
 const clean = { ...process.env, LC_ALL: 'C' };
 delete clean.GIT_DIR;
@@ -409,12 +418,17 @@ try {
       ].map(note);
     }
   } else if (command === 'stats') {
-    statsResult = countEscapes(
-      root,
-      option('--base') ?? loadConfig(root).sabotage.base,
-    );
-    failed = !statsResult.counted;
-    entries = escapeLines(statsResult).map(note);
+    const base = option('--base') ?? loadConfig(root).sabotage.base;
+    const since = option('--since');
+    const ledger = readLedger(root, since);
+    const escapes = countEscapes(root, base, since);
+    statsResult = { ledger, escapes };
+    failed = !escapes.counted;
+    entries = [
+      ...ledgerLines(ledger, since),
+      '',
+      ...escapeLines(escapes, since),
+    ].map(note);
   } else if (command === 'report') {
     const spec = loadSpec(root, target);
     const out = option('--out') ? resolve(root, option('--out')) : undefined;

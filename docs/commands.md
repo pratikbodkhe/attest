@@ -31,7 +31,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `judge [--feature f] [--json]` | Lists the cases that wait for the judge, with the data that the judge needs. |
 | `judge <feature> <case> --verdict <v> --reason <text>` | Records one verdict. |
 | `report <spec> [--out file] [--json]` | Writes the proof report for one feature. The default file is `.receipts/report/<feature>.html`. |
-| `stats [--base <ref>] [--json]` | Shows the escapes: cases that someone added to a feature after attest called it done. Read [stats](#stats). |
+| `stats [--base <ref>] [--since <day>] [--json]` | Shows what attest sent back on this machine, and the escapes: cases that someone added to a feature after attest called it done. Read [stats](#stats). |
 | `findings <file>` | Checks a grill findings file against the hostile axes. For a valid file directly in `spec/grill/` of a git repository, it also creates `spec/grill/.gitignore` when missing, so grill notes stay on the machine that ran the grill. It adds one line when the file is in git (with the `git rm --cached` command to run) or not ignored by git. |
 | `collect` | Merges the `.receipts/events/*.jsonl` files from an adapter into `.receipts/receipts.json`. |
 | `run -- swift test [options]`, `run -- pytest [options]` | Runs `swift test` or pytest and writes one receipt for each test. Read [run](#run). |
@@ -71,9 +71,18 @@ node tools/attest/cli.mjs <command> [--root dir]
 
 ## stats
 
-An escape is a case that someone added to a spec after the spec was `done`. Each one is something attest did not catch the first time. attest reads the escapes from the git history, so nobody has to report them.
+`attest stats` prints two parts. No number adds the two.
 
 ```
+Reported from this machine, not verified
+12 of 31 done claims sent back
+4 stops not checked
+Refusals by gate code
+  40 UNCOVERED
+  18 FAILED TEST
+50 refusals fixed, median 12 min, slowest 3 h 5 min
+8 refusals not seen fixed yet (only a full gate run sees a fix)
+
 This change closes an escape in checkout: R:refund
 prices: 2 escapes since it was done
   4f1c2ab 2026-11-09 R:fee R:total
@@ -81,13 +90,47 @@ prices: 2 escapes since it was done
 1 of 12 done features had escapes
 ```
 
+`--since 2026-12-01` counts only what happened from that day at 00:00 UTC on, in both parts.
+
+### The machine ledger
+
+The first part comes from `.receipts/ledger.jsonl`, [the ledger](#the-ledger) that the gate and the stop hook write. It is a plain file that anyone on this machine can edit, so it proves nothing to another person. Each clone and each worktree has its own ledger.
+
+- A done claim is a time the agent tried to stop. It is sent back when the gate still had work for it.
+- `stops not checked` counts the stops where the hook had no answer from the gate, or let the agent go because it had already sent it back once. They are in no other number.
+- A refusal is a problem the gate printed and had not printed before, or printed again after it was fixed. `NOT RUN` and `NOT SABOTAGED` say that something was not checked yet, not that attest found a mistake. That is why there is no total.
+- The time to fix runs from the first gate that printed the problem to the first full gate run without it.
+- `2 lines of .receipts/ledger.jsonl could not be read: 14, 90` names lines that attest did not write in that form. All other lines count.
+
+When there is no ledger to read, one line takes the place of this part, and the escapes follow as usual:
+
+| Line | What to do |
+|---|---|
+| `No ledger: attest has not written one yet` | Nothing. The next `attest gate` that finds a problem, or the next stop of the agent, writes it. |
+| `No ledger: ATTEST_LEDGER is off` | Unset `ATTEST_LEDGER` to record again. |
+| `No ledger: git does not ignore .receipts/ledger.jsonl, add .receipts/ to .gitignore` | Do that. attest writes no ledger that a commit could take along. |
+| `No ledger: git tracks .receipts/ledger.jsonl, run git rm --cached .receipts/ledger.jsonl` | Do that, and commit. |
+| `No ledger: this is not a git repository` | Run it in the project, or pass `--root`. |
+| `No ledger: git did not say whether it ignores .receipts/ledger.jsonl` | Run it again. If it stays, see what `git check-ignore .receipts/ledger.jsonl` says. |
+| `No ledger: .receipts/ledger.jsonl could not be read (<reason>)` | Make it a file you may read, or delete it. |
+
+### Escapes
+
+An escape is a case that someone added to a spec after the spec was `done`. Each one is something attest did not catch the first time. attest reads the escapes from the git history, so nobody has to report them.
+
 - The base branch is `--base`, or `sabotage.base` in `attest.json`, or `origin/main`. attest follows its first-parent line, so a merge commit or a squashed commit is one escape for each feature it adds cases to, and a rebase merge can be several. The date is the commit date in UTC. Your git settings change nothing.
 - A new rule, fact on a surface, dependency state or write failure counts, also while the spec is open again. A renamed or reworded case, a removed case and the generated `X:` cases do not count.
 - A feature is followed by its name. Its history stays when its file moves, or when the feature gets a new name in the same file. Spec files with one feature name count as one feature.
 - `This change closes an escape` names the cases that your branch adds to a done spec, committed or not. They are not in the counts below it.
 - `1 version of prices.json could not be read` names a file with a version in the history that is not a valid spec. attest compares the versions before and after it.
-- When attest cannot count, for example in a shallow clone or when the base branch holds no spec files, it prints only `Escapes not counted: <reason>` and exits 1. It never prints a zero that it did not count.
-- `--json` prints `{"schema": 1, "escapes": {"counted", "base", "done", "features", "closes", "unreadable"}}` with full commit ids, or `{"counted": false, "base", "reason"}` as `escapes`.
+- When attest cannot count, for example in a shallow clone or when the base branch holds no spec files, it prints `Escapes not counted: <reason>` in the place of this part and exits 1. It never prints a zero that it did not count. A missing or damaged ledger never changes the exit code.
+
+### stats --json
+
+`{"schema": 1, "since", "ledger", "escapes"}`, and nothing else on stdout:
+
+- `ledger`: `{"counted": true, "claims": {"made", "sentBack", "notChecked"}, "refusals": [{"code", "count"}], "fixes": {"fixed", "notSeenFixed", "medianSeconds", "slowestSeconds"}, "unreadable": [<line number>]}`, or `{"counted": false, "reason"}`.
+- `escapes`: `{"counted": true, "base", "done", "features", "closes", "unreadable"}` with full commit ids, or `{"counted": false, "base", "reason"}`.
 
 A change can hide an escape from this count. Read [the threat model](trust.md#threat-model).
 

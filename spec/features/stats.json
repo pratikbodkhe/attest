@@ -1,7 +1,7 @@
 {
   "feature": "stats",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "testFiles": ["test/stats.test.js"],
   "intent": {
     "sources": ["intent/stats/request.md"],

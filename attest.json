@@ -48,7 +48,8 @@
     "skill-evals",
     "junit",
     "ledger",
-    "escapes"
+    "escapes",
+    "stats"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],

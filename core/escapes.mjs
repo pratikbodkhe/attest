@@ -260,8 +260,8 @@ const byFeature = (escapes) =>
       .map(({ commit, date, cases }) => ({ commit, date, cases })),
   }));
 
-/** The escapes of every feature on the base branch, and those this change closes. */
-export function countEscapes(root, base) {
+/** The escapes of every feature on the base branch from the day `since`, and those this change closes. */
+export function countEscapes(root, base, since = '') {
   const not = (reason) => ({ counted: false, base, reason });
   const { repository, shallow, commit, points } = branchPoints(root, base);
   if (!repository) return not('this is not a git repository');
@@ -280,6 +280,7 @@ export function countEscapes(root, base) {
     const merged = follow(history(root, commit));
     if (!merged.features.size && !merged.unreadable.size)
       return not(`${base} has no spec files in ${FOLDER}`);
+    merged.escapes = merged.escapes.filter((e) => e.date >= since);
     const versions = history(root, points[0]);
     const here = follow([
       ...versions,
@@ -303,9 +304,9 @@ export function countEscapes(root, base) {
   }
 }
 
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-export const escapeLines = (found) =>
+export const escapeLines = (found, since) =>
   !found.counted
     ? [`Escapes not counted: ${found.reason}`]
     : [
@@ -314,7 +315,7 @@ export const escapeLines = (found) =>
             `This change closes an escape in ${feature}: ${cases.join(' ')}`,
         ),
         ...found.features.flatMap(({ feature, escapes }) => [
-          `${feature}: ${count(escapes.length, 'escape', 'escapes')} since it was done`,
+          `${feature}: ${count(escapes.length, 'escape', 'escapes')} since ${since ?? 'it was done'}`,
           ...escapes.map(
             ({ commit, date, cases }) =>
               `  ${commit.slice(0, 7)} ${date} ${cases.join(' ')}`,
@@ -324,5 +325,5 @@ export const escapeLines = (found) =>
           ({ spec, versions }) =>
             `${count(versions, 'version', 'versions')} of ${spec} could not be read`,
         ),
-        `${found.features.length} of ${found.done} done features had escapes`,
+        `${found.features.length} of ${found.done} done features had escapes${since ? ` since ${since}` : ''}`,
       ];

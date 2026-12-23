@@ -7,7 +7,7 @@ import receipts from './receipts.cjs';
 // The machine ledger: one JSON line for each problem the gate first sees, each one a later run
 // proves fixed, and each time an agent tries to stop. It holds codes, feature names and case ids
 // only, so nothing a private repository says in words reaches it.
-const LEDGER = join('.receipts', 'ledger.jsonl');
+export const LEDGER = join('.receipts', 'ledger.jsonl');
 const PLAIN_NAME = /^[A-Za-z0-9-]+$/;
 const CASE_ID = /^[RFDWX]:[A-Za-z0-9-]+(?:[:@=+][A-Za-z0-9-]+)*$/;
 
@@ -84,17 +84,18 @@ const KNOWN = new Set([
 
 const matching = (pattern, value) =>
   typeof value === 'string' && pattern.test(value) ? value : null;
-const named = ({ code, feature, id }) => ({
+export const named = ({ code, feature, id }) => ({
   code: KNOWN.has(code) ? code : 'OTHER',
   feature: matching(PLAIN_NAME, feature),
   id: matching(CASE_ID, id),
 });
-const keyOf = ({ code, feature, id }) => JSON.stringify([code, feature, id]);
+export const keyOf = ({ code, feature, id }) =>
+  JSON.stringify([code, feature, id]);
 const distinct = (problems) => [
   ...new Map(problems.map(named).map((p) => [keyOf(p), p])).values(),
 ];
 
-const parsed = (text) => {
+export const parsed = (text) => {
   try {
     return JSON.parse(text);
   } catch {
@@ -113,20 +114,28 @@ const openLines = (text) => {
   return open;
 };
 
-// git reports a tracked file as not ignored, so this also refuses a ledger someone committed.
-const staysLocal = (root) =>
-  spawnSync('git', ['check-ignore', '-q', LEDGER], {
+export const askGit = (root, ...args) =>
+  spawnSync('git', args, {
     cwd: root,
+    encoding: 'utf8',
     timeout: 2000,
     killSignal: 'SIGKILL',
-    env: Object.fromEntries(
-      Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name)),
-    ),
-  }).status === 0;
+    env: {
+      ...Object.fromEntries(
+        Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name)),
+      ),
+      LC_ALL: 'C',
+    },
+  });
 
-const read = (file) => {
+// git reports a tracked file as not ignored, so this also refuses a ledger someone committed.
+const staysLocal = (root) =>
+  askGit(root, 'check-ignore', '-q', LEDGER).status === 0;
+
+/** The text of the ledger file, or undefined when there is none. */
+export const read = (file) => {
   const found = statSync(file, { throwIfNoEntry: false });
-  if (!found) return '';
+  if (!found) return undefined;
   if (!found.isFile()) throw new Error('not a regular file');
   return readFileSync(file, 'utf8');
 };
@@ -134,7 +143,7 @@ const read = (file) => {
 const append = (root, linesAfter) => {
   if (process.env.ATTEST_LEDGER === 'off' || !staysLocal(root)) return;
   const file = join(root, LEDGER);
-  const text = read(file);
+  const text = read(file) ?? '';
   const stamp = { at: new Date().toISOString(), attest: receipts.ATTEST };
   const lines = linesAfter(text).map(
     (line) => `${JSON.stringify({ ...stamp, ...line })}\n`,
