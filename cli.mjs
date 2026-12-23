@@ -26,6 +26,7 @@ import { writeReport } from './core/report.mjs';
 import { loadAxes, loadConfig } from './core/config.mjs';
 import { gate } from './core/gate.mjs';
 import { recordGate } from './core/ledger.mjs';
+import { countEscapes, escapeLines } from './core/escapes.mjs';
 import { KEY_VARS, evalCommand } from './core/eval-run.mjs';
 import { sabotage } from './core/sabotage.mjs';
 import { run } from './core/run.mjs';
@@ -45,7 +46,7 @@ import {
 import { DEFAULT_SOURCE, readVersion, sync, tampered } from './core/vendor.mjs';
 
 const USAGE =
-  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | pin <tag> | join <folder>... | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] [--shard <part>/<parts>] | eval [--suite <name>]... [--case <name>] [--check | --sabotage] [--changed] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | --help | --version';
+  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | pin <tag> | join <folder>... | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] [--shard <part>/<parts>] | eval [--suite <name>]... [--case <name>] [--check | --sabotage] [--changed] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | stats [--base <ref>] [--json] | --help | --version';
 
 // Every option a command takes, and whether it is followed by a value. An option a command
 // does not take is refused, so a typo such as --mrege can never quietly run a weaker gate.
@@ -87,6 +88,7 @@ const OPTIONS = {
   next: { '--json': false },
   'same-agent': {},
   report: { '--out': VALUE, '--json': false },
+  stats: { '--base': VALUE, '--json': false },
   judge: {
     '--json': false,
     '--feature': VALUE,
@@ -197,6 +199,14 @@ const [, part, parts] = (
   /^(\d+)\/(\d+)$/.exec(option('--shard') ?? '') ?? []
 ).map(Number);
 const shard = part >= 1 && part <= parts ? { part, parts } : undefined;
+// The proof card and scripts read this, so every cause of no count comes as JSON too.
+const statsJson = () => flag('--json') && command === 'stats' && !parsed.wrong;
+const notCounted = (reason) => ({
+  counted: false,
+  base: option('--base') ?? null,
+  reason,
+});
+const statsText = (escapes) => JSON.stringify({ schema: 1, escapes });
 let root;
 const clean = { ...process.env, LC_ALL: 'C' };
 delete clean.GIT_DIR;
@@ -220,11 +230,10 @@ if (
   top.error?.code !== 'ENOENT' &&
   !top.stderr?.includes('not a git repository (or any')
 ) {
-  console.log(
-    `NO PROJECT: git could not name the top folder (${
-      top.stderr?.split('\n')[0] || top.error?.message || 'git said nothing'
-    }); fix that or pass --root <folder>`,
-  );
+  const line = `NO PROJECT: git could not name the top folder (${
+    top.stderr?.split('\n')[0] || top.error?.message || 'git said nothing'
+  }); fix that or pass --root <folder>`;
+  console.log(statsJson() ? statsText(notCounted(line)) : line);
   process.exit(1);
 }
 try {
@@ -259,6 +268,7 @@ let nextResult;
 let enrolled = true;
 let judgeResult;
 let reportResult;
+let statsResult;
 // Specs the judge looks at, skipping any that do not load (the gate names those).
 const judgedSpecs = (ctx) => {
   const dir = join(root, 'spec', 'features');
@@ -398,6 +408,13 @@ try {
         ...wanted.flatMap(({ spec }) => sameAgentLines(root, spec.feature)),
       ].map(note);
     }
+  } else if (command === 'stats') {
+    statsResult = countEscapes(
+      root,
+      option('--base') ?? loadConfig(root).sabotage.base,
+    );
+    failed = !statsResult.counted;
+    entries = escapeLines(statsResult).map(note);
   } else if (command === 'report') {
     const spec = loadSpec(root, target);
     const out = option('--out') ? resolve(root, option('--out')) : undefined;
@@ -564,7 +581,12 @@ if (command !== 'run' || entries.length)
           ? JSON.stringify(reportResult)
           : flag('--json') && command === 'judge' && judgeResult
             ? JSON.stringify({ tasks: judgeResult })
-            : entries.map((e) => e.line).join('\n'),
+            : statsJson()
+              ? statsText(
+                  statsResult ??
+                    notCounted(entries.map((e) => e.line).join('\n')),
+                )
+              : entries.map((e) => e.line).join('\n'),
   );
 
 // The version this machine runs and the one CI runs, named on the error stream so the output and

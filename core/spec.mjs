@@ -12,11 +12,14 @@ const CONDITION = new RegExp(`^(?:darwin|linux|(node|swift) >= ${V})$`);
 
 export const refOf = (t) => (typeof t === 'string' ? t : t?.test);
 
-export function loadSpec(root, rel) {
-  const spec = readJson(root, rel) ?? {};
-  const bad = (reason) => {
-    throw invalid(rel, reason);
-  };
+const refuse = (rel) => (reason) => {
+  throw invalid(rel, reason);
+};
+
+/** A spec from its parsed text, checked without looking at any other file. */
+export function readSpec(value, rel) {
+  const spec = value ?? {};
+  const bad = refuse(rel);
   for (const key of ['rules', 'facts', 'dependencies', 'writes'])
     if (spec[key] !== undefined && !Array.isArray(spec[key]))
       bad(`${key} must be a list`);
@@ -107,6 +110,12 @@ export function loadSpec(root, rel) {
     if (!['server', 'phone', 'device'].includes(store))
       bad(`write ${id} store must be server, phone or device`);
   checkIntentShape(spec, bad);
+  return spec;
+}
+
+export function loadSpec(root, rel) {
+  const spec = readSpec(readJson(root, rel), rel);
+  const bad = refuse(rel);
   if (spec.testFiles !== undefined) {
     if (
       !Array.isArray(spec.testFiles) ||

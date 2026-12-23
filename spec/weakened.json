@@ -459,6 +459,10 @@
     {
       "line": "WEAKENED sabotage needs: case the excused note hides the case checks changed (find)",
       "why": "ledger: the excused note now also carries its case id, so the find text follows the line; the break and the test that catches it are unchanged"
+    },
+    {
+      "line": "WEAKENED sabotage trust: case an unknown base finds nothing changed (find, replace)",
+      "why": "escapes: finding the base commit moved into a function that attest stats uses too, so the find text follows the check; the break still turns it off and the same test catches it"
     }
   ]
 }

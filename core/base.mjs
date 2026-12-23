@@ -40,13 +40,37 @@ const CLEAN = {
   ),
   GIT_GRAFT_FILE: devNull,
 };
-const git = (root, args) =>
+export const git = (root, args, options) =>
   spawnSync('git', ['--no-replace-objects', ...args], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 1 << 28,
     env: CLEAN,
+    ...options,
   });
+
+/** The commit a base names, and the commits where this branch left it: exactly one is usable. */
+export const branchPoints = (root, base) => {
+  const isShallow = git(root, ['rev-parse', '--is-shallow-repository']);
+  const shallow = isShallow.stdout?.trim() === 'true';
+  const commit = git(root, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    `${base}^{commit}`,
+  ]).stdout?.trim();
+  return {
+    repository: isShallow.status === 0,
+    shallow,
+    commit,
+    points:
+      shallow || !commit
+        ? []
+        : git(root, ['merge-base', '--all', commit, 'HEAD'])
+            .stdout.split('\n')
+            .filter(Boolean),
+  };
+};
 
 const parse = (text) => {
   try {
@@ -354,27 +378,14 @@ function acceptedFrom(text) {
 
 /** WEAKENED lines for everything the working tree loosened since base, or BASE FAILED. */
 export function weakenings(root, base, { acceptNew = false } = {}) {
-  const commit = git(root, [
-    'rev-parse',
-    '--verify',
-    '--quiet',
-    `${base}^{commit}`,
-  ]);
-  if (commit.status !== 0)
+  const { commit, points } = branchPoints(root, base);
+  if (!commit)
     return [
       problem(
         'BASE FAILED',
         `BASE FAILED ${base}: git does not know it; fetch it, never skip the check`,
       ),
     ];
-  const shallow =
-    git(root, ['rev-parse', '--is-shallow-repository']).stdout.trim() ===
-    'true';
-  const points = shallow
-    ? []
-    : git(root, ['merge-base', '--all', commit.stdout.trim(), 'HEAD'])
-        .stdout.split('\n')
-        .filter(Boolean);
   if (points.length !== 1)
     return [
       problem(

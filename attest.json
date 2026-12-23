@@ -47,7 +47,8 @@
     "eval-preflight",
     "skill-evals",
     "junit",
-    "ledger"
+    "ledger",
+    "escapes"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],

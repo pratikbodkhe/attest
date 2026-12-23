@@ -163,8 +163,8 @@
       "name": "an unknown base finds nothing",
       "requirement": "T-2",
       "file": "core/base.mjs",
-      "find": "if (commit.status !== 0)",
-      "replace": "if (false)",
+      "find": "if (!commit)\n    return [",
+      "replace": "if (false)\n    return [",
       "test": "test/base.test.js",
       "testName": "fails loudly when the base is unknown, instead of finding nothing loosened",
       "why": "a missing fetch would skip the check"
