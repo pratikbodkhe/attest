@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { branchPoints, git } from './base.mjs';
 import { readSpec } from './spec.mjs';
@@ -242,9 +242,17 @@ const textAt = (path) => {
   }
 };
 
+const namesIn = (folder) => {
+  try {
+    return readdirSync(folder).filter(isSpec);
+  } catch {
+    return [];
+  }
+};
+
 const workingTree = (root, versions) => {
   const folder = join(root, FOLDER);
-  const names = existsSync(folder) ? readdirSync(folder).filter(isSpec) : [];
+  const names = namesIn(folder);
   const known = versions.flatMap((v) => v.changes.map((c) => c.name));
   return [...new Set([...known, ...names])].map((name) => ({
     name,

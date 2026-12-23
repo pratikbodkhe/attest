@@ -134,8 +134,13 @@ const staysLocal = (root) =>
 
 /** The text of the ledger file, or undefined when there is none. */
 export const read = (file) => {
-  const found = statSync(file, { throwIfNoEntry: false });
-  if (!found) return undefined;
+  let found;
+  try {
+    found = statSync(file);
+  } catch (error) {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  }
   if (!found.isFile()) throw new Error('not a regular file');
   return readFileSync(file, 'utf8');
 };

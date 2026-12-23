@@ -90,7 +90,7 @@ prices: 2 escapes since it was done
 1 of 12 done features had escapes
 ```
 
-`--since 2026-12-01` counts only what happened from that day at 00:00 UTC on, in both parts.
+`--since 2026-12-01` counts only what happened from that day at 00:00 UTC on, in both parts. A problem that was first printed before that day and fixed after it is in no number.
 
 ### The machine ledger
 
@@ -98,7 +98,7 @@ The first part comes from `.receipts/ledger.jsonl`, [the ledger](#the-ledger) th
 
 - A done claim is a time the agent tried to stop. It is sent back when the gate still had work for it.
 - `stops not checked` counts the stops where the hook had no answer from the gate, or let the agent go because it had already sent it back once. They are in no other number.
-- A refusal is a problem the gate printed and had not printed before, or printed again after it was fixed. `NOT RUN` and `NOT SABOTAGED` say that something was not checked yet, not that attest found a mistake. That is why there is no total.
+- A refusal is a problem the gate printed and had not printed before, or printed again after it was fixed. Problems with the same code that name no feature count as one. `NOT RUN` and `NOT SABOTAGED` say that something was not checked yet, not that attest found a mistake. That is why there is no total.
 - The time to fix runs from the first gate that printed the problem to the first full gate run without it.
 - `2 lines of .receipts/ledger.jsonl could not be read: 14, 90` names lines that attest did not write in that form. All other lines count.
 

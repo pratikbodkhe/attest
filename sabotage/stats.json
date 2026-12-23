@@ -20,6 +20,7 @@
         ],
         "negative": [
           "test/stats.test.js > [R:parts] an attest.json that is not JSON and no base print only the INVALID line",
+          "test/stats.test.js > [R:parts] a spec folder that cannot be listed takes neither part away",
           "test/stats.test.js > [R:fix-time] a refusal with no closed line is shown as not seen fixed yet",
           "test/stats.test.js > [R:since] refuses a value that is not a day of the calendar",
           "test/stats.test.js > [R:no-ledger] refuses a ledger git does not ignore or tracks",
@@ -649,6 +650,106 @@
       "test": "test/stats.test.js",
       "testName": "[X:faked-proof] every number stands under not verified, and no ledger line changes the escapes or the exit code",
       "why": "another repository would decide whether this ledger is read"
+    },
+    {
+      "name": "a spec folder that cannot be listed stops the command",
+      "requirement": "SL-1",
+      "file": "core/escapes.mjs",
+      "find": "  } catch {\n    return [];\n  }",
+      "replace": "  } catch (error) {\n    throw error;\n  }",
+      "test": "test/stats.test.js",
+      "testName": "[R:parts] a spec folder that cannot be listed takes neither part away",
+      "why": "one wrong file in the working tree would hide the ledger and the counts git vouches for"
+    },
+    {
+      "name": "a feature with a recent escape shows its old ones too",
+      "requirement": "SL-1",
+      "file": "core/escapes.mjs",
+      "find": "merged.escapes.filter((e) => e.date >= since)",
+      "replace": "merged.escapes.filter((e) => merged.escapes.some((o) => o.feature === e.feature && o.date >= since))",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] lists only the escapes since that day and still prints the closes and unreadable lines",
+      "why": "an old escape would stand under a line that says since that day"
+    },
+    {
+      "name": "versions that could not be read are not named with --since",
+      "requirement": "SL-1",
+      "file": "core/escapes.mjs",
+      "find": "[...merged.unreadable]",
+      "replace": "[...(since ? [] : merged.unreadable)]",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] lists only the escapes since that day and still prints the closes and unreadable lines",
+      "why": "a gap in the history would vanish when a person asks for one week"
+    },
+    {
+      "name": "a time in another form is taken as a time",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": " &&\n  new Date(at).toISOString() === at",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] rejects every kind of line it cannot use, without printing it",
+      "why": "a day without a time would be compared as text and land in the wrong span"
+    },
+    {
+      "name": "a year with six digits is a time",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  /^\\d{4}-/.test(at) &&\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] rejects every kind of line it cannot use, without printing it",
+      "why": "one edited line would give a median of a hundred million days"
+    },
+    {
+      "name": "a line of spaces is called unreadable",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "!row.trim()",
+      "replace": "!row",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] names each line it cannot use by its number and counts the others",
+      "why": "a harmless line would be called damage"
+    },
+    {
+      "name": "off is named before what git says",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  const reason = whyNotWritten(root);",
+      "replace": "  const reason =\n    process.env.ATTEST_LEDGER === 'off'\n      ? 'ATTEST_LEDGER is off'\n      : whyNotWritten(root);",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] refuses a ledger git does not ignore or tracks",
+      "why": "the person would turn the ledger on and still get none"
+    },
+    {
+      "name": "a git that cannot say what it tracks is taken for a no",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "    : silent;",
+      "replace": "    : `git does not ignore ${LEDGER}, add .receipts/ to .gitignore`;",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] a folder or a file it may not read, and git that does not answer",
+      "why": "the person would be told to change a .gitignore that is right"
+    },
+    {
+      "name": "git answers in the language of the person",
+      "requirement": "SL-1",
+      "file": "core/ledger.mjs",
+      "find": "      LC_ALL: 'C',\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] in a folder that is not a git repository it says so in both parts",
+      "why": "on a German machine a folder without git would be called a silent git"
+    },
+    {
+      "name": "a file in the place of .receipts reads as no ledger yet",
+      "requirement": "SL-1",
+      "file": "core/ledger.mjs",
+      "find": "error.code === 'ENOENT'",
+      "replace": "['ENOENT', 'ENOTDIR'].includes(error.code)",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] a folder or a file it may not read, and git that does not answer",
+      "why": "the person would wait for a ledger that can never be written"
     }
   ]
 }

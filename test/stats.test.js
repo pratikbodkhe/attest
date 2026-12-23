@@ -59,6 +59,21 @@ const statsFrom = (cwd, root, ...flags) => runStats({ cwd, root, flags });
 const statsWithEnv = (env, root, ...flags) =>
   runStats({ cwd: root, root, env, flags });
 
+/** A git that gives its own answer to the subcommands in the shell cases, and is git for all others. */
+const gitThatAnswers = (cases) => {
+  const bin = tempFolder('attest-stats-bin-');
+  const realGit = spawnSync('sh', ['-c', 'command -v git'], {
+    encoding: 'utf8',
+  }).stdout.trim();
+  const file = join(bin, 'git');
+  writeFileSync(
+    file,
+    `#!/bin/sh\ncase "$1" in\n${cases}\nesac\nexec "${realGit}" "$@"\n`,
+  );
+  chmodSync(file, 0o755);
+  return { PATH: `${bin}${delimiter}${process.env.PATH}` };
+};
+
 const seen = ({ status, lines, stderr }) => ({ status, lines, stderr });
 
 const ledgerFile = (root) => join(root, LEDGER_DIR, LEDGER_NAME);
@@ -265,6 +280,16 @@ describe('attest stats reads the machine ledger', () => {
     });
   }, 120000);
 
+  it('[R:parts] a spec folder that cannot be listed takes neither part away', () => {
+    const { repo, escape } = partsRepo();
+    ledger(repo.root, partsLines());
+    const before = seen(stats(repo.root, '--base', 'main'));
+    expect(before.lines).toContain(lineOf(escape, ['R:fee']));
+    rmSync(join(repo.root, 'spec', 'features'), { recursive: true });
+    write(repo.root, 'spec/features', 'a file\n');
+    expect(seen(stats(repo.root, '--base', 'main'))).toEqual(before);
+  }, 120000);
+
   it('[R:parts] docs/commands.md under stats names the ledger part, --since and every reason for no ledger', () => {
     const commands = readFileSync(join(REPO, 'docs', 'commands.md'), 'utf8');
     const start = commands.indexOf('## stats');
@@ -272,11 +297,14 @@ describe('attest stats reads the machine ledger', () => {
     const section = commands.slice(start, after === -1 ? undefined : after);
     const wanted = [
       VERIFIED,
-      '--since',
-      '00:00 UTC',
-      'NOT RUN',
-      'not checked',
-      'worktree',
+      '`--since 2026-12-01` counts only what happened from that day at 00:00 UTC on, in both parts.',
+      'A problem that was first printed before that day and fixed after it is in no number.',
+      'It is a plain file that anyone on this machine can edit, so it proves nothing to another person.',
+      'Each clone and each worktree has its own ledger.',
+      '`stops not checked` counts the stops where the hook had no answer from the gate, or let the agent go because it had already sent it back once.',
+      'They are in no other number.',
+      'Problems with the same code that name no feature count as one.',
+      '`NOT RUN` and `NOT SABOTAGED` say that something was not checked yet, not that attest found a mistake.',
       'this is not a git repository',
       `git tracks ${LEDGER_FILE}, run git rm --cached ${LEDGER_FILE}`,
       `git does not ignore ${LEDGER_FILE}, add ${LEDGER_DIR}/ to .gitignore`,
@@ -756,27 +784,37 @@ describe('attest stats reads the machine ledger', () => {
         cases: baseCase,
       }),
     });
-    repo.commitAt('2026-12-03T12:00:00Z', 'prices gains fee', {
+    const taxesWithTax = other({
+      feature: 'taxes',
+      rules: [baseRule, taxRule],
+      cases: { ...baseCase, ...taxCase },
+    });
+    repo.commitAt('2026-12-02T12:00:00Z', 'taxes gains tax', {
+      'spec/features/taxes.json': taxesWithTax,
+    });
+    repo.commitAt('2026-12-03T12:00:00Z', 'prices gains fee, taxes breaks', {
       'spec/features/prices.json': prices({
         rules: [baseRule, feeRule],
         cases: { ...baseCase, ...feeCase },
       }),
+      'spec/features/taxes.json': '{',
     });
-    const later = repo.commitAt('2026-12-05T12:00:00Z', 'taxes gains tax', {
-      'spec/features/taxes.json': other({
-        feature: 'taxes',
-        rules: [baseRule, taxRule],
-        cases: { ...baseCase, ...taxCase },
+    const later = repo.commitAt('2026-12-05T12:00:00Z', 'prices gains tax', {
+      'spec/features/prices.json': prices({
+        rules: [baseRule, feeRule, taxRule],
+        cases: { ...baseCase, ...feeCase, ...taxCase },
       }),
+      'spec/features/taxes.json': taxesWithTax,
     });
     write(
       repo.root,
       'spec/features/prices.json',
       prices({
-        rules: [baseRule, feeRule, vatRule],
+        rules: [baseRule, feeRule, taxRule, vatRule],
         cases: {
           ...baseCase,
           ...feeCase,
+          ...taxCase,
           'R:vat': { sees: 'the total adds vat' },
         },
       }),
@@ -795,8 +833,9 @@ describe('attest stats reads the machine ledger', () => {
         `1 line of ${LEDGER_FILE} could not be read: 1`,
         '',
         'This change closes an escape in prices: R:vat',
-        'taxes: 1 escape since 2026-12-05',
+        'prices: 1 escape since 2026-12-05',
         lineOf(later, ['R:tax']),
+        '1 version of taxes.json could not be read',
         '1 of 2 done features had escapes since 2026-12-05',
       ],
     });
@@ -880,6 +919,10 @@ describe('attest stats reads the machine ledger', () => {
     );
     const notIgnored = seen(stats(unignored.root, '--base', 'main'));
 
+    const notIgnoredAndOff = seen(
+      statsWithEnv({ ATTEST_LEDGER: 'off' }, doneRepo().root, '--base', 'main'),
+    );
+
     const tracked = doneRepo();
     ledger(tracked.root, [
       claimLine('2026-12-22T09:00:00.000Z', 'sent back', { problems: [] }),
@@ -889,16 +932,18 @@ describe('attest stats reads the machine ledger', () => {
     const committed = seen(stats(tracked.root, '--base', 'main'));
 
     const escapes = ['0 of 1 done features had escapes'];
-    expect({ notIgnored, committed }).toEqual({
-      notIgnored: {
-        status: 0,
-        stderr: '',
-        lines: [
-          `No ledger: git does not ignore ${LEDGER_FILE}, add ${LEDGER_DIR}/ to .gitignore`,
-          '',
-          ...escapes,
-        ],
-      },
+    const doesNotIgnore = {
+      status: 0,
+      stderr: '',
+      lines: [
+        `No ledger: git does not ignore ${LEDGER_FILE}, add ${LEDGER_DIR}/ to .gitignore`,
+        '',
+        ...escapes,
+      ],
+    };
+    expect({ notIgnored, notIgnoredAndOff, committed }).toEqual({
+      notIgnored: doesNotIgnore,
+      notIgnoredAndOff: doesNotIgnore,
       committed: {
         status: 0,
         stderr: '',
@@ -917,6 +962,11 @@ describe('attest stats reads the machine ledger', () => {
     mkdirSync(join(folder.root, LEDGER_DIR, LEDGER_NAME), { recursive: true });
     const notAFile = seen(stats(folder.root, '--base', 'main'));
 
+    const inTheWay = doneRepo();
+    write(inTheWay.root, '.gitignore', `${LEDGER_DIR}*\n`);
+    writeFileSync(join(inTheWay.root, LEDGER_DIR), '');
+    const notAFolder = seen(stats(inTheWay.root, '--base', 'main'));
+
     const hidden = doneRepo();
     write(hidden.root, '.gitignore', `${LEDGER_DIR}\n`);
     const hiddenFile = ledgerText(hidden.root, '');
@@ -927,28 +977,19 @@ describe('attest stats reads the machine ledger', () => {
         : seen(stats(hidden.root, '--base', 'main'));
     chmodSync(hiddenFile, 0o644);
 
-    const bin = tempFolder('attest-stats-bin-');
-    const realGit = spawnSync('sh', ['-c', 'command -v git'], {
-      encoding: 'utf8',
-    }).stdout.trim();
-    writeFileSync(
-      join(bin, 'git'),
-      `#!/bin/sh
-if [ "$1" = "check-ignore" ]; then
-  sleep 5
-  exit 1
-fi
-exec "${realGit}" "$@"
-`,
-      { mode: 0o755 },
-    );
-    chmodSync(join(bin, 'git'), 0o755);
-
     const silent = doneRepo();
     write(silent.root, '.gitignore', `${LEDGER_DIR}\n`);
     const silentGit = seen(
       statsWithEnv(
-        { PATH: `${bin}${delimiter}${process.env.PATH}` },
+        gitThatAnswers('check-ignore) sleep 5; exit 1;;'),
+        silent.root,
+        '--base',
+        'main',
+      ),
+    );
+    const halfSilentGit = seen(
+      statsWithEnv(
+        gitThatAnswers('check-ignore) exit 1;; ls-files) exit 128;;'),
         silent.root,
         '--base',
         'main',
@@ -956,16 +997,36 @@ exec "${realGit}" "$@"
     );
 
     const escapes = ['0 of 1 done features had escapes'];
+    const didNotSay = {
+      status: 0,
+      stderr: '',
+      lines: [
+        `No ledger: git did not say whether it ignores ${LEDGER_FILE}`,
+        '',
+        ...escapes,
+      ],
+    };
     expect({
       notAFile,
+      notAFolder,
       unreadable,
       silentGit,
+      halfSilentGit,
     }).toEqual({
       notAFile: {
         status: 0,
         stderr: '',
         lines: [
           `No ledger: ${LEDGER_FILE} could not be read (not a regular file)`,
+          '',
+          ...escapes,
+        ],
+      },
+      notAFolder: {
+        status: 0,
+        stderr: '',
+        lines: [
+          `No ledger: ${LEDGER_FILE} could not be read (ENOTDIR)`,
           '',
           ...escapes,
         ],
@@ -982,15 +1043,8 @@ exec "${realGit}" "$@"
                 ...escapes,
               ],
             },
-      silentGit: {
-        status: 0,
-        stderr: '',
-        lines: [
-          `No ledger: git did not say whether it ignores ${LEDGER_FILE}`,
-          '',
-          ...escapes,
-        ],
-      },
+      silentGit: didNotSay,
+      halfSilentGit: didNotSay,
     });
   }, 120000);
 
@@ -1006,6 +1060,16 @@ exec "${realGit}" "$@"
       ],
     });
     expect(readdirSync(plain)).toEqual([]);
+
+    const translated = statsWithEnv(
+      gitThatAnswers(
+        `check-ignore) [ "$LC_ALL" = C ] || { echo "fatal: Kein Git-Repository" >&2; exit 128; };;`,
+      ),
+      plain,
+      '--base',
+      'main',
+    );
+    expect(translated.lines[0]).toBe('No ledger: this is not a git repository');
   }, 120000);
 
   it('[R:unreadable] names each line it cannot use by its number and counts the others', () => {
@@ -1015,6 +1079,7 @@ exec "${realGit}" "$@"
       [
         JSON.stringify(claimLine('2026-12-22T09:00:00.000Z', 'let stop')),
         'oops',
+        '  ',
         '',
         '[]',
       ].join('\n') + '\n',
@@ -1039,7 +1104,7 @@ exec "${realGit}" "$@"
           VERIFIED,
           '0 of 1 done claims sent back',
           'No refusals',
-          `2 lines of ${LEDGER_FILE} could not be read: 2, 4`,
+          `2 lines of ${LEDGER_FILE} could not be read: 2, 5`,
           '',
           ...escapes,
         ],
@@ -1065,6 +1130,14 @@ exec "${realGit}" "$@"
       noAt: '{"attest":"0.6.0","kind":"claim","outcome":"sent back"}',
       badAt:
         '{"at":"yesterday","attest":"0.6.0","kind":"claim","outcome":"sent back"}',
+      shortTime:
+        '{"at":"2026-12-22T10:00:00Z","attest":"0.6.0","kind":"claim","outcome":"sent back"}',
+      onlyDay:
+        '{"at":"2026-12-22","attest":"0.6.0","kind":"claim","outcome":"sent back"}',
+      yearBeforeZero:
+        '{"at":"-000001-12-22T10:00:00.000Z","attest":"0.6.0","kind":"claim","outcome":"sent back"}',
+      yearOfSixDigits:
+        '{"at":"+012026-12-22T10:00:00.000Z","attest":"0.6.0","kind":"claim","outcome":"sent back"}',
       noOutcome: `{"at":"${at}","attest":"0.6.0","kind":"claim"}`,
       badOutcome: `{"at":"${at}","attest":"0.6.0","kind":"claim","outcome":"maybe"}`,
       otherKind: `{"at":"${at}","attest":"0.6.0","kind":"note","code":"UNCOVERED","feature":"prices","id":"R:tax"}`,
@@ -1094,6 +1167,10 @@ exec "${realGit}" "$@"
     expect(reported).toEqual({
       noAt: refused,
       badAt: refused,
+      shortTime: refused,
+      onlyDay: refused,
+      yearBeforeZero: refused,
+      yearOfSixDigits: refused,
       noOutcome: refused,
       badOutcome: refused,
       otherKind: refused,

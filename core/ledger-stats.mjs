@@ -6,6 +6,7 @@ import { askGit, keyOf, LEDGER, named, parsed, read } from './ledger.mjs';
 // file on their machine, so nothing here may reach a number that CI or git vouches for.
 const isTime = (at) =>
   typeof at === 'string' &&
+  /^\d{4}-/.test(at) &&
   !Number.isNaN(Date.parse(at)) &&
   new Date(at).toISOString() === at;
 
