@@ -24,6 +24,14 @@ const AS_IS = [
   '{',
 ];
 
+const jsonIn = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { unparsable: text };
+  }
+};
+
 const withoutLedger = (body) => {
   const kept = { ...body };
   delete kept.ledger;
@@ -56,7 +64,7 @@ const runStats = ({ cwd, root, env = {}, flags = [] }) => {
   } else if (AS_IS.some((start) => printed[0].startsWith(start))) {
     lines = printed;
   } else {
-    throw new Error(`stats printed no "No ledger:" line:\n${out.stdout}`);
+    lines = ['stats printed no "No ledger:" line', ...printed];
   }
   const errors = out.stderr.replace(/\n$/, '').split('\n').filter(Boolean);
   return {
@@ -1072,13 +1080,7 @@ describe('attest stats counts escapes', () => {
       shallow,
     );
     const shallowJson = stats(shallow, '--base', 'main', '--json');
-    const body = (out) => {
-      try {
-        return JSON.parse(out.lines.join('\n'));
-      } catch {
-        return { unparsable: out.lines };
-      }
-    };
+    const body = (out) => jsonIn(out.lines.join('\n'));
     expect({
       status: json.status,
       stderr: json.stderr,
@@ -1144,7 +1146,7 @@ describe('attest stats counts escapes', () => {
     expect({
       status: broken.status,
       stderr: broken.stderr,
-      body: withoutLedger(JSON.parse(broken.lines.join('\n'))),
+      body: withoutLedger(jsonIn(broken.lines.join('\n'))),
     }).toEqual({
       status: 1,
       stderr: '',
@@ -1800,13 +1802,7 @@ describe('attest stats counts escapes', () => {
   }, 60000);
 
   it('[R:not-counted] a base that holds no spec files is not a zero', () => {
-    const bodyOf = (out) => {
-      try {
-        return JSON.parse(out.lines.join('\n'));
-      } catch {
-        return { unparsable: out.lines };
-      }
-    };
+    const bodyOf = (out) => jsonIn(out.lines.join('\n'));
     const both = (root) => {
       const text = stats(root, '--base', 'main');
       const json = stats(root, '--base', 'main', '--json');
@@ -2250,7 +2246,7 @@ describe('attest stats counts escapes', () => {
       json: {
         status: json.status,
         stderr: json.stderr,
-        body: withoutLedger(JSON.parse(json.stdout)),
+        body: withoutLedger(jsonIn(json.stdout)),
       },
       text: told(run()),
     }).toEqual({
