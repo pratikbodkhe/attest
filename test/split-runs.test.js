@@ -412,7 +412,10 @@ describe('attest join <folder>...', () => {
       'attest.json',
       JSON.stringify({
         requireSabotage: ['prices'],
-        pin: { tag: 'v0.6.0', commit: 'a'.repeat(40) },
+        pin: {
+          tag: `v${require('../package.json').version}`,
+          commit: 'a'.repeat(40),
+        },
       }),
     );
     git(dir, 'add', 'attest.json');
