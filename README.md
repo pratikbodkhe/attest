@@ -129,7 +129,7 @@ You need Node 22 or newer and git. Your project can use any language, and you do
    To commit a copy of attest into the repository instead, pinned to a release tag:
 
    ```bash
-   npx github:pratikbodkhe/attest#v0.6.0 sync v0.6.0
+   npx github:pratikbodkhe/attest#v0.7.0 sync v0.7.0
    ```
 
    The command writes attest to `tools/attest/` and the agents to `.claude/`. Commit both folders.
