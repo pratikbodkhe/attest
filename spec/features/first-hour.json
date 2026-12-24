@@ -1,7 +1,8 @@
 {
   "feature": "first-hour",
   "tier": "T2",
-  "status": "grilling",
+  "status": "building",
+  "testFiles": ["test/first-hour.test.js"],
   "intent": {
     "sources": ["intent/first-hour/request.md"],
     "quotes": [

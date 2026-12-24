@@ -554,11 +554,13 @@ describe('attest next says the one thing to do next, and who does it', () => {
     });
   });
 
-  it('says there is nothing to do when no request is waiting and no spec is open', () => {
+  it('asks the person what to build when no request is waiting and there is no spec', () => {
     rmSync(join(dir, 'intent'), { recursive: true });
     expect(next()).toEqual({
       status: 0,
-      lines: ['nothing to do: every spec is done and proven'],
+      lines: [
+        'ASK THE PERSON: no spec yet: ask the person what to build, save their words in intent/<feature>/request.md, then run attest next again',
+      ],
     });
   });
 });
