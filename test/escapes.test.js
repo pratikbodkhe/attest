@@ -15,6 +15,28 @@ const {
 const NO_HISTORY =
   'this clone has no full history; fetch it with git fetch --unshallow';
 const NO_ESCAPES = { status: 0, lines: ['0 of 1 done features had escapes'] };
+const AS_IS = [
+  'INVALID',
+  'NO PROJECT',
+  'NO FOLDER',
+  'MISSING VALUE',
+  'UNKNOWN OPTION',
+  '{',
+];
+
+const jsonIn = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { unparsable: text };
+  }
+};
+
+const withoutLedger = (body) => {
+  const kept = { ...body };
+  delete kept.ledger;
+  return kept;
+};
 
 const dirs = [];
 
@@ -35,9 +57,19 @@ const runStats = ({ cwd, root, env = {}, flags = [] }) => {
     timeout: 60000,
     env: { ...process.env, ...env },
   });
+  const printed = out.stdout.replace(/\n$/, '').split('\n');
+  let lines;
+  if (printed[0].startsWith('No ledger: ') && printed[1] === '') {
+    lines = printed.slice(2);
+  } else if (AS_IS.some((start) => printed[0].startsWith(start))) {
+    lines = printed;
+  } else {
+    lines = ['stats printed no "No ledger:" line', ...printed];
+  }
+  const errors = out.stderr.replace(/\n$/, '').split('\n').filter(Boolean);
   return {
     status: out.status,
-    lines: `${out.stdout}${out.stderr}`.trim().split('\n').filter(Boolean),
+    lines: [...lines, ...errors],
     stderr: out.stderr,
   };
 };
@@ -1048,22 +1080,17 @@ describe('attest stats counts escapes', () => {
       shallow,
     );
     const shallowJson = stats(shallow, '--base', 'main', '--json');
-    const body = (out) => {
-      try {
-        return JSON.parse(out.lines.join('\n'));
-      } catch {
-        return { unparsable: out.lines };
-      }
-    };
+    const body = (out) => jsonIn(out.lines.join('\n'));
     expect({
       status: json.status,
       stderr: json.stderr,
-      body: body(json),
+      body: withoutLedger(body(json)),
     }).toEqual({
       status: 0,
       stderr: '',
       body: {
         schema: 1,
+        since: null,
         escapes: {
           counted: true,
           base: 'main',
@@ -1093,12 +1120,13 @@ describe('attest stats counts escapes', () => {
     expect({
       status: shallowJson.status,
       stderr: shallowJson.stderr,
-      body: body(shallowJson),
+      body: withoutLedger(body(shallowJson)),
     }).toEqual({
       status: 1,
       stderr: '',
       body: {
         schema: 1,
+        since: null,
         escapes: { counted: false, base: 'main', reason: NO_HISTORY },
       },
     });
@@ -1115,19 +1143,22 @@ describe('attest stats counts escapes', () => {
     write(repo.root, 'attest.json', '{');
     const broken = stats(repo.root, '--json');
     const refused = stats(repo.root, '--json', '--bse', 'main');
-    expect(broken).toEqual({
+    expect({
+      status: broken.status,
+      stderr: broken.stderr,
+      body: withoutLedger(jsonIn(broken.lines.join('\n'))),
+    }).toEqual({
       status: 1,
       stderr: '',
-      lines: [
-        JSON.stringify({
-          schema: 1,
-          escapes: {
-            counted: false,
-            base: null,
-            reason: 'INVALID attest.json: not JSON',
-          },
-        }),
-      ],
+      body: {
+        schema: 1,
+        since: null,
+        escapes: {
+          counted: false,
+          base: null,
+          reason: 'INVALID attest.json: not JSON',
+        },
+      },
     });
     expect(seen(refused)).toEqual({
       status: 1,
@@ -1771,19 +1802,13 @@ describe('attest stats counts escapes', () => {
   }, 60000);
 
   it('[R:not-counted] a base that holds no spec files is not a zero', () => {
-    const bodyOf = (out) => {
-      try {
-        return JSON.parse(out.lines.join('\n'));
-      } catch {
-        return { unparsable: out.lines };
-      }
-    };
+    const bodyOf = (out) => jsonIn(out.lines.join('\n'));
     const both = (root) => {
       const text = stats(root, '--base', 'main');
       const json = stats(root, '--base', 'main', '--json');
       return {
         text: seen(text),
-        json: { status: json.status, body: bodyOf(json) },
+        json: { status: json.status, body: withoutLedger(bodyOf(json)) },
       };
     };
     const expected = {
@@ -1795,6 +1820,7 @@ describe('attest stats counts escapes', () => {
         status: 1,
         body: {
           schema: 1,
+          since: null,
           escapes: {
             counted: false,
             base: 'main',
@@ -2215,11 +2241,23 @@ describe('attest stats counts escapes', () => {
     const reason =
       'NO PROJECT: git could not name the top folder (fatal: this operation must be run in a work tree); fix that or pass --root <folder>';
     const told = ({ status, stdout, stderr }) => ({ status, stdout, stderr });
-    expect({ json: told(run('--json')), text: told(run()) }).toEqual({
+    const json = run('--json');
+    expect({
+      json: {
+        status: json.status,
+        stderr: json.stderr,
+        body: withoutLedger(jsonIn(json.stdout)),
+      },
+      text: told(run()),
+    }).toEqual({
       json: {
         status: 1,
-        stdout: `${JSON.stringify({ schema: 1, escapes: { counted: false, base: 'main', reason } })}\n`,
         stderr: '',
+        body: {
+          schema: 1,
+          since: null,
+          escapes: { counted: false, base: 'main', reason },
+        },
       },
       text: { status: 1, stdout: `${reason}\n`, stderr: '' },
     });

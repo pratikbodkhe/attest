@@ -1,0 +1,805 @@
+{
+  "feature": "stats",
+  "requirements": [
+    {
+      "id": "SL-1",
+      "requirement": "attest stats shows what the machine ledger holds, under its own label, and never as proof",
+      "tier": "T2",
+      "impact": "a person reads a wrong number of refusals or claims, or takes the developer's own numbers for proven ones",
+      "blastRadius": "every repository that runs attest stats, and the proof card that will show the same numbers",
+      "security": "the ledger is a plain file anyone on the machine can edit; its text must never reach the terminal and its numbers never the exit code or the escapes",
+      "ui": "a wrong count, a wrong time, a missing label, or a total that reads as mistakes caught",
+      "devops": "a fresh clone or a CI checkout has no ledger and must not fail; a day is a UTC day on every machine",
+      "tests": {
+        "positive": [
+          "test/stats.test.js > [R:parts] prints the ledger part under the not verified line, then its escapes, and exits 0",
+          "test/stats.test.js > [R:claims] counts only the claims the gate checked and shows the stops apart",
+          "test/stats.test.js > [R:refusals] counts each refusal once, in count order then name order, and prints no total",
+          "test/stats.test.js > [R:fix-time] says how fast each fixed refusal was, with its median and slowest",
+          "test/stats.test.js > [R:json] prints one object with the ledger part, the escapes and the day"
+        ],
+        "negative": [
+          "test/stats.test.js > [R:parts] an attest.json that is not JSON and no base print only the INVALID line",
+          "test/stats.test.js > [R:parts] a spec folder that cannot be listed takes neither part away",
+          "test/stats.test.js > [R:fix-time] a refusal with no closed line is shown as not seen fixed yet",
+          "test/stats.test.js > [R:since] refuses a value that is not a day of the calendar",
+          "test/stats.test.js > [R:no-ledger] refuses a ledger git does not ignore or tracks",
+          "test/stats.test.js > [R:no-ledger] in a folder that is not a git repository it says so in both parts",
+          "test/stats.test.js > [R:no-ledger] says the ledger is not written yet, or that the ledger is off",
+          "test/stats.test.js > [R:json] a folder git cannot place holds neither part, with the same reason"
+        ],
+        "edge": [
+          "test/stats.test.js > [R:parts] a ledger with an unreadable line still exits 0 and names the line last",
+          "test/stats.test.js > [R:fix-time] reads each length in its own unit and counts from the first open line",
+          "test/stats.test.js > [R:since] counts only the claims, refusals and fixes from the start of that day in UTC",
+          "test/stats.test.js > [R:since] lists only the escapes since that day and still prints the closes and unreadable lines",
+          "test/stats.test.js > [R:no-ledger] a folder or a file it may not read, and git that does not answer",
+          "test/stats.test.js > [R:unreadable] names each line it cannot use by its number and counts the others",
+          "test/stats.test.js > [R:unreadable] a cut-off last line is skipped and a whole one counts",
+          "test/stats.test.js > [X:stale-proof] runs twice with the same text and the same ledger, and counts a new refusal",
+          "test/stats.test.js > [X:hostile-input] reads a ledger of 100000 lines within 10 seconds",
+          "test/stats.test.js > [X:partial-run] a gate that could not judge everything adds refusals and closes nothing",
+          "test/stats.test.js > [X:elsewhere] prints the same from the top, another folder and inside, and reads only the ledger of its root",
+          "test/stats.test.js > [R:parts] docs/commands.md under stats names the ledger part, --since and every reason for no ledger"
+        ],
+        "abuse": [
+          "test/stats.test.js > [R:unreadable] rejects every kind of line it cannot use, without printing it",
+          "test/stats.test.js > [X:hostile-input] does not crash on hostile codes, control characters, deep nesting or Windows line ends",
+          "test/stats.test.js > [X:faked-proof] every number stands under not verified, and no ledger line changes the escapes or the exit code"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a missing ledger fails the command",
+      "requirement": "SL-1",
+      "file": "cli.mjs",
+      "find": "failed = !escapes.counted;",
+      "replace": "failed = !escapes.counted || !ledger.counted;",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] says the ledger is not written yet, or that the ledger is off",
+      "why": "every fresh clone and every CI checkout has no ledger and would fail"
+    },
+    {
+      "name": "the ledger part stands without a gap",
+      "requirement": "SL-1",
+      "file": "cli.mjs",
+      "find": "      ...ledgerLines(ledger, since),\n      '',\n",
+      "replace": "      ...ledgerLines(ledger, since),\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:parts] prints the ledger part under the not verified line, then its escapes, and exits 0",
+      "why": "numbers a person typed would run into the numbers git vouches for"
+    },
+    {
+      "name": "the ledger part is gone when the escapes are not counted",
+      "requirement": "SL-1",
+      "file": "cli.mjs",
+      "find": "      ...ledgerLines(ledger, since),\n",
+      "replace": "      ...(escapes.counted ? ledgerLines(ledger, since) : []),\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:parts] prints the ledger part under the not verified line, then its escapes, and exits 0",
+      "why": "a shallow clone would hide what this machine recorded"
+    },
+    {
+      "name": "the ledger part loses its label",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": ", not verified`",
+      "replace": "`",
+      "test": "test/stats.test.js",
+      "testName": "[R:parts] prints the ledger part under the not verified line, then its escapes, and exits 0",
+      "why": "a person would take the developer's own numbers for proven ones"
+    },
+    {
+      "name": "unchecked stops count as claims",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "stops.filter((l) => l.checked !== false)",
+      "replace": "stops",
+      "test": "test/stats.test.js",
+      "testName": "[R:claims] counts only the claims the gate checked and shows the stops apart",
+      "why": "a stop nobody checked would count as a passed claim"
+    },
+    {
+      "name": "unchecked stops are not shown",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "    ...(claims.notChecked\n",
+      "replace": "    ...(false\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:claims] counts only the claims the gate checked and shows the stops apart",
+      "why": "stops without an answer of the gate would vanish without a word"
+    },
+    {
+      "name": "every claim counts as sent back",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "claims.filter((l) => l.outcome === 'sent back').length",
+      "replace": "claims.length",
+      "test": "test/stats.test.js",
+      "testName": "[R:claims] counts only the claims the gate checked and shows the stops apart",
+      "why": "the headline number would always say that every claim was wrong"
+    },
+    {
+      "name": "no claims read as zero of zero",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "claims.made\n      ?",
+      "replace": "true\n      ?",
+      "test": "test/stats.test.js",
+      "testName": "[R:claims] counts only the claims the gate checked and shows the stops apart",
+      "why": "0 of 0 reads as a measured result"
+    },
+    {
+      "name": "a second open line counts again",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "line.kind === 'open' && !open.has(key)",
+      "replace": "line.kind === 'open'",
+      "test": "test/stats.test.js",
+      "testName": "[R:refusals] counts each refusal once, in count order then name order, and prints no total",
+      "why": "two gates at once would double the refusals"
+    },
+    {
+      "name": "a problem that comes back is not counted",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "      open.delete(key);\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:refusals] counts each refusal once, in count order then name order, and prints no total",
+      "why": "a mistake made twice would count once"
+    },
+    {
+      "name": "the codes stand in the order they came",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "b.count - a.count || (a.code < b.code ? -1 : 1)",
+      "replace": "0",
+      "test": "test/stats.test.js",
+      "testName": "[R:refusals] counts each refusal once, in count order then name order, and prints no total",
+      "why": "the largest count would not be on top"
+    },
+    {
+      "name": "equal counts stand in the order they came",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": " || (a.code < b.code ? -1 : 1)",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:refusals] counts each refusal once, in count order then name order, and prints no total",
+      "why": "two runs over the same numbers could differ in order"
+    },
+    {
+      "name": "no refusals still shows the heading",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "    ...(refusals.length\n",
+      "replace": "    ...(true\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:claims] counts only the claims the gate checked and shows the stops apart",
+      "why": "an empty list and a line about fixes would stand there for nothing"
+    },
+    {
+      "name": "the median is the slowest",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "(times[Math.floor(middle)] + times[Math.ceil(middle)]) / 2",
+      "replace": "times.at(-1)",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] says how fast each fixed refusal was, with its median and slowest",
+      "why": "the usual time to fix would look as bad as the worst one"
+    },
+    {
+      "name": "the median of two is the first",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "(times[Math.floor(middle)] + times[Math.ceil(middle)]) / 2",
+      "replace": "times[Math.floor(middle)]",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] says how fast each fixed refusal was, with its median and slowest",
+      "why": "an even number of fixes would look faster than it was"
+    },
+    {
+      "name": "the times are not in order",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "\n    .sort((a, b) => a - b)",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] says how fast each fixed refusal was, with its median and slowest",
+      "why": "the slowest fix would be the last one, not the longest one"
+    },
+    {
+      "name": "a clock that went back gives a time below zero",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "Math.max(0, Date.parse(line.at) - Date.parse(refusal.at))",
+      "replace": "Date.parse(line.at) - Date.parse(refusal.at)",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] reads each length in its own unit and counts from the first open line",
+      "why": "a time below zero would pull the median down"
+    },
+    {
+      "name": "days are written as hours",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "seconds < 86400",
+      "replace": "true",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] reads each length in its own unit and counts from the first open line",
+      "why": "a fix of two days would read as 52 h"
+    },
+    {
+      "name": "hours are written as minutes",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "seconds < 3600",
+      "replace": "true",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] reads each length in its own unit and counts from the first open line",
+      "why": "3 hours would read as 180 min"
+    },
+    {
+      "name": "minutes are written as seconds",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "seconds < 60\n",
+      "replace": "seconds <= 60\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] reads each length in its own unit and counts from the first open line",
+      "why": "one minute would read as 60 s"
+    },
+    {
+      "name": "a zero second part is printed",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "rest ? ` ${rest} ${smallerUnit}` : ''",
+      "replace": "smaller ? ` ${rest} ${smallerUnit}` : ''",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] reads each length in its own unit and counts from the first open line",
+      "why": "3 h 0 min claims a precision nobody asked for"
+    },
+    {
+      "name": "what is not fixed is not shown",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  ...(notSeenFixed\n",
+      "replace": "  ...(false\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] a refusal with no closed line is shown as not seen fixed yet",
+      "why": "the fast fixes would stand alone, without all that is still not fixed"
+    },
+    {
+      "name": "nothing left is still shown",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  ...(notSeenFixed\n",
+      "replace": "  ...(true\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] says how fast each fixed refusal was, with its median and slowest",
+      "why": "0 refusals not seen fixed yet would suggest that something is left"
+    },
+    {
+      "name": "a close for another case fixes this one",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "    const key = keyOf(line);",
+      "replace": "    const key = keyOf({ ...line, id: null });",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] a refusal with no closed line is shown as not seen fixed yet",
+      "why": "a fix of one case would hide that another is still wrong"
+    },
+    {
+      "name": "nothing fixed reads as a time",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  fixed\n    ?",
+      "replace": "  true\n    ?",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] a refusal with no closed line is shown as not seen fixed yet",
+      "why": "a median of nothing would be printed as a number"
+    },
+    {
+      "name": "claims before the day count",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "l.kind === 'claim' && isRecent(l)",
+      "replace": "l.kind === 'claim'",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] counts only the claims, refusals and fixes from the start of that day in UTC",
+      "why": "last month's claims would be in this week's number"
+    },
+    {
+      "name": "refusals before the day count",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "refusalsOf(lines).filter(isRecent)",
+      "replace": "refusalsOf(lines)",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] counts only the claims, refusals and fixes from the start of that day in UTC",
+      "why": "last month's refusals would be in this week's number"
+    },
+    {
+      "name": "a repeat after the day makes an old refusal new",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "refusalsOf(lines).filter(isRecent)",
+      "replace": "refusalsOf(lines.filter(isRecent))",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] counts only the claims, refusals and fixes from the start of that day in UTC",
+      "why": "an old problem seen by a second gate would count as new"
+    },
+    {
+      "name": "the day is not named",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "since ? ` since ${since} UTC` : ''",
+      "replace": "''",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] counts only the claims, refusals and fixes from the start of that day in UTC",
+      "why": "part of the numbers would look like all of them"
+    },
+    {
+      "name": "escapes before the day count",
+      "requirement": "SL-1",
+      "file": "core/escapes.mjs",
+      "find": "    merged.escapes = merged.escapes.filter((e) => e.date >= since);\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] lists only the escapes since that day and still prints the closes and unreadable lines",
+      "why": "the two parts would count different spans of time"
+    },
+    {
+      "name": "the escapes do not say since when",
+      "requirement": "SL-1",
+      "file": "core/escapes.mjs",
+      "find": "since ${since ?? 'it was done'}",
+      "replace": "since it was done",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] lists only the escapes since that day and still prints the closes and unreadable lines",
+      "why": "a feature with older escapes would look better than it is"
+    },
+    {
+      "name": "the last line does not say since when",
+      "requirement": "SL-1",
+      "file": "core/escapes.mjs",
+      "find": "${since ? ` since ${since}` : ''}",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] lists only the escapes since that day and still prints the closes and unreadable lines",
+      "why": "the share of features with escapes would look like the share of all time"
+    },
+    {
+      "name": "30 February is taken as a day",
+      "requirement": "SL-1",
+      "file": "cli.mjs",
+      "find": "!Number.isNaN(+date) && date.toISOString().slice(0, 10) === text",
+      "replace": "!Number.isNaN(+date)",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] refuses a value that is not a day of the calendar",
+      "why": "a typing mistake would count from another day without a word"
+    },
+    {
+      "name": "a value that is no day counts everything",
+      "requirement": "SL-1",
+      "file": "cli.mjs",
+      "find": "!isDay(options['--since'])",
+      "replace": "false",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] refuses a value that is not a day of the calendar",
+      "why": "a typing mistake would show numbers for a span nobody asked for"
+    },
+    {
+      "name": "an ignored ledger is asked for in vain",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  if (ignored.status === 0) return undefined;\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:parts] prints the ledger part under the not verified line, then its escapes, and exits 0",
+      "why": "every ledger would be called one that git does not ignore"
+    },
+    {
+      "name": "a ledger in git is read",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  const reason = whyNotWritten(root);\n",
+      "replace": "  const reason = undefined;\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] refuses a ledger git does not ignore or tracks",
+      "why": "old numbers attest no longer writes would be shown as current"
+    },
+    {
+      "name": "a ledger in git gets the wrong advice",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  if (tracked === 0)\n",
+      "replace": "  if (false)\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] refuses a ledger git does not ignore or tracks",
+      "why": "the person would edit .gitignore, which changes nothing for a tracked file"
+    },
+    {
+      "name": "no repository is not named",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  if (ignored.stderr?.includes('not a git repository'))\n    return 'this is not a git repository';\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] in a folder that is not a git repository it says so in both parts",
+      "why": "the person would look for a problem with .gitignore"
+    },
+    {
+      "name": "a git that says nothing is taken for a no",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  if (ignored.status !== 1) return silent;\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] a folder or a file it may not read, and git that does not answer",
+      "why": "the person would be told to change a .gitignore that is right"
+    },
+    {
+      "name": "stats waits for a git that hangs",
+      "requirement": "SL-1",
+      "file": "core/ledger.mjs",
+      "find": "    timeout: 2000,\n    killSignal: 'SIGKILL',\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] a folder or a file it may not read, and git that does not answer",
+      "why": "the command would hang with git"
+    },
+    {
+      "name": "a ledger that is not a file crashes stats",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "    return not(`${LEDGER} could not be read (${error.code ?? error.message})`);",
+      "replace": "    throw error;",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] a folder or a file it may not read, and git that does not answer",
+      "why": "the escapes would be lost with the ledger"
+    },
+    {
+      "name": "ATTEST_LEDGER=off is not named",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "process.env.ATTEST_LEDGER === 'off'",
+      "replace": "false",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] says the ledger is not written yet, or that the ledger is off",
+      "why": "the person would wait for a ledger that is never written"
+    },
+    {
+      "name": "off hides a ledger that is there",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  if (text === undefined)\n",
+      "replace": "  if (text === undefined || process.env.ATTEST_LEDGER === 'off')\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] says the ledger is not written yet, or that the ledger is off",
+      "why": "numbers already recorded would vanish"
+    },
+    {
+      "name": "no ledger reads as a clean one",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  if (text === undefined)\n    return not(",
+      "replace": "  if (text === undefined) text = '';\n  if (false)\n    return not(",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] says the ledger is not written yet, or that the ledger is off",
+      "why": "nothing recorded would look like nothing refused"
+    },
+    {
+      "name": "unreadable lines are not named",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "    else unreadable.push(at + 1);",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] names each line it cannot use by its number and counts the others",
+      "why": "a damaged ledger would give lower numbers without a word"
+    },
+    {
+      "name": "lines are counted from zero",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "unreadable.push(at + 1)",
+      "replace": "unreadable.push(at)",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] names each line it cannot use by its number and counts the others",
+      "why": "the person would open the wrong line"
+    },
+    {
+      "name": "a blank line is called unreadable",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "    if (!row.trim()) return;\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] names each line it cannot use by its number and counts the others",
+      "why": "the end of every ledger would be called damage"
+    },
+    {
+      "name": "any time is taken as a time",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  isTime(line?.at) &&\n",
+      "replace": "  line &&\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] rejects every kind of line it cannot use, without printing it",
+      "why": "a line without a time would be in every span of time"
+    },
+    {
+      "name": "any outcome is a claim",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "['sent back', 'let stop'].includes(line.outcome)",
+      "replace": "true",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] rejects every kind of line it cannot use, without printing it",
+      "why": "a made up outcome would raise the number of claims"
+    },
+    {
+      "name": "any kind is a refusal line",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "['open', 'closed'].includes(line.kind) &&\n",
+      "replace": "true &&\n",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] rejects every kind of line it cannot use, without printing it",
+      "why": "a line attest does not know would be passed over without a word"
+    },
+    {
+      "name": "any code, feature or id is taken",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "keyOf(named(line)) === keyOf(line)",
+      "replace": "true",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] rejects every kind of line it cannot use, without printing it",
+      "why": "text that is not a gate code would be printed in the terminal"
+    },
+    {
+      "name": "a cut-off last line is called damage",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "line === undefined && at === rows.length - 1",
+      "replace": "false",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] a cut-off last line is skipped and a whole one counts",
+      "why": "a crash during a write would be reported as damage"
+    },
+    {
+      "name": "the last line is never read",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "line === undefined && at === rows.length - 1",
+      "replace": "at === rows.length - 1",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] a cut-off last line is skipped and a whole one counts",
+      "why": "the newest line would be missing when it has no newline"
+    },
+    {
+      "name": "a cut-off line in the middle is passed over",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "line === undefined && at === rows.length - 1",
+      "replace": "line === undefined",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] a cut-off last line is skipped and a whole one counts",
+      "why": "damage in the middle would never be named"
+    },
+    {
+      "name": "--json leaves out the day",
+      "requirement": "SL-1",
+      "file": "cli.mjs",
+      "find": "since: option('--since') ?? null",
+      "replace": "since: null",
+      "test": "test/stats.test.js",
+      "testName": "[R:json] prints one object with the ledger part, the escapes and the day",
+      "why": "a script would take a part for the whole"
+    },
+    {
+      "name": "--json leaves out the ledger part when nothing can be read",
+      "requirement": "SL-1",
+      "file": "cli.mjs",
+      "find": "  ledger: { counted: false, reason },\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:json] a folder git cannot place holds neither part, with the same reason",
+      "why": "a script would fail on a missing key"
+    },
+    {
+      "name": "a fix of nothing has a time in --json",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "    slowestSeconds: times.length ? inSeconds(times.at(-1)) : null,",
+      "replace": "    slowestSeconds: inSeconds(times.at(-1) ?? 0),",
+      "test": "test/stats.test.js",
+      "testName": "[R:json] prints one object with the ledger part, the escapes and the day",
+      "why": "a script would read 0 seconds as the slowest fix"
+    },
+    {
+      "name": "the seconds are not whole",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "Math.floor(ms / 1000)",
+      "replace": "ms / 1000",
+      "test": "test/stats.test.js",
+      "testName": "[R:json] prints one object with the ledger part, the escapes and the day",
+      "why": "the proof card would show 42.9"
+    },
+    {
+      "name": "the ledger is read where the command runs",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "read(join(root, LEDGER))",
+      "replace": "read(LEDGER)",
+      "test": "test/stats.test.js",
+      "testName": "[X:elsewhere] prints the same from the top, another folder and inside, and reads only the ledger of its root",
+      "why": "the numbers of another project would be shown under this one"
+    },
+    {
+      "name": "GIT_DIR decides about the ledger",
+      "requirement": "SL-1",
+      "file": "core/ledger.mjs",
+      "find": "!/^GIT_/i.test(name)",
+      "replace": "true",
+      "test": "test/stats.test.js",
+      "testName": "[X:faked-proof] every number stands under not verified, and no ledger line changes the escapes or the exit code",
+      "why": "another repository would decide whether this ledger is read"
+    },
+    {
+      "name": "a spec folder that cannot be listed stops the command",
+      "requirement": "SL-1",
+      "file": "core/escapes.mjs",
+      "find": "  } catch {\n    return [];\n  }",
+      "replace": "  } catch (error) {\n    throw error;\n  }",
+      "test": "test/stats.test.js",
+      "testName": "[R:parts] a spec folder that cannot be listed takes neither part away",
+      "why": "one wrong file in the working tree would hide the ledger and the counts git vouches for"
+    },
+    {
+      "name": "a feature with a recent escape shows its old ones too",
+      "requirement": "SL-1",
+      "file": "core/escapes.mjs",
+      "find": "merged.escapes.filter((e) => e.date >= since)",
+      "replace": "merged.escapes.filter((e) => merged.escapes.some((o) => o.feature === e.feature && o.date >= since))",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] lists only the escapes since that day and still prints the closes and unreadable lines",
+      "why": "an old escape would stand under a line that says since that day"
+    },
+    {
+      "name": "versions that could not be read are not named with --since",
+      "requirement": "SL-1",
+      "file": "core/escapes.mjs",
+      "find": "[...merged.unreadable]",
+      "replace": "[...(since ? [] : merged.unreadable)]",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] lists only the escapes since that day and still prints the closes and unreadable lines",
+      "why": "a gap in the history would vanish when a person asks for one week"
+    },
+    {
+      "name": "a time in another form is taken as a time",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": " &&\n  new Date(at).toISOString() === at",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] rejects every kind of line it cannot use, without printing it",
+      "why": "a day without a time would be compared as text and land in the wrong span"
+    },
+    {
+      "name": "a year with six digits is a time",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  /^\\d{4}-/.test(at) &&\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] rejects every kind of line it cannot use, without printing it",
+      "why": "one edited line would give a median of a hundred million days"
+    },
+    {
+      "name": "a line of spaces is called unreadable",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "!row.trim()",
+      "replace": "!row",
+      "test": "test/stats.test.js",
+      "testName": "[R:unreadable] names each line it cannot use by its number and counts the others",
+      "why": "a harmless line would be called damage"
+    },
+    {
+      "name": "off is named before what git says",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "  const reason = whyNotWritten(root);",
+      "replace": "  const reason =\n    process.env.ATTEST_LEDGER === 'off'\n      ? 'ATTEST_LEDGER is off'\n      : whyNotWritten(root);",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] refuses a ledger git does not ignore or tracks",
+      "why": "the person would turn the ledger on and still get none"
+    },
+    {
+      "name": "a git that cannot say what it tracks is taken for a no",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "    : silent;",
+      "replace": "    : `git does not ignore ${LEDGER}, add .receipts/ to .gitignore`;",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] a folder or a file it may not read, and git that does not answer",
+      "why": "the person would be told to change a .gitignore that is right"
+    },
+    {
+      "name": "git answers in the language of the person",
+      "requirement": "SL-1",
+      "file": "core/ledger.mjs",
+      "find": "      LC_ALL: 'C',\n",
+      "replace": "",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] in a folder that is not a git repository it says so in both parts",
+      "why": "on a German machine a folder without git would be called a silent git"
+    },
+    {
+      "name": "a file in the place of .receipts reads as no ledger yet",
+      "requirement": "SL-1",
+      "file": "core/ledger.mjs",
+      "find": "error.code === 'ENOENT'",
+      "replace": "['ENOENT', 'ENOTDIR'].includes(error.code)",
+      "test": "test/stats.test.js",
+      "testName": "[R:no-ledger] a folder or a file it may not read, and git that does not answer",
+      "why": "the person would wait for a ledger that can never be written"
+    },
+    {
+      "name": "one case id in two features is one refusal",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "    const key = keyOf(line);",
+      "replace": "    const key = keyOf({ ...line, feature: null });",
+      "test": "test/stats.test.js",
+      "testName": "[R:refusals] counts each refusal once, in count order then name order, and prints no total",
+      "why": "a refusal in another feature would be missing from the count"
+    },
+    {
+      "name": "a close before its open line fixes it",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "refusalsOf(lines).filter(isRecent)",
+      "replace": "refusalsOf(\n    [...lines].sort((a, b) => (a.kind === 'open' ? 0 : 1) - (b.kind === 'open' ? 0 : 1)),\n  ).filter(isRecent)",
+      "test": "test/stats.test.js",
+      "testName": "[R:fix-time] a refusal with no closed line is shown as not seen fixed yet",
+      "why": "a problem that came back would look fixed"
+    },
+    {
+      "name": "a code of a newer attest is called unreadable",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "keyOf(named(line)) === keyOf(line)",
+      "replace": "line.code !== 'OTHER' && keyOf(named(line)) === keyOf(line)",
+      "test": "test/stats.test.js",
+      "testName": "[R:refusals] counts each refusal once, in count order then name order, and prints no total",
+      "why": "refusals the gate wrote itself would be called damage"
+    },
+    {
+      "name": "sent back claims before the day count",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "claims.filter((l) => l.outcome === 'sent back').length",
+      "replace": "lines.filter((l) => l.outcome === 'sent back' && l.checked !== false)\n        .length",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] counts only the claims, refusals and fixes from the start of that day in UTC",
+      "why": "2 of 1 done claims sent back could be printed"
+    },
+    {
+      "name": "unchecked stops before the day count",
+      "requirement": "SL-1",
+      "file": "core/ledger-stats.mjs",
+      "find": "stops.length - claims.length",
+      "replace": "lines.filter((l) => l.checked === false).length",
+      "test": "test/stats.test.js",
+      "testName": "[R:since] counts only the claims, refusals and fixes from the start of that day in UTC",
+      "why": "last month would be in this week"
+    }
+  ]
+}

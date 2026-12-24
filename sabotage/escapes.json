@@ -517,7 +517,7 @@
       "name": "no count still passes",
       "requirement": "ES-1",
       "file": "cli.mjs",
-      "find": "failed = !statsResult.counted;",
+      "find": "failed = !escapes.counted;",
       "replace": "",
       "test": "test/escapes.test.js",
       "testName": "[R:not-counted] prints only Escapes not counted with the reason and exits 1 when the history or the repository is not there",

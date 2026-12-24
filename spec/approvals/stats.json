@@ -1,0 +1,43 @@
+{
+  "feature": "stats",
+  "by": "Pratik Bodkhe",
+  "at": "2026-12-23T09:29:59.668Z",
+  "digest": {
+    "v": 1,
+    "sha256": "cb198dab2e577083f61b61e1c826def25f3c93969a4252ff776be4aa0d2de736",
+    "tier": "T2",
+    "items": {
+      "quote Q1": "e0471ce8ba82",
+      "quote Q2": "725a9ca12300",
+      "quote Q3": "2f7845f8bc7e",
+      "quote Q4": "610c0c7d6efb",
+      "quote Q5": "13d3bad31b87",
+      "quote Q6": "7283538e2fa2",
+      "quote Q7": "b412a5fe1f0f",
+      "quote Q8": "d7967b314a64",
+      "quote Q9": "f4914cffd1ae",
+      "sources": "7c6533598f19",
+      "rule parts": "42eaa542ed5e",
+      "rule claims": "453e9e333ef1",
+      "rule refusals": "b1d9e4313fc3",
+      "rule fix-time": "3b57bd02d657",
+      "rule since": "110a416fae31",
+      "rule no-ledger": "10d7d0a3487b",
+      "rule unreadable": "e63d15f7eec5",
+      "rule json": "8c3dc2de8016",
+      "sees R:claims": "74e7b3fe9db0",
+      "sees R:fix-time": "7e922d09182f",
+      "sees R:json": "34a98f9af72a",
+      "sees R:no-ledger": "f9f1c5fdf54c",
+      "sees R:parts": "f4533e8e4cd7",
+      "sees R:refusals": "2d9df49d9305",
+      "sees R:since": "ed224f89b3c7",
+      "sees R:unreadable": "e0c862153aa3",
+      "sees X:elsewhere": "c5c8af7cf875",
+      "sees X:faked-proof": "a9ea47ba7e29",
+      "sees X:hostile-input": "ef874c4c8df0",
+      "sees X:partial-run": "61e48656242a",
+      "sees X:stale-proof": "185cc5d7c5f4"
+    }
+  }
+}

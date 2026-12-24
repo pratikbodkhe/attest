@@ -1,0 +1,139 @@
+{
+  "feature": "stats",
+  "tier": "T2",
+  "status": "done",
+  "testFiles": ["test/stats.test.js"],
+  "intent": {
+    "sources": ["intent/stats/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/stats/request.md",
+        "text": "attest stats [--since date] [--json] prints claims made and sent back, refusals by gate code, median and slowest time to fix, escapes per feature."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/stats/request.md",
+        "text": "With no ledger it says so in one line and still prints escapes from git."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/stats/request.md",
+        "text": "--json prints only JSON on stdout."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/stats/request.md",
+        "text": "Reports each unreadable ledger line, except a torn last one; a blank line is no line."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/stats/request.md",
+        "text": "Says why there is no ledger: git does not ignore .receipts, the ledger is in git, or the folder is not a git repository."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/stats/request.md",
+        "text": "Stops recorded with checked: false are shown apart, never counted as passes or in the claim total."
+      },
+      {
+        "id": "Q7",
+        "source": "intent/stats/request.md",
+        "text": "A second open line for a problem that is already open changes nothing (two gates can run at once)."
+      },
+      {
+        "id": "Q8",
+        "source": "intent/stats/request.md",
+        "text": "Every number belongs to exactly one tier and sits under that tier's label: reported from the developer's machine, not verified. No number adds the two."
+      },
+      {
+        "id": "Q9",
+        "source": "intent/stats/request.md",
+        "text": "Time to fix is closed.at - open.at."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "parts",
+      "from": ["Q1", "Q2", "Q8"],
+      "ears": "WHEN attest stats runs in a project with a ledger THE command SHALL print the part of the ledger first, under the line Reported from this machine, not verified, then an empty line, then the part of the escapes exactly as the feature escapes defines it; no number SHALL add the two parts; and the exit code SHALL be 1 only when the escapes were not counted or attest refuses the command line, whatever the ledger part says, so a missing or damaged ledger never fails the command and the ledger part is still printed when the escapes are not counted; except that when attest stops before either part, because it needs attest.json for the base and cannot read it or because git cannot name the project, it SHALL print only the line it prints for that and exit 1"
+    },
+    {
+      "id": "claims",
+      "from": ["Q1", "Q6"],
+      "ears": "THE ledger part SHALL print <s> of <n> done claims sent back, where n is the number of claim lines without checked: false and s those of them with outcome sent back, or No done claims when n is 0; and, only when there are any, <k> stops not checked (1 stop not checked), the number of claim lines with checked: false, whatever their outcome, which count in neither n nor s"
+    },
+    {
+      "id": "refusals",
+      "from": ["Q1", "Q7"],
+      "ears": "THE ledger part SHALL print the line Refusals by gate code, then one line of two spaces and <count> <code> for each code, the highest count first and equal counts in alphabetical order; when there are no refusals it SHALL print the one line No refusals in place of all of these; a refusal is an open line whose code, feature and case id are not open already, so a second open line before the closed one counts nothing and a problem that comes back after its closed line counts again; THE part SHALL print no total over the codes, because a code such as NOT RUN says that something was not checked yet and not that a mistake was found"
+    },
+    {
+      "id": "fix-time",
+      "from": ["Q1", "Q9", "Q7"],
+      "ears": "WHEN there are refusals THE ledger part SHALL print <f> refusals fixed, median <time>, slowest <time> (1 refusal fixed, median <time>, slowest <time>), or No refusals fixed, and then, only when there are any, the line <o> refusals not seen fixed yet (only a full gate run sees a fix), or 1 refusal not seen fixed yet (only a full gate run sees a fix); a refusal is fixed when a closed line with its code, feature and case id comes after its open line in the file; its time is the at of the closed line minus the at of the open line that was counted as that refusal, 0 when the clock went back; the median of an even number is the mean of the middle two; a time is rounded down and written as 42 s under a minute, 12 min under an hour, 3 h 5 min under a day and 2 d 4 h from there, without its second part when that is 0; a closed line for a problem that is not open changes nothing"
+    },
+    {
+      "id": "since",
+      "from": ["Q1"],
+      "ears": "WHERE --since <date> is given THE command SHALL count only what happened from the start of that day in UTC: claim lines by their time, refusals by the time of the open line that was counted, how many of exactly those refusals were fixed and how fast, and escapes by the date shown for their commit; SHALL print Reported from this machine since <date> UTC, not verified, <feature>: <n> escapes since <date>, and <m> of <d> done features had escapes since <date>, where d still counts every feature that was ever done; and SHALL refuse a value that is not a day of the calendar written YYYY-MM-DD with MISSING VALUE --since needs a day: YYYY-MM-DD and its usage, and exit 1; the line This change closes an escape and the lines that could not be read do not depend on it"
+    },
+    {
+      "id": "no-ledger",
+      "from": ["Q2", "Q5"],
+      "ears": "IF there is no ledger to read THE command SHALL print one line in the place of the ledger part, No ledger: <reason>, then an empty line and the escapes; the reasons, the first that holds: this is not a git repository; git tracks .receipts/ledger.jsonl, run git rm --cached .receipts/ledger.jsonl; git does not ignore .receipts/ledger.jsonl, add .receipts/ to .gitignore; git did not say whether it ignores .receipts/ledger.jsonl; ATTEST_LEDGER is off (only when no file is there); attest has not written one yet; .receipts/ledger.jsonl could not be read (<error code, or not a regular file>); for the first four reasons the ledger is not read even when the file is there, because attest no longer writes to it"
+    },
+    {
+      "id": "unreadable",
+      "from": ["Q4"],
+      "ears": "IF lines of the ledger cannot be used THE ledger part SHALL end with 1 line of .receipts/ledger.jsonl could not be read: <line number>, or <n> lines of .receipts/ledger.jsonl could not be read: <line numbers with commas>, counting lines from 1 with the blank ones, SHALL never print what such a line holds, and SHALL count every other line; a line cannot be used when it is not a JSON object, has no at that is a real time in the ISO form attest writes, such as 2026-12-22T10:00:00.000Z, is of a kind other than claim, open or closed, is a claim whose outcome is missing or is neither sent back nor let stop, or is an open or closed line whose code is neither a code this attest defines nor OTHER, whose feature is neither null nor a plain name, or whose id is neither null nor in the form of a case id, the same lines whose names attest gate passes over; a last line without a newline at its end that is not JSON is a write that was cut off, and is skipped without a word; a line of only spaces is no line"
+    },
+    {
+      "id": "json",
+      "from": ["Q3"],
+      "ears": "WHEN --json is given THE command SHALL print one JSON object and nothing else on stdout: {schema: 1, since, ledger, escapes}, with since the day or null, escapes as the feature escapes defines it, and ledger {counted: true, claims: {made, sentBack, notChecked}, refusals: [{code, count}] in the order of the text, fixes: {fixed, notSeenFixed, medianSeconds, slowestSeconds}, unreadable: [line numbers]}, both times in whole seconds rounded down and null when nothing was fixed, or {counted: false, reason} with the words that follow No ledger: in the text; with --since both parts hold only what the rule since counts; when attest stops before either part (it needs attest.json for the base and cannot read it, or git cannot name the project) both parts hold counted false and the line it prints for that as the reason; only a command line attest refuses prints its line and usage as text"
+    }
+  ],
+  "cases": {
+    "R:parts": {
+      "sees": "in a repo whose ledger holds 3 claims (2 sent back), 1 stop with checked false, 2 UNCOVERED and 1 FAILED TEST refusals of which one was fixed after 12 minutes, and whose main has a done spec prices with one escape, attest stats --base main prints exactly these lines and exits 0: Reported from this machine, not verified / 2 of 3 done claims sent back / 1 stop not checked / Refusals by gate code / two spaces and 2 UNCOVERED / two spaces and 1 FAILED TEST / 1 refusal fixed, median 12 min, slowest 12 min / 2 refusals not seen fixed yet (only a full gate run sees a fix) / an empty line / prices: 1 escape since it was done / its commit line / 1 of 1 done features had escapes; with --base nope the ledger lines are the same, then an empty line and Escapes not counted: git does not know nope, and it exits 1; with a ledger that has an unreadable line it still exits 0; with an attest.json that is not JSON and no --base it prints only INVALID attest.json: not JSON and exits 1; the error stream is empty in all four; docs/commands.md under stats shows the ledger part, --since, each reason for no ledger, what checked false means, that a code such as NOT RUN is not a mistake found, that a day given to --since starts at 00:00 UTC, and that each clone and worktree has its own ledger"
+    },
+    "R:claims": {
+      "sees": "a ledger with only two let stop claims prints 0 of 2 done claims sent back; one with only a sent back line with checked false and a let stop line with checked false prints No done claims and 2 stops not checked; a ledger with only open lines prints No done claims and no line about stops not checked; a claim sent back with problems [] counts as sent back"
+    },
+    "R:refusals": {
+      "sees": "UNCOVERED prices R:tax opened twice with no closed line between counts 1 UNCOVERED; opened, closed and opened again counts 2 UNCOVERED; the same code for two case ids counts 2; with 2 NOT RUN, 2 FAILED TEST and 3 UNCOVERED, one of the UNCOVERED fixed, the lines are 3 UNCOVERED, 2 FAILED TEST, 2 NOT RUN, and no line of the output holds the number 7; a ledger with claims only prints No refusals, without the line Refusals by gate code and without a line about fixed refusals; a refusal without a feature counts like any other"
+    },
+    "R:fix-time": {
+      "sees": "two refusals fixed after 10 and 21 minutes print 2 refusals fixed, median 15 min, slowest 21 min; three fixed after 42 seconds, 3 hours 5 minutes and 52 hours print median 3 h 5 min, slowest 2 d 4 h; one fixed after 42.9 seconds prints 42 s, one after 60 seconds 1 min, one after 3 hours 3 h, one after 24 hours 1 d; a problem opened at 10:00, opened again at 10:30 by another gate and closed at 11:00 took 1 h; one opened at 10:00, closed at 10:10, opened again at 11:00 and closed at 11:04 is two refusals fixed after 10 and 4 minutes; a closed line dated before its open line counts as fixed in 0 s; refusals with no closed line print No refusals fixed and the line with how many were not seen fixed yet; a closed line without an open line, or for another case id, fixes nothing; when all are fixed no line about refusals not seen fixed yet is printed"
+    },
+    "R:since": {
+      "sees": "with claims at 2026-12-04T23:59:59.999Z and 2026-12-05T00:00:00.000Z, attest stats --since 2026-12-05 counts one claim under Reported from this machine since 2026-12-05 UTC, not verified; a problem opened on 2026-12-04 and closed on 2026-12-06 is in no number, also when a second open line of 2026-12-05 repeats it; one opened on 2026-12-05 and closed on 2026-12-06 is one refusal and one fixed; with escapes on 2026-12-03 and 2026-12-05 only the later is listed, as prices: 1 escape since 2026-12-05, and the last line is 1 of 2 done features had escapes since 2026-12-05; a feature with only the earlier one is not listed; an unreadable line and a line This change closes an escape are printed as without --since; --since 2026-13-01, 2026-02-30, yesterday, 2026-12-05T10:00 and 5 are each refused with MISSING VALUE --since needs a day: YYYY-MM-DD and the usage, exit 1, also with --json; the time zone of the machine changes nothing"
+    },
+    "R:no-ledger": {
+      "sees": "a repo that ignores .receipts/ and has no ledger prints No ledger: attest has not written one yet, an empty line and its escapes, and exits 0; the same repo with ATTEST_LEDGER=off prints No ledger: ATTEST_LEDGER is off, and with a ledger there and ATTEST_LEDGER=off the ledger is read as usual; a repo without .receipts/ in .gitignore and with a ledger file prints No ledger: git does not ignore .receipts/ledger.jsonl, add .receipts/ to .gitignore, and none of its numbers; a repo that committed its ledger prints No ledger: git tracks .receipts/ledger.jsonl, run git rm --cached .receipts/ledger.jsonl, also when .receipts/ is ignored; in a folder that is not a git repository it prints No ledger: this is not a git repository, then an empty line and Escapes not counted: this is not a git repository, and exits 1; with a folder in the place of the ledger file it prints No ledger: .receipts/ledger.jsonl could not be read (not a regular file), and with a file nobody may read (EACCES) in its place; when git does not answer check-ignore within 2 seconds it prints No ledger: git did not say whether it ignores .receipts/ledger.jsonl; stats creates no file or folder in any of these"
+    },
+    "R:unreadable": {
+      "sees": "a ledger whose line 2 is the text oops, line 3 is blank and line 4 is a list prints 2 lines of .receipts/ledger.jsonl could not be read: 2, 4 as the last line of the ledger part and counts the other lines; with one such line it prints 1 line of .receipts/ledger.jsonl could not be read: 2; each of these is such a line too: a claim with no at, with at yesterday, with no outcome, with outcome maybe; kind note; an open line with the code UNCOVERED prices R:tax the price is wrong, with the feature ../secret, with the id a b; and the text of none of them is printed, with or without --json; a last line cut off in the middle, with no newline, is not named, and the same text with a newline after it is; a last line without a newline that is whole counts like any other; an empty ledger file prints No done claims and No refusals"
+    },
+    "R:json": {
+      "sees": "for the repo of the parts case attest stats --json prints one JSON object with exactly the keys schema 1, since null, ledger {counted true, claims {made 3, sentBack 2, notChecked 1}, refusals [{code UNCOVERED, count 2}, {code FAILED TEST, count 1}], fixes {fixed 1, notSeenFixed 2, medianSeconds 720, slowestSeconds 720}, unreadable []} and escapes; with nothing fixed both seconds are null; times of 10 and 21 minutes give medianSeconds 930, and 42.9 seconds gives 42; with --since 2026-12-05 since is 2026-12-05; with no ledger the ledger is {counted false, reason} with the reason of the text; in a repo with a ledger and an attest.json that is not JSON, without --base, both parts hold counted false and the line attest gate prints for it, and it exits 1; the error stream is empty in all of these"
+    },
+    "X:stale-proof": {
+      "sees": "attest stats twice in a row prints the same text and leaves the ledger byte for byte the same; after attest gate adds a refusal the next attest stats counts it"
+    },
+    "X:hostile-input": {
+      "sees": "a ledger of 100000 lines is read within 10 seconds; a line with the code __proto__ or constructor, a line with terminal control characters in its feature, and a line nested 10000 deep do not crash stats, are named by their number and are not printed; a ledger with Windows line ends is read like any other"
+    },
+    "X:partial-run": {
+      "sees": "a gate that could not judge everything adds refusals and closes nothing: stats counts the refusals and shows the earlier refusal as not seen fixed yet, never as fixed"
+    },
+    "X:faked-proof": {
+      "sees": "every number of the ledger part stands under the line that ends with not verified, also when every one of them was typed by hand; no line of the ledger changes the escapes or the exit code; GIT_DIR and GIT_WORK_TREE set to another repository change neither part"
+    },
+    "X:elsewhere": {
+      "sees": "attest stats --root <repo> from another folder, and from a folder inside the repo, prints the same as from its top; a project in a subfolder of a bigger repository, given with --root, reads the ledger of that subfolder only"
+    }
+  }
+}
