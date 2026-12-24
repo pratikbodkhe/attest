@@ -475,6 +475,63 @@ describe('R:next-before-approval: the agent step holds while approve refuses', (
       changed: { status: 0, lines: [CHANGED_DAY] },
     });
   }, 120000);
+
+  it.each(['grilling', 'building', 'done'])(
+    '[R:next-before-approval] %s: an approved spec whose request changed asks for the quote',
+    (status) => {
+      const dir = newRepo();
+      putSpec(dir, prices({ status }));
+      const approved = run(['approve', SPEC, '--by', 'Sam'], { cwd: dir });
+      write(dir, SOURCE, BRIEF.replace('two decimals', 'three decimals'));
+      expect({
+        approved: approved.status,
+        next: seen(run(['next'], { cwd: dir })),
+      }).toEqual({
+        approved: 0,
+        next: {
+          status: 0,
+          lines: ['prices: quote Q2 exactly as the source says it'],
+        },
+      });
+    },
+    120000,
+  );
+});
+
+describe('R:next-before-approval: what is still missing is counted and never skipped', () => {
+  const NIGHT = { id: 'night', question: 'What does the person see at night?' };
+  const SAY_NIGHT = 'prices: say what the person sees in X:night';
+  const askedAtNight = (dir) =>
+    write(dir, 'spec/hostile-axes.json', JSON.stringify([DAY, NIGHT]));
+
+  it('[R:next-before-approval] a question added after a grilling spec was approved is asked first', () => {
+    const dir = newRepo();
+    putSpec(dir, prices({ status: 'grilling' }));
+    const approved = run(['approve', SPEC, '--by', 'Sam'], { cwd: dir });
+    askedAtNight(dir);
+    expect({
+      approved: approved.status,
+      next: seen(run(['next'], { cwd: dir })),
+    }).toEqual({ approved: 0, next: { status: 0, lines: [SAY_NIGHT] } });
+  }, 120000);
+
+  it('[R:next-before-approval] counts only what is missing in the same way', () => {
+    const dir = newRepo();
+    askedAtNight(dir);
+    putSpec(
+      dir,
+      prices({
+        cases: {
+          'R:tax': { sees: 'the price shows tax', waiver: { why: 'later' } },
+          'R:money': { sees: '$3.5 shows as $3.50' },
+        },
+      }),
+    );
+    expect(seen(run(['next'], { cwd: dir }))).toEqual({
+      status: 0,
+      lines: [`${SAY_DAY} (and 1 more)`],
+    });
+  }, 120000);
 });
 
 describe('R:waiver: approve refuses a waiver it cannot use', () => {

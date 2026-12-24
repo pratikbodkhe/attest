@@ -1,7 +1,7 @@
 {
   "feature": "first-hour",
   "tier": "T2",
-  "status": "building",
+  "status": "done",
   "testFiles": ["test/first-hour.test.js"],
   "intent": {
     "sources": ["intent/first-hour/request.md"],
