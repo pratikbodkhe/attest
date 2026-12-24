@@ -1,7 +1,14 @@
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join, relative, sep } from 'path';
 import receipts from './receipts.cjs';
-import { filled, inside, invalidProblem, isFile, problem } from './util.mjs';
+import {
+  filled,
+  inside,
+  invalidProblem,
+  isFile,
+  isObject,
+  problem,
+} from './util.mjs';
 
 const STRINGS_AND_COMMENTS =
   /(['"`])(?:\\.|(?!\1)[^\\])*\1|\/\*[\s\S]*?\*\/|\/\/.*/g;
@@ -167,8 +174,6 @@ const facts = (machine, condition) => {
     : `this run had ${kind} ${machine[kind]}`;
 };
 
-const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
-
 export const wellFormed = (files) =>
   isObject(files) &&
   Object.values(files).every(
@@ -326,10 +331,17 @@ export function layerNeeds({ config: { needs, proofs } }, spec, id) {
   ];
 }
 
+export function waiverGap(waiver) {
+  if (!filled(waiver?.selector) && !filled(waiver?.test))
+    return 'name a selector or a test';
+  if (!filled(waiver.why)) return 'no why';
+  return undefined;
+}
+
 export function waiverError(ctx, waiver) {
   const { root } = ctx;
-  if (!waiver.selector && !waiver.test) return 'name a selector or a test';
-  if (!filled(waiver.why)) return 'no why';
+  const gap = waiverGap(waiver);
+  if (gap) return gap;
   if (waiver.selector) {
     const [file, name = ''] = waiver.selector.split('#');
     const path = inside(root, file);

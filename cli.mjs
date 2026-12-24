@@ -47,7 +47,7 @@ import {
 import { DEFAULT_SOURCE, readVersion, sync, tampered } from './core/vendor.mjs';
 
 const USAGE =
-  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | pin <tag> | join <folder>... | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] [--shard <part>/<parts>] | eval [--suite <name>]... [--case <name>] [--check | --sabotage] [--changed] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | stats [--base <ref>] [--since <day>] [--json] | --help | --version';
+  'usage: attest init | cases <spec> | gate [--merge] [--json] [--base <ref> [--accept-new]] | findings <file> | collect | sync <tag> [--from <repo>] | pin <tag> | join <folder>... | sabotage [--check | --changed [ref]] [--feature <name>] [--case <name>] [--shard <part>/<parts>] | eval [--suite <name>]... [--case <name>] [--check | --sabotage] [--changed] | doctor [--root dir] | trace <spec> | approve <spec> [--by <name>] | next [--json] | judge [--feature <name>] [--json] | judge <feature> <case> --verdict <match|partial|mismatch> --reason <text> | report <spec> [--out <file>] [--json] | run -- <test command> | stats [--base <ref>] [--since <day>] [--json] | --help | --version';
 
 // Every option a command takes, and whether it is followed by a value. An option a command
 // does not take is refused, so a typo such as --mrege can never quietly run a weaker gate.
@@ -317,6 +317,7 @@ try {
       'sync',
       'trace',
       'approve',
+      'report',
       'same-agent',
     ].includes(command) &&
     !target

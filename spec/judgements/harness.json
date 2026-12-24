@@ -3,117 +3,117 @@
   "cases": {
     "R:approve-records": {
       "verdict": "match",
-      "reason": "asserts approved by Sam with the date and saved path, the digest recording the approved rules, and refusal listing UNADDRESSED, UNSOURCED and NO SEES with the approval file saved nowhere",
-      "hash": "cfff75dbc48a4f878778a41f4015a8feda0a9948",
-      "at": "2026-12-23T09:39:24.416Z"
+      "reason": "checks the exact UNADDRESSED, UNSOURCED and NO SEES gaps with nothing saved, then the approved prices by Sam on a date line, by Sam, and both rule keys in the digest",
+      "hash": "d9eeec1f28216decd15911713506431260363db9",
+      "at": "2026-12-24T03:00:21.454Z"
     },
     "R:approve-shows": {
       "verdict": "match",
-      "reason": "asserts the full readable summary line by line, what will be built with each quote, what the person sees, what was left out, and the exact approve command",
-      "hash": "0ffdc3cd0f6080f3082f9bf2d4662fd1519c76d6",
-      "at": "2026-12-23T09:39:22.908Z"
+      "reason": "checks the exact summary lines for the tier and brief, each rule with the quote that asks for it, each case sees, the left out Q3 non-goal, and the attest approve prices.json --by command",
+      "hash": "21e8bdfd0db8a069cb1fd94a325a34134483897a",
+      "at": "2026-12-24T03:00:19.299Z"
     },
     "R:built-after-approval": {
       "verdict": "match",
-      "reason": "asserts NOT APPROVED as the only failure for building and done specs nobody approved, then CHANGED SINCE APPROVAL naming each rule, fact, write, quote and sees added, changed and removed, each on its own and as the only failure",
-      "hash": "70d651e9bb1e9021c26e1639ec54c87ec50474c1",
-      "at": "2026-12-23T09:39:26.329Z"
+      "reason": "checks NOT APPROVED is the only failing line for building and done, then exact CHANGED SINCE APPROVAL lines for each rule, fact, write and quote added, changed or removed and each sees changed, each alone with the count line",
+      "hash": "7ebf7e15a5f04a71aeae33055d0f47f2d5ce0e1a",
+      "at": "2026-12-24T03:00:23.970Z"
     },
     "R:evidence": {
       "verdict": "match",
-      "reason": "asserts text and screenshot evidence on the receipt, the screenshot stored once and named by a hash of its bytes with byte-identical content, and the load-time value kept nowhere at all",
-      "hash": "5dcf6b5c7330b6e62be2276c7b409e6d37e9baf4",
-      "at": "2026-12-23T09:39:38.567Z"
+      "reason": "checks the receipt carries the text value 11.00 and the image, one file named by the sha1 of the png holds both screenshots, the other test has no evidence, the stored bytes equal the png, and the load-time value is absent from receipts.json",
+      "hash": "d33aadae8a933ee29fcaca9cfd56724b8ba76199",
+      "at": "2026-12-24T03:00:37.988Z"
     },
     "R:intent-covered": {
       "verdict": "match",
-      "reason": "asserts one trace line per quote including facts and writes joined with the rule, UNADDRESSED for a quote nothing answers, and UNSOURCED for an unsourced rule, fact and write, with the whole output matched exactly",
-      "hash": "bf1f840e43aa65ad84c4dae4eabeecf92eaff9d8",
-      "at": "2026-12-23T09:39:21.498Z"
+      "reason": "checks one line per quote naming R:tax, R:money, W:save-price and F:total, UNADDRESSED for Q2, and UNSOURCED for R:money, R:free-shipping, F:stock and W:save-cart",
+      "hash": "a30a187dfd24ac75c7921b3c840b51921c02cf45",
+      "at": "2026-12-24T03:00:17.170Z"
     },
     "R:judge-gate": {
       "verdict": "match",
-      "reason": "asserts exit 1 under merge with each of no verdict, mismatch, partial and stale as the only failure lines, exit 0 once every case matches, and plain gate still passing in every non-matching state",
-      "hash": "aafe0eb5c5475737bdd6f4f07799025bd2e76a87",
-      "at": "2026-12-23T09:39:35.768Z"
+      "reason": "checks merge exits 1 with NOT JUDGED for no verdict or stale and JUDGED PARTIAL or JUDGED MISMATCH as the only failure line, exits 0 when every case matches on a done spec, and plain gate exits 0 with any verdict",
+      "hash": "80fff8bbdde268e959f812b855872ecc42b4fadf",
+      "at": "2026-12-24T03:00:34.482Z"
     },
     "R:judge-subagent": {
       "verdict": "match",
-      "reason": "asserts claude/agents/test-judge.md is named test-judge, lists exactly Read, Grep, Glob and Bash with no Write or Edit, and records verdicts through attest",
-      "hash": "774109cfea740e16e181e66be790f3e672530932",
-      "at": "2026-12-23T09:39:37.163Z"
+      "reason": "checks claude/agents/test-judge.md is named test-judge with tools exactly Read, Grep, Glob and Bash, so no Write or Edit, and names the attest judge record command",
+      "hash": "a209035f0ed83704eb0e22fdccc69d9a3aaa0f67",
+      "at": "2026-12-24T03:00:36.277Z"
     },
     "R:judge-tasks": {
       "verdict": "match",
-      "reason": "asserts one block per case with asks, the person's words, what they see and each named test's full source to its closing brace, table rows included, same-title tables told apart, and no-test and waived cases left out",
-      "hash": "02f70631e6ddca89ae8795a2a8f34ceac3e8326e",
-      "at": "2026-12-23T09:39:32.611Z"
+      "reason": "checks each case block with asks, sees, quotes, the test source up to its closing brace, a table test with rows, the right table when two share a title, a waived and an untested case left out, and a 150 line test shown whole",
+      "hash": "fc6c1a8d37269a8da9990157a38a3f4fb1553e91",
+      "at": "2026-12-24T03:00:31.338Z"
     },
     "R:judge-verdicts": {
       "verdict": "match",
-      "reason": "asserts recorded partial with what was judged, the case returning stale after its test, its sees, a quote behind it or a helper it uses changes, the verdict kept after a formatter re-wraps, and refused verdicts recording nothing",
-      "hash": "a45468e134d6285f40eac805e120f4cdb3907db8",
-      "at": "2026-12-23T09:39:33.915Z"
+      "reason": "checks recorded partial for daily-recap R:R1 with a 40 hex hash, stale after its test, a shared helper, its sees and its quote change, kept after a re-wrap or another test changes, and a refused verdict records nothing",
+      "hash": "ced0fc1bc852492248c20258ded7f0245199390d",
+      "at": "2026-12-24T03:00:32.858Z"
     },
     "R:next-step": {
       "verdict": "match",
-      "reason": "asserts one instruction per feature at every stage from saved request, unanswered quote, missing sees, ask the person, person approved, write failing tests while building, and the judge, to set status to done",
-      "hash": "ef6c7cb5936d922044ddc310f314757fd5b5dfca",
-      "at": "2026-12-23T09:39:28.008Z"
+      "reason": "checks exact one-line steps for write the spec from intent, answer Q2, say what R:money sees, ASK THE PERSON, set status to building, write a test for R:tax, run the test-judge agent, and set status to done, one per feature",
+      "hash": "64b3e3be5d41c9823b58099ef950103cc96b8d31",
+      "at": "2026-12-24T03:00:26.288Z"
     },
     "R:quotes-real": {
       "verdict": "match",
-      "reason": "asserts the exact QUOTE NOT FOUND line for an altered quote, and that a paraphrase of a picture is accepted with status 0 and no QUOTE NOT FOUND; every promise in sees is asserted with exact values",
-      "hash": "a870f7c35416cc0bc0b755b8a7edf9c609a0fa24",
-      "at": "2026-12-23T09:39:20.115Z"
+      "reason": "checks an altered quote Please add VAT to every price. gets QUOTE NOT FOUND naming intent/prices/brief.md, and a paraphrase of a png exits 0 with no QUOTE NOT FOUND",
+      "hash": "b273939cf08ee0781743420a80f8480a2c85353d",
+      "at": "2026-12-24T03:00:15.211Z"
     },
     "R:reference-app": {
       "verdict": "match",
-      "reason": "asserts attest trace on examples/split-bill exits 0 with no unanswered line, which is exactly what the person sees",
-      "hash": "04a3e89bae3470038e84a63fda9a54a898566bbd",
-      "at": "2026-12-23T09:39:31.034Z"
+      "reason": "checks trace on examples/split-bill exits 0 with no NOTHING line and no problem line",
+      "hash": "9f1c61dec1ecace0b127408e85712554c33218cc",
+      "at": "2026-12-24T03:00:29.852Z"
     },
     "R:report": {
       "verdict": "match",
-      "reason": "asserts quotes, promise, test result, evidence with screenshot embedded, verdict and reason side by side in one page, all three headings under their conditions, and out writing the page where asked",
-      "hash": "04140de9b36503ab838a5ff1c125c8ebdbda7672",
-      "at": "2026-12-23T09:39:40.264Z"
+      "reason": "checks the page carries each quote as a blockquote, the sees, the test result passed with 1 check, the evidence image inline, the verdict and reason, heads Proven, doubts about 2 then 1, Not proven yet with each gate reason, and --out writes proof.html and says where",
+      "hash": "0a51f857d48e3e5c65e5ffa1ea63aa71db0e0d25",
+      "at": "2026-12-24T03:00:39.531Z"
     },
     "R:stop-asks-person": {
       "verdict": "match",
-      "reason": "asserts the stop hook lets the agent stop while approval is the only step left, and blocks with the agent's next step once the person approved",
-      "hash": "16f2c5cb1adfcbcb7fa1cc0328e8cfc85f9c4bc5",
-      "at": "2026-12-23T09:39:29.676Z"
+      "reason": "checks no block while approval is the only step left, then after Sam approves a block whose reason names the next step write a test for R:tax",
+      "hash": "ff6e90ed7647cf70a31503b97d1bcf31b59ff50b",
+      "at": "2026-12-24T03:00:27.681Z"
     },
     "X:elsewhere": {
       "verdict": "match",
-      "reason": "asserts the same gate lines for a spec without intent, next, trace and approve printing the same from another folder with --root in any order and as --option=value, and next steps for agents as JSON",
-      "hash": "80eb75f3072ecacff4068612c55803f049455e9a",
-      "at": "2026-12-23T09:39:47.435Z"
+      "reason": "checks a spec without intent gets exactly the two UNCOVERED gate lines, next as JSON with who person and the approve step, and trace, approve and next match from another folder with --root first, last or as --root=value",
+      "hash": "c26ad04e233504b1f27fa672006033abc8159677",
+      "at": "2026-12-24T03:00:46.747Z"
     },
     "X:faked-proof": {
       "verdict": "match",
-      "reason": "asserts an invented requirement is UNSOURCED and an invented quote is QUOTE NOT FOUND, the two faking routes the person is promised to see caught",
-      "hash": "fb5d28ea91e86557b17f934a5f954f391f7457ce",
-      "at": "2026-12-23T09:39:45.997Z"
+      "reason": "checks an invented rule R:free-shipping is UNSOURCED and an invented quote Please add VAT to every price. is QUOTE NOT FOUND, with the exact lines",
+      "hash": "389636a2d309fba52efe7c1f9ec1606bd1a875c0",
+      "at": "2026-12-24T03:00:45.019Z"
     },
     "X:hostile-input": {
       "verdict": "match",
-      "reason": "asserts INVALID by name for malformed or wrongly typed intent blocks, quote links, approval files and judgement files, MISSING SOURCE for a source outside the repo or never saved, and a malformed approval never read as approved with INVALID the only line",
-      "hash": "406927b91041d24c0e93b7f703ed16bdebd1bcee",
-      "at": "2026-12-23T09:39:43.282Z"
+      "reason": "checks INVALID by name for a quote id that does not exist, an unlisted source, an empty out, no intent, a number as text, a non-list quotes or from, and malformed approval and judgement files, plus MISSING SOURCE for an unsaved or outside source and INVALID as the only gate line",
+      "hash": "5f4c59a288989acfc9e36c3aecab4073ecbae243",
+      "at": "2026-12-24T03:00:42.456Z"
     },
     "X:partial-run": {
       "verdict": "match",
-      "reason": "asserts a gap-refused approval saves nothing, a cut-off approval file refused and never read as approved, and unjudged cases still listed after a partial judging run",
-      "hash": "da8263e1ca83ee609d3f9769a892e89f77dd207b",
-      "at": "2026-12-23T09:39:44.694Z"
+      "reason": "checks a gappy approval saves nothing, a cut-off approval file is refused as INVALID and never read as approved, and a judging run with one verdict leaves R:money listed as missing",
+      "hash": "31fe9de1e4979442dece83bafd60487eb4338016",
+      "at": "2026-12-24T03:00:43.732Z"
     },
     "X:stale-proof": {
       "verdict": "match",
-      "reason": "asserts each of a spec edited after approval, a quote gone, and a judged test or promise changed failing on its own, and every receipt NOT RUN with nothing else once code, attest.json, app config or attest itself changed after the run",
-      "hash": "1a2b69517b09663a9a7b469decaafb42c84cc2d2",
-      "at": "2026-12-23T09:39:41.848Z"
+      "reason": "checks CHANGED SINCE APPROVAL, QUOTE NOT FOUND and NOT JUDGED each fail a passing spec alone, and app code, attest.json, app.config.json, a hashed file kind or tools/attest changing makes every receipt NOT RUN and nothing else",
+      "hash": "8804308ee13a6d48826dd17e90928941112e3335",
+      "at": "2026-12-24T03:00:41.003Z"
     }
   }
 }

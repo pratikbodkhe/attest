@@ -1,0 +1,343 @@
+{
+  "feature": "first-hour",
+  "requirements": [
+    {
+      "id": "FH-1",
+      "requirement": "In the first hour every message is true and names a next step the person can take",
+      "tier": "T2",
+      "impact": "a new person is told all is done when nothing exists, or is asked to approve something approve then refuses, and gives up",
+      "blastRadius": "every new project, in its first hour",
+      "security": "a waiver that names nothing, or a map in the wrong shape, must never read as proof",
+      "ui": "null at the start of a line, an internal error in place of the file to fix, a wrong count of what is left",
+      "devops": "the same steps from any folder, with --root, and in a project without attest.json",
+      "tests": {
+        "positive": [
+          "test/first-hour.test.js > [R:start] names the folder a first spec is written from",
+          "test/first-hour.test.js > [R:start] says nothing to do only when a spec is done and proven"
+        ],
+        "negative": [
+          "test/first-hour.test.js > [R:waiver] refuses a waiver with only a why, with and without --by, and saves nothing",
+          "test/first-hour.test.js > [R:report] without a spec prints the usage line, exits 1 and writes nothing",
+          "test/first-hour.test.js > [R:map-shape] a file that is not JSON keeps its own line"
+        ],
+        "edge": [
+          "test/first-hour.test.js > [R:next-before-approval] a question added after a grilling spec was approved is asked first",
+          "test/first-hour.test.js > [R:waiver] looks only at the cases the spec owes",
+          "test/first-hour.test.js > [R:waiver] a waiver with a test and an empty why has no why"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "a new repository is told nothing is left to do",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "if (!names.length && !steps.length)",
+      "replace": "if (false)",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:start] asks the person what to build, in text and as JSON",
+      "why": "the first command a new person runs says every spec is done and proven when there is none"
+    },
+    {
+      "name": "a finished project is asked for its first spec",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "if (!names.length && !steps.length)",
+      "replace": "if (!steps.length)",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:start] says nothing to do only when a spec is done and proven",
+      "why": "a person with every spec proven is told to start over"
+    },
+    {
+      "name": "a saved request is ignored and asked for again",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "if (!names.length && !steps.length)",
+      "replace": "if (!names.length)",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:start] names the folder a first spec is written from",
+      "why": "the person is asked again for words they already saved"
+    },
+    {
+      "name": "the first step is printed as null",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "s.feature === null ? '' : `${s.feature}: `",
+      "replace": "`${s.feature}: `",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:start] asks the person what to build, in text and as JSON",
+      "why": "a new person reads null: at the start of their first step"
+    },
+    {
+      "name": "init names a next step only Claude Code has",
+      "requirement": "FH-1",
+      "file": "core/init.mjs",
+      "find": "    note('In Claude Code, /attest:spec-grill does this with you.'),\n",
+      "replace": "",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:init] the first init ends with the next step for any agent or person",
+      "why": "a person in Claude Code never learns that a guided way exists"
+    },
+    {
+      "name": "report without a spec ends in an internal error",
+      "requirement": "FH-1",
+      "file": "cli.mjs",
+      "find": "      'report',\n",
+      "replace": "",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:report] without a spec prints the usage line, exits 1 and writes nothing",
+      "why": "a person who forgets the spec reads malformed instead of how to use the command"
+    },
+    {
+      "name": "the usage line hides run",
+      "requirement": "FH-1",
+      "file": "cli.mjs",
+      "find": " | run -- <test command>",
+      "replace": "",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:help] prints the usage line with run and every command but same-agent",
+      "why": "a person with pytest or Swift tests cannot find the command that runs them"
+    },
+    {
+      "name": "only a grilling spec is checked before the person is asked",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "if (pending.length) blocked = caseStep(spec, ids);",
+      "replace": "",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] building: each refusal is the agent step, then the person step",
+      "why": "the person is asked to approve a spec that approve then refuses"
+    },
+    {
+      "name": "an approved grilling spec is not checked again",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "intentStep(root, spec) ?? (grilling ? caseStep(spec, ids) : undefined);",
+      "replace": "intentStep(root, spec);",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] a question added after a grilling spec was approved is asked first",
+      "why": "tests are written while a question the project asks has no answer"
+    },
+    {
+      "name": "a request changed after approval is not noticed",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "intentStep(root, spec) ?? (grilling ?",
+      "replace": "(grilling ? undefined : intentStep(root, spec)) ?? (grilling ?",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] grilling: an approved spec whose request changed asks for the quote",
+      "why": "tests are written for words the person no longer asked for"
+    },
+    {
+      "name": "the count mixes missing words and bad waivers",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "rest.filter(({ code }) => code === first.code).length",
+      "replace": "rest.length",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] then what the person sees, as a step for the agent with its own count",
+      "why": "the person reads a wrong number of answers still to give"
+    },
+    {
+      "name": "a waiver that names nothing is approved",
+      "requirement": "FH-1",
+      "file": "core/proof.mjs",
+      "find": "if (!filled(waiver?.selector) && !filled(waiver?.test))\n    return 'name a selector or a test';",
+      "replace": "",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:waiver] refuses a waiver with only a why, with and without --by, and saves nothing",
+      "why": "a case is waved through with nothing that stands in for it"
+    },
+    {
+      "name": "a waiver without a reason is approved",
+      "requirement": "FH-1",
+      "file": "core/proof.mjs",
+      "find": "if (!filled(waiver.why)) return 'no why';",
+      "replace": "",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:waiver] a waiver with a test and an empty why has no why",
+      "why": "nobody can tell why a case has no test"
+    },
+    {
+      "name": "approve never looks at waivers",
+      "requirement": "FH-1",
+      "file": "core/approval.mjs",
+      "find": "waiver === undefined ? undefined : waiverGap(waiver)",
+      "replace": "undefined",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:waiver] names both bad waivers when a spec has two",
+      "why": "an approval is saved that the gate refuses later"
+    },
+    {
+      "name": "a map that is null crashes the command",
+      "requirement": "FH-1",
+      "file": "core/sabotage.mjs",
+      "find": "    !isObject(map) ||\n",
+      "replace": "",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:map-shape] refuses a map with the text null in every form and starts no case",
+      "why": "the person reads an internal error instead of which file to fix"
+    },
+    {
+      "name": "a map without a feature is run",
+      "requirement": "FH-1",
+      "file": "core/sabotage.mjs",
+      "find": "    typeof map.feature !== 'string' ||\n    !/\\p{L}/u.test(map.feature) ||\n",
+      "replace": "",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:map-shape] refuses a map with no feature in every form and starts no case",
+      "why": "its results belong to no feature and prove nothing"
+    },
+    {
+      "name": "a feature of only spaces is taken as a name",
+      "requirement": "FH-1",
+      "file": "core/sabotage.mjs",
+      "find": "!/\\p{L}/u.test(map.feature)",
+      "replace": "!map.feature",
+      "test": "test/first-hour.test.js",
+      "testName": "[X:hostile-input] sabotage refuses a map whose feature is only spaces",
+      "why": "its results belong to a feature nobody can find"
+    },
+    {
+      "name": "a map without cases passes as checked",
+      "requirement": "FH-1",
+      "file": "core/sabotage.mjs",
+      "find": "    !Array.isArray(map.cases) ||\n    !map.cases.every(isObject)",
+      "replace": "    !(map.cases ?? []).every(isObject)",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:map-shape] refuses a map with no cases in every form and starts no case",
+      "why": "a map in the wrong shape reads as a clean run of no cases"
+    },
+    {
+      "name": "a case that is a number reaches the runner",
+      "requirement": "FH-1",
+      "file": "core/sabotage.mjs",
+      "find": "    !Array.isArray(map.cases) ||\n    !map.cases.every(isObject)",
+      "replace": "    !Array.isArray(map.cases)",
+      "test": "test/first-hour.test.js",
+      "testName": "[X:hostile-input] sabotage refuses a map whose cases holds a number",
+      "why": "the person reads an internal error instead of which file to fix"
+    },
+    {
+      "name": "a wrong map is skipped when another feature is named",
+      "requirement": "FH-1",
+      "file": "core/sabotage.mjs",
+      "find": "    .map((path) => loadMap(root, path))\n",
+      "replace": "    .filter((path) => !wanted || path.endsWith(`/${wanted}.json`))\n    .map((path) => loadMap(root, path))\n",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:map-shape] refuses a map with a list in every form and starts no case",
+      "why": "a broken map stays hidden until someone runs all of them"
+    },
+    {
+      "name": "one wrong map hides the proof of every other feature",
+      "requirement": "FH-1",
+      "file": "core/sabotage.mjs",
+      "find": "  orNone(() => mapPaths(root, config.sabotage)).flatMap((path) =>\n    orNone(() => {\n      const { feature, cases } = loadMap(root, path);\n      return cases.map((c) => ({ ...c, feature }));\n    }),\n  );",
+      "replace": "  orNone(() =>\n    loadFeatures(root, config.sabotage).flatMap(({ feature, cases }) =>\n      cases.map((c) => ({ ...c, feature })),\n    ),\n  );",
+      "test": "test/first-hour.test.js",
+      "testName": "[X:faked-proof] a map of the wrong shape stops the verdicts of that file counting, and no others",
+      "why": "a proven feature reads as not proven, and nothing names the file that is wrong"
+    },
+    {
+      "name": "a cut approval file hides the steps of a spec being grilled",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "const pending = blocked ? [] : approvalProblems(root, spec);",
+      "replace": "const pending = approvalProblems(root, spec);",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] an approval file cut by a merge hides no step of a spec being grilled",
+      "why": "a merge conflict in one file stops every step"
+    },
+    {
+      "name": "a waiver that is an empty text is let through",
+      "requirement": "FH-1",
+      "file": "core/approval.mjs",
+      "find": "waiver === undefined ? undefined",
+      "replace": "!waiver ? undefined",
+      "test": "test/first-hour.test.js",
+      "testName": "[X:hostile-input] approve refuses a waiver that is an empty text",
+      "why": "approve accepts a case with neither a test nor a waiver"
+    },
+    {
+      "name": "a waiver named by a space is let through",
+      "requirement": "FH-1",
+      "file": "core/proof.mjs",
+      "find": "if (!filled(waiver?.selector) && !filled(waiver?.test))",
+      "replace": "if (!waiver?.selector && !waiver?.test)",
+      "test": "test/first-hour.test.js",
+      "testName": "[X:hostile-input] approve refuses a waiver that is a test of only spaces",
+      "why": "approve accepts what the gate refuses later"
+    },
+    {
+      "name": "the missing answers go to a fresh agent",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "    'agent',\n    first.code === 'NO SEES'",
+      "replace": "    'fresh-agent',\n    first.code === 'NO SEES'",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] then the waivers, as a step for the agent with its own count",
+      "why": "an agent that knows nothing of the talk is asked to finish it"
+    },
+    {
+      "name": "a waiver of a case the spec does not owe blocks approval",
+      "requirement": "FH-1",
+      "file": "core/approval.mjs",
+      "find": "  for (const id of ids) {\n    const waiver",
+      "replace": "  for (const id of Object.keys(spec.cases ?? {})) {\n    const waiver",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:waiver] looks only at the cases the spec owes",
+      "why": "the person cannot approve a spec because of a case that no longer counts"
+    },
+    {
+      "name": "the case step comes before the intent step",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "intentStep(root, spec) ?? (grilling ? caseStep(spec, ids) : undefined);",
+      "replace": "(grilling ? caseStep(spec, ids) : undefined) ?? intentStep(root, spec);",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] the intent comes first, as a step for the agent with its own count",
+      "why": "work is done on cases while the request itself is not answered"
+    },
+    {
+      "name": "a maps folder that cannot be listed stops the gate",
+      "requirement": "FH-1",
+      "file": "core/sabotage.mjs",
+      "find": "orNone(() => mapPaths(root, config.sabotage)).flatMap",
+      "replace": "mapPaths(root, config.sabotage).flatMap",
+      "test": "test/first-hour.test.js",
+      "testName": "[X:faked-proof] a map of the wrong shape stops the verdicts of that file counting, and no others",
+      "why": "one bad path takes the answer away for every feature"
+    },
+    {
+      "name": "the step gives the wrong reason for a bad waiver",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "${waiverGap(spec.cases[first.id].waiver)}",
+      "replace": "name a selector or a test",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] and why a waiver is refused, as a step for the agent with its own count",
+      "why": "the person corrects the wrong half of the waiver and is refused again"
+    },
+    {
+      "name": "intent that is a file crashes the first step",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "if (isFolder(intentDir))",
+      "replace": "if (statSync(intentDir, { throwIfNoEntry: false }))",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:start] asks the person when intent is a file",
+      "why": "a new person's first step is an internal error"
+    },
+    {
+      "name": "a link to nothing in intent crashes the first step",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "statSync(path, { throwIfNoEntry: false })?.isDirectory()",
+      "replace": "statSync(path).isDirectory()",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:start] asks the person when intent is a folder with a link to nothing",
+      "why": "a new person's first step is an internal error"
+    }
+  ]
+}

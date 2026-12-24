@@ -27,6 +27,8 @@ export const readJson = (root, path) => {
     throw invalid(path, 'not JSON');
   }
 };
+export const isObject = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
 export const filled = (value) =>
   typeof value === 'string' && value.trim() !== '';
 

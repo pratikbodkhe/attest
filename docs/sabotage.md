@@ -65,6 +65,8 @@ Sabotage runs 2 cases at once by default, each in a copy of the repository of it
 }
 ```
 
+A map with no `feature` name, or whose `cases` is not a list of objects, is named `INVALID` and nothing runs.
+
 ### requirements
 
 Each requirement has `id`, `requirement` and `tier` (`T1` to `T4`). It also has a text for `impact`, `blastRadius`, `security`, `ui` and `devops`.

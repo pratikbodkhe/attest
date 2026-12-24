@@ -55,8 +55,10 @@ const CONFLICT =
   '<<<<<<< HEAD\n{ "drafts": ["a"] }\n=======\n{ "drafts": ["b"] }\n>>>>>>> other\n';
 const NO_PIN = (version) =>
   `attest.json has no pin. A person runs: npx -y github:pratikbodkhe/attest pin v${version}`;
-const NEXT_STEP =
-  'Next: commit attest.json and .claude/settings.json, then write your first spec with /attest:spec-grill.';
+const NEXT_STEP = [
+  'Next: commit attest.json and .claude/settings.json, then save what you want built in intent/<feature>/request.md and run attest next.',
+  'In Claude Code, /attest:spec-grill does this with you.',
+];
 const NOT_A_RELEASE = (tag) =>
   `attest init: plugin ${tag} is not a release. Update the attest plugin and run init again.`;
 const SETTINGS_REFUSED = (why) =>
@@ -383,27 +385,22 @@ describe('R:project-root: the project is the git top-level', () => {
     },
   );
 
-  test(
-    'attest gate run from apps/web judges the top-level project and ignores an attest.json in apps/web',
-    () => {
-      const top = track(
-        project('attest-root-', {
-          'attest.json': {},
-          'spec/hostile-axes.json': [],
-          'spec/features/prices.json': {
-            ...SPEC_WITH_STEP,
-            status: 'grilling',
-          },
-          'apps/web/attest.json': '{ not json',
-        }),
-      );
-      const run = attest(['gate'], { cwd: join(top, 'apps', 'web') });
-      expect(run.lines).toContain(
-        'prices: grilling, 1 cases, 1 without a test',
-      );
-      expect(run.lines.filter((l) => l.startsWith('INVALID'))).toEqual([]);
-    },
-  );
+  test('attest gate run from apps/web judges the top-level project and ignores an attest.json in apps/web', () => {
+    const top = track(
+      project('attest-root-', {
+        'attest.json': {},
+        'spec/hostile-axes.json': [],
+        'spec/features/prices.json': {
+          ...SPEC_WITH_STEP,
+          status: 'grilling',
+        },
+        'apps/web/attest.json': '{ not json',
+      }),
+    );
+    const run = attest(['gate'], { cwd: join(top, 'apps', 'web') });
+    expect(run.lines).toContain('prices: grilling, 1 cases, 1 without a test');
+    expect(run.lines.filter((l) => l.startsWith('INVALID'))).toEqual([]);
+  });
 
   test.failing(
     'the stop hook in a session started in apps/web shows the steps of the top-level project',
@@ -536,7 +533,7 @@ describe('R:project-root: the project is the git top-level', () => {
     });
     expect({ status: run.status, lines: run.lines }).toEqual({
       status: 0,
-      lines: [`attest.json written at ${b}`, NEXT_STEP],
+      lines: [`attest.json written at ${b}`, ...NEXT_STEP],
     });
     expect(readJson(join(b, 'attest.json')).pin).toEqual({
       tag: 'v0.5.0',
@@ -673,7 +670,7 @@ describe('R:init-writes: attest init pins the release the plugin names', () => {
     });
     expect({ status: run.status, lines: run.lines }).toEqual({
       status: 0,
-      lines: [`attest.json written at ${dir}`, NEXT_STEP],
+      lines: [`attest.json written at ${dir}`, ...NEXT_STEP],
     });
   });
 
@@ -688,7 +685,7 @@ describe('R:init-writes: attest init pins the release the plugin names', () => {
     });
     expect({ status: run.status, lines: run.lines }).toEqual({
       status: 0,
-      lines: [`attest.json written at ${dir}`, NEXT_STEP],
+      lines: [`attest.json written at ${dir}`, ...NEXT_STEP],
     });
     expect(readJson(join(dir, 'attest.json')).pin).toEqual({
       tag: 'v0.4.0',
@@ -717,7 +714,7 @@ describe('R:init-writes: attest init pins the release the plugin names', () => {
     });
     expect({ status: out.status, stdout: out.stdout }).toEqual({
       status: 0,
-      stdout: `attest.json written at ${dir}\n${NEXT_STEP}\n`,
+      stdout: `attest.json written at ${dir}\n${NEXT_STEP.join('\n')}\n`,
     });
     expect(status(dir)).toEqual(['?? .claude/settings.json', '?? attest.json']);
   });
@@ -1049,7 +1046,7 @@ describe('R:teammates: init offers attest to everyone who opens the repository',
     const run = init(dir);
     expect({ status: run.status, lines: run.lines }).toEqual({
       status: 0,
-      lines: [`attest.json written at ${dir}`, NEXT_STEP],
+      lines: [`attest.json written at ${dir}`, ...NEXT_STEP],
     });
     expect(read(dir, '.claude/settings.json')).toBe(own);
     expect(status(dir)).toEqual(['?? attest.json']);
@@ -1486,7 +1483,7 @@ describe('X:partial-run: a cut init and a crashed hook', () => {
     const again = attest(['init'], { plugin, cwd: dir, env: up.env });
     expect({ status: again.status, lines: again.lines }).toEqual({
       status: 0,
-      lines: [`attest.json written at ${dir}`, NEXT_STEP],
+      lines: [`attest.json written at ${dir}`, ...NEXT_STEP],
     });
     expect(readJson(join(dir, 'attest.json')).pin).toEqual({
       tag: 'v0.5.0',
