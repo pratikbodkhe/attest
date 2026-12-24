@@ -233,8 +233,8 @@
       "name": "one wrong map hides the proof of every other feature",
       "requirement": "FH-1",
       "file": "core/sabotage.mjs",
-      "find": "  mapPaths(root, config.sabotage).flatMap((path) => {\n    try {\n      const { feature, cases } = loadMap(root, path);\n      return cases.map((c) => ({ ...c, feature }));\n    } catch {\n      return [];\n    }\n  });",
-      "replace": "{\n  try {\n    return loadFeatures(root, config.sabotage).flatMap(({ feature, cases }) =>\n      cases.map((c) => ({ ...c, feature })),\n    );\n  } catch {\n    return [];\n  }\n};",
+      "find": "  orNone(() => mapPaths(root, config.sabotage)).flatMap((path) =>\n    orNone(() => {\n      const { feature, cases } = loadMap(root, path);\n      return cases.map((c) => ({ ...c, feature }));\n    }),\n  );",
+      "replace": "  orNone(() =>\n    loadFeatures(root, config.sabotage).flatMap(({ feature, cases }) =>\n      cases.map((c) => ({ ...c, feature })),\n    ),\n  );",
       "test": "test/first-hour.test.js",
       "testName": "[X:faked-proof] a map of the wrong shape stops the verdicts of that file counting, and no others",
       "why": "a proven feature reads as not proven, and nothing names the file that is wrong"
@@ -298,6 +298,46 @@
       "test": "test/first-hour.test.js",
       "testName": "[R:next-before-approval] the intent comes first, as a step for the agent with its own count",
       "why": "work is done on cases while the request itself is not answered"
+    },
+    {
+      "name": "a maps folder that cannot be listed stops the gate",
+      "requirement": "FH-1",
+      "file": "core/sabotage.mjs",
+      "find": "orNone(() => mapPaths(root, config.sabotage)).flatMap",
+      "replace": "mapPaths(root, config.sabotage).flatMap",
+      "test": "test/first-hour.test.js",
+      "testName": "[X:faked-proof] a map of the wrong shape stops the verdicts of that file counting, and no others",
+      "why": "one bad path takes the answer away for every feature"
+    },
+    {
+      "name": "the step gives the wrong reason for a bad waiver",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "${waiverGap(spec.cases[first.id].waiver)}",
+      "replace": "name a selector or a test",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] and why a waiver is refused, as a step for the agent with its own count",
+      "why": "the person corrects the wrong half of the waiver and is refused again"
+    },
+    {
+      "name": "intent that is a file crashes the first step",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "if (isFolder(intentDir))",
+      "replace": "if (statSync(intentDir, { throwIfNoEntry: false }))",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:start] asks the person when intent is a file",
+      "why": "a new person's first step is an internal error"
+    },
+    {
+      "name": "a link to nothing in intent crashes the first step",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "statSync(path, { throwIfNoEntry: false })?.isDirectory()",
+      "replace": "statSync(path).isDirectory()",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:start] asks the person when intent is a folder with a link to nothing",
+      "why": "a new person's first step is an internal error"
     }
   ]
 }

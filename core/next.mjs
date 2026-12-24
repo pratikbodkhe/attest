@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { existsSync, readdirSync, statSync } from 'fs';
+import { readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { approvalProblems, caseBlockers } from './approval.mjs';
 import { loadAxes } from './config.mjs';
@@ -109,9 +109,11 @@ export function nextSteps(ctx) {
   }
   const intentDir = join(root, 'intent');
   const features = new Set(specs.map(({ spec }) => spec.feature));
-  if (existsSync(intentDir))
+  const isFolder = (path) =>
+    statSync(path, { throwIfNoEntry: false })?.isDirectory();
+  if (isFolder(intentDir))
     for (const name of readdirSync(intentDir).sort())
-      if (statSync(join(intentDir, name)).isDirectory() && !features.has(name))
+      if (isFolder(join(intentDir, name)) && !features.has(name))
         steps.push(
           step(
             name,

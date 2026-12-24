@@ -940,16 +940,22 @@ export function inputsOf(root, c, support) {
   }
 }
 
+const orNone = (read) => {
+  try {
+    return read();
+  } catch {
+    return [];
+  }
+};
+
 /** Every case in the sabotage maps, with its feature. A map that cannot be used proves nothing. */
 export const mapCases = (root, config) =>
-  mapPaths(root, config.sabotage).flatMap((path) => {
-    try {
+  orNone(() => mapPaths(root, config.sabotage)).flatMap((path) =>
+    orNone(() => {
       const { feature, cases } = loadMap(root, path);
       return cases.map((c) => ({ ...c, feature }));
-    } catch {
-      return [];
-    }
-  });
+    }),
+  );
 
 /**
  * Runs the curated cases of every feature map and returns the verdict lines and the exit code.

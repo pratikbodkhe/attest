@@ -7,6 +7,7 @@ const {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
 } = require('fs');
 const { tmpdir } = require('os');
 const { join } = require('path');
@@ -264,6 +265,24 @@ describe('R:start: a new repository gets one step for the person', () => {
       json: { status: 0, lines: [askJson(true)] },
     });
   }, 120000);
+
+  it.each([
+    ['a file', (dir) => write(dir, 'intent', 'Add tax.')],
+    [
+      'a folder with a link to nothing',
+      (dir) => {
+        mkdirSync(join(dir, 'intent'));
+        symlinkSync('gone', join(dir, 'intent', 'prices'));
+      },
+    ],
+  ])('[R:start] asks the person when intent is %s', (_label, make) => {
+    const dir = enrolledRepo();
+    make(dir);
+    expect(seen(run(['next'], { cwd: dir }))).toEqual({
+      status: 0,
+      lines: [ASK_LINE],
+    });
+  });
 
   it('[R:start] names the folder a first spec is written from', () => {
     const dir = enrolledRepo({
@@ -543,6 +562,20 @@ describe('R:next-before-approval: what is still missing is counted and never ski
       'then the waivers',
       { cases: EVERY_SEES },
       'fix the waiver of R:tax: name a selector or a test',
+      1,
+    ],
+    [
+      'and why a waiver is refused',
+      {
+        cases: {
+          ...EVERY_SEES,
+          'R:tax': {
+            sees: 'the price shows tax',
+            waiver: { test: 'test/prices.test.js > tax is added', why: '' },
+          },
+        },
+      },
+      'fix the waiver of R:tax: no why',
       1,
     ],
   ])(
@@ -978,12 +1011,17 @@ describe('X:faked-proof: no record hides a hole in the proof', () => {
     const otherWrong = merge();
     write(dir, 'sabotage/prices.json', '[]');
     jest();
+    const wrongShape = merge();
+    rmSync(join(dir, 'sabotage'), { recursive: true });
+    write(dir, 'sabotage', 'not a folder');
+    jest();
     expect({
       sabotage,
       proven,
       next,
       otherWrong,
-      wrongShape: merge(),
+      wrongShape,
+      noFolder: merge(),
     }).toEqual({
       sabotage: { status: 0, lines: ['1 of 1 caught'] },
       proven: { status: 0, lines: ['prices: 1 cases covered, 0 waived'] },
@@ -993,6 +1031,7 @@ describe('X:faked-proof: no record hides a hole in the proof', () => {
       },
       otherWrong: { status: 0, lines: ['prices: 1 cases covered, 0 waived'] },
       wrongShape: { status: 1, lines: [NOT_SABOTAGED] },
+      noFolder: { status: 1, lines: [NOT_SABOTAGED] },
     });
   }, 240000);
 
