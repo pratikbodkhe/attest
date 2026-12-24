@@ -1,0 +1,120 @@
+{
+  "feature": "first-hour",
+  "tier": "T2",
+  "status": "grilling",
+  "intent": {
+    "sources": ["intent/first-hour/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/first-hour/request.md",
+        "text": "attest next with no spec and no request says every spec is done and proven; it must say there is no spec yet and how to start."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/first-hour/request.md",
+        "text": "attest init names only a Claude command; it must give a step any agent or person can follow."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/first-hour/request.md",
+        "text": "attest report without a spec prints a Node type error; it must print the usage, like trace and cases."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/first-hour/request.md",
+        "text": "attest --help leaves out run."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/first-hour/request.md",
+        "text": "attest next asks for approval while attest approve still refuses; next must first ask for what is missing."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/first-hour/request.md",
+        "text": "attest approve accepts a waiver the gate then refuses; approve must refuse it with the same reason."
+      },
+      {
+        "id": "Q7",
+        "source": "intent/first-hour/request.md",
+        "text": "A break-it file of the wrong shape checks nothing and exits 0; it must be named and exit 1."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "start",
+      "from": ["Q1"],
+      "ears": "WHEN attest next runs in a project where spec/features holds no file ending in .json and intent holds no folder THE command SHALL give exactly one step, the person's, with the line no spec yet: ask the person what to build, save their words in intent/<feature>/request.md, then run attest next again; the text output SHALL be that line after ASK THE PERSON: with no feature name before it, the same with and without attest.json; with --json in a project that has attest.json or tools/attest the step SHALL have feature null, who person and more 0, under schema 1; the command SHALL exit 0; the line nothing to do: every spec is done and proven SHALL appear only when at least one spec file exists; with --json a repository without attest.json and without tools/attest SHALL still print exactly {\"schema\":1,\"enrolled\":false,\"steps\":[]}"
+    },
+    {
+      "id": "init",
+      "from": ["Q2"],
+      "ears": "WHEN attest init has written attest.json THE last two lines it prints SHALL be Next: commit attest.json and .claude/settings.json, then save what you want built in intent/<feature>/request.md and run attest next. and In Claude Code, /attest:spec-grill does this with you.; a run that finds attest.json already there SHALL print what it prints today"
+    },
+    {
+      "id": "report",
+      "from": ["Q3"],
+      "ears": "WHEN attest report runs without a spec, with or without --out and --json, THE command SHALL print the one usage line and exit 1, as trace, cases and approve do, and write no file"
+    },
+    {
+      "id": "help",
+      "from": ["Q4"],
+      "ears": "THE usage line SHALL name run -- <test command> between report <spec> [--out <file>] [--json] and stats [--base <ref>] [--since <day>] [--json], and SHALL name every command attest accepts except same-agent"
+    },
+    {
+      "id": "next-before-approval",
+      "from": ["Q5", "Q6"],
+      "ears": "WHILE a spec with an intent block has no approval, or changed since its approval, THE step attest next gives for it SHALL be the agent's as long as attest approve would refuse the spec, the first that applies of: the intent problem in the words attest next uses today; say what the person sees in <case id> for the first owed case with no sees; fix the waiver of <case id>: <reason> for the first owed case whose waiver attest approve refuses; more SHALL count the further problems of that same kind; only a spec attest approve accepts SHALL get the step for the person, in the words attest next uses today; this SHALL hold for status grilling, building and done alike; a spec still grilling and listed in drafts SHALL get no step, as today"
+    },
+    {
+      "id": "waiver",
+      "from": ["Q6"],
+      "ears": "IF a case the spec owes has a waiver that names neither a selector nor a test, or names one and has no why, THE command attest approve SHALL print, after the summary and for each such case, BAD WAIVER <feature> <case id>: name a selector or a test or BAD WAIVER <feature> <case id>: no why, the reason the gate gives, save or change no approval and exit 1, with and without --by; a waiver that is not an object names neither; attest approve SHALL check nothing else about a waiver: a selector or a test that does not exist yet, has not run or does not pass SHALL not stop an approval, because the spec is approved before the code and the tests are written, and the gate keeps judging those"
+    },
+    {
+      "id": "map-shape",
+      "from": ["Q7"],
+      "ears": "IF a file ending in .json in the sabotage maps folder holds JSON that is not an object with a feature that is a text of at least one letter and cases that is a list of objects THE command attest sabotage SHALL, in every form (plain, --check, --changed, --shard, --feature, --case, and also when --feature names another feature), print INVALID <path>: must be {\"feature\": \"<name>\", \"cases\": [...]} for the first such file in name order, run no case, write no result and exit 1; an empty list of cases is valid, and so are other keys such as requirements; a file that is not JSON SHALL keep its line INVALID <path>: not JSON; attest gate and attest next SHALL keep running with such a file there and SHALL count no sabotage verdict for a case of that file as proof"
+    }
+  ],
+  "cases": {
+    "R:start": {
+      "sees": "in a new git repository with attest.json {} attest next prints exactly ASK THE PERSON: no spec yet: ask the person what to build, save their words in intent/<feature>/request.md, then run attest next again and exits 0; attest next --json prints exactly {\"schema\":1,\"enrolled\":true,\"steps\":[{\"id\":\"f8428c7d\",\"feature\":null,\"who\":\"person\",\"line\":\"no spec yet: ask the person what to build, save their words in intent/<feature>/request.md, then run attest next again\",\"more\":0}]} and exits 0; with only a file intent/notes.md both print the same; with a folder intent/prices the one line is prices: write spec/features/prices.json from intent/prices/ with the spec-grill skill, quoting it in an intent block; with one spec that is done and proven it prints nothing to do: every spec is done and proven; without attest.json attest next prints the same ASK THE PERSON line and attest next --json prints exactly {\"schema\":1,\"enrolled\":false,\"steps\":[]}; the stop hook of the plugin lets an agent stop in that new repository, with no block"
+    },
+    "R:init": {
+      "sees": "in a repository without attest.json attest init prints attest.json written at <top-level path> and then, as its last two lines, Next: commit attest.json and .claude/settings.json, then save what you want built in intent/<feature>/request.md and run attest next. and In Claude Code, /attest:spec-grill does this with you.; a second attest init there prints attest.json pins <tag> and neither of the two lines"
+    },
+    "R:report": {
+      "sees": "attest report, attest report --json and attest report --out page.html each print only the line that starts with usage: attest init, exit 1 and leave no new file; attest report spec/features/prices.json still writes its page and prints wrote and the path"
+    },
+    "R:help": {
+      "sees": "attest --help prints one line that holds | report <spec> [--out <file>] [--json] | run -- <test command> | stats [--base <ref>] [--since <day>] [--json] | and exits 0; each of init, cases, gate, findings, collect, sync, pin, join, sabotage, eval, doctor, trace, approve, next, judge, report, run and stats is named in it, and same-agent is not"
+    },
+    "R:next-before-approval": {
+      "sees": "for a spec prices with an intent block and no approval, in each status grilling, building and done: with no sees for X:day-boundary attest next prints prices: say what the person sees in X:day-boundary, with no ASK THE PERSON, and attest approve spec/features/prices.json --by Sam exits 1 and saves nothing; with every sees filled and a waiver of X:day-boundary that holds only a why it prints prices: fix the waiver of X:day-boundary: name a selector or a test and approve exits 1; with a quote no rule answers it prints prices: answer Q2 with a rule, fact or write, or mark it out of scope with the reason and approve exits 1; once all three are right it prints prices: ASK THE PERSON: show the person the spec with attest approve spec/features/prices.json and ask them to approve it, and attest approve spec/features/prices.json --by Sam exits 0; a spec that was approved and then lost the sees of X:day-boundary gets prices: say what the person sees in X:day-boundary first, and after the sees is back with other words prices: ASK THE PERSON: the spec changed since it was approved (what the person sees in X:day-boundary changed); show it with attest approve spec/features/prices.json and ask the person to approve again"
+    },
+    "R:waiver": {
+      "sees": "attest approve spec/features/prices.json --by Sam on a spec whose X:day-boundary waiver holds only a why prints the summary and then BAD WAIVER prices X:day-boundary: name a selector or a test, exits 1 and leaves no spec/approvals/prices.json; without --by it prints the same line and exits 1; a waiver with a test and an empty why prints BAD WAIVER prices X:day-boundary: no why; with two such waivers both lines are printed; over an approval saved earlier the file stays byte for byte as it was; a waiver with a why that names a test not written yet, or a selector in a file not written yet, is approved: the last line is approved prices by Sam on <day>; saved spec/approvals/prices.json"
+    },
+    "R:map-shape": {
+      "sees": "with sabotage/prices.json holding a list, the text null, {\"feature\": \"prices\", \"breaks\": []} or {\"cases\": []}, each of attest sabotage, attest sabotage --check, attest sabotage --changed, attest sabotage --shard 1/2, attest sabotage --case anything and attest sabotage --feature other prints exactly INVALID sabotage/prices.json: must be {\"feature\": \"<name>\", \"cases\": [...]}, exits 1 and starts no test; {\"feature\": \"prices\", \"cases\": []} with attest sabotage --check prints checked 0 cases in 1 feature and exits 0, also with \"requirements\": [] beside it; a file that is not JSON prints INVALID sabotage/prices.json: not JSON"
+    },
+    "X:stale-proof": {
+      "sees": "in the new repository attest next --json run twice in a row gives the same one step with the same id f8428c7d; after the person's words are saved in intent/prices/request.md the next attest next prints only the step to write spec/features/prices.json, and after the intent folder is removed again it prints the ASK THE PERSON line again"
+    },
+    "X:hostile-input": {
+      "sees": "a waiver that is a text, a list, a number or an empty object is refused by attest approve with BAD WAIVER prices X:day-boundary: name a selector or a test; a sabotage file whose cases is a text, whose cases holds a number or null in place of a case, or whose feature is an empty text, only spaces or a number is refused with the INVALID line of R:map-shape; none of these prints a Node error or a line that starts with FAILED"
+    },
+    "X:partial-run": {
+      "sees": "with one good sabotage file whose case was caught before and one of the wrong shape, attest sabotage runs no case of the good file, prints only the INVALID line that names the wrong one, exits 1 and leaves .receipts/sabotage.json byte for byte as it was; with two files of the wrong shape only the first in name order is named"
+    },
+    "X:faked-proof": {
+      "sees": "a waiver made incomplete after the approval was saved does not hide behind that approval: with status building and no test named in the spec, attest gate prints BAD WAIVER prices X:day-boundary: name a selector or a test among its lines and exits 1; in a repository whose attest.json requires sabotage for prices, with a caught verdict on record and sabotage/prices.json then made a list, attest gate --merge prints NOT SABOTAGED prices R:tax: no sabotage case caught on the current code and test names one of its tests; run attest sabotage and exits 1; attest gate --merge in a repository with no spec still prints NO SPECS: a merge needs at least one spec in spec/features and exits 1"
+    },
+    "X:elsewhere": {
+      "sees": "in the new repository attest next, attest next --json and attest report run from a folder inside it, and with --root <its path> from outside it, print the same and exit the same as from its top, with options before or after the command"
+    }
+  }
+}
