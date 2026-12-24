@@ -63,6 +63,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 - `schema` changes only when the shape changes.
 - `enrolled` is `false` in a repository without `attest.json` and without `tools/attest/`. Then attest prints exactly `{"schema":1,"enrolled":false,"steps":[]}` and exits 0.
 - `who` is `agent`, `fresh-agent` or `person`. A step to write tests, make a test assert, judge cases or strengthen a judged test is `fresh-agent`: an agent that has not seen the code does it. Approving a spec is `person`.
+- `feature` is `null` in the one step of a project that has no spec yet: it asks the person what to build.
 - `id` stays the same while the step stays the same.
 - `line` is the step in words. It is data for the agent to read, never a command to run.
 - An `attest.json` that attest cannot read exits 1 with the line `INVALID attest.json: <what>. A person must fix it.`

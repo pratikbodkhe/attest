@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { existsSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
-import { approvalProblems } from './approval.mjs';
+import { approvalProblems, caseBlockers } from './approval.mjs';
 import { loadAxes } from './config.mjs';
 import { gate } from './gate.mjs';
 import { intentProblems } from './intent.mjs';
@@ -9,7 +9,6 @@ import { judged as isJudged, judgeTasks } from './judge.mjs';
 import { isFailing } from './proof.mjs';
 import { linkedSpec } from './ids.mjs';
 import { generateIds, loadSpec } from './spec.mjs';
-import { filled } from './util.mjs';
 
 // attest next: the one thing to do next for each feature, worded as an instruction, and who does
 // it. An agent works the agent steps; a fresh-agent step (writing or judging tests) goes to an
@@ -68,6 +67,19 @@ function intentStep(root, spec) {
   return step(spec.feature, 'agent', text ?? first.line, rest.length);
 }
 
+function caseStep(spec, ids) {
+  const [first, ...rest] = caseBlockers(spec, ids);
+  if (!first) return undefined;
+  return step(
+    spec.feature,
+    'agent',
+    first.code === 'NO SEES'
+      ? `say what the person sees in ${first.id}`
+      : first.line.replace(`BAD WAIVER ${spec.feature} `, 'fix the waiver of '),
+    rest.filter(({ code }) => code === first.code).length,
+  );
+}
+
 /** One step per feature, in feature order, plus a step for intent that has no spec yet. */
 export function nextSteps(ctx) {
   const { root } = ctx;
@@ -107,6 +119,14 @@ export function nextSteps(ctx) {
             `write spec/features/${name}.json from intent/${name}/ with the spec-grill skill, quoting it in an intent block`,
           ),
         );
+  if (!names.length && !steps.length)
+    steps.push(
+      step(
+        null,
+        'person',
+        'no spec yet: ask the person what to build, save their words in intent/<feature>/request.md, then run attest next again',
+      ),
+    );
 
   const judged = gate(ctx, false).entries.filter((e) => e.code);
   const unsabotaged = ctx.config.requireSabotage.size
@@ -126,37 +146,26 @@ export function nextSteps(ctx) {
     const sees = (id) => spec.cases?.[id]?.sees ?? 'what the spec says';
     // A draft attest.json lists may stay unfinished; nothing is asked of it.
     if (spec.status === 'grilling' && ctx.config.drafts.has(feature)) continue;
-    if (spec.status === 'grilling') {
-      if (!spec.intent) {
-        steps.push(
-          step(
-            feature,
-            'agent',
-            `save what the person asked for under intent/${feature}/ and quote it in an intent block`,
-          ),
-        );
-        continue;
-      }
-      const traced = intentStep(root, spec);
-      if (traced) {
-        steps.push(traced);
-        continue;
-      }
-      const unseen = ids.filter((id) => !filled(spec.cases?.[id]?.sees));
-      if (unseen.length) {
-        steps.push(
-          step(
-            feature,
-            'agent',
-            `say what the person sees in ${unseen[0]}`,
-            unseen.length - 1,
-          ),
-        );
-        continue;
-      }
+    const grilling = spec.status === 'grilling';
+    if (grilling && !spec.intent) {
+      steps.push(
+        step(
+          feature,
+          'agent',
+          `save what the person asked for under intent/${feature}/ and quote it in an intent block`,
+        ),
+      );
+      continue;
     }
     if (spec.intent) {
       const pending = approvalProblems(root, spec);
+      const blocked =
+        intentStep(root, spec) ??
+        (grilling || pending.length ? caseStep(spec, ids) : undefined);
+      if (blocked) {
+        steps.push(blocked);
+        continue;
+      }
       if (pending.length) {
         const changed = pending.filter(
           (p) => p.code === 'CHANGED SINCE APPROVAL',
@@ -172,7 +181,7 @@ export function nextSteps(ctx) {
         );
         continue;
       }
-      if (spec.status === 'grilling') {
+      if (grilling) {
         steps.push(
           step(
             feature,
@@ -182,21 +191,6 @@ export function nextSteps(ctx) {
         );
         continue;
       }
-      const traced = intentStep(root, spec);
-      if (traced) {
-        steps.push(traced);
-        continue;
-      }
-    }
-    if (spec.status === 'grilling') {
-      steps.push(
-        step(
-          feature,
-          'agent',
-          'finish grilling the spec, then set status to building',
-        ),
-      );
-      continue;
     }
     const own = judged.filter((e) => e.feature === feature);
     const first = global ?? own[0];
@@ -287,6 +281,6 @@ export function nextLines(steps) {
   if (!steps.length) return ['nothing to do: every spec is done and proven'];
   return steps.map(
     (s) =>
-      `${s.feature}: ${s.who === 'person' ? 'ASK THE PERSON: ' : ''}${s.line}${s.more ? ` (and ${s.more} more)` : ''}`,
+      `${s.feature === null ? '' : `${s.feature}: `}${s.who === 'person' ? 'ASK THE PERSON: ' : ''}${s.line}${s.more ? ` (and ${s.more} more)` : ''}`,
   );
 }

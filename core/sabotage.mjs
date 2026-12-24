@@ -52,7 +52,7 @@ import {
 import { carries, functionForm, marksIn, testTitles } from './ids.mjs';
 import { testFilesWhere } from './spec.mjs';
 import { testsNamed } from './proof.mjs';
-import { inside, invalid, readJson } from './util.mjs';
+import { filled, inside, invalid, isObject, readJson } from './util.mjs';
 import { isGradle, isJunitCase, isJunitTestCode } from './junit.mjs';
 
 const KINDS = [
@@ -839,6 +839,13 @@ function loadFeatures(root, config, wanted) {
     .map((name) => {
       const path = `${config.mapsDir}/${name}`;
       const map = readJson(root, path);
+      if (
+        !isObject(map) ||
+        !filled(map.feature) ||
+        !Array.isArray(map.cases) ||
+        !map.cases.every(isObject)
+      )
+        throw invalid(path, 'must be {"feature": "<name>", "cases": [...]}');
       return {
         path,
         ...map,

@@ -167,7 +167,8 @@ export function init(start, version) {
     ...kept.map(note),
     note(`attest.json written at ${root}`),
     note(
-      'Next: commit attest.json and .claude/settings.json, then write your first spec with /attest:spec-grill.',
+      'Next: commit attest.json and .claude/settings.json, then save what you want built in intent/<feature>/request.md and run attest next.',
     ),
+    note('In Claude Code, /attest:spec-grill does this with you.'),
   ];
 }

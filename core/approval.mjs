@@ -2,7 +2,15 @@ import { createHash } from 'crypto';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { intentProblems } from './intent.mjs';
-import { cannotRead, filled, invalid, note, problem } from './util.mjs';
+import { waiverGap } from './proof.mjs';
+import {
+  cannotRead,
+  filled,
+  invalid,
+  isObject,
+  note,
+  problem,
+} from './util.mjs';
 
 // A person approves what the spec says before tests and code are written against it. The approval
 // keeps a fingerprint of what they approved, never a second copy of the text: one per quote, rule,
@@ -54,9 +62,6 @@ function digestOf(content) {
   for (const name of Object.keys(items)) items[name] = items[name].slice(0, 12);
   return { v: 1, sha256: whole, tier: content.tier, items };
 }
-
-const isObject = (value) =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const wellFormed = ({ digest, by, at }) =>
   filled(by) &&
@@ -189,6 +194,35 @@ export function summaryLines(spec) {
   return lines;
 }
 
+/** What stops an approval in the cases: no words for what the person sees, or a waiver that names nothing. */
+export function caseBlockers(spec, ids) {
+  const blocking = [];
+  for (const id of ids)
+    if (!filled(spec.cases?.[id]?.sees))
+      blocking.push(
+        problem(
+          'NO SEES',
+          `NO SEES ${spec.feature} ${id}: say what the person sees before approval`,
+          spec.feature,
+          id,
+        ),
+      );
+  for (const id of ids) {
+    const waiver = spec.cases?.[id]?.waiver;
+    const reason = waiver ? waiverGap(waiver) : undefined;
+    if (reason)
+      blocking.push(
+        problem(
+          'BAD WAIVER',
+          `BAD WAIVER ${spec.feature} ${id}: ${reason}`,
+          spec.feature,
+          id,
+        ),
+      );
+  }
+  return blocking;
+}
+
 /** attest approve: shows the spec, or records the approval when a person's name is given. */
 export function approve(root, rel, spec, ids, by) {
   if (!spec.intent)
@@ -199,17 +233,7 @@ export function approve(root, rel, spec, ids, by) {
         spec.feature,
       ),
     ];
-  const blocking = intentProblems(root, spec);
-  const unseen = ids.filter((id) => !filled(spec.cases?.[id]?.sees));
-  for (const id of unseen)
-    blocking.push(
-      problem(
-        'NO SEES',
-        `NO SEES ${spec.feature} ${id}: say what the person sees before approval`,
-        spec.feature,
-        id,
-      ),
-    );
+  const blocking = [...intentProblems(root, spec), ...caseBlockers(spec, ids)];
   const summary = summaryLines(spec).map(note);
   if (blocking.length) return [...summary, ...blocking];
   if (!by)
