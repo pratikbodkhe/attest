@@ -22,7 +22,7 @@
         ],
         "edge": [
           "test/first-hour.test.js > [R:next-before-approval] a question added after a grilling spec was approved is asked first",
-          "test/first-hour.test.js > [R:next-before-approval] counts only what is missing in the same way",
+          "test/first-hour.test.js > [R:waiver] looks only at the cases the spec owes",
           "test/first-hour.test.js > [R:waiver] a waiver with a test and an empty why has no why"
         ]
       }
@@ -103,8 +103,8 @@
       "name": "only a grilling spec is checked before the person is asked",
       "requirement": "FH-1",
       "file": "core/next.mjs",
-      "find": "grilling || pending.length ? caseStep",
-      "replace": "grilling ? caseStep",
+      "find": "if (pending.length) blocked = caseStep(spec, ids);",
+      "replace": "",
       "test": "test/first-hour.test.js",
       "testName": "[R:next-before-approval] building: each refusal is the agent step, then the person step",
       "why": "the person is asked to approve a spec that approve then refuses"
@@ -113,8 +113,8 @@
       "name": "an approved grilling spec is not checked again",
       "requirement": "FH-1",
       "file": "core/next.mjs",
-      "find": "grilling || pending.length ? caseStep",
-      "replace": "pending.length ? caseStep",
+      "find": "intentStep(root, spec) ?? (grilling ? caseStep(spec, ids) : undefined);",
+      "replace": "intentStep(root, spec);",
       "test": "test/first-hour.test.js",
       "testName": "[R:next-before-approval] a question added after a grilling spec was approved is asked first",
       "why": "tests are written while a question the project asks has no answer"
@@ -123,8 +123,8 @@
       "name": "a request changed after approval is not noticed",
       "requirement": "FH-1",
       "file": "core/next.mjs",
-      "find": "intentStep(root, spec) ??",
-      "replace": "(grilling ? undefined : intentStep(root, spec)) ??",
+      "find": "intentStep(root, spec) ?? (grilling ?",
+      "replace": "(grilling ? undefined : intentStep(root, spec)) ?? (grilling ?",
       "test": "test/first-hour.test.js",
       "testName": "[R:next-before-approval] grilling: an approved spec whose request changed asks for the quote",
       "why": "tests are written for words the person no longer asked for"
@@ -136,14 +136,14 @@
       "find": "rest.filter(({ code }) => code === first.code).length",
       "replace": "rest.length",
       "test": "test/first-hour.test.js",
-      "testName": "[R:next-before-approval] counts only what is missing in the same way",
+      "testName": "[R:next-before-approval] then what the person sees, as a step for the agent with its own count",
       "why": "the person reads a wrong number of answers still to give"
     },
     {
       "name": "a waiver that names nothing is approved",
       "requirement": "FH-1",
       "file": "core/proof.mjs",
-      "find": "if (!waiver.selector && !waiver.test) return 'name a selector or a test';",
+      "find": "if (!filled(waiver?.selector) && !filled(waiver?.test))\n    return 'name a selector or a test';",
       "replace": "",
       "test": "test/first-hour.test.js",
       "testName": "[R:waiver] refuses a waiver with only a why, with and without --by, and saves nothing",
@@ -163,7 +163,7 @@
       "name": "approve never looks at waivers",
       "requirement": "FH-1",
       "file": "core/approval.mjs",
-      "find": "waiver ? waiverGap(waiver) : undefined",
+      "find": "waiver === undefined ? undefined : waiverGap(waiver)",
       "replace": "undefined",
       "test": "test/first-hour.test.js",
       "testName": "[R:waiver] names both bad waivers when a spec has two",
@@ -173,7 +173,7 @@
       "name": "a map that is null crashes the command",
       "requirement": "FH-1",
       "file": "core/sabotage.mjs",
-      "find": "        !isObject(map) ||\n",
+      "find": "    !isObject(map) ||\n",
       "replace": "",
       "test": "test/first-hour.test.js",
       "testName": "[R:map-shape] refuses a map with the text null in every form and starts no case",
@@ -183,7 +183,7 @@
       "name": "a map without a feature is run",
       "requirement": "FH-1",
       "file": "core/sabotage.mjs",
-      "find": "        !filled(map.feature) ||\n",
+      "find": "    typeof map.feature !== 'string' ||\n    !/\\p{L}/u.test(map.feature) ||\n",
       "replace": "",
       "test": "test/first-hour.test.js",
       "testName": "[R:map-shape] refuses a map with no feature in every form and starts no case",
@@ -193,7 +193,7 @@
       "name": "a feature of only spaces is taken as a name",
       "requirement": "FH-1",
       "file": "core/sabotage.mjs",
-      "find": "!filled(map.feature)",
+      "find": "!/\\p{L}/u.test(map.feature)",
       "replace": "!map.feature",
       "test": "test/first-hour.test.js",
       "testName": "[X:hostile-input] sabotage refuses a map whose feature is only spaces",
@@ -203,8 +203,8 @@
       "name": "a map without cases passes as checked",
       "requirement": "FH-1",
       "file": "core/sabotage.mjs",
-      "find": "        !Array.isArray(map.cases) ||\n        !map.cases.every(isObject)",
-      "replace": "        !(map.cases ?? []).every(isObject)",
+      "find": "    !Array.isArray(map.cases) ||\n    !map.cases.every(isObject)",
+      "replace": "    !(map.cases ?? []).every(isObject)",
       "test": "test/first-hour.test.js",
       "testName": "[R:map-shape] refuses a map with no cases in every form and starts no case",
       "why": "a map in the wrong shape reads as a clean run of no cases"
@@ -213,8 +213,8 @@
       "name": "a case that is a number reaches the runner",
       "requirement": "FH-1",
       "file": "core/sabotage.mjs",
-      "find": "        !Array.isArray(map.cases) ||\n        !map.cases.every(isObject)",
-      "replace": "        !Array.isArray(map.cases)",
+      "find": "    !Array.isArray(map.cases) ||\n    !map.cases.every(isObject)",
+      "replace": "    !Array.isArray(map.cases)",
       "test": "test/first-hour.test.js",
       "testName": "[X:hostile-input] sabotage refuses a map whose cases holds a number",
       "why": "the person reads an internal error instead of which file to fix"
@@ -223,11 +223,81 @@
       "name": "a wrong map is skipped when another feature is named",
       "requirement": "FH-1",
       "file": "core/sabotage.mjs",
-      "find": "      if (\n        !isObject(map) ||",
-      "replace": "      if (wanted && map?.feature !== wanted)\n        return { path, feature: map?.feature, cases: [] };\n      if (\n        !isObject(map) ||",
+      "find": "    .map((path) => loadMap(root, path))\n",
+      "replace": "    .filter((path) => !wanted || path.endsWith(`/${wanted}.json`))\n    .map((path) => loadMap(root, path))\n",
       "test": "test/first-hour.test.js",
       "testName": "[R:map-shape] refuses a map with a list in every form and starts no case",
       "why": "a broken map stays hidden until someone runs all of them"
+    },
+    {
+      "name": "one wrong map hides the proof of every other feature",
+      "requirement": "FH-1",
+      "file": "core/sabotage.mjs",
+      "find": "  mapPaths(root, config.sabotage).flatMap((path) => {\n    try {\n      const { feature, cases } = loadMap(root, path);\n      return cases.map((c) => ({ ...c, feature }));\n    } catch {\n      return [];\n    }\n  });",
+      "replace": "{\n  try {\n    return loadFeatures(root, config.sabotage).flatMap(({ feature, cases }) =>\n      cases.map((c) => ({ ...c, feature })),\n    );\n  } catch {\n    return [];\n  }\n};",
+      "test": "test/first-hour.test.js",
+      "testName": "[X:faked-proof] a map of the wrong shape stops the verdicts of that file counting, and no others",
+      "why": "a proven feature reads as not proven, and nothing names the file that is wrong"
+    },
+    {
+      "name": "a cut approval file hides the steps of a spec being grilled",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "const pending = blocked ? [] : approvalProblems(root, spec);",
+      "replace": "const pending = approvalProblems(root, spec);",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] an approval file cut by a merge hides no step of a spec being grilled",
+      "why": "a merge conflict in one file stops every step"
+    },
+    {
+      "name": "a waiver that is an empty text is let through",
+      "requirement": "FH-1",
+      "file": "core/approval.mjs",
+      "find": "waiver === undefined ? undefined",
+      "replace": "!waiver ? undefined",
+      "test": "test/first-hour.test.js",
+      "testName": "[X:hostile-input] approve refuses a waiver that is an empty text",
+      "why": "approve accepts a case with neither a test nor a waiver"
+    },
+    {
+      "name": "a waiver named by a space is let through",
+      "requirement": "FH-1",
+      "file": "core/proof.mjs",
+      "find": "if (!filled(waiver?.selector) && !filled(waiver?.test))",
+      "replace": "if (!waiver?.selector && !waiver?.test)",
+      "test": "test/first-hour.test.js",
+      "testName": "[X:hostile-input] approve refuses a waiver that is a test of only spaces",
+      "why": "approve accepts what the gate refuses later"
+    },
+    {
+      "name": "the missing answers go to a fresh agent",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "    'agent',\n    first.code === 'NO SEES'",
+      "replace": "    'fresh-agent',\n    first.code === 'NO SEES'",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] then the waivers, as a step for the agent with its own count",
+      "why": "an agent that knows nothing of the talk is asked to finish it"
+    },
+    {
+      "name": "a waiver of a case the spec does not owe blocks approval",
+      "requirement": "FH-1",
+      "file": "core/approval.mjs",
+      "find": "  for (const id of ids) {\n    const waiver",
+      "replace": "  for (const id of Object.keys(spec.cases ?? {})) {\n    const waiver",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:waiver] looks only at the cases the spec owes",
+      "why": "the person cannot approve a spec because of a case that no longer counts"
+    },
+    {
+      "name": "the case step comes before the intent step",
+      "requirement": "FH-1",
+      "file": "core/next.mjs",
+      "find": "intentStep(root, spec) ?? (grilling ? caseStep(spec, ids) : undefined);",
+      "replace": "(grilling ? caseStep(spec, ids) : undefined) ?? intentStep(root, spec);",
+      "test": "test/first-hour.test.js",
+      "testName": "[R:next-before-approval] the intent comes first, as a step for the agent with its own count",
+      "why": "work is done on cases while the request itself is not answered"
     }
   ]
 }

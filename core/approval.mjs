@@ -209,7 +209,7 @@ export function caseBlockers(spec, ids) {
       );
   for (const id of ids) {
     const waiver = spec.cases?.[id]?.waiver;
-    const reason = waiver ? waiverGap(waiver) : undefined;
+    const reason = waiver === undefined ? undefined : waiverGap(waiver);
     if (reason)
       blocking.push(
         problem(

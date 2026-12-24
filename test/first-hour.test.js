@@ -515,21 +515,58 @@ describe('R:next-before-approval: what is still missing is counted and never ski
     }).toEqual({ approved: 0, next: { status: 0, lines: [SAY_NIGHT] } });
   }, 120000);
 
-  it('[R:next-before-approval] counts only what is missing in the same way', () => {
+  const MISSING_IN_TWO_CASES = {
+    'R:tax': { sees: 'the price shows tax', waiver: { why: 'later' } },
+    'R:money': { sees: '$3.5 shows as $3.50', waiver: { why: 'later' } },
+  };
+  const EVERY_SEES = {
+    ...MISSING_IN_TWO_CASES,
+    'X:day-boundary': { sees: 'the day the person sees' },
+    'X:night': { sees: 'the same total' },
+  };
+  const UNANSWERED = prices().rules.map((rule) => ({ ...rule, from: [] }));
+
+  it.each([
+    [
+      'the intent comes first',
+      { rules: UNANSWERED, cases: MISSING_IN_TWO_CASES },
+      'answer Q1 with a rule, fact or write, or mark it out of scope with the reason',
+      3,
+    ],
+    [
+      'then what the person sees',
+      { cases: MISSING_IN_TWO_CASES },
+      'say what the person sees in X:day-boundary',
+      1,
+    ],
+    [
+      'then the waivers',
+      { cases: EVERY_SEES },
+      'fix the waiver of R:tax: name a selector or a test',
+      1,
+    ],
+  ])(
+    '[R:next-before-approval] %s, as a step for the agent with its own count',
+    (_label, parts, line, more) => {
+      const dir = newRepo();
+      askedAtNight(dir);
+      write(dir, 'attest.json', '{}');
+      putSpec(dir, prices(parts));
+      const { steps } = body(run(['next', '--json'], { cwd: dir }));
+      expect(steps.map(({ id, ...rest }) => rest)).toEqual([
+        { feature: 'prices', who: 'agent', line, more },
+      ]);
+    },
+    120000,
+  );
+
+  it('[R:next-before-approval] an approval file cut by a merge hides no step of a spec being grilled', () => {
     const dir = newRepo();
-    askedAtNight(dir);
-    putSpec(
-      dir,
-      prices({
-        cases: {
-          'R:tax': { sees: 'the price shows tax', waiver: { why: 'later' } },
-          'R:money': { sees: '$3.5 shows as $3.50' },
-        },
-      }),
-    );
+    putSpec(dir, withoutDaySees('grilling'));
+    write(dir, APPROVAL, '<<<<<<<');
     expect(seen(run(['next'], { cwd: dir }))).toEqual({
       status: 0,
-      lines: [`${SAY_DAY} (and 1 more)`],
+      lines: [SAY_DAY],
     });
   }, 120000);
 });
@@ -554,11 +591,7 @@ describe('R:waiver: approve refuses a waiver it cannot use', () => {
         last: withBy.out.lines.at(-1),
         saved: approvalSaved(withBy.dir),
       },
-      withoutBy: {
-        status: withoutBy.status,
-        last: withoutBy.lines.at(-1),
-        saved: approvalSaved(plain),
-      },
+      withoutBy: { ...seen(withoutBy), saved: approvalSaved(plain) },
     }).toEqual({
       withBy: {
         first: 'prices (T1, building), from intent/prices/brief.md',
@@ -566,7 +599,19 @@ describe('R:waiver: approve refuses a waiver it cannot use', () => {
         last: BAD_WAIVER_NAME,
         saved: false,
       },
-      withoutBy: { status: 1, last: BAD_WAIVER_NAME, saved: false },
+      withoutBy: { status: 1, lines: withBy.out.lines, saved: false },
+    });
+  }, 120000);
+
+  it('[R:waiver] looks only at the cases the spec owes', () => {
+    const dir = newRepo();
+    const spec = prices({ status: 'building' });
+    spec.cases['X:gone'] = { waiver: { why: 'later' } };
+    putSpec(dir, spec);
+    const out = run(['approve', SPEC, '--by', 'Sam'], { cwd: dir });
+    expect({ status: out.status, saved: approvalSaved(dir) }).toEqual({
+      status: 0,
+      saved: true,
     });
   }, 120000);
 
@@ -739,6 +784,12 @@ describe('X:hostile-input: a wrong waiver or map never crashes a command', () =>
     ['a list', ['the day is the phone clock']],
     ['a number', 7],
     ['an empty object', {}],
+    ['an empty text', ''],
+    ['zero', 0],
+    ['false', false],
+    ['null', null],
+    ['a test of only spaces', { test: ' ', why: 'later' }],
+    ['a selector of only spaces', { selector: ' ', why: 'later' }],
   ];
 
   it.each(WAIVERS)(
@@ -769,6 +820,7 @@ describe('X:hostile-input: a wrong waiver or map never crashes a command', () =>
     ['feature is an empty text', { feature: '', cases: [] }],
     ['feature is only spaces', { feature: '   ', cases: [] }],
     ['feature is a number', { feature: 7, cases: [] }],
+    ['feature has no letter', { feature: '1-2', cases: [] }],
   ];
 
   it.each(MAPS)(
@@ -860,7 +912,7 @@ describe('X:faked-proof: no record hides a hole in the proof', () => {
     });
   }, 120000);
 
-  it('[X:faked-proof] a map of the wrong shape stops a caught verdict counting at the gate', () => {
+  it('[X:faked-proof] a map of the wrong shape stops the verdicts of that file counting, and no others', () => {
     const dir = made();
     const work = temp('attest-first-hour-work-');
     cpSync(join(FIXTURE, 'src'), join(dir, 'src'), { recursive: true });
@@ -920,11 +972,26 @@ describe('X:faked-proof: no record hides a hole in the proof', () => {
     jest();
     const sabotage = seen(run(['sabotage', '--work', work], { cwd: dir }));
     const proven = merge();
+    const next = seen(run(['next'], { cwd: dir }));
+    write(dir, 'sabotage/other.json', '[]');
+    jest();
+    const otherWrong = merge();
     write(dir, 'sabotage/prices.json', '[]');
     jest();
-    expect({ sabotage, proven, wrongShape: merge() }).toEqual({
+    expect({
+      sabotage,
+      proven,
+      next,
+      otherWrong,
+      wrongShape: merge(),
+    }).toEqual({
       sabotage: { status: 0, lines: ['1 of 1 caught'] },
       proven: { status: 0, lines: ['prices: 1 cases covered, 0 waived'] },
+      next: {
+        status: 0,
+        lines: ['nothing to do: every spec is done and proven'],
+      },
+      otherWrong: { status: 0, lines: ['prices: 1 cases covered, 0 waived'] },
       wrongShape: { status: 1, lines: [NOT_SABOTAGED] },
     });
   }, 240000);

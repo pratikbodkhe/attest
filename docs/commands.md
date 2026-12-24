@@ -25,7 +25,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `gate --base <ref> [--accept-new]` | Also prints a `WEAKENED` line for each check that is weaker than at `<ref>`, and a `NEW APPROVAL` line for each approval file added or changed since `<ref>`. Read [Weakenings](#weakenings). |
 | `gate --json` | Prints one JSON object. The exit code does not change. |
 | `trace <spec>` | Maps each quote to the parts of the spec that answer it. |
-| `approve <spec> [--by name]` | Shows the spec as the person reads it. With `--by`, records the approval. |
+| `approve <spec> [--by name]` | Shows the spec as the person reads it. With `--by`, records the approval. Refuses while the intent has a problem, a case does not say what the person sees, or a waiver names no selector or test, or gives no `why`. |
 | `next [--json]` | Gives the next step for each feature, and who must do it. Read [next --json](#next---json). |
 | `same-agent <step id>` | Records that a person let the agent that wrote the code do a `fresh-agent` step. Read [next --json](#next---json). |
 | `judge [--feature f] [--json]` | Lists the cases that wait for the judge, with the data that the judge needs. |
@@ -256,6 +256,8 @@ Each problem is one line. The line starts with a code in capital letters.
 | Line | Meaning | What to do |
 |---|---|---|
 | `UNCOVERED <feature> <case>` | The case names no test and no waiver. With `testFiles`: no test in those files carries the id. | Write a test and name it in the case, or start its name with the id. |
+| `NO SEES <feature> <case>` | The case does not say what the person sees. | Write it in the `sees` of the case. |
+| `BAD WAIVER <feature> <case>` | The waiver names no selector or test, gives no `why`, or names something that does not exist or does not pass. The end of the line says which. | Correct the waiver, or write a test. |
 | `MISSING TEST` | The last run did not include the named test, or the path is outside the repository. | Correct the name, or write the test. |
 | `AMBIGUOUS TEST` | More than one test has that name. | Give the tests different names. |
 | `NOT RUN` | The test file has no receipt, or the test file or the code changed after the run. | Run all the tests again (`attest run -- swift test` for a Swift test, `attest run -- pytest` for a pytest test). |

@@ -52,7 +52,7 @@ import {
 import { carries, functionForm, marksIn, testTitles } from './ids.mjs';
 import { testFilesWhere } from './spec.mjs';
 import { testsNamed } from './proof.mjs';
-import { filled, inside, invalid, isObject, readJson } from './util.mjs';
+import { inside, invalid, isObject, readJson } from './util.mjs';
 import { isGradle, isJunitCase, isJunitTestCode } from './junit.mjs';
 
 const KINDS = [
@@ -142,10 +142,10 @@ function checkMap(root, feature) {
         );
       }
     }
-    if (!(feature.cases ?? []).some((c) => c.requirement === req.id))
+    if (!feature.cases.some((c) => c.requirement === req.id))
       errors.push(`${where}: no sabotage case`);
   }
-  for (const c of feature.cases ?? []) {
+  for (const c of feature.cases) {
     const why =
       c.mapError ??
       (feature.requirements &&
@@ -830,30 +830,36 @@ function caseWithTest(root, feature, c) {
   };
 }
 
-function loadFeatures(root, config, wanted) {
+const mapPaths = (root, config) => {
   const folder = join(root, config.mapsDir);
   if (!existsSync(folder)) return [];
   return readdirSync(folder)
     .filter((name) => name.endsWith('.json'))
     .sort()
-    .map((name) => {
-      const path = `${config.mapsDir}/${name}`;
-      const map = readJson(root, path);
-      if (
-        !isObject(map) ||
-        !filled(map.feature) ||
-        !Array.isArray(map.cases) ||
-        !map.cases.every(isObject)
-      )
-        throw invalid(path, 'must be {"feature": "<name>", "cases": [...]}');
-      return {
-        path,
-        ...map,
-        cases: map.cases?.map((c) => caseWithTest(root, map.feature, c)),
-      };
-    })
-    .filter((feature) => !wanted || feature.feature === wanted);
+    .map((name) => `${config.mapsDir}/${name}`);
+};
+
+function loadMap(root, path) {
+  const map = readJson(root, path);
+  if (
+    !isObject(map) ||
+    typeof map.feature !== 'string' ||
+    !/\p{L}/u.test(map.feature) ||
+    !Array.isArray(map.cases) ||
+    !map.cases.every(isObject)
+  )
+    throw invalid(path, 'must be {"feature": "<name>", "cases": [...]}');
+  return {
+    path,
+    ...map,
+    cases: map.cases.map((c) => caseWithTest(root, map.feature, c)),
+  };
 }
+
+const loadFeatures = (root, config, wanted) =>
+  mapPaths(root, config)
+    .map((path) => loadMap(root, path))
+    .filter((feature) => !wanted || feature.feature === wanted);
 
 const sha1Of = (root, rel) => {
   try {
@@ -934,16 +940,16 @@ export function inputsOf(root, c, support) {
   }
 }
 
-/** Every case in the sabotage maps, with its feature. */
-export function mapCases(root, config) {
-  try {
-    return loadFeatures(root, config.sabotage, undefined).flatMap((feature) =>
-      (feature.cases ?? []).map((c) => ({ ...c, feature: feature.feature })),
-    );
-  } catch {
-    return [];
-  }
-}
+/** Every case in the sabotage maps, with its feature. A map that cannot be used proves nothing. */
+export const mapCases = (root, config) =>
+  mapPaths(root, config.sabotage).flatMap((path) => {
+    try {
+      const { feature, cases } = loadMap(root, path);
+      return cases.map((c) => ({ ...c, feature }));
+    } catch {
+      return [];
+    }
+  });
 
 /**
  * Runs the curated cases of every feature map and returns the verdict lines and the exit code.
@@ -965,7 +971,7 @@ export async function sabotage(root, config, opts = {}) {
 
   const features = loadFeatures(root, run.config, opts.feature);
   const cases = features.flatMap((feature) =>
-    (feature.cases ?? [])
+    feature.cases
       .filter((c) => !opts.case || c.name === opts.case)
       .map((c) => ({
         ...c,

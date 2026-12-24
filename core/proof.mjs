@@ -332,7 +332,8 @@ export function layerNeeds({ config: { needs, proofs } }, spec, id) {
 }
 
 export function waiverGap(waiver) {
-  if (!waiver.selector && !waiver.test) return 'name a selector or a test';
+  if (!filled(waiver?.selector) && !filled(waiver?.test))
+    return 'name a selector or a test';
   if (!filled(waiver.why)) return 'no why';
   return undefined;
 }

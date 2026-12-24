@@ -6,7 +6,7 @@ import { loadAxes } from './config.mjs';
 import { gate } from './gate.mjs';
 import { intentProblems } from './intent.mjs';
 import { judged as isJudged, judgeTasks } from './judge.mjs';
-import { isFailing } from './proof.mjs';
+import { isFailing, waiverGap } from './proof.mjs';
 import { linkedSpec } from './ids.mjs';
 import { generateIds, loadSpec } from './spec.mjs';
 
@@ -75,7 +75,7 @@ function caseStep(spec, ids) {
     'agent',
     first.code === 'NO SEES'
       ? `say what the person sees in ${first.id}`
-      : first.line.replace(`BAD WAIVER ${spec.feature} `, 'fix the waiver of '),
+      : `fix the waiver of ${first.id}: ${waiverGap(spec.cases[first.id].waiver)}`,
     rest.filter(({ code }) => code === first.code).length,
   );
 }
@@ -158,10 +158,10 @@ export function nextSteps(ctx) {
       continue;
     }
     if (spec.intent) {
-      const pending = approvalProblems(root, spec);
-      const blocked =
-        intentStep(root, spec) ??
-        (grilling || pending.length ? caseStep(spec, ids) : undefined);
+      let blocked =
+        intentStep(root, spec) ?? (grilling ? caseStep(spec, ids) : undefined);
+      const pending = blocked ? [] : approvalProblems(root, spec);
+      if (pending.length) blocked = caseStep(spec, ids);
       if (blocked) {
         steps.push(blocked);
         continue;
