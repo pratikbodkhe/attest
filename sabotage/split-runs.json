@@ -435,7 +435,7 @@
       "name": "a pull request with code runs on Linux only",
       "requirement": "SR-5",
       "file": ".github/workflows/test.yml",
-      "find": "parts=$(jq -c --arg files \"$files\" '. + [{machine: {os: \"macos-latest\", node: 24}, work: \"tests-mac\", files: ($files | gsub(\"\\n\"; \" \"))}]' <<<\"$parts\")",
+      "find": "parts=$(jq -c --arg files \"$files\" '. + [{machine: {os: \"macos-latest\", node: 24}, work: \"tests-mac\", files: $files}]' <<<\"$parts\")",
       "replace": "parts=$parts",
       "test": "test/split-ci.test.js",
       "testName": "any other file, a rename out of the code, no listed file or a push runs both Linux machines and the Mac part",
@@ -580,6 +580,26 @@
       "test": "test/split-ci.test.js",
       "testName": "a run started by hand on another branch fails, so it never stands in for the check of a pull request",
       "why": "its green merge gate, which skips the comparison with main, could replace the red one of the pull request"
+    },
+    {
+      "name": "a space in a file name splits it",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "IFS=$'\\n'",
+      "replace": "true",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac part starts jest with exactly its own files",
+      "why": "jest would get two names that are not the file, and the file would never run on the Mac"
+    },
+    {
+      "name": "a star in a file name becomes other files",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "set -f",
+      "replace": "true",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac part starts jest with exactly its own files",
+      "why": "the Mac would run other files than the plan picked"
     }
   ]
 }

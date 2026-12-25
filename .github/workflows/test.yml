@@ -73,7 +73,7 @@ jobs:
             machines='[{"os":"ubuntu-latest","node":22}]'
           else
             files=$(git grep -lE 'SIG(INT|TERM|KILL|HUP)|\.kill\(|letter case|/private/var|toolchain\(' -- 'test/*.test.js')
-            parts=$(jq -c --arg files "$files" '. + [{machine: {os: "macos-latest", node: 24}, work: "tests-mac", files: ($files | gsub("\n"; " "))}]' <<<"$parts")
+            parts=$(jq -c --arg files "$files" '. + [{machine: {os: "macos-latest", node: 24}, work: "tests-mac", files: $files}]' <<<"$parts")
           fi
           printf 'machines=%s\nparts=%s\n' "$machines" "$parts" >> "$GITHUB_OUTPUT"
         env:
@@ -135,6 +135,8 @@ jobs:
         run: |
           part=${WORK#tests-}
           if [ "$WORK" = tests-mac ]; then
+            IFS=$'\n'
+            set -f
             npx jest --runTestsByPath $FILES
           else
             npx jest --shard="${part/-of-//}"
@@ -224,7 +226,7 @@ jobs:
           if [ -z "$files" ]; then exit 0; fi
           node cli.mjs join "$RUNNER_TEMP/parts/receipts-macos-latest-node24-tests-mac"
           problems=$(jq -r --arg files "$files" '
-            .files as $ran | $files / " " | .[] as $file | ($ran[$file].tests // []) |
+            .files as $ran | $files / "\n" | .[] as $file | ($ran[$file].tests // []) |
             if . == [] then "NOT RUN ON THE MAC \($file)" else .[] | select(.status != "passed") |
               "\(.status | ascii_upcase) ON THE MAC \($file) > \(.title)" end' .receipts/receipts.json)
           if [ -n "$problems" ]; then echo "$problems"; exit 1; fi

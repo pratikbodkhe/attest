@@ -32,7 +32,7 @@ const CASE_PARTS = CASES.map((work) => ({ machine: UBUNTU_22, work }));
 const macPart = (...files) => ({
   machine: MACOS_24,
   work: 'tests-mac',
-  files: files.join(' '),
+  files: files.join('\n'),
 });
 
 const artifact = ({ os, node }, work) => `receipts-${os}-node${node}-${work}`;
@@ -304,8 +304,10 @@ const jestArguments = (script, env) => {
     '#!/bin/sh\nexec node -e \'console.log(JSON.stringify(process.argv.slice(1)))\' -- "$@"\n',
   );
   chmodSync(npx, 0o755);
+  const cwd = tempDir('attest-split-jest-');
+  writeFileSync(join(cwd, 'another-file'), '');
   const res = runScript(script, {
-    cwd: tempDir('attest-split-jest-'),
+    cwd,
     env: { ...env, PATH: `${bin}:${process.env.PATH ?? ''}` },
   });
   return JSON.parse(res.stdout);
@@ -943,7 +945,7 @@ describe('the tests workflow split over machines', () => {
       },
     });
     expect(res.status).toBe(0);
-    const files = parseOutputs(output).parts.at(-1).files.split(' ');
+    const files = parseOutputs(output).parts.at(-1).files.split('\n');
     expect(files).toEqual(
       expect.arrayContaining([
         'test/swift-stream.test.js',
@@ -963,13 +965,14 @@ describe('the tests workflow split over machines', () => {
     expect(
       jestArguments(tests.run, {
         WORK: 'tests-mac',
-        FILES: 'test/child.test.js test/stop.test.js',
+        FILES: 'test/child.test.js\ntest/a b.test.js\n*',
       }),
     ).toEqual([
       'jest',
       '--runTestsByPath',
       'test/child.test.js',
-      'test/stop.test.js',
+      'test/a b.test.js',
+      '*',
     ]);
   });
 
