@@ -60,6 +60,10 @@ jobs:
           persist-credentials: false
       - id: scope
         run: |
+          if [ "$EVENT" = workflow_dispatch ] && [ "$REF" != refs/heads/main ]; then
+            echo "Start the full run on main: on another branch it cannot check that nothing was loosened."
+            exit 1
+          fi
           machines='[{"os":"ubuntu-latest","node":22},{"os":"ubuntu-latest","node":24}]'
           parts=$(jq -nc '[range(1; 5) | {machine: {os: "ubuntu-latest", node: 22}, work: "cases-\(.)-of-4"}]')
           if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
@@ -74,6 +78,7 @@ jobs:
           printf 'machines=%s\nparts=%s\n' "$machines" "$parts" >> "$GITHUB_OUTPUT"
         env:
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
       - id: proven
         if: github.event.action == 'labeled' || github.event.action == 'unlabeled'
         uses: actions/cache/restore@v4

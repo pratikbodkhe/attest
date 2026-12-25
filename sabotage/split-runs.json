@@ -103,7 +103,8 @@
         ],
         "negative": [
           "test/split-ci.test.js > only a label event looks for earlier results, and only for the same merge commit",
-          "test/split-ci.test.js > any other file, a rename out of the code, no listed file or a push runs both Linux machines and the Mac part"
+          "test/split-ci.test.js > any other file, a rename out of the code, no listed file or a push runs both Linux machines and the Mac part",
+          "test/split-ci.test.js > a run started by hand on another branch fails, so it never stands in for the check of a pull request"
         ]
       }
     },
@@ -569,6 +570,16 @@
       "test": "test/split-ci.test.js",
       "testName": "the weekly run and a run started by hand run every test on all four machines",
       "why": "GitHub keeps one waiting run per group, so the weekly run would vanish without a word"
+    },
+    {
+      "name": "a run by hand on a pull request branch counts",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "[ \"$REF\" != refs/heads/main ]",
+      "replace": "[ \"$REF\" = none ]",
+      "test": "test/split-ci.test.js",
+      "testName": "a run started by hand on another branch fails, so it never stands in for the check of a pull request",
+      "why": "its green merge gate, which skips the comparison with main, could replace the red one of the pull request"
     }
   ]
 }

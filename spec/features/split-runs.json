@@ -86,7 +86,7 @@
     {
       "id": "ci-docs",
       "from": ["Q1", "Q4", "Q5", "Q8", "Q9"],
-      "ears": "WHEN every file a pull request changes is in docs/, spec/, intent/ or sabotage/ or ends in .md THE tests workflow SHALL run the tests on ubuntu with node 22 only, SHALL run them on ubuntu with node 22 and with node 24, and the tests that need a Mac on macos with node 24, for a pull request with any other change or whose changed files cannot be listed and on every push to main, and SHALL run every test on all four machines once a week and when a person starts the workflow by hand, which whoever makes a release does first, and SHALL never let a run of one kind of event cancel or wait for a run of another"
+      "ears": "WHEN every file a pull request changes is in docs/, spec/, intent/ or sabotage/ or ends in .md THE tests workflow SHALL run the tests on ubuntu with node 22 only, SHALL run them on ubuntu with node 22 and with node 24, and the tests that need a Mac on macos with node 24, for a pull request with any other change or whose changed files cannot be listed and on every push to main, and SHALL run every test on all four machines once a week and when a person starts the workflow by hand, which whoever makes a release does first, SHALL fail a run started by hand on any branch but main, and SHALL never let a run of one kind of event cancel or wait for a run of another"
     },
     {
       "id": "ci-mac",
@@ -155,11 +155,12 @@
       ]
     },
     "R:ci-docs": {
-      "sees": "the plan step run in a real repository on a pull request merge that changes docs/a.md, spec/b.json, intent/c, sabotage/d.json and README.md gives the machines [{\"os\":\"ubuntu-latest\",\"node\":22}] and only the four cases parts; a pull request that also changes core/a.mjs, package.json, docs.js, test/docs/a.js or removes a source file, one that renames core/a.mjs to docs/a.md, one that changes no file, a commit whose parent is not there, and any push, also one that changes only docs/a.md, give [{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24}] and, after the four cases parts, the part tests-mac on macos-latest node 24; a weekly run and a run started by hand give [{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24},{\"os\":\"macos-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}] and only the four cases parts; the workflow starts by itself every Sunday at 20:17 UTC and can be started by hand; the group in which one run waits for another holds the name of the event, so a push to main never replaces a waiting weekly run",
+      "sees": "the plan step run in a real repository on a pull request merge that changes docs/a.md, spec/b.json, intent/c, sabotage/d.json and README.md gives the machines [{\"os\":\"ubuntu-latest\",\"node\":22}] and only the four cases parts; a pull request that also changes core/a.mjs, package.json, docs.js, test/docs/a.js or removes a source file, one that renames core/a.mjs to docs/a.md, one that changes no file, a commit whose parent is not there, and any push, also one that changes only docs/a.md, give [{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24}] and, after the four cases parts, the part tests-mac on macos-latest node 24; a weekly run and a run started by hand give [{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24},{\"os\":\"macos-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}] and only the four cases parts; the workflow starts by itself every Sunday at 20:17 UTC and can be started by hand; a run started by hand on refs/heads/feature prints Start the full run on main: on another branch it cannot check that nothing was loosened. and exits 1, so the merge gate of that run is red; the group in which one run waits for another holds the name of the event, so a push to main never replaces a waiting weekly run",
       "tests": [
         "test/split-ci.test.js > a pull request that changes only documents runs the tests on ubuntu node 22 only",
         "test/split-ci.test.js > any other file, a rename out of the code, no listed file or a push runs both Linux machines and the Mac part",
-        "test/split-ci.test.js > the weekly run and a run started by hand run every test on all four machines"
+        "test/split-ci.test.js > the weekly run and a run started by hand run every test on all four machines",
+        "test/split-ci.test.js > a run started by hand on another branch fails, so it never stands in for the check of a pull request"
       ]
     },
     "R:ci-mac": {

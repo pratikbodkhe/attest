@@ -237,7 +237,10 @@ const NEEDS_MAC = { 'test/stop.test.js': "kill('SIGTERM');\n" };
 const scopeStep = () => {
   const plan = job('plan');
   const scope = stepWithId(plan, 'scope');
-  expect(scope.env.EVENT).toBe('${{ github.event_name }}');
+  expect(scope.env).toEqual({
+    EVENT: '${{ github.event_name }}',
+    REF: '${{ github.ref }}',
+  });
   return scope.run;
 };
 
@@ -254,6 +257,7 @@ const scope = (
   script,
   {
     event,
+    ref = 'refs/heads/main',
     base = { 'README.md': 'base\n' },
     add = {},
     remove = [],
@@ -287,7 +291,7 @@ const scope = (
   writeFileSync(output, '');
   const res = runScript(script, {
     cwd: dir,
-    env: { EVENT: event, GITHUB_OUTPUT: output },
+    env: { EVENT: event, REF: ref, GITHUB_OUTPUT: output },
   });
   return { res, outputs: parseOutputs(output) };
 };
@@ -879,6 +883,21 @@ describe('the tests workflow split over machines', () => {
     }
   });
 
+  it('a run started by hand on another branch fails, so it never stands in for the check of a pull request', () => {
+    const { res, outputs } = scope(scopeStep(), {
+      event: 'workflow_dispatch',
+      ref: 'refs/heads/feature',
+      add: { 'core/a.mjs': 'x\n' },
+    });
+    expect([res.status, res.out, outputs]).toEqual([
+      1,
+      [
+        'Start the full run on main: on another branch it cannot check that nothing was loosened.',
+      ],
+      {},
+    ]);
+  });
+
   it('the Mac part holds every test file that needs a Mac, and a plan that finds none fails', () => {
     const script = scopeStep();
     const plain = { 'test/plain.test.js': "test('adds', () => {});\n" };
@@ -917,7 +936,11 @@ describe('the tests workflow split over machines', () => {
     writeFileSync(output, '');
     const res = runScript(scopeStep(), {
       cwd: REPO,
-      env: { EVENT: 'push', GITHUB_OUTPUT: output },
+      env: {
+        EVENT: 'push',
+        REF: 'refs/heads/main',
+        GITHUB_OUTPUT: output,
+      },
     });
     expect(res.status).toBe(0);
     const files = parseOutputs(output).parts.at(-1).files.split(' ');
