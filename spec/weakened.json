@@ -334,7 +334,7 @@
     },
     {
       "line": "WEAKENED split-runs R:ci-docs: rule text changed",
-      "why": "a pull request that changes code now runs on ubuntu node 22 and macos node 24 instead of four machines (owner, 2026-12-17: One Linux, one Mac); docs-only pull requests and every push to main are as before"
+      "why": "a pull request that changes code and every push to main now run every test on ubuntu with node 22 and 24 and one Mac part with the test files that need a Mac; every test runs on all four machines weekly and by hand (owner, 2026-12-25: Macs only for the tests that need one, the rest on Linux, one full Mac run a week)"
     },
     {
       "line": "WEAKENED split-runs R:ci-split: what the person sees changed",
@@ -342,7 +342,7 @@
     },
     {
       "line": "WEAKENED split-runs R:ci-docs: what the person sees changed",
-      "why": "a pull request that changes code now runs on ubuntu node 22 and macos node 24 instead of four machines (owner, 2026-12-17: One Linux, one Mac); docs-only pull requests and every push to main are as before"
+      "why": "a pull request that changes code and every push to main now run every test on ubuntu with node 22 and 24 and one Mac part with the test files that need a Mac; every test runs on all four machines weekly and by hand (owner, 2026-12-25: Macs only for the tests that need one, the rest on Linux, one full Mac run a week)"
     },
     {
       "line": "WEAKENED split-runs R:ci-split: no longer proven by test/split-ci.test.js > the tests run in 2 parts on each of four machines and the cases in 4 parts",
@@ -487,6 +487,18 @@
     {
       "line": "WEAKENED sabotage escapes: case no count still passes changed (find)",
       "why": "stats: the escapes result has its own name in the command now, so the find text follows it; the break and the test that catches it are unchanged"
+    },
+    {
+      "line": "WEAKENED split-runs R:ci-docs: no longer proven by test/split-ci.test.js > any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines",
+      "why": "the test has a new name and the new machines; the full run has its own test"
+    },
+    {
+      "line": "WEAKENED sabotage split-runs: case a push to main runs two machines removed",
+      "why": "a push to main no longer runs four machines; two new cases break the four machines of the weekly and by-hand run, and one breaks Node 24 on Linux"
+    },
+    {
+      "line": "WEAKENED sabotage split-runs: case a pull request with code runs on Linux only changed (find, replace, testName)",
+      "why": "the plan step's lines changed and the test has a new name; the break is the same, a pull request with code that never reaches a Mac"
     }
   ]
 }

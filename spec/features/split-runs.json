@@ -28,7 +28,7 @@
       {
         "id": "Q5",
         "source": "intent/split-runs/request.md",
-        "text": "Every push to main still runs everything, and releases come only from a fully green run."
+        "text": "releases come only from a fully green run."
       },
       {
         "id": "Q6",
@@ -39,6 +39,16 @@
         "id": "Q7",
         "source": "intent/split-runs/request.md",
         "text": "One Linux, one Mac"
+      },
+      {
+        "id": "Q8",
+        "source": "intent/split-runs/request.md",
+        "text": "using GitHub's Macs only for tests that need a Mac, and running the rest on Linux."
+      },
+      {
+        "id": "Q9",
+        "source": "intent/split-runs/request.md",
+        "text": "I'd keep one full Mac run each week."
       }
     ]
   },
@@ -75,8 +85,13 @@
     },
     {
       "id": "ci-docs",
-      "from": ["Q1", "Q4", "Q5", "Q7"],
-      "ears": "WHEN every file a pull request changes is in docs/, spec/, intent/ or sabotage/ or ends in .md THE tests workflow SHALL run the tests on ubuntu with node 22 only, SHALL run them on ubuntu with node 22 and macos with node 24 for a pull request with any other change or whose changed files cannot be listed, and SHALL run them on all four machines on every push to main"
+      "from": ["Q1", "Q4", "Q5", "Q8", "Q9"],
+      "ears": "WHEN every file a pull request changes is in docs/, spec/, intent/ or sabotage/ or ends in .md THE tests workflow SHALL run the tests on ubuntu with node 22 only, SHALL run them on ubuntu with node 22 and with node 24, and the tests that need a Mac on macos with node 24, for a pull request with any other change or whose changed files cannot be listed and on every push to main, and SHALL run every test on all four machines once a week and when a person starts the workflow by hand, which whoever makes a release does first, SHALL fail a run started by hand on any branch but main, and SHALL never let a run of one kind of event cancel or wait for a run of another"
+    },
+    {
+      "id": "ci-mac",
+      "from": ["Q7", "Q8"],
+      "ears": "THE tests workflow SHALL take as the tests that need a Mac every test file that sends or names a stop signal, names letter case, names the linked temp folder /private/var or runs the real Swift toolchain, without a list a person keeps, SHALL run them in one part on macos with node 24, SHALL fail when it finds no such file, and SHALL fail the merge gate unless each of those files ran there with at least one test and every one of its tests passed"
     }
   ],
   "cases": {
@@ -140,10 +155,26 @@
       ]
     },
     "R:ci-docs": {
-      "sees": "the plan step run in a real repository on a pull request merge that changes docs/a.md, spec/b.json, intent/c, sabotage/d.json and README.md gives the machines [{\"os\":\"ubuntu-latest\",\"node\":22}]; a pull request that also changes core/a.mjs, package.json, docs.js, test/docs/a.js or removes a source file, one that renames core/a.mjs to docs/a.md, one that changes no file, and a commit whose parent is not there give [{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}]; any push, also one that changes only docs/a.md, gives [{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24},{\"os\":\"macos-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}]",
+      "sees": "the plan step run in a real repository on a pull request merge that changes docs/a.md, spec/b.json, intent/c, sabotage/d.json and README.md gives the machines [{\"os\":\"ubuntu-latest\",\"node\":22}] and only the four cases parts; a pull request that also changes core/a.mjs, package.json, docs.js, test/docs/a.js or removes a source file, one that renames core/a.mjs to docs/a.md, one that changes no file, a commit whose parent is not there, and any push, also one that changes only docs/a.md, give [{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24}] and, after the four cases parts, the part tests-mac on xcode-27 node 24, GitHub's Mac with Xcode 27; a weekly run and a run started by hand give [{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24},{\"os\":\"macos-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}] and only the four cases parts; the workflow starts by itself every Sunday at 20:17 UTC and can be started by hand; a run started by hand on refs/heads/feature prints Start the full run on main: on another branch it cannot check that nothing was loosened. and exits 1, so the merge gate of that run is red; the group in which one run waits for another holds the name of the event, so a push to main never replaces a waiting weekly run",
       "tests": [
         "test/split-ci.test.js > a pull request that changes only documents runs the tests on ubuntu node 22 only",
-        "test/split-ci.test.js > any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines"
+        "test/split-ci.test.js > any other file, a rename out of the code, no listed file or a push runs both Linux machines and the Mac part",
+        "test/split-ci.test.js > the weekly run and a run started by hand run every test on all four machines",
+        "test/split-ci.test.js > a run started by hand on another branch fails, so it never stands in for the check of a pull request"
+      ]
+    },
+    "R:ci-mac": {
+      "sees": "in a repository where test/stop.test.js names SIGTERM, test/child.test.js calls .kill(, test/letters.test.js says letter case, test/link.test.js names /private/var, test/swift.test.js calls toolchain( and test/plain.test.js names none of them, the plan's tests-mac part holds the first five files and not the last; in this repository it holds the files whose tests failed only on a Mac before the ones that write a protected path in another letter case and the ones that run the real Swift; a repository with no such file makes the plan step fail; the tests step run with WORK tests-mac starts jest with --runTestsByPath and exactly those files; the Mac step run on a real part folder passes and leaves the receipts in .receipts/jobs/xcode-27-node24 when every file ran and passed; it prints NOT RUN ON THE MAC <file> when a file is not in the results or holds no test, SKIPPED ON THE MAC <file> > <test> or FAILED ON THE MAC <file> > <test> for a test that did not pass, and INVALID <folder>: holds no receipts.json and no sabotage.json when the results are missing, and exits 1 each time; for a plan with no Mac part it does nothing and passes; the merge job runs it before the join step with no condition of its own",
+      "tests": [
+        "test/split-ci.test.js > the Mac part holds every test file that needs a Mac, and a plan that finds none fails",
+        "test/split-ci.test.js > this repository's Mac part holds the tests that failed only on a Mac, the letter case tests of the guard and the tests with the real Swift",
+        "test/split-ci.test.js > the Mac part starts jest with exactly its own files",
+        "test/split-ci.test.js > the Mac step keeps the results when every listed file passed, and does nothing for a plan with no Mac part",
+        "test/split-ci.test.js > the Mac step fails when a listed file is not in the results",
+        "test/split-ci.test.js > the Mac step fails when a listed file holds no test",
+        "test/split-ci.test.js > the Mac step fails when a test was skipped",
+        "test/split-ci.test.js > the Mac step fails when a test failed",
+        "test/split-ci.test.js > the Mac step fails when the results are missing"
       ]
     },
     "X:stale-proof": {
