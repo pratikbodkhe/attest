@@ -22,6 +22,7 @@ const WORKFLOW = join(REPO, '.github', 'workflows', 'test.yml');
 const UBUNTU_22 = { os: 'ubuntu-latest', node: 22 };
 const UBUNTU_24 = { os: 'ubuntu-latest', node: 24 };
 const MACOS_24 = { os: 'macos-latest', node: 24 };
+const XCODE_24 = { os: 'xcode-27', node: 24 };
 const MACHINES = ['ubuntu-latest', 'macos-latest'].flatMap((os) =>
   [22, 24].map((node) => ({ os, node })),
 );
@@ -30,7 +31,7 @@ const CASES = ['cases-1-of-4', 'cases-2-of-4', 'cases-3-of-4', 'cases-4-of-4'];
 
 const CASE_PARTS = CASES.map((work) => ({ machine: UBUNTU_22, work }));
 const macPart = (...files) => ({
-  machine: MACOS_24,
+  machine: XCODE_24,
   work: 'tests-mac',
   files: files.join('\n'),
 });
@@ -328,10 +329,10 @@ const macStep = (
   expect(step.env.PARTS).toBe('${{ needs.plan.outputs.parts }}');
   const made = project();
   const runner = tempDir('attest-split-runner-');
-  const entries = made.entries(MACOS_24);
+  const entries = made.entries(XCODE_24);
   change(entries);
   if (results)
-    putPart(join(runner, 'parts', artifact(MACOS_24, 'tests-mac')), {
+    putPart(join(runner, 'parts', artifact(XCODE_24, 'tests-mac')), {
       files: entries,
     });
   const res = runScript(step.run, {
@@ -342,7 +343,7 @@ const macStep = (
     made.root,
     '.receipts',
     'jobs',
-    'macos-latest-node24',
+    'xcode-27-node24',
     'receipts.json',
   );
   const kept = existsSync(file)
@@ -1018,7 +1019,7 @@ describe('the tests workflow split over machines', () => {
     [
       'the results are missing',
       { results: false },
-      'INVALID <parts>/receipts-macos-latest-node24-tests-mac: holds no receipts.json and no sabotage.json',
+      'INVALID <parts>/receipts-xcode-27-node24-tests-mac: holds no receipts.json and no sabotage.json',
     ],
   ])('the Mac step fails when %s', (_what, options, line) => {
     const { res, runner } = macStep(MAC_FILES, options);

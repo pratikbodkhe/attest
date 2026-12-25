@@ -40,5 +40,6 @@ This replaces two earlier decisions: "One Linux, one Mac" for a pull request tha
 
 - A push to main runs the same as a pull request that changes code.
 - Linux also runs Node 24, so that both Node versions are still tested before a merge.
+- The Mac part runs on GitHub's Mac with Xcode 27 (`xcode-27`), not on `macos-latest`. On 2026-12-25 `macos-latest` had no free machine for 15 minutes, twice, while `xcode-27` started within seconds and passed the same files. The weekly run and the run by hand still use `macos-latest`.
 - The full run can be started by hand, on main only: on another branch its merge gate, which has nothing to compare with, could stand in for the one of a pull request. Whoever makes a release starts it first, so that releases still come only from a fully green run. No check enforces this.
 - A test file counts as one that needs a Mac when its own text sends or names a stop signal, names letter case, names the linked temp folder /private/var or runs the real Swift toolchain. All three files that failed only on a Mac in the last 200 runs are among them. A test that depends on a Mac in another way, or only through a helper file, is left out and runs on a Mac once a week and before a release.

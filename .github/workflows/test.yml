@@ -43,9 +43,10 @@ jobs:
             uvx --from "skills-ref @ git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref" skills-ref validate "$dir"
           done
   # What runs: ubuntu with node 22 only when a pull request changes nothing but documents, specs, intent files and
-  # sabotage maps, else ubuntu with both node versions and one Mac part. GitHub has few free Macs, so that part holds
-  # only the test files whose own text shows that a Mac can behave differently: stop signals, letter case on disk,
-  # the linked temp folder and the real Swift. A label changes no code, so it reuses the results of the same merge commit.
+  # sabotage maps, else ubuntu with both node versions and one Mac part. GitHub has few free Macs, above all of
+  # macos-latest, so that part runs on xcode-27 and holds only the test files whose own text shows that a Mac can
+  # behave differently: stop signals, letter case on disk, the linked temp folder and the real Swift. A label changes
+  # no code, so it reuses the results of the same merge commit.
   plan:
     runs-on: ubuntu-latest
     name: what to run
@@ -73,7 +74,7 @@ jobs:
             machines='[{"os":"ubuntu-latest","node":22}]'
           else
             files=$(git grep -lE 'SIG(INT|TERM|KILL|HUP)|\.kill\(|letter case|/private/var|toolchain\(' -- 'test/*.test.js')
-            parts=$(jq -c --arg files "$files" '. + [{machine: {os: "macos-latest", node: 24}, work: "tests-mac", files: $files}]' <<<"$parts")
+            parts=$(jq -c --arg files "$files" '. + [{machine: {os: "xcode-27", node: 24}, work: "tests-mac", files: $files}]' <<<"$parts")
           fi
           printf 'machines=%s\nparts=%s\n' "$machines" "$parts" >> "$GITHUB_OUTPUT"
         env:
@@ -224,14 +225,14 @@ jobs:
         run: |
           files=$(jq -nr --argjson parts "$PARTS" '$parts[].files // empty')
           if [ -z "$files" ]; then exit 0; fi
-          node cli.mjs join "$RUNNER_TEMP/parts/receipts-macos-latest-node24-tests-mac"
+          node cli.mjs join "$RUNNER_TEMP/parts/receipts-xcode-27-node24-tests-mac"
           problems=$(jq -r --arg files "$files" '
             .files as $ran | $files / "\n" | .[] as $file | ($ran[$file].tests // []) |
             if . == [] then "NOT RUN ON THE MAC \($file)" else .[] | select(.status != "passed") |
               "\(.status | ascii_upcase) ON THE MAC \($file) > \(.title)" end' .receipts/receipts.json)
           if [ -n "$problems" ]; then echo "$problems"; exit 1; fi
-          mkdir -p .receipts/jobs/macos-latest-node24
-          mv .receipts/receipts.json .receipts/jobs/macos-latest-node24/
+          mkdir -p .receipts/jobs/xcode-27-node24
+          mv .receipts/receipts.json .receipts/jobs/xcode-27-node24/
         env:
           PARTS: ${{ needs.plan.outputs.parts }}
           ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
