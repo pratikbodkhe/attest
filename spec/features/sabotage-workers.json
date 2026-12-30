@@ -20,23 +20,61 @@
         "source": "intent/sabotage-workers/request.md",
         "text": "ATT-038 here now",
         "out": "it says where the work runs (this session), not what sabotage does"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/sabotage-workers/request.md",
+        "text": "build ATT-038 (sabotage runs its cases on two workers)"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/sabotage-workers/request.md",
+        "text": "on two workers, each with its own copy, with the output kept in case order"
+      },
+      {
+        "id": "B1",
+        "source": "intent/sabotage-workers/request.md",
+        "text": "What the owner asked for (ATT-038)",
+        "out": "the title",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/sabotage-workers/request.md",
+        "text": "Offered:",
+        "out": "introduces what the owner was offered",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/sabotage-workers/request.md",
+        "text": "in this session, or start it as a cloud session. The owner answered:",
+        "out": "the choice of where the work runs; Q3 holds the answer",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/sabotage-workers/request.md",
+        "text": "The measured baseline (docs/design/lean-baseline.md) found a full sabotage run takes about 46 seconds, one case at a time, and estimated about 25 seconds",
+        "out": "the time measured before the change and an estimate of the gain; no time was promised",
+        "background": true
       }
     ]
   },
   "rules": [
     {
       "id": "same-output",
-      "from": ["Q1"],
+      "from": ["Q1", "Q5"],
       "ears": "THE sabotage command SHALL print the same lines, in the same order, and exit with the same status with 2 workers as with 1, for every mix of caught, SURVIVED, FLAKY, REFUSED, INVALID, ANCHOR MISSING, BASELINE FAILED, equivalent and timed-out cases, and the same summary and TOO MANY EQUIVALENT lines"
     },
     {
       "id": "two-at-once",
-      "from": ["Q1", "Q2"],
+      "from": ["Q1", "Q2", "Q4", "Q5"],
       "ears": "WHEN sabotage runs two or more groups of cases in a copy and sabotage.workers is 2 or more THE command SHALL make min(workers, groups) copies (at least 1), each with a run folder of its own holding its copy, its git folder and its report, run one group at a time per worker, and never run two cases at once in one copy"
     },
     {
       "id": "default-two",
-      "from": ["Q1"],
+      "from": ["Q1", "Q4", "Q5"],
       "ears": "WHERE attest.json sets no sabotage.workers THE command SHALL use 2 workers, and sabotage.workers set to 1 SHALL run one case at a time in one copy as before"
     },
     {

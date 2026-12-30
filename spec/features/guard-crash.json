@@ -24,6 +24,34 @@
         "id": "Q4",
         "source": "intent/guard-crash/request.md",
         "text": "The stop hook stays as it is."
+      },
+      {
+        "id": "B1",
+        "source": "intent/guard-crash/request.md",
+        "text": "What the owner asked for (ATT-051) From the owner's backlog. Title:",
+        "out": "the title, and where the ticket comes from",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/guard-crash/request.md",
+        "text": "Description:",
+        "out": "a heading from the ticket",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/guard-crash/request.md",
+        "text": "the plugin spec draft lets an action through when the guard hook crashes or cannot read its input, so",
+        "out": "says what an earlier draft of the plugin spec did; Q1 and Q3 ask for the opposite",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/guard-crash/request.md",
+        "text": "The owner's decision of 2026-12-11, as recorded on the ticket:",
+        "out": "says who decided the lines below and when",
+        "background": true
       }
     ]
   },

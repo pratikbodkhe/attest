@@ -34,18 +34,56 @@
         "id": "Q6",
         "source": "intent/eval-preflight/request.md",
         "text": "files in the directory hierarchy above the working directory are loaded at launch"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/eval-preflight/request.md",
+        "text": "on macOS in `/Library/Application Support/ClaudeCode/` and on Linux in `/etc/claude-code/`"
+      },
+      {
+        "id": "Q8",
+        "source": "intent/eval-preflight/request.md",
+        "text": "CLAUDE.md and CLAUDE.local.md"
+      },
+      {
+        "id": "B1",
+        "source": "intent/eval-preflight/request.md",
+        "text": "What was asked for (ATT-060) Decided for the owner by the delegated approver on 2026-12-10 (not the owner's words):",
+        "out": "the title, and who decided the lines below and when",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/eval-preflight/request.md",
+        "text": "What Claude Code loads whatever the eval agent's flags say, from its docs read on 2026-12-10. The agent SDK features page says endpoint-managed policy, such as a:",
+        "out": "says which Claude Code page the words in Q4 come from and when it was read",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/eval-preflight/request.md",
+        "text": "The managed settings page names",
+        "out": "says which Claude Code page the folders and the files in Q5 come from",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/eval-preflight/request.md",
+        "text": "The memory page says",
+        "out": "says which Claude Code page the words in Q6 come from",
+        "background": true
       }
     ]
   },
   "rules": [
     {
       "id": "managed-files",
-      "from": ["Q1", "Q4", "Q5"],
+      "from": ["Q1", "Q4", "Q5", "Q7"],
       "ears": "WHEN the eval command is about to start an agent run, on either login route, THE command SHALL look for managed-settings.json, any entry of managed-settings.d/, managed-mcp.json and CLAUDE.md in /Library/Application Support/ClaudeCode/ on macOS and in /etc/claude-code/ on Linux, and on macOS also for /Library/Managed Preferences/com.anthropic.claudecode.plist and /Library/Managed Preferences/<user>/com.anthropic.claudecode.plist with <user> the name of the user running it, counting a link (a broken one included) and an entry it cannot read as present"
     },
     {
       "id": "instructions-above",
-      "from": ["Q1", "Q6"],
+      "from": ["Q1", "Q6", "Q8"],
       "ears": "WHEN the eval command is about to start an agent run THE command SHALL look for .claude, CLAUDE.md and CLAUDE.local.md, the names it removes from every case copy, in every folder from the resolved system temporary folder that holds the run folders up to, not including, the filesystem root, counting a link and an entry it cannot read as present, and after each run THE command SHALL treat one of these that appeared since the first check as a file changed outside the run folder, with the reason and the stop repo-untouched gives"
     },
     {

@@ -20,6 +20,61 @@
         "id": "Q3",
         "source": "intent/test-ids/request.md",
         "text": "pytest, swift and gradle, all are being used on work apps"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/test-ids/request.md",
+        "text": "\"Every test name written three times\" we also need to find a way to highly optimize tests"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/test-ids/request.md",
+        "text": "a short id in the test links the test, the spec and the break-it case"
+      },
+      {
+        "id": "Q6",
+        "source": "intent/test-ids/request.md",
+        "text": "with the spec's sentence written only once and existing specs working as before"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/test-ids/request.md",
+        "text": "the break-it map has a requirements block before and none after"
+      },
+      {
+        "id": "B1",
+        "source": "intent/test-ids/request.md",
+        "text": "The owner's words in chat on 2026-12-16, about attest itself:",
+        "out": "says who said the words below, where and when",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/test-ids/request.md",
+        "text": "Shown the plan that",
+        "out": "introduces the plan the owner said yes to",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/test-ids/request.md",
+        "text": "and a before-and-after picture in which",
+        "out": "says the plan was also shown as a picture",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/test-ids/request.md",
+        "text": "the owner answered:",
+        "out": "introduces the answer in Q2",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/test-ids/request.md",
+        "text": "Told that the work projects use pytest, Swift and Gradle too:",
+        "out": "introduces the words in Q3 (Q3 names the same three)",
+        "background": true
       }
     ]
   },
@@ -31,12 +86,12 @@
     },
     {
       "id": "id-in-title",
-      "from": ["Q1"],
+      "from": ["Q1", "Q4", "Q5"],
       "ears": "WHEN a case has neither tests nor a waiver and the spec has testFiles, THE gate SHALL take as its tests every Jest test in the receipts of those files, stale, skipped and failing ones included, whose own printed title, never a describe title, starts with the whole case id in square brackets, as in [R:tax], with any text or none after it, and SHALL then judge the case as if the spec listed those tests"
     },
     {
       "id": "id-in-function",
-      "from": ["Q1", "Q3"],
+      "from": ["Q1", "Q3", "Q4", "Q5"],
       "ears": "WHEN such a case is looked up in a pytest, Swift, Kotlin or Java file of testFiles, THE gate SHALL take every test, in any class and with every parameter set, whose function name, read before any ( or [ and after a leading test_, is the whole case id with each character that is not a letter or digit written as _, either alone or followed by __ and any text, and for Swift SHALL never read a display name; for Kotlin and Java it reads the name in the Gradle report, which a JUnit 5 display name replaces (stated gap)"
     },
     {
@@ -51,17 +106,17 @@
     },
     {
       "id": "listed-wins",
-      "from": ["Q1"],
+      "from": ["Q1", "Q6"],
       "ears": "WHILE a case lists tests or has a waiver THE gate SHALL use only that and print exactly what it prints today, whether or not the spec has testFiles and whether or not a test carries its id"
     },
     {
       "id": "break-by-case",
-      "from": ["Q1"],
+      "from": ["Q1", "Q4", "Q5"],
       "ears": "WHEN a sabotage case has case, the id of a case of its feature, in place of test and testName, THE sabotage command SHALL run every test that the id stands for, SHALL call the case caught when each of them passed before the break and at least one failed a check with it; THE gate SHALL count it as the caught case of that rule, and as proof only for the tests that failed with it, on the current code and test file, so a Swift, Kotlin or Java test that did not fail stays UNVERIFIED; for a Kotlin or Java file the case keeps its Gradle cmd and expect, case stands in for test and testName only, and failed stands for failed a check; and IF the id stands for no test, for tests in more than one file, or the case also has test or testName, THE sabotage command SHALL print MAP: <feature> case <name>: <reason>, run nothing and exit 1"
     },
     {
       "id": "no-requirements",
-      "from": ["Q1", "Q2"],
+      "from": ["Q1", "Q2", "Q6", "Q7"],
       "ears": "WHERE a sabotage map has no requirements, THE sabotage command SHALL accept its cases without requirement, and SHALL still check a map that has requirements as it does today"
     },
     {

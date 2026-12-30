@@ -19,6 +19,27 @@
         "id": "Q3",
         "source": "intent/dash-test-names/request.md",
         "text": "Fix by passing -t=<name> (or --testNamePattern=<name>) and escaping, with a test whose title starts with a dash."
+      },
+      {
+        "id": "B1",
+        "source": "intent/dash-test-names/request.md",
+        "text": "What the owner asked for (ATT-066) From the owner's backlog. Title:",
+        "out": "the title, and where the ticket comes from",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/dash-test-names/request.md",
+        "text": "Description:",
+        "out": "a heading from the ticket",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/dash-test-names/request.md",
+        "text": "sabotage passes the test name to jest as -t <name>, and",
+        "out": "says how sabotage gave jest the name before the change; Q3 asks for the new way",
+        "background": true
       }
     ]
   },

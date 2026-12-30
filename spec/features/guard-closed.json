@@ -36,6 +36,39 @@
         "id": "Q7",
         "source": "intent/guard-closed/request.md",
         "text": "Commands that name no protected path behave exactly as today (zero change for them)."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/guard-closed/request.md",
+        "text": "attest-guard parses shell and misses cp/install -t and --target-directory, find -delete and -exec, and script files run by an interpreter."
+      },
+      {
+        "id": "B1",
+        "source": "intent/guard-closed/request.md",
+        "text": "What the owner asked for (backlog ticket ATT-049) The owner's backlog (Paperclip story PRA-625, written by the owner's planning process) holds this ticket, copied as it stood on 2026-12-10:",
+        "out": "the title, and where and when the ticket was copied from",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/guard-closed/request.md",
+        "text": "ATT-049:",
+        "out": "the ticket number",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/guard-closed/request.md",
+        "text": "Security review 2026-12-10:",
+        "out": "says which review found the gaps",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/guard-closed/request.md",
+        "text": "Decided for the owner by the delegated approver on 2026-12-10 (not the owner's words):",
+        "out": "says who decided the line below and when",
+        "background": true
       }
     ]
   },
@@ -77,7 +110,8 @@
       "from": [
         "Q1",
         "Q4",
-        "Q6"
+        "Q6",
+        "Q5"
       ],
       "ears": "WHEN code is given to an interpreter on the line, after -e, -c, -p, -E, --eval or --print, in a heredoc, or through a pipe into a shell or interpreter that reads code from standard input, THE guard SHALL count that code as naming each protected entry whose text without its trailing / appears in it in any letter case, SHALL never count that interpreter as a read-only form, and SHALL judge a script given to bash, sh, zsh or dash after any option ending in c (such as -c or -lc), or to eval, as commands of the same line"
     },
@@ -91,14 +125,16 @@
     {
       "id": "target-dir",
       "from": [
-        "Q2"
+        "Q2",
+        "Q5"
       ],
       "ears": "WHEN cp, install or ln is given -t DIR, -tDIR, --target-directory DIR or --target-directory=DIR, in any position, THE guard SHALL read DIR as the destination and every other file argument as a source, SHALL deny with the write reason when DIR names a protected path, and SHALL never count ln or install as a read-only form, since a hard link hides its target from the link check"
     },
     {
       "id": "find-acts",
       "from": [
-        "Q3"
+        "Q3",
+        "Q5"
       ],
       "ears": "WHEN find names a protected path THE guard SHALL deny with the write reason when it has -delete, and with the named reason when it has an -exec, -execdir, -ok or -okdir command that is not a read-only form, and WHEN a -fprint, -fprint0, -fprintf or -fls file of find names a protected path THE guard SHALL deny with the write reason"
     },
@@ -113,7 +149,8 @@
       "id": "script-files",
       "from": [
         "Q4",
-        "Q7"
+        "Q7",
+        "Q5"
       ],
       "ears": "THE guard SHALL never open a script file, SHALL never count a command that runs one (sh, bash, zsh, dash, source, ., node, deno, bun, python, python3, perl, ruby, php, or a program given by path) as a read-only form, so it is denied when it names a protected path or the script lies in a protected folder, and SHALL let it through as today when its line names no protected path, whatever the script holds"
     },
@@ -128,7 +165,8 @@
       "id": "limits-documented",
       "from": [
         "Q4",
-        "Q6"
+        "Q6",
+        "Q5"
       ],
       "ears": "THE docs/trust.md section on attest-guard.mjs SHALL list the read-only forms, SHALL say that the guard does not read script files, cannot see a path a program builds while it runs, an environment variable, git or tool settings, or a command aimed at the whole project from its root, and SHALL keep the line that the gate and CI make the decision"
     }

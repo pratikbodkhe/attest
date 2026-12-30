@@ -21,6 +21,32 @@
         "id": "Q3",
         "source": "intent/report-approval/request.md",
         "text": "Show the approval only when its digest matches, otherwise say it changed since approval."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/report-approval/request.md",
+        "text": "The smallest change asked for: the page and the JSON never present an approval of an older spec as current; a spec with no approval, and one whose approval still matches, read exactly as they do now."
+      },
+      {
+        "id": "B1",
+        "source": "intent/report-approval/request.md",
+        "text": "What the owner asked for (ATT-052 in the owner's backlog) The ticket, as the owner's backlog holds it:",
+        "out": "the title, and where the ticket comes from",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/report-approval/request.md",
+        "text": "From the ATT-044 review 2026-12-10: core/report.mjs",
+        "out": "says which review found the problem, when, and in which file",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/report-approval/request.md",
+        "text": "Today the page line reads `, approved by <name> on <date>` whenever an approval file can be read, and `report --json` gives `approval: {by, at}`, even when the gate prints CHANGED SINCE APPROVAL for the same feature.",
+        "out": "describes the report before the change; the next sentence says what must change",
+        "background": true
       }
     ]
   },
@@ -29,7 +55,8 @@
       "id": "changed-said",
       "from": [
         "Q2",
-        "Q3"
+        "Q3",
+        "Q4"
       ],
       "ears": "IF the approval check the gate uses finds that the spec changed since its approval, whatever the spec's status, THE report SHALL print `, <strong>changed since <name> approved it on <date></strong>` after `Spec <status>` in place of the approved words, SHALL NOT print `approved by` anywhere on the page, and report --json SHALL give `\"approval\": null` followed by `\"changedSince\": {\"by\": <name>, \"at\": <saved time>}`, so reordered items, renamed tests and a changed status never count as a change"
     },
@@ -37,7 +64,8 @@
       "id": "others-unchanged",
       "from": [
         "Q1",
-        "Q3"
+        "Q3",
+        "Q4"
       ],
       "ears": "WHILE the spec's approval still matches, the spec has no approval file, or the approval file is malformed THE report and report --json SHALL be byte for byte what attest printed before this change: `, approved by <name> on <date>` and `\"approval\": {\"by\": <name>, \"at\": <saved time>}` for a match, `, <strong>not approved</strong>` and `\"approval\": null` for the other two, never the name or date a malformed file holds, and no changedSince key"
     }

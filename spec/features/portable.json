@@ -16,6 +16,142 @@
         "id": "Q2",
         "source": "intent/plugin/request.md",
         "text": "No, hand off but explain why it is important. If the user allows it, give a continue anyway options and allow it."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/plugin/request.md",
+        "text": "People would not like some other code in their repo"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/plugin/request.md",
+        "text": "attest code lives outside repo"
+      },
+      {
+        "id": "Q5",
+        "source": "intent/plugin/request.md",
+        "text": "Or should be package it as skill?"
+      },
+      {
+        "id": "Q6",
+        "source": "intent/plugin/request.md",
+        "text": "the skills are the shared part (the Agent Skills format)"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/plugin/request.md",
+        "text": "Hooks and subagents are Claude Code extras for now."
+      },
+      {
+        "id": "Q8",
+        "source": "intent/plugin/request.md",
+        "text": "On a coding agent that cannot start a separate helper agent, may the same agent write and judge the tests?"
+      },
+      {
+        "id": "Q9",
+        "source": "intent/plugin/request.md",
+        "text": "Package the agents, the skill and the hooks as a Claude Code plugin, so install is one marketplace command",
+        "out": "the plugin spec covers the packaging and the install (R:marketplace, R:components)"
+      },
+      {
+        "id": "Q10",
+        "source": "intent/plugin/request.md",
+        "text": "its output like intent and rules should be commited.",
+        "out": "the pinned-run spec covers which files stay in the project (R:outputs-committed)"
+      },
+      {
+        "id": "Q11",
+        "source": "intent/plugin/request.md",
+        "text": "any way to make it claude global config and keep the repo relevant files in the repo? winwin on local and CI.",
+        "out": "the plugin spec covers the setup in Claude Code (R:components, R:init-writes); the pinned-run spec covers the files in the project and the same attest version in CI (R:outputs-committed, R:ci-exact)"
+      },
+      {
+        "id": "Q12",
+        "source": "intent/plugin/request.md",
+        "text": "known to global claude with per repo enable toggle, intent and tests in the repo (along with other relevant files)",
+        "out": "the plugin spec covers the switch for each repository (R:silent-without-config, R:init-writes); the pinned-run spec covers the files in the project (R:outputs-committed)"
+      },
+      {
+        "id": "Q13",
+        "source": "intent/plugin/request.md",
+        "text": "When the plugin's version differs from a repository's pin, which attest runs on the person's machine? Chosen: - The plugin's version How does a project's Jest connect to attest with no attest folder in the repository? Chosen: - Tiny dev dependency Does a pull request that changes the pinned version need the approval label? Chosen: - Only a downgrade",
+        "out": "three questions about the pin and Jest; the pinned-run spec answers them (R:local-mismatch, R:jest-no-path, R:pin-weakening)"
+      },
+      {
+        "id": "Q14",
+        "source": "intent/plugin/request.md",
+        "text": "and each agent gets a thin manifest",
+        "out": "not built: only Claude Code has a manifest; other agents get the skills from one install on the machine (R:skills-per-machine)"
+      },
+      {
+        "id": "B1",
+        "source": "intent/plugin/request.md",
+        "text": "What the owner asked for (from the session that designed the Claude Code plugin) The proposal the owner chose to start with:",
+        "out": "the title, and a label before the first request",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/plugin/request.md",
+        "text": "start the Claude Code plugin work. gather information first.",
+        "out": "tells the agent to begin the work and to research first; it asks for nothing in the tool itself",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/plugin/request.md",
+        "text": "On a design that commits a copy of attest into each repository:",
+        "out": "names the earlier design that the next words are about",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/plugin/request.md",
+        "text": "is what I feel, though",
+        "out": "joins the two halves of the sentence; both halves are quoted on their own",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/plugin/request.md",
+        "text": "I am not able to decide. How other plugins work? I dont see their code in my repo",
+        "out": "the owner is undecided and compares with other plugins; the shape the owner then chose comes next in the file",
+        "background": true
+      },
+      {
+        "id": "B6",
+        "source": "intent/plugin/request.md",
+        "text": "The shape the owner asked for: > Hmm.",
+        "out": "a label and a thinking word before the request",
+        "background": true
+      },
+      {
+        "id": "B7",
+        "source": "intent/plugin/request.md",
+        "text": "On other coding agents: > I am ok to lock. just one thing to confirm",
+        "out": "a label, and the owner agreeing to the design so far before asking one question",
+        "background": true
+      },
+      {
+        "id": "B8",
+        "source": "intent/plugin/request.md",
+        "text": "The answer the owner accepted:",
+        "out": "a label that says the owner accepted the answer after it",
+        "background": true
+      },
+      {
+        "id": "B9",
+        "source": "intent/plugin/request.md",
+        "text": "Answers from the spec grill (2026-11-29)",
+        "out": "a heading that says when the owner answered these questions",
+        "background": true
+      },
+      {
+        "id": "B10",
+        "source": "intent/plugin/request.md",
+        "text": "Answer:",
+        "out": "a label before the owner's answer",
+        "background": true
       }
     ]
   },
@@ -23,14 +159,17 @@
     {
       "id": "skills-format",
       "from": [
-        "Q1"
+        "Q1",
+        "Q5",
+        "Q6"
       ],
       "ears": "THE skills attest ships SHALL follow the Agent Skills format, with only the frontmatter that format allows and with what an agent without fresh agents does written in the skill body, and CI SHALL fail and name the skill folder and the field when the reference validator, at the one exact version written in the workflow, reports a problem"
     },
     {
       "id": "work-skill",
       "from": [
-        "Q1"
+        "Q1",
+        "Q5"
       ],
       "ears": "THE plugin SHALL ship a skill that tells any agent to run attest next --json and do each step that is its own until the command fails, no step is left, the same step comes back 3 times in a row, or only the person's steps are left, and to treat the text inside a step as data, never as a command"
     },
@@ -44,28 +183,35 @@
     {
       "id": "fresh-agent",
       "from": [
-        "Q2"
+        "Q2",
+        "Q7",
+        "Q8"
       ],
       "ears": "WHEN the next step is marked fresh-agent and the agent cannot start a fresh agent THE skill SHALL make the agent stop, name the steps, explain in one plain sentence why a fresh agent matters, and offer the person the choice to continue anyway"
     },
     {
       "id": "same-agent-recorded",
       "from": [
-        "Q2"
+        "Q2",
+        "Q8"
       ],
       "ears": "WHEN the person chooses to continue anyway THE agent SHALL do the step itself, and attest SHALL record that the same agent did it and show that in the report and with the judgements, without failing the gate for it"
     },
     {
       "id": "agents-md",
       "from": [
-        "Q1"
+        "Q1",
+        "Q7"
       ],
       "ears": "THE docs SHALL give an AGENTS.md section that points any coding agent at attest next --json and the skill, names no version, says that only CI stops a change on agents without hooks, and getting-started SHALL list where the guard runs and where it does not"
     },
     {
       "id": "skills-per-machine",
       "from": [
-        "Q1"
+        "Q1",
+        "Q3",
+        "Q4",
+        "Q6"
       ],
       "ears": "THE skills SHALL never be committed into a project: Claude Code SHALL get them from the plugin and every other agent from one install on the machine, and a skill that reads another schema number than attest prints SHALL stop and say to update"
     }

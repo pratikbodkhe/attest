@@ -185,6 +185,7 @@ describe('an approval keeps a fingerprint of the spec, not a copy', () => {
     expect(fromFingerprint).toEqual({
       status: 1,
       lines: [
+        'UNQUOTED daily-recap: "Also show the year." (intent/daily-recap/follow-up.md:1) is not quoted; quote it and answer it, or give it an "out" reason',
         ...[
           'tier T2 -> T3',
           'quote Q2 changed',

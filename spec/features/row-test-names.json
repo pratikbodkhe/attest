@@ -25,13 +25,60 @@
         "id": "Q4",
         "source": "intent/row-test-names/request.md",
         "text": "Sabotage map check: test not found."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/row-test-names/request.md",
+        "text": "whichever is easy to read for a human"
+      },
+      {
+        "id": "B1",
+        "source": "intent/row-test-names/request.md",
+        "text": "What the owner asked for (ATT-104)",
+        "out": "the title",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/row-test-names/request.md",
+        "text": "From the owner's backlog, with his decision of 2026-12-17",
+        "out": "says where the ticket comes from and when the owner decided",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/row-test-names/request.md",
+        "text": "Probe:",
+        "out": "a heading from the ticket",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/row-test-names/request.md",
+        "text": "Row ref \"price.spec.js > a price of ten > tax is added to a price\": gate passes, even with the twenty row failed.",
+        "out": "what the gate did with a row name when it was tried before the change; the decision below keeps it",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/row-test-names/request.md",
+        "text": "No ref form works for both gate and break-it, so a shared runner list written as describe.each (ATT-063 step 7) cannot be proven today.",
+        "out": "says what could not be proven before the change; the decision below picks the form that works for both",
+        "background": true
+      },
+      {
+        "id": "B6",
+        "source": "intent/row-test-names/request.md",
+        "text": "Decision:",
+        "out": "a heading from the ticket",
+        "background": true
       }
     ]
   },
   "rules": [
     {
       "id": "row-name",
-      "from": ["Q1", "Q2"],
+      "from": ["Q1", "Q2", "Q5"],
       "ears": "WHEN a jest sabotage case names a test inside describe.each as <row> > <title> THE sabotage command SHALL judge the break by that row alone, so the case prints caught: <case> when that row fails under the break and SURVIVED: <case> when only another row of the same table fails",
       "out": "the judge command (core/judge.mjs) is not changed: the owner set no changes to the AI judge, so it keeps reading test and it titles from the source"
     },

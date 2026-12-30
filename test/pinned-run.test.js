@@ -105,7 +105,7 @@ const SPEC = {
       {
         id: 'Q1',
         source: 'intent/prices/request.md',
-        text: 'add tax to every price',
+        text: 'Please add tax to every price.',
       },
     ],
   },

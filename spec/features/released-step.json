@@ -14,28 +14,54 @@
         "id": "Q2",
         "source": "intent/released-step/request.md",
         "text": "Give the step a spec with exact lines, tests that feed it recorded outputs, and delete the cut excuse once a release with whole-test hashing ships."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/released-step/request.md",
+        "text": "The released-attest CI step has a spec and tests that own its excuses"
+      },
+      {
+        "id": "B1",
+        "source": "intent/released-step/request.md",
+        "text": "What the owner asked for (ATT-074) From the owner's backlog. Title:",
+        "out": "the title, and where the ticket comes from",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/released-step/request.md",
+        "text": "Description:",
+        "out": "a heading from the ticket",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/released-step/request.md",
+        "text": "and no spec, test or sabotage map owns them",
+        "out": "says what was missing before this spec; Q2 asks for it",
+        "background": true
       }
     ]
   },
   "rules": [
     {
       "id": "fail-closed",
-      "from": ["Q1", "Q2"],
+      "from": ["Q1", "Q2", "Q3"],
       "ears": "WHEN the last released attest's merge gate fails on this change THE released step SHALL pass only if that gate exited with status 1, wrote nothing to its error output, and every problem line it printed is one an excuse covers, and SHALL otherwise end with that gate's own exit status and no notice"
     },
     {
       "id": "unknown-key",
-      "from": ["Q1"],
+      "from": ["Q1", "Q3"],
       "ears": "IF the released gate prints INVALID attest.json: unknown key THE released step SHALL pass with the notice that this release predates a key this attest.json uses"
     },
     {
       "id": "fingerprint-approvals",
-      "from": ["Q1"],
+      "from": ["Q1", "Q3"],
       "ears": "IF every problem line is a malformed fingerprint approval or an UNKNOWN NAME line in requireSabotage or requireJudge for one of those same features THE released step SHALL pass with the notice that this release cannot read an approval saved by a newer attest"
     },
     {
       "id": "cut-tests",
-      "from": ["Q1", "Q2"],
+      "from": ["Q1", "Q2", "Q3"],
       "ears": "WHILE the release still cuts long tests IF every problem line is excused and at least one is a stale NOT JUDGED line THE released step SHALL pass with the notice that this release cuts long tests before it compares a verdict"
     }
   ],

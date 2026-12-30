@@ -96,6 +96,72 @@
         "id": "Q18",
         "source": "intent/agent-evals/request.md",
         "text": "Yes, accept them"
+      },
+      {
+        "id": "Q19",
+        "source": "intent/agent-evals/request.md",
+        "text": "whether evals should be required per release instead of for every product change"
+      },
+      {
+        "id": "Q20",
+        "source": "intent/agent-evals/request.md",
+        "text": "whether the grader may also accept \"31\" and \"31st\" for the `monthly-billing` eval"
+      },
+      {
+        "id": "B1",
+        "source": "intent/agent-evals/request.md",
+        "text": "What the owner asked for (ATT-042) After the lean queue, the owner said:",
+        "out": "the title, and when the owner asked",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/agent-evals/request.md",
+        "text": "The backlog item, as decided with the owner on 2026-12-09:",
+        "out": "says where the lines below come from and when they were decided",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/agent-evals/request.md",
+        "text": "A security review of the first spec draft, relayed by the coordinator of this work on 2026-12-09, found that a node_modules link back to the repository would let an agent under eval edit Jest or attest and grade itself. It asked for:",
+        "out": "says who found the hole, when, and the reason for the three asks below",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/agent-evals/request.md",
+        "text": "The owner's own words in chat on 2026-12-10, after PRs 19 and 26 stayed red because CI holds no model key:",
+        "out": "says when the owner said the line below, and why",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/agent-evals/request.md",
+        "text": "Asked where the eval signing key should live (Keychain or a plain file), the owner's words in chat on 2026-12-10:",
+        "out": "the question Q16 answers, and when",
+        "background": true
+      },
+      {
+        "id": "B6",
+        "source": "intent/agent-evals/request.md",
+        "text": "Asked on 2026-12-16",
+        "out": "says when the owner was asked",
+        "background": true
+      },
+      {
+        "id": "B7",
+        "source": "intent/agent-evals/request.md",
+        "text": "since any change to the code of attest made every signed result stale, the owner answered in chat:",
+        "out": "the reason for the question that Q17 answers",
+        "background": true
+      },
+      {
+        "id": "B8",
+        "source": "intent/agent-evals/request.md",
+        "text": "since it rejected findings that name the gap without the word \"February\", the owner answered in chat:",
+        "out": "the reason for the question that Q18 answers",
+        "background": true
       }
     ]
   },
@@ -117,7 +183,7 @@
     },
     {
       "id": "case-file",
-      "from": ["Q3", "Q4", "Q5", "Q6"],
+      "from": ["Q3", "Q4", "Q5", "Q6", "Q20"],
       "ears": "THE eval command SHALL read evals/<suite>/<case>/case.json as an object with task (text) for every grader, plus test (file and title), testPaths, sabotage (file, find and replace) and reference for sabotage-proof, feature and labels (case id to match, partial or mismatch) for labelled-verdicts, and feature, planted (axis and words), maxFindings and reference for planted-gap, every path relative with no .. part, and print BROKEN CASE <suite> <case>: no case.json, case.json is not JSON, case.json: unknown key <key> or case.json: <key> must be <kind> for the first problem"
     },
     {
@@ -187,7 +253,7 @@
     },
     {
       "id": "grill-grade",
-      "from": ["Q6", "Q18"],
+      "from": ["Q6", "Q18", "Q20"],
       "ears": "WHEN a planted-gap run ends THE command SHALL pass it only when spec/grill/<feature>.judge.findings.json in the copy passes attest findings (else no valid judge findings: <what attest findings printed>), holds at most maxFindings findings (else more than <maxFindings> findings), and one finding has axis equal to planted.axis and at least one planted word as a whole word, case ignored, in its scenario or missing text (else no finding names the planted gap)"
     },
     {
@@ -252,7 +318,7 @@
     },
     {
       "id": "gate-evals",
-      "from": ["Q8", "Q10", "Q17"],
+      "from": ["Q8", "Q10", "Q17", "Q19"],
       "ears": "WHERE attest.json lists a suite in requireEvals THE gate --merge SHALL verify the sig with the public key attest.json holds in evals.publicKey (the base64 of its SPKI DER), and hold or read no secret, and fail with, in this precedence, NOT EVALUATED <suite>: attest.json names no evals.publicKey when it is absent, else NOT EVALUATED <suite>: no signed eval result; run attest eval --suite <suite> when evals/results.json is missing, not JSON, carries no sig, carries a sig that does not verify with that public key over JSON.stringify(suites) (so one hand-edited byte voids every suite in it, and an unsigned file, a fork's included, never passes) or holds no well shaped entry for the suite, STALE EVAL <suite>: <path> changed since the eval ran; run attest eval --suite <suite> (or evals in attest.json changed, or attest's eval code changed, or attest's version changed) for the first stamp key that differs among the inputs of the eval itself: the prompt, every file under evals/<suite>/, attest.json#evals, attest's eval code (core/eval.mjs, core/eval-run.mjs and defaults/) and attest's version (package.json and VERSION), else per listed case NOT EVALUATED <suite> <case>: no signed eval result; run attest eval --suite <suite> --case <case> or EVAL FAILED <suite> <case>: <p> of <runs> runs passed (needs <pass>), and per removal PROMPT SABOTAGE SURVIVED <suite> <removal>: <p> of <runs> runs passed with the text removed or PROMPT SABOTAGE NOT RUN <suite> <removal>: run attest eval --sabotage --suite <suite>; plain gate SHALL print the same lines without failing on them"
     },
     {
@@ -277,7 +343,7 @@
     },
     {
       "id": "eval-due",
-      "from": ["Q17"],
+      "from": ["Q17", "Q19"],
       "ears": "WHILE the stamp differs only in other files of attest's own code THE gate, with and without --merge, SHALL print the note EVAL DUE <suite>: attest's code changed since the eval ran; run attest eval --suite <suite> before the next release, SHALL NOT fail on it, and SHALL still judge every recorded case and removal"
     }
   ],

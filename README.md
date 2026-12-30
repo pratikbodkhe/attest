@@ -57,7 +57,7 @@ When an agent writes the code and the tests, a green test run is weak evidence:
 
 | The agent                                 | What attest does                                                                                                                                  | When                                   |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| skips part of your request.               | `trace` lists each sentence of the request that no rule answers.                                                                                  | Always                                 |
+| skips part of your request.               | `trace` lists each sentence of the request that no rule answers, and names each file it cannot read.                                              | Always                                 |
 | builds something that nobody asked for.   | Each rule in the spec must quote your request. You approve the spec before the build.                                                             | Always                                 |
 | leaves a rule without a test.             | The gate prints `UNCOVERED` for each case that names no test.                                                                                     | Always                                 |
 | says that all tests pass.                 | Each test run writes receipts, a record of each test. The gate checks that each named test ran, passed and checked something on the current code. | Always                                 |

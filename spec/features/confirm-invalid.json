@@ -14,6 +14,27 @@
         "id": "Q2",
         "source": "intent/confirm-invalid/request.md",
         "text": "Show the confirming run's own verdict (as ATT-072 does for TIMEOUT), with a test."
+      },
+      {
+        "id": "B1",
+        "source": "intent/confirm-invalid/request.md",
+        "text": "What the owner asked for (ATT-073) From the owner's backlog. Title:",
+        "out": "the title, and where the ticket comes from",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/confirm-invalid/request.md",
+        "text": "Description:",
+        "out": "a heading from the ticket",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/confirm-invalid/request.md",
+        "text": "a command case whose confirming (second broken) run comes back INVALID is still printed as FLAKY: <name> (failed once, then passed on the same broken code), which is untrue: it did not pass.",
+        "out": "describes the wrong line attest printed before the change; Q2 asks for the right one",
+        "background": true
       }
     ]
   },

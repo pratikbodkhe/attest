@@ -40,6 +40,19 @@
         "id": "Q7",
         "source": "intent/first-hour/request.md",
         "text": "A break-it file of the wrong shape checks nothing and exits 0; it must be named and exit 1."
+      },
+      {
+        "id": "Q8",
+        "source": "intent/first-hour/request.md",
+        "text": "The owner asked for a plan to fix them and for a new release with them.",
+        "out": "asks for a plan and a release, not for behaviour of attest: this spec is the plan, and a release is a step after the merge (v0.7.0 has these fixes)"
+      },
+      {
+        "id": "B1",
+        "source": "intent/first-hour/request.md",
+        "text": "The first hour with attest A new person walked through attest in an empty repository on 2026-12-24 and met messages that were wrong or led nowhere.",
+        "out": "the title, and how and when the wrong messages were found; the lines below name each one",
+        "background": true
       }
     ]
   },

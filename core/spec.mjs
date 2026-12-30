@@ -237,6 +237,10 @@ function checkIntentShape(spec, bad) {
       bad(`quote ${q.id} out must say why it is out of scope`);
     if (q.paraphrase !== undefined && typeof q.paraphrase !== 'boolean')
       bad(`quote ${q.id} paraphrase must be true or false`);
+    if (q.background !== undefined && typeof q.background !== 'boolean')
+      bad(`quote ${q.id} background must be true or false`);
+    if (q.background && q.out === undefined)
+      bad(`quote ${q.id} background needs an out reason`);
   }
   for (const [what, from] of cited) {
     if (from === undefined) continue;

@@ -267,7 +267,7 @@ describe('each harness check is enough on its own to fail a spec that otherwise 
   it('fails with only QUOTE NOT FOUND once the request is edited so the quote is gone', () => {
     approve();
     expect(gate()).toEqual({ status: 0, lines: [PASSING, COUNTED] });
-    write(repo.dir, BRIEF_PATH, 'Show me one line from last year.\n');
+    write(repo.dir, BRIEF_PATH, 'One line.\n');
     expect(gate()).toEqual({
       status: 1,
       lines: [

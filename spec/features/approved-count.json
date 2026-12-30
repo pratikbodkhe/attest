@@ -16,6 +16,86 @@
         "id": "Q2",
         "source": "intent/approved-count/request.md",
         "text": "receipts and reports expose human-approved spec counts"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/approved-count/request.md",
+        "text": "The gate's text output gains one last line, only when the gate passes."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/approved-count/request.md",
+        "text": "It names how many specs were verified against an approval that still matches."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/approved-count/request.md",
+        "text": "No other line changes."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/approved-count/request.md",
+        "text": "gate --json gains one field with the same count"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/approved-count/request.md",
+        "text": "A spec counts only when its status is building or done and its approval still matches. A spec changed since approval, a spec nobody approved, a spec with no intent and a grilling draft never count."
+      },
+      {
+        "id": "Q8",
+        "source": "intent/approved-count/request.md",
+        "text": "It counts whether or not its tests have run yet."
+      },
+      {
+        "id": "Q9",
+        "source": "intent/approved-count/request.md",
+        "text": "The per-feature report already says who approved the spec and when; a count across the repository does not belong on a one-feature page, so report is left as it is."
+      },
+      {
+        "id": "Q10",
+        "source": "intent/approved-count/request.md",
+        "text": "docs/commands.md gets the line for the new output."
+      },
+      {
+        "id": "Q11",
+        "source": "intent/approved-count/request.md",
+        "text": "README wording is the owner's",
+        "out": "The request leaves the README text to the owner, so this spec changes nothing in it."
+      },
+      {
+        "id": "Q12",
+        "source": "intent/approved-count/request.md",
+        "text": "on every run",
+        "out": "built only in part: the count is left out when no spec counts or the gate did not run (R:json-field)"
+      },
+      {
+        "id": "B1",
+        "source": "intent/approved-count/request.md",
+        "text": "What the owner asked for (ATT-044 in the owner's backlog) The ticket:",
+        "out": "the title and a heading",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/approved-count/request.md",
+        "text": "(prerequisite: ATT-032's spec fingerprint)",
+        "out": "names the earlier work this one needs; it had already landed in main",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/approved-count/request.md",
+        "text": "Its acceptance:",
+        "out": "a heading",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/approved-count/request.md",
+        "text": "ATT-032 landed in main: spec/approvals/<feature>.json keeps who approved a spec, when, and a fingerprint of what they approved, and the gate prints CHANGED SINCE APPROVAL when the spec moved since. The drafter proposed, and the owner's delegated approver accepted on 2026-12-10, the buildable part as the smallest change that lets a person see how many specs a human approved that still match their approval:",
+        "out": "what the earlier ticket ATT-032 already does, and who proposed and accepted the points below and when",
+        "background": true
       }
     ]
   },
@@ -23,28 +103,37 @@
     {
       "id": "count-line",
       "from": [
-        "Q1"
+        "Q1",
+        "Q3",
+        "Q4",
+        "Q7",
+        "Q8"
       ],
       "ears": "WHEN the gate finds no problem and at least one spec counts THE gate SHALL print, as the last line of its text output, verified against <N> human-approved specs (spec instead of specs when N is 1), where N is the number of specs in spec/features that have status building or done, have intent, and for which the gate's own approval check gives no INVALID, no NOT APPROVED and no CHANGED SINCE APPROVAL line, and WHEN no spec counts THE gate SHALL print exactly what it printed before this change"
     },
     {
       "id": "no-line-on-fail",
       "from": [
-        "Q1"
+        "Q1",
+        "Q3"
       ],
       "ears": "IF the gate prints any problem line THE gate SHALL NOT print the verified against line"
     },
     {
       "id": "json-field",
       "from": [
-        "Q2"
+        "Q2",
+        "Q6",
+        "Q8"
       ],
       "ears": "WHEN the gate runs with --json and at least one spec counts THE cli SHALL add approved, the count N, as the last key of the one JSON object, on a failing run too, SHALL leave the key out when no spec counts or the gate did not run (a refused option, TAMPERED), and SHALL NOT put the verified against line in problems or anywhere else on stdout"
     },
     {
       "id": "lines-unchanged",
       "from": [
-        "Q1"
+        "Q1",
+        "Q5",
+        "Q9"
       ],
       "ears": "THE gate SHALL keep every other line of its text output, and the ok, problems and specs of gate --json, byte for byte as before this change, and THE report and next commands SHALL print what they printed before"
     }
@@ -54,6 +143,9 @@
       "sees": "a repo with two building specs that have intent, both approved with attest approve --by \"Sam\" and unchanged since, whose tests pass: attest gate prints every line it printed before this change, then verified against 2 human-approved specs as its last line, and exits 0; with only one such spec the last line is verified against 1 human-approved spec; a passing repo whose only spec is done and has no intent prints <feature>: <n> cases covered, 0 waived and no verified against line, and exits 0; a repo with no spec/features folder prints no specs in spec/features and no verified against line, and exits 0; one approved building spec and one approved spec set back to grilling (its approval still matches, because status is not approved content): attest gate prints <draft>: grilling, <n> cases, <m> without a test and ends with verified against 1 human-approved spec; attest gate --json gives approved 1; docs/commands.md under gate holds \"verified against <N> human-approved specs: how many specs match an approval on file, shown when at least one does. attest records the name given to attest approve and cannot tell who typed it.\"",
       "tests": [
         "test/approved-count.test.js > the gate says how many specs match an approval on file > R:count-line: a passing gate ends with how many specs match an approval, in the right plural, on every kind of repo"
+      ],
+      "from": [
+        "Q10"
       ]
     },
     "R:no-line-on-fail": {

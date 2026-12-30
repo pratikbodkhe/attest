@@ -66,6 +66,23 @@ node tools/attest/cli.mjs sync <tag>
 
 `sync` prints one line for each file that it adds, changes or removes. [Commands](commands.md#sync) gives the full behavior.
 
+#### From 0.7.0 or older: unquoted text fails
+
+attest now reads the request itself. Every sentence of a text source needs a quote in the spec, so a sentence the agent left out can no longer pass. A spec written for an older release almost always has some unquoted text, and `trace`, `approve` and `gate` fail it until you move it. There is no setting to turn this off.
+
+Do this for each spec with an `intent` block:
+
+1. Run `attest trace spec/features/<feature>.json`. Each `UNQUOTED` line gives the text, its file and its line.
+2. Give each piece of text one of these:
+   - **A request the spec answers:** a quote, with its id in the `from` of the rule that answers it.
+   - **A request the spec forgot:** a quote, and a new rule with its test.
+   - **A request you will not build:** a quote with `"out": "<why>"`.
+   - **Text that asks for nothing**, such as a heading, a greeting or an explanation: a quote with `"out": "<why>"` and `"background": true`. One quote can cover several sentences in a row.
+3. Run `trace` again until it prints no `UNQUOTED` line. `attest next` gives one step at a time.
+4. A person reads the spec with `attest approve <spec>` and approves it again, because the new quotes are part of what they approve. Until then the gate prints `CHANGED SINCE APPROVAL`.
+
+Read each reason before you approve it. A request that is marked as background is not built, and only you can see that.
+
 ## 2. Connect Jest
 
 Add the adapter to your Jest configuration. Put the attest setup file before the setup file of your project:
@@ -112,17 +129,39 @@ Write `spec/features/prices.json`. Each rule quotes the request. Each case gives
   "intent": {
     "sources": ["intent/prices/brief.md"],
     "quotes": [
-      { "id": "Q1", "source": "intent/prices/brief.md", "text": "Add 10% tax to every price." },
-      { "id": "Q2", "source": "intent/prices/brief.md", "text": "Round to the cent." }
+      {
+        "id": "Q1",
+        "source": "intent/prices/brief.md",
+        "text": "Add 10% tax to every price."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/prices/brief.md",
+        "text": "Round to the cent."
+      }
     ]
   },
   "rules": [
-    { "id": "tax", "from": ["Q1"], "ears": "THE app SHALL add 10 percent tax to every price" },
-    { "id": "round", "from": ["Q2"], "ears": "THE app SHALL round every price to the cent" }
+    {
+      "id": "tax",
+      "from": ["Q1"],
+      "ears": "THE app SHALL add 10 percent tax to every price"
+    },
+    {
+      "id": "round",
+      "from": ["Q2"],
+      "ears": "THE app SHALL round every price to the cent"
+    }
   ],
   "cases": {
-    "R:tax": { "sees": "a $10.00 price shows $11.00", "tests": ["price.test.js > adds 10 percent tax"] },
-    "R:round": { "sees": "a $0.05 price shows $0.06", "tests": ["price.test.js > rounds up to the cent"] }
+    "R:tax": {
+      "sees": "a $10.00 price shows $11.00",
+      "tests": ["price.test.js > adds 10 percent tax"]
+    },
+    "R:round": {
+      "sees": "a $0.05 price shows $0.06",
+      "tests": ["price.test.js > rounds up to the cent"]
+    }
   }
 }
 ```

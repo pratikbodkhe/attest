@@ -1,0 +1,279 @@
+{
+  "feature": "unquoted",
+  "requirements": [
+    {
+      "id": "UQ-1",
+      "requirement": "Text of the request that no quote covers is named and stops trace, approve, gate and next",
+      "tier": "T3",
+      "impact": "code that ignores part of the request passes the merge gate, and the person reads that it is proven",
+      "blastRadius": "every repository with an intent block",
+      "security": "an agent that drops a sentence cannot hide it behind a fence, a list number, a word part or a control character",
+      "ui": "one line for each sentence with its file and line; background apart from what is left out",
+      "devops": "specs written for an older release fail until they are moved and approved again",
+      "tests": {
+        "positive": [
+          "test/unquoted.test.js > passes when every sentence is quoted"
+        ],
+        "negative": [
+          "test/unquoted.test.js > trace names the sentence of the shipping brief that nobody quoted, and exits 1",
+          "test/unquoted.test.js > never takes a number or a word of the request for a list number or a fence"
+        ],
+        "edge": [
+          "test/unquoted.test.js > lists every word of any mix of lists, tables, fences and other lines when nothing is quoted",
+          "test/unquoted.test.js > reads an empty file, a byte order mark, bytes that are not UTF-8 and an open code fence without a crash"
+        ],
+        "persistence": [
+          "test/unquoted.test.js > a sentence added after the approval fails gate and gate --merge without a new test run"
+        ],
+        "failure": [
+          "test/unquoted.test.js > still names the unquoted text of one source when another is missing"
+        ],
+        "database": [
+          "test/unquoted.test.js > a source outside the repository stays a missing source"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "the check trusts the quotes again",
+      "requirement": "UQ-1",
+      "file": "core/intent.mjs",
+      "find": "  for (const { text, source, line } of left)\n",
+      "replace": "  for (const { text, source, line } of [])\n",
+      "test": "test/unquoted.test.js",
+      "testName": "trace names the sentence of the shipping brief that nobody quoted, and exits 1",
+      "why": "a sentence the agent never quoted is invisible, as in 0.7.0"
+    },
+    {
+      "name": "a quote covers part of a word",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": "    if (whole) places.push(",
+      "replace": "    if (true) places.push(",
+      "test": "test/unquoted.test.js",
+      "testName": "never covers part of a word",
+      "why": "quotes of single letters hide every sentence"
+    },
+    {
+      "name": "a quote in Japanese covers nothing inside a sentence",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": "    !(UNSPACED_END.test(left) || UNSPACED_START.test(right)));",
+      "replace": "    true);",
+      "test": "test/unquoted.test.js",
+      "testName": "covers whole characters in a script written without spaces",
+      "why": "a brief in Japanese can never be quoted in parts"
+    },
+    {
+      "name": "a partial quote covers its whole sentence",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": "    if (!missing.length) continue;",
+      "replace": "    if (missing.length < needed.length) continue;",
+      "test": "test/unquoted.test.js",
+      "testName": "gives only the words left over when part of a sentence is quoted",
+      "why": "an agent quotes half a sentence and drops its condition"
+    },
+    {
+      "name": "only the first of two equal sentences is covered",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": "    i = text.indexOf(wanted, whole ? end : i + 1);",
+      "replace": "    i = whole ? -1 : text.indexOf(wanted, i + 1);",
+      "test": "test/unquoted.test.js",
+      "testName": "one quote covers the same sentence in both places",
+      "why": "a sentence that stands twice can never be covered"
+    },
+    {
+      "name": "a sentence ends after e.g.",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": "    if (SHORT.test(text.slice(from, end)) && text.slice(end).trim()) continue;\n",
+      "replace": "",
+      "test": "test/unquoted.test.js",
+      "testName": "keeps $12.34 and e.g. inside their sentence",
+      "why": "one sentence is listed as two that make no sense"
+    },
+    {
+      "name": "Japanese sentences are listed as one",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": "|[。！？｡]+",
+      "replace": "|[｡]+",
+      "test": "test/unquoted.test.js",
+      "testName": "splits after the full stops of other languages",
+      "why": "the person cannot see which sentence is missing"
+    },
+    {
+      "name": "a table is listed as one piece",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": "skip(HEADING) || ROW.test(rest)",
+      "replace": "skip(HEADING)",
+      "test": "test/unquoted.test.js",
+      "testName": "splits a table at each row and any other text file at each line",
+      "why": "the person cannot see which row is missing"
+    },
+    {
+      "name": "a wrapped number is taken for a list number",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": "(!block.length || follows)",
+      "replace": "true",
+      "test": "test/unquoted.test.js",
+      "testName": "never takes a number or a word of the request for a list number or a fence",
+      "why": "an amount such as 100 disappears from the request"
+    },
+    {
+      "name": "a word after a fence is taken for its language",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": "{1,20}\\s*$)?/",
+      "replace": "{1,20}(?=\\s|$))?/",
+      "test": "test/unquoted.test.js",
+      "testName": "an open fence, a comment or a long fence name hides no sentence",
+      "why": "a request hides behind a code fence"
+    },
+    {
+      "name": "a list number needs a quote",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": "        skip(NUMBER);\n",
+      "replace": "",
+      "test": "test/unquoted.test.js",
+      "testName": "asks for no quote of list numbers, check boxes, rules and fences",
+      "why": "every numbered list fails although all of it is quoted"
+    },
+    {
+      "name": "long text is printed whole",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": "  return all.length > LONGEST",
+      "replace": "  return false",
+      "test": "test/unquoted.test.js",
+      "testName": "cuts long text at 200 characters and says how many follow",
+      "why": "one line of the gate fills the screen"
+    },
+    {
+      "name": "an escape code reaches the terminal",
+      "requirement": "UQ-1",
+      "file": "core/coverage.mjs",
+      "find": ".replace(/[\\p{Cc}\\u200e",
+      "replace": ".replace(/[\\u200e",
+      "test": "test/unquoted.test.js",
+      "testName": "prints control characters as spaces",
+      "why": "text in a brief can rewrite what the person reads"
+    },
+    {
+      "name": "approve ignores the unquoted text",
+      "requirement": "UQ-1",
+      "file": "core/approval.mjs",
+      "find": "const blocking = [...intentProblems(root, spec), ...caseBlockers(spec, ids)];",
+      "replace": "const blocking = [\n    ...intentProblems(root, spec).filter((p) => p.code !== 'UNQUOTED'),\n    ...caseBlockers(spec, ids),\n  ];",
+      "test": "test/unquoted.test.js",
+      "testName": "approve prints the line after the summary and saves nothing, with and without a name",
+      "why": "the person approves a spec that forgot a sentence"
+    },
+    {
+      "name": "the gate ignores the unquoted text",
+      "requirement": "UQ-1",
+      "file": "core/gate.mjs",
+      "find": "      if (spec.intent && spec.status !== 'grilling')\n        entries.push(...intentProblems(root, spec), ...approval(spec));",
+      "replace": "      if (spec.intent && spec.status !== 'grilling')\n        entries.push(\n          ...intentProblems(root, spec).filter((p) => p.code !== 'UNQUOTED'),\n          ...approval(spec),\n        );",
+      "test": "test/unquoted.test.js",
+      "testName": "a sentence added after the approval fails gate and gate --merge without a new test run",
+      "why": "a merge gate is green on code that ignores part of the request"
+    },
+    {
+      "name": "next prints the raw line",
+      "requirement": "UQ-1",
+      "file": "core/next.mjs",
+      "find": "    UNQUOTED: first.line.replace(",
+      "replace": "    IGNORED: first.line.replace(",
+      "test": "test/unquoted.test.js",
+      "testName": "next sends the agent to quote it before it asks the person",
+      "why": "the agent is not told what to do"
+    },
+    {
+      "name": "background needs no reason",
+      "requirement": "UQ-1",
+      "file": "core/spec.mjs",
+      "find": "    if (q.background && q.out === undefined)",
+      "replace": "    if (false)",
+      "test": "test/unquoted.test.js",
+      "testName": "refuses a background mark that is not true or false, or has no reason",
+      "why": "a request is hidden as background and the person sees no reason"
+    },
+    {
+      "name": "background is mixed with what is left out",
+      "requirement": "UQ-1",
+      "file": "core/approval.mjs",
+      "find": "    'Not part of the request:',\n    out.filter((q) => q.background),",
+      "replace": "    'Not part of the request:',\n    [],",
+      "test": "test/unquoted.test.js",
+      "testName": "approve lists background apart from what is left out on purpose",
+      "why": "the person never sees what the agent called background"
+    },
+    {
+      "name": "a quote of the whole brief looks like any other",
+      "requirement": "UQ-1",
+      "file": "core/intent.mjs",
+      "find": "sentences > 1 ?",
+      "replace": "false ?",
+      "test": "test/unquoted.test.js",
+      "testName": "says when a quote covers several sentences or stands in several places",
+      "why": "one rule claims the whole request and nobody notices"
+    },
+    {
+      "name": "a picture is passed over in silence",
+      "requirement": "UQ-1",
+      "file": "core/intent.mjs",
+      "find": "      out.unread.push(source);\n",
+      "replace": "",
+      "test": "test/unquoted.test.js",
+      "testName": "says that it cannot check a picture, and does not fail for it",
+      "why": "silence reads as full coverage"
+    },
+    {
+      "name": "the report says Proven with a picture among the sources",
+      "requirement": "UQ-1",
+      "file": "core/report.mjs",
+      "find": "      : unread.length",
+      "replace": "      : false",
+      "test": "test/unquoted.test.js",
+      "testName": "the report names a picture it could not check next to its verdict, and lists background apart",
+      "why": "the report claims a coverage nobody checked"
+    },
+    {
+      "name": "the report of a draft hides the unquoted text",
+      "requirement": "UQ-1",
+      "file": "core/report.mjs",
+      "find": "  if (!problems.some((p) => p.code === 'UNQUOTED'))",
+      "replace": "  if (false)",
+      "test": "test/unquoted.test.js",
+      "testName": "the report of a spec still being grilled lists the unquoted text too",
+      "why": "a draft with a missing sentence looks complete"
+    },
+    {
+      "name": "the upgrade steps drop the background mark",
+      "requirement": "UQ-1",
+      "file": "docs/getting-started.md",
+      "find": "a quote with `\"out\": \"<why>\"` and `\"background\": true`. One quote",
+      "replace": "a quote with `\"out\": \"<why>\"`. One quote",
+      "test": "test/unquoted.test.js",
+      "testName": "the documents say how to move an existing spec and name the new lines",
+      "why": "a person with an older spec does not know how to mark a heading"
+    },
+    {
+      "name": "the example leaves a sentence out",
+      "requirement": "UQ-1",
+      "file": "examples/split-bill/spec/features/split-bill.json",
+      "find": "\"text\": \"Everyone gets this wrong.\"",
+      "replace": "\"text\": \"Everyone gets this\"",
+      "test": "test/unquoted.test.js",
+      "testName": "no spec here or in split-bill has unquoted text",
+      "why": "the reference example fails its own check"
+    }
+  ]
+}

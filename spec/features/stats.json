@@ -50,6 +50,20 @@
         "id": "Q9",
         "source": "intent/stats/request.md",
         "text": "Time to fix is closed.at - open.at."
+      },
+      {
+        "id": "B1",
+        "source": "intent/stats/request.md",
+        "text": "attest stats shows what the machine ledger holds",
+        "out": "the title; Q1 says what the command prints",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/stats/request.md",
+        "text": "From the approved design, docs/design/proof-card.md (approved by the owner on 2026-12-21), sections The two tiers, Machine ledger and attest stats, and its story.",
+        "out": "says which approved design the lines below come from",
+        "background": true
       }
     ]
   },

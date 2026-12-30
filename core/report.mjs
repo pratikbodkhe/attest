@@ -4,6 +4,7 @@ import { approvalProblems, readApproval } from './approval.mjs';
 import { loadAxes } from './config.mjs';
 import { gate } from './gate.mjs';
 import { caseText, judgeTasks, quotesOf, sameAgentLines } from './judge.mjs';
+import { intentProblems, requestOf } from './intent.mjs';
 import { isJestRef, lookup } from './proof.mjs';
 import receipts from './receipts.cjs';
 import { linkedSpec } from './ids.mjs';
@@ -76,6 +77,13 @@ export function reportData(ctx, spec, rel) {
   const problems = gate(ctx, false).entries.filter(
     (e) => (e.code || e.ref) && e.feature === spec.feature,
   );
+  // The gate asks nothing of a spec still being grilled, but its report never hides unquoted text.
+  if (!problems.some((p) => p.code === 'UNQUOTED'))
+    problems.push(
+      ...intentProblems(root, spec).filter((p) => p.code === 'UNQUOTED'),
+    );
+  const request = requestOf(root, spec);
+  const out = (spec.intent?.quotes ?? []).filter((q) => q.out);
   let approval = null;
   let changedSince;
   try {
@@ -122,7 +130,15 @@ export function reportData(ctx, spec, rel) {
     feature: spec.feature,
     status: spec.status,
     sources: spec.intent?.sources ?? [],
-    out: (spec.intent?.quotes ?? []).filter((q) => q.out),
+    ...(spec.intent && {
+      request: {
+        quoted: request.quoted,
+        total: request.total,
+        unread: request.unread,
+      },
+    }),
+    out: out.filter((q) => !q.background),
+    background: out.filter((q) => q.background),
     approval: approval ? { by: approval.by, at: approval.at } : null,
     ...(changedSince && { changedSince }),
     problems: problems.filter((p) => !p.id).map((p) => p.line),
@@ -154,6 +170,7 @@ export function reportHtml(data) {
   const doubts = data.cases.filter(
     (c) => c.judge && c.judge.state !== 'match',
   ).length;
+  const unread = data.request?.unread ?? [];
   const headline = !gateOk
     ? { text: 'Not proven yet', cls: 'bad' }
     : doubts
@@ -161,7 +178,13 @@ export function reportHtml(data) {
           text: `Tests pass; the judge has doubts about ${doubts}`,
           cls: 'warn',
         }
-      : { text: 'Proven', cls: 'ok' };
+      : unread.length
+        ? { text: 'Proven, except files attest cannot read', cls: 'warn' }
+        : { text: 'Proven', cls: 'ok' };
+  const list = (title, quotes) =>
+    quotes.length
+      ? `<div class="row"><h4>${title}</h4><ul>${quotes.map((q) => `<li><em>${esc(q.text)}</em>: ${esc(q.out)}</li>`).join('')}</ul></div>`
+      : '';
   const card = (c) => {
     const passed =
       c.waiver ||
@@ -225,10 +248,10 @@ ul{margin:4px 0 0;padding-left:18px}
 <div class="stat"><span>Verdict</span><b class="verdict ${headline.cls}">${esc(headline.text)}</b></div>
 <div class="stat"><span>Cases proven</span><b>${proven} of ${data.cases.length}</b></div>
 <div class="stat"><span>Judge: test checks the promise</span><b>${matched} of ${judgedCount}</b></div>
-</div>
-${data.problems.length ? `<div class="row"><h4>Gate</h4>${data.problems.map((p) => `<p class="problem">${esc(p)}</p>`).join('')}</div>` : ''}${data.sameAgent ? `<div class="row"><h4>Done without a fresh agent</h4>${data.sameAgent.map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}
+${data.request?.total ? `<div class="stat"><span>Request quoted</span><b>${data.request.quoted} of ${data.request.total} sentences</b></div>\n` : ''}</div>
+${unread.length ? `<p>attest cannot read ${unread.map((s) => `<code>${esc(s)}</code>`).join(', ')}. Compare ${unread.length > 1 ? 'them' : 'it'} with the spec yourself.</p>\n` : ''}${data.problems.length ? `<div class="row"><h4>Gate</h4>${data.problems.map((p) => `<p class="problem">${esc(p)}</p>`).join('')}</div>` : ''}${data.sameAgent ? `<div class="row"><h4>Done without a fresh agent</h4>${data.sameAgent.map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}
 ${data.cases.map(card).join('\n')}
-${data.out.length ? `<div class="row"><h4>Left out on purpose</h4><ul>${data.out.map((q) => `<li><em>${esc(q.text)}</em>: ${esc(q.out)}</li>`).join('')}</ul></div>` : ''}
+${[list('Left out on purpose', data.out), list('Not part of the request', data.background)].filter(Boolean).join('\n')}
 <p><small>Built by attest from the spec, the test receipts and the judge's verdicts. Pass or fail is decided by code; only the judge's reasons are written by a model.</small></p>
 </main></body></html>
 `;

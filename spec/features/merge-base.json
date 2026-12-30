@@ -44,6 +44,34 @@
         "id": "Q8",
         "source": "intent/merge-base/request.md",
         "text": "Approvals are read at the same commit."
+      },
+      {
+        "id": "B1",
+        "source": "intent/merge-base/request.md",
+        "text": "What the owner asked for (ATT-064) From the owner's backlog. Title:",
+        "out": "the title, and where the ticket comes from",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/merge-base/request.md",
+        "text": "Description:",
+        "out": "a heading from the ticket",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/merge-base/request.md",
+        "text": "Seen in the 2026-12-11 merge train: after PR 28 and PR 27 merged, PRs 33 and 10 (green tests)",
+        "out": "says when and on which PRs the problem in Q2 was seen",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/merge-base/request.md",
+        "text": "Decided for the owner by the delegated approver on 2026-12-11 (not the owner's words):",
+        "out": "says who decided the lines below and when",
+        "background": true
       }
     ]
   },

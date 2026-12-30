@@ -95,7 +95,9 @@ const SPEC = (feature, extra) => ({
 });
 const INTENT = {
   sources: ['intent/approve/request.md'],
-  quotes: [{ id: 'Q1', source: 'intent/approve/request.md', text: 'add tax' }],
+  quotes: [
+    { id: 'Q1', source: 'intent/approve/request.md', text: 'Please add tax.' },
+  ],
 };
 const steps = () =>
   track(
@@ -347,7 +349,11 @@ describe('R:next-contract: attest next --json says who does each step', () => {
           intent: {
             sources: ['intent/grill/request.md'],
             quotes: [
-              { id: 'Q1', source: 'intent/grill/request.md', text: 'add tax' },
+              {
+                id: 'Q1',
+                source: 'intent/grill/request.md',
+                text: 'Please add tax.',
+              },
             ],
           },
           rules: [{ id: 'tax', from: ['Q1'], ears: 'THE app SHALL add tax' }],
@@ -806,7 +812,7 @@ describe('X:partial-run: the agent stops with exact words when a run cannot fini
             {
               id: 'Q1',
               source: `intent/${feature}/request.md`,
-              text: 'add tax',
+              text: 'Please add tax.',
             },
           ],
         },

@@ -20,6 +20,20 @@
         "source": "intent/pytest/request.md",
         "text": "It becomes the next story, ahead of XCTest.",
         "out": "It sets the order of stories, not what the adapter does. XCTest follows in its own story."
+      },
+      {
+        "id": "B1",
+        "source": "intent/pytest/request.md",
+        "text": "What the owner asked for (from the session that finished the Swift Testing adapter) On 2026-12-01 the owner was offered a choice of the next story and answered:",
+        "out": "the title, and when and how the owner chose",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/pytest/request.md",
+        "text": "Option A, as it was offered and chosen:",
+        "out": "introduces the text of option A, which Q2 and Q3 hold",
+        "background": true
       }
     ]
   },

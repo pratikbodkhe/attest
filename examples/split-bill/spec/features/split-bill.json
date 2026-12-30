@@ -78,6 +78,48 @@
         "id": "A4",
         "source": "intent/split-bill/answers.md",
         "text": "History: newest first, with each share."
+      },
+      {
+        "id": "B1",
+        "source": "intent/split-bill/brief.md",
+        "text": "Split the bill",
+        "out": "the title",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/split-bill/brief.md",
+        "text": "hey, can you build me a tiny web page for splitting a restaurant bill with friends? we always end up doing it on someone's phone calculator and getting it wrong.",
+        "out": "a greeting and the reason for the page; the list below it says what to build",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/split-bill/brief.md",
+        "text": "what I want:",
+        "out": "a heading for the list",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/split-bill/brief.md",
+        "text": "Everyone gets this wrong.",
+        "out": "a remark about other people; Q2 holds the rule for the tip",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/split-bill/brief.md",
+        "text": "Sometimes someone only had a drink.",
+        "out": "an example of when Q5 is used",
+        "background": true
+      },
+      {
+        "id": "B6",
+        "source": "intent/split-bill/answers.md",
+        "text": "Answers to the spec's open questions (asked in the session, 2026-11-25)",
+        "out": "the title of the answers",
+        "background": true
       }
     ]
   },

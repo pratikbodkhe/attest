@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
-import { intentProblems } from './intent.mjs';
+import { intentProblems, requestOf, uncheckedNotes } from './intent.mjs';
 import { waiverGap } from './proof.mjs';
 import {
   cannotRead,
@@ -157,11 +157,13 @@ export function approvalProblems(root, spec) {
 }
 
 /** The spec as the person reads it before approving: what was asked, what will be built, what they will see. */
-export function summaryLines(spec) {
+export function summaryLines(root, spec) {
+  const { wide } = requestOf(root, spec);
   const quotes = new Map((spec.intent?.quotes ?? []).map((q) => [q.id, q]));
   const from = (ids) =>
     (ids ?? []).map(
-      (id) => `      asked for in ${id}: "${quotes.get(id)?.text}"`,
+      (id) =>
+        `      asked for in ${id}: "${quotes.get(id)?.text}"${wide.get(id) ?? ''}`,
     );
   const lines = [
     `${spec.feature} (${spec.tier}, ${spec.status})${spec.intent ? `, from ${spec.intent.sources.join(', ')}` : ''}`,
@@ -187,10 +189,19 @@ export function summaryLines(spec) {
     for (const [id, e] of sees) lines.push(`  ${id}: ${e.sees}`);
   }
   const out = [...quotes.values()].filter((q) => q.out);
-  if (out.length) {
-    lines.push('Left out on purpose:');
-    for (const q of out) lines.push(`  ${q.id} "${q.text}": ${q.out}`);
-  }
+  const list = (title, found) => {
+    if (found.length) lines.push(title);
+    for (const q of found)
+      lines.push(`  ${q.id} "${q.text}"${wide.get(q.id) ?? ''}: ${q.out}`);
+  };
+  list(
+    'Left out on purpose:',
+    out.filter((q) => !q.background),
+  );
+  list(
+    'Not part of the request:',
+    out.filter((q) => q.background),
+  );
   return lines;
 }
 
@@ -234,7 +245,10 @@ export function approve(root, rel, spec, ids, by) {
       ),
     ];
   const blocking = [...intentProblems(root, spec), ...caseBlockers(spec, ids)];
-  const summary = summaryLines(spec).map(note);
+  const summary = [
+    ...summaryLines(root, spec).map(note),
+    ...uncheckedNotes(root, spec),
+  ];
   if (blocking.length) return [...summary, ...blocking];
   if (!by)
     return [

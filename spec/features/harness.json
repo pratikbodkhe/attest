@@ -47,6 +47,55 @@
         "id": "Q8",
         "source": "intent/harness/request.md",
         "text": "A new small app (a bill splitter)"
+      },
+      {
+        "id": "B1",
+        "source": "intent/harness/request.md",
+        "text": "What the owner asked for (from the session that started the harness work)",
+        "out": "the title",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/harness/request.md",
+        "text": "This is turning into gate for ai to not cheat rather than",
+        "out": "the complaint about where attest was going; Q1 holds what the owner wants instead",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/harness/request.md",
+        "text": "Who writes the intent, and in what form?",
+        "out": "the question that Q2 answers",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/harness/request.md",
+        "text": "as it is going to work with AI anyway",
+        "out": "the reason the owner gives for Q2",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/harness/request.md",
+        "text": "How should the person know the software is what they meant before it merges? Chosen:",
+        "out": "the question; Q3 to Q6 hold the four choices",
+        "background": true
+      },
+      {
+        "id": "B6",
+        "source": "intent/harness/request.md",
+        "text": "What should happen to the anti-cheat work? Chosen:",
+        "out": "the question that Q7 answers",
+        "background": true
+      },
+      {
+        "id": "B7",
+        "source": "intent/harness/request.md",
+        "text": "Which project should the harness be shaped around first? Chosen:",
+        "out": "the question that Q8 answers",
+        "background": true
       }
     ]
   },
