@@ -55,6 +55,20 @@
         "id": "Q10",
         "source": "intent/escapes/request.md",
         "text": "attest stats prints escapes per feature from git; --json prints only JSON on stdout."
+      },
+      {
+        "id": "B1",
+        "source": "intent/escapes/request.md",
+        "text": "Escapes are counted from git",
+        "out": "the title",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/escapes/request.md",
+        "text": "From the approved design, docs/design/proof-card.md (approved by the owner on 2026-12-21), section Escapes, and its story.",
+        "out": "says which approved design the lines below come from",
+        "background": true
       }
     ]
   },

@@ -16,6 +16,69 @@
         "id": "Q2",
         "source": "intent/lean/request.md",
         "text": "Not saying attest not doing its job it it makes PRs super bulky"
+      },
+      {
+        "id": "Q3",
+        "source": "intent/lean/request.md",
+        "text": "Repeated context etc."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/lean/request.md",
+        "text": "The owner's delegate chose to replace the copy with one fingerprint per approved item, so the gate still names exactly what changed."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/lean/request.md",
+        "text": "currently it takes a lot of time and tokens",
+        "out": "this spec makes approval files smaller, so a PR takes fewer tokens to read; it does not make a run faster. The feature sabotage-workers makes the sabotage run faster"
+      },
+      {
+        "id": "Q6",
+        "source": "intent/lean/request.md",
+        "text": "Find inefficiencies.",
+        "out": "asks for a search, not for behaviour of attest: docs/design/lean-baseline.md holds what was found, and this spec builds one fix from it"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/lean/request.md",
+        "text": "Finish the job, use recommendations from fable",
+        "out": "tells the agent how to work while the owner is away, not what attest does"
+      },
+      {
+        "id": "B1",
+        "source": "intent/lean/request.md",
+        "text": "What the owner asked for (from the session that planned ATT-031)",
+        "out": "the title",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/lean/request.md",
+        "text": "also",
+        "out": "a linking word",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/lean/request.md",
+        "text": "one feature took 5k loc total with design json, tests, spec and answers. The feature code was just 233 lines. Thats huge.",
+        "out": "the example behind the complaint in Q2 that PRs are too big",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/lean/request.md",
+        "text": "I am sleeping.",
+        "out": "says the owner is away",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/lean/request.md",
+        "text": "The measured baseline (docs/design/lean-baseline.md) found each approval file is a byte-identical copy of the spec it approves: 270 lines for swift-testing, 436 for pytest.",
+        "out": "what an approval file held before the change; the next sentence says what replaces it",
+        "background": true
       }
     ]
   },
@@ -23,14 +86,17 @@
     {
       "id": "fingerprint-only",
       "from": [
-        "Q2"
+        "Q2",
+        "Q3",
+        "Q4"
       ],
       "ears": "WHEN a person approves a spec THE cli SHALL save who approved it, when, the fingerprint version 1, the tier, one fingerprint for each approved item (intent sources, each quote, rule, fact, dependency, write and sees, each the first 12 characters of the sha256 of the item as JSON, the same equality a full copy uses) and one whole sha256 over the tier and the full item hashes, and SHALL NOT save any text of the spec"
     },
     {
       "id": "same-change-list",
       "from": [
-        "Q1"
+        "Q1",
+        "Q4"
       ],
       "ears": "WHILE a spec with a fingerprint approval is being built or done THE gate SHALL name each quote, rule, fact, dependency, write or sees added, changed or removed, the intent sources changed and the tier changed, with the same CHANGED SINCE APPROVAL lines as an approval that holds a full copy"
     },

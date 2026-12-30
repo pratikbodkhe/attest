@@ -57,6 +57,219 @@
         "id": "Q10",
         "source": "intent/partial-run-versions/request.md",
         "text": "Receipts that 0.6.0 wrote still read as they do today."
+      },
+      {
+        "id": "Q11",
+        "source": "intent/plugin/request.md",
+        "text": "keep the repo relevant files in the repo"
+      },
+      {
+        "id": "Q12",
+        "source": "intent/plugin/request.md",
+        "text": "attest code lives outside repo"
+      },
+      {
+        "id": "Q13",
+        "source": "intent/plugin/request.md",
+        "text": "When the plugin's version differs from a repository's pin, which attest runs on the person's machine?"
+      },
+      {
+        "id": "Q14",
+        "source": "intent/plugin/request.md",
+        "text": "How does a project's Jest connect to attest with no attest folder in the repository?"
+      },
+      {
+        "id": "Q15",
+        "source": "intent/plugin/request.md",
+        "text": "Does a pull request that changes the pinned version need the approval label?"
+      },
+      {
+        "id": "Q16",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "A partial test run never approves a test that did not run"
+      },
+      {
+        "id": "Q17",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "After an attest upgrade"
+      },
+      {
+        "id": "Q18",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "pytest, Swift Testing and Gradle all use this merge."
+      },
+      {
+        "id": "Q19",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "The version note (.receipts/attest-versions.json) also sits outside the signed record, so"
+      },
+      {
+        "id": "Q20",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "After an upgrade, running only test A leaves test B NOT RUN, for pytest, Swift Testing and Gradle."
+      },
+      {
+        "id": "Q21",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "With a receipt key, an edited or deleted version note never turns NOT RUN into a pass."
+      },
+      {
+        "id": "Q22",
+        "source": "intent/plugin/request.md",
+        "text": "Package the agents, the skill and the hooks as a Claude Code plugin, so install is one marketplace command",
+        "out": "the plugin spec covers the packaging and the install (R:marketplace, R:components)"
+      },
+      {
+        "id": "Q23",
+        "source": "intent/plugin/request.md",
+        "text": "any way to make it claude global config and",
+        "out": "the plugin spec makes attest a part of Claude Code on the machine (R:components)"
+      },
+      {
+        "id": "Q24",
+        "source": "intent/plugin/request.md",
+        "text": "known to global claude with per repo enable toggle",
+        "out": "the plugin spec covers this: the plugin is on the machine, and attest.json turns it on in a repository (R:components, R:silent-without-config)"
+      },
+      {
+        "id": "Q25",
+        "source": "intent/plugin/request.md",
+        "text": "is it compatible with other coding agents? like skills? Or should be package it as skill?",
+        "out": "the portable spec covers other coding agents (R:skills-format, R:work-skill, R:agents-md)"
+      },
+      {
+        "id": "Q26",
+        "source": "intent/plugin/request.md",
+        "text": "the skills are the shared part (the Agent Skills format)",
+        "out": "the portable spec covers the shared skills and their format (R:skills-format)"
+      },
+      {
+        "id": "Q27",
+        "source": "intent/plugin/request.md",
+        "text": "and each agent gets a thin manifest.",
+        "out": "how other coding agents get attest is for the portable spec to settle, not this one"
+      },
+      {
+        "id": "Q28",
+        "source": "intent/plugin/request.md",
+        "text": "Hooks and subagents are Claude Code extras for now.",
+        "out": "the plugin spec gives Claude Code the hooks and subagents (R:components); the portable spec says what holds on other agents (R:agents-md)"
+      },
+      {
+        "id": "Q29",
+        "source": "intent/plugin/request.md",
+        "text": "On a coding agent that cannot start a separate helper agent, may the same agent write and judge the tests? Answer: > No, hand off but explain why it is important. If the user allows it, give a continue anyway options and allow it.",
+        "out": "the portable spec covers the hand-off and continue anyway (R:fresh-agent, R:same-agent-recorded)"
+      },
+      {
+        "id": "Q30",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "attest join keeps the version of each test.",
+        "out": "built in the split-runs spec: attest join keeps each entry as its machine recorded it, the attest version included"
+      },
+      {
+        "id": "Q31",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "Each decisive branch has a break-it case.",
+        "out": "asks for break-it cases for the tests, not for something the tool does; the cases are in sabotage/pinned-run.json, not in a rule"
+      },
+      {
+        "id": "B1",
+        "source": "intent/plugin/request.md",
+        "text": "What the owner asked for (from the session that designed the Claude Code plugin) The proposal the owner chose to start with:",
+        "out": "the title, and a label before the first request",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/plugin/request.md",
+        "text": "start the Claude Code plugin work. gather information first.",
+        "out": "tells the agent to begin the work and to research first; it asks for nothing in the tool itself",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/plugin/request.md",
+        "text": "On a design that commits a copy of attest into each repository:",
+        "out": "names the earlier design that the next words are about",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/plugin/request.md",
+        "text": "is what I feel, though",
+        "out": "joins the two halves of the sentence; both halves are quoted on their own",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/plugin/request.md",
+        "text": "I am not able to decide. How other plugins work? I dont see their code in my repo",
+        "out": "the owner is undecided and compares with other plugins; the shape the owner then chose comes next in the file",
+        "background": true
+      },
+      {
+        "id": "B6",
+        "source": "intent/plugin/request.md",
+        "text": "The shape the owner asked for: > Hmm.",
+        "out": "a label and a thinking word before the request",
+        "background": true
+      },
+      {
+        "id": "B7",
+        "source": "intent/plugin/request.md",
+        "text": "On other coding agents: > I am ok to lock. just one thing to confirm",
+        "out": "a label, and the owner agreeing to the design so far before asking one question",
+        "background": true
+      },
+      {
+        "id": "B8",
+        "source": "intent/plugin/request.md",
+        "text": "The answer the owner accepted:",
+        "out": "a label that says the owner accepted the answer after it",
+        "background": true
+      },
+      {
+        "id": "B9",
+        "source": "intent/plugin/request.md",
+        "text": "Answers from the spec grill (2026-11-29)",
+        "out": "a heading that says when the owner answered these questions",
+        "background": true
+      },
+      {
+        "id": "B10",
+        "source": "intent/plugin/request.md",
+        "text": "Chosen:",
+        "out": "a label before each answer the owner chose",
+        "background": true
+      },
+      {
+        "id": "B11",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "What the owner asked for (ATT-087) From an outside review of attest 0.6.0, checked and reproduced, then put on the owner's backlog. Title:",
+        "out": "the title, where the request came from, and a label",
+        "background": true
+      },
+      {
+        "id": "B12",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "Description:",
+        "out": "a label before the description of the bug",
+        "background": true
+      },
+      {
+        "id": "B13",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "Acceptance criteria:",
+        "out": "a label before the list of criteria",
+        "background": true
+      },
+      {
+        "id": "B14",
+        "source": "intent/partial-run-versions/request.md",
+        "text": "The owner said: \"Yes, start ATT-087\".",
+        "out": "says that the owner told the agent to start this work",
+        "background": true
       }
     ]
   },
@@ -83,7 +296,7 @@
     },
     {
       "id": "pin-weakening",
-      "from": ["Q7"],
+      "from": ["Q7", "Q15"],
       "ears": "WHEN a pull request changes the pin THE CI run SHALL judge it with the newer of the base branch's pin and the pull request's pin, SHALL print WEAKENED for a change to an older release, which needs the attest-weakening-approved label, and SHALL treat a change to a newer release as an ordinary change"
     },
     {
@@ -98,7 +311,7 @@
     },
     {
       "id": "local-mismatch",
-      "from": ["Q1", "Q5"],
+      "from": ["Q1", "Q5", "Q13"],
       "ears": "WHILE the attest version on the person's machine differs from the pin THE machine SHALL run its own version, the plugin's, and the stop hook and each attest command SHALL name both versions, say which one the machine runs and which one CI runs, give the command that aligns them, and carry on"
     },
     {
@@ -108,17 +321,17 @@
     },
     {
       "id": "partial-keeps-version",
-      "from": ["Q8", "Q5"],
+      "from": ["Q8", "Q5", "Q16", "Q17", "Q18", "Q20"],
       "ears": "WHEN a pytest, Swift Testing or Gradle run reruns only some tests of a test file THE receipts SHALL mark every other test of that file that another attest version or another pin recorded as stale, so the gate SHALL show it NOT RUN until it runs under the attest version and pin that run the gate"
     },
     {
       "id": "version-signed",
-      "from": ["Q9", "Q10"],
+      "from": ["Q9", "Q10", "Q19", "Q21"],
       "ears": "THE receipts SHALL record the attest version and pin that wrote each test file's entry inside that entry, under the receipt key's signature, SHALL write no separate version file, and SHALL read receipts in the 0.6.0 layout without an INVALID line; the gate SHALL treat an entry with no recorded version, or with one that is not exactly the running attest's, as written by another attest, in .receipts/receipts.json and in each receipts.json under .receipts/jobs alike, so a version changed by hand is UNSIGNED RECEIPTS and a missing one is NOT RUN, never a pass"
     },
     {
       "id": "jest-no-path",
-      "from": ["Q2", "Q3", "Q6"],
+      "from": ["Q2", "Q3", "Q6", "Q12", "Q14"],
       "ears": "THE Jest adapter SHALL load through a small dev dependency that the project's Jest config names, with no path to attest and no attest code committed, and the dependency SHALL hold no checks of its own and load the adapter of the attest on the machine, or of the pinned commit in CI, so every Jest run writes receipts"
     },
     {
@@ -128,7 +341,7 @@
     },
     {
       "id": "outputs-committed",
-      "from": ["Q3", "Q4"],
+      "from": ["Q3", "Q4", "Q11", "Q12"],
       "ears": "THE tool SHALL keep every file it writes for the person (intent, specs, approvals, judgements, sabotage maps and receipts) inside the project, and SHALL write its own code and its working state outside it, in the user's cache folder"
     },
     {

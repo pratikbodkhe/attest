@@ -20,6 +20,34 @@
         "id": "Q3",
         "source": "intent/swift-testing/request.md",
         "text": "Both chose proving by breaking the code, because jeera's tests stay unchanged, it carries over to Xcode later, and it catches a test whose only check is #expect(true)."
+      },
+      {
+        "id": "B1",
+        "source": "intent/swift-testing/request.md",
+        "text": "What the owner asked for (from the session that built attest init) After attest init, the owner asked for the next adapter:",
+        "out": "the title, and when the owner asked",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/swift-testing/request.md",
+        "text": "On learning that jeera's tests are mostly Swift Testing (76 files, about 1,360 #expect and #require) and only 20 XCTest files:",
+        "out": "says what the owner had learned before choosing Swift Testing in Q2",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/swift-testing/request.md",
+        "text": "On how a Swift test proves it checks something, after hearing that Swift Testing never reports a passing #expect, so attest can either count checks by swapping Xcode's built-in Swift Testing for a source copy, or prove each named test by breaking the code and watching that test fail:",
+        "out": "the two ways put to the owner; Q3 holds the one that was chosen",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/swift-testing/request.md",
+        "text": "I am not sure The owner left the choice to the agent and Fable.",
+        "out": "the owner did not choose between the two ways, and says who did; Q3 holds their choice",
+        "background": true
       }
     ]
   },

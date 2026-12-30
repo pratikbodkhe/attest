@@ -74,25 +74,50 @@ The spec has an `intent` block. The block lists the sources and the quotes:
 
 - Each rule, fact and write names the quotes that it answers: `"from": ["Q1"]`.
 - A quote that the agent will not build gives the reason: `"out": "..."`.
+- Text that asks for nothing, such as a heading or a greeting, is quoted too, with the reason and a mark: `"out": "a greeting", "background": true`.
 - A quote from a picture has `"paraphrase": true`.
+
+## Write the rules in EARS
+
+Each rule is one sentence in [EARS](https://en.wikipedia.org/wiki/Easy_Approach_to_Requirements_Syntax), the Easy Approach to Requirements Syntax. Alistair Mavin and colleagues at Rolls-Royce published it in 2009. The first word says when the rule applies:
+
+| Starts with | Use it for | Example |
+|---|---|---|
+| `THE` | something that is always true | `THE shop SHALL show prices with two decimals` |
+| `WHEN` | an event | `WHEN the order total is $100 or more THE shop SHALL charge $0 for shipping` |
+| `WHILE` | a state that lasts | `WHILE the phone is offline THE shop SHALL show the last saved price` |
+| `IF` | something that goes wrong | `IF the payment is refused THE shop SHALL keep the cart` |
+| `WHERE` | an option or a setting that not everyone has | `WHERE gift wrap is on THE shop SHALL add $5` |
+
+The rule goes in `ears`, and attest makes a case from each rule. attest checks only the first word: a rule that starts with another word is `INVALID`. Whether the sentence is clear, and says what you meant, is for the person who approves the spec.
 
 ## Trace
 
-`trace <spec>` maps each quote to the parts of the spec that answer it. It reports three problems:
+`trace <spec>` maps each quote to the parts of the spec that answer it. It reports four problems:
 
 | Line | Meaning |
 |---|---|
 | `QUOTE NOT FOUND` | The source does not contain the quote as written. |
+| `UNQUOTED` | No quote covers this text of the source. |
 | `UNADDRESSED` | No rule, fact or write answers the quote. |
 | `UNSOURCED` | No quote supports the rule, fact or write. |
 
+attest finds unquoted text itself; it does not trust the agent to list what it left out:
+
+- Every letter and digit of a text source must stand inside a quote. When a quote covers only part of a sentence, the line gives the words left over.
+- `.md` and `.txt` files are shown sentence by sentence, with each list item, heading, table row and code block apart. Other text files are shown line by line.
+- One quote may cover several sentences, or the same sentence in several places. `trace` and `approve` then say `(3 sentences)` or `(in 2 places)` after it. Look at those: attest cannot tell whether one rule really answers all of them.
+- attest cannot read a picture, a PDF or another file that is not text. `trace` and `approve` print `NOT CHECKED` for it, and the report never says only `Proven`. Compare that file with the spec yourself.
+- attest sees only the files listed in `sources`. A request that was never saved there stays unseen.
+
 ## Approve
 
-`approve <spec>` shows the person three things:
+`approve <spec>` shows the person four things:
 
 - what the agent will build, with the quote for each part
 - what the person will see in each case
 - what the agent will not build, and why
+- which text the agent calls background and not a request, and why
 
 The person approves with `--by "<name>"`. attest saves who approved, when, and a short fingerprint of each approved item in `spec/approvals/<feature>.json`, never a second copy of the spec. An approval saved by an earlier attest holds a full copy; it keeps working, and the next `approve --by` replaces it.
 

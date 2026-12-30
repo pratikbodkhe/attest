@@ -3,7 +3,7 @@
 | Term | Meaning |
 |---|---|
 | **Case** | One thing that a spec must prove, with an id such as `R:tax`. attest makes the list of cases from the spec. |
-| **EARS** | Easy Approach to Requirements Syntax: `WHEN <event> THE <system> SHALL <response>`. |
+| **EARS** | Easy Approach to Requirements Syntax: `WHEN <event> THE <system> SHALL <response>`. [The patterns](how-it-works.md#write-the-rules-in-ears). |
 | **Gate** | The check that uses specs and receipts to give pass or fail. |
 | **Hostile case** | A case from a list of questions that features often get wrong, for example data that did not load. Its id starts with `X:`. |
 | **Intent** | The request, saved as files in `intent/<feature>/`. |

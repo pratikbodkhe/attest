@@ -26,9 +26,7 @@ const { gateRepo } = require('./support/gateRepo');
 const { attest, pluginCopy, project, upstream } = require('./support/plugin');
 
 const SOURCE = 'intent/prices/brief.md';
-const BRIEF = `# Prices
-
-Please add tax to every price.
+const BRIEF = `Please add tax to every price.
 Show money with two decimals, like $3.50.
 No accounts needed.
 `;
@@ -509,7 +507,9 @@ describe('R:next-before-approval: the agent step holds while approve refuses', (
         approved: 0,
         next: {
           status: 0,
-          lines: ['prices: quote Q2 exactly as the source says it'],
+          lines: [
+            'prices: quote Q2 exactly as the source says it (and 1 more)',
+          ],
         },
       });
     },

@@ -59,13 +59,108 @@
         "id": "Q11",
         "source": "intent/gate-root/request.md",
         "text": "Out of scope: the plugin hooks pass --root with the Claude project folder, so a session opened in a subfolder still judges that subfolder. The plugin draft's R:project-root covers that."
+      },
+      {
+        "id": "Q12",
+        "source": "intent/gate-root/request.md",
+        "text": "Design change to the gate spec (likely: every command finds the repository root"
+      },
+      {
+        "id": "Q13",
+        "source": "intent/gate-root/request.md",
+        "text": "docs/commands.md says"
+      },
+      {
+        "id": "Q14",
+        "source": "intent/gate-root/request.md",
+        "text": "Outside a git repository nothing changes."
+      },
+      {
+        "id": "Q15",
+        "source": "intent/gate-root/request.md",
+        "text": "or refuses outside it",
+        "out": "The decision of 2026-12-11 says that outside a git repository the current folder is the project, so commands still run there (R:no-git)."
+      },
+      {
+        "id": "Q16",
+        "source": "intent/gate-root/request.md",
+        "text": "or refuses with a line naming the root",
+        "out": "The request offers two ways. The other one is built: a subfolder gives the same verdict as the top folder (R:same-as-top). The request says refusing is not built."
+      },
+      {
+        "id": "Q17",
+        "source": "intent/gate-root/request.md",
+        "text": "no command reports a pass when it found no attest.json",
+        "out": "The owner decided on 2026-12-11 that attest.json stays optional, and the request says that failing a command for a missing attest.json is not built."
+      },
+      {
+        "id": "Q18",
+        "source": "intent/gate-root/request.md",
+        "text": "So these are not built: refusing to run below the top folder, and failing a command because no attest.json was found.",
+        "out": "The request itself rules these two out, because of the owner's decision of 2026-12-11."
+      },
+      {
+        "id": "B1",
+        "source": "intent/gate-root/request.md",
+        "text": "What the owner asked for (ATT-057) From the owner's backlog. Title:",
+        "out": "the title, where the text comes from and a heading",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/gate-root/request.md",
+        "text": "Description: > attest gate run from a subfolder of a repository returns specs: [] instead of the top-level verdict, so",
+        "out": "a heading and what the gate did in a subfolder before the change; Q1 and Q3 ask for the new behaviour",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/gate-root/request.md",
+        "text": "A gate behaviour in any checkout, not only an npm install.",
+        "out": "says where the fault was seen: in every checkout, however attest was installed",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/gate-root/request.md",
+        "text": "Acceptance criteria:",
+        "out": "a heading",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/gate-root/request.md",
+        "text": "Owner decided on 2026-12-11 (his words):",
+        "out": "says who decided the next line and when",
+        "background": true
+      },
+      {
+        "id": "B6",
+        "source": "intent/gate-root/request.md",
+        "text": "Restated by the agent that put the question to the owner (not his words):",
+        "out": "says who wrote the next line",
+        "background": true
+      },
+      {
+        "id": "B7",
+        "source": "intent/gate-root/request.md",
+        "text": "Decided for the owner by the delegated approver on 2026-12-11 (not the owner's words):",
+        "out": "says who decided the next lines and when",
+        "background": true
+      },
+      {
+        "id": "B8",
+        "source": "intent/gate-root/request.md",
+        "text": "Today (checked on 2026-12-11, origin/main 7f0bcbb) A git repository `repo` whose top folder holds `attest.json` `{}` and `spec/features/demo.json` (feature demo, tier T3, status done, one rule `works`, no cases). Each command ran as `node <checkout>/cli.mjs <command>` from the folder named. | Folder | Command | Exit | Output | | -------------------- | --------------------------------- | ---- | -------------------------------------------------------------------- | | repo | `gate` | 1 | `UNCOVERED demo R:works`, then one UNCOVERED line for each of 7 axes | | repo/src/deep | `gate` | 0 | `no specs in spec/features` | | repo/src/deep | `gate --json` | 0 | `{\"ok\":true,\"problems\":[],\"specs\":[]}` | | repo/src/deep | `gate --merge` | 1 | `NO SPECS: a merge needs at least one spec in spec/features` | | repo/src/deep | `gate --root ../..` | 1 | the same 8 UNCOVERED lines as from repo | | repo/src/deep | `next --json` | 0 | `{\"steps\":[]}` | | repo/src/deep | `judge --json` | 0 | `{\"tasks\":[]}` | | repo/src/deep | `sabotage --check` | 0 | `checked 0 cases in 0 features` | | repo/src/deep | `cases spec/features/demo.json` | 1 | `INVALID spec/features/demo.json: not found` | | repo/packages/web | `gate` (own attest.json and spec) | 1 | the web spec's UNCOVERED lines, never demo's | | a folder with no git | `gate` | 0 | `no specs in spec/features` | | a folder with no git | `collect` | 1 | `INVALID <folder>: not a git repository` | Every command except `init` and `run` takes the working folder, or the folder `--root` names, as the project (`cli.mjs`: `realpathSync(resolve(option('--root') ?? process.cwd()))`). `init`, `attest run -- pytest` and `attest run -- swift test` already use the git top folder.",
+        "out": "describes what each command did before the change, as checked on 2026-12-11; the decisions above it ask for the new behaviour",
+        "background": true
       }
     ]
   },
   "rules": [
     {
       "id": "top-folder",
-      "from": ["Q4", "Q5", "Q7", "Q8", "Q9", "Q10", "Q11"],
+      "from": ["Q4", "Q5", "Q7", "Q8", "Q9", "Q10", "Q11", "Q12", "Q13"],
       "ears": "WHEN a command runs without --root from a folder inside a git repository THE commands cases, findings, gate, trace, approve, next, judge, report, collect, sabotage, sync and doctor SHALL take as the project the top folder of that repository, with links resolved, whether or not it holds an attest.json, SHALL read every file argument (the spec or findings file they are given) from that top folder, so one that leaves the top folder is refused as outside the repo, as today; the file --out names is resolved from the top folder and may lie outside it, as today, SHALL read --work and --from from the working folder, as the code already does today (sabotage resolves --work with resolve() against the working folder, and sync passes --from to git clone run in the working folder), SHALL read no attest.json, spec, receipt or sabotage map from any other folder, AND docs/commands.md and the example's instructions SHALL say so; the plugin hooks, which always pass --root with the Claude project folder, are out of scope here and stay with the plugin draft's R:project-root"
     },
     {
@@ -80,7 +175,7 @@
     },
     {
       "id": "no-git",
-      "from": ["Q4", "Q5"],
+      "from": ["Q4", "Q5", "Q14"],
       "ears": "WHERE git is not installed, or git says the working folder is in no git repository, THE command SHALL take the working folder itself as the project, as today, and SHALL look in no parent folder for attest.json or specs; THE command SHALL ask git for the top folder with GIT_DIR and GIT_WORK_TREE removed from that one call and git's messages in English, so the environment of a git hook cannot move the project; and IF git fails for any other reason THE command SHALL print NO PROJECT: git could not name the top folder (<the first line git printed>); fix that or pass --root <folder>, read nothing, write nothing and exit 1; with --root given, or for --help, --version, a usage error or run, git is not asked."
     }
   ],

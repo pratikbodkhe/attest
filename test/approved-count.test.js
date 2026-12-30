@@ -311,7 +311,9 @@ describe('the gate says how many specs match an approval on file', () => {
       feature: 'alpha',
       status: 'building',
       sources: ['intent/alpha/brief.md'],
+      request: { quoted: 1, total: 1, unread: [] },
       out: [],
+      background: [],
       approval: { by: 'Sam', at },
       problems: [],
       cases: [

@@ -21,6 +21,8 @@ You ask your agent:
 
 The agent writes a spec, the code and twelve tests. All twelve pass. attest checks each sentence anyway.
 
+The rules in the spec use [EARS](https://en.wikipedia.org/wiki/Easy_Approach_to_Requirements_Syntax) (Easy Approach to Requirements Syntax), a small set of sentence patterns for requirements: `WHEN the order total after discounts is $100 or more THE shop SHALL charge $0 for shipping`. A person can read them, and each one can be tested. [The patterns](docs/how-it-works.md#write-the-rules-in-ears).
+
 **Before the build**, `trace` matches each sentence of the request with a rule of the spec:
 
 ```console
@@ -57,7 +59,7 @@ When an agent writes the code and the tests, a green test run is weak evidence:
 
 | The agent                                 | What attest does                                                                                                                                  | When                                   |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| skips part of your request.               | `trace` lists each sentence of the request that no rule answers.                                                                                  | Always                                 |
+| skips part of your request.               | `trace` lists each sentence of the request that no rule answers, and names each file it cannot read.                                              | Always                                 |
 | builds something that nobody asked for.   | Each rule in the spec must quote your request. You approve the spec before the build.                                                             | Always                                 |
 | leaves a rule without a test.             | The gate prints `UNCOVERED` for each case that names no test.                                                                                     | Always                                 |
 | says that all tests pass.                 | Each test run writes receipts, a record of each test. The gate checks that each named test ran, passed and checked something on the current code. | Always                                 |

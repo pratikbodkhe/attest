@@ -29,6 +29,116 @@
         "id": "Q5",
         "source": "intent/plugin/request.md",
         "text": "winwin on local and CI"
+      },
+      {
+        "id": "Q6",
+        "source": "intent/plugin/request.md",
+        "text": "Hooks and subagents are Claude Code extras for now."
+      },
+      {
+        "id": "Q7",
+        "source": "intent/plugin/request.md",
+        "text": "its output like intent and rules should be commited",
+        "out": "the pinned-run spec covers which files stay in the project (R:outputs-committed)"
+      },
+      {
+        "id": "Q8",
+        "source": "intent/plugin/request.md",
+        "text": "intent and tests in the repo (along with other relevant files)",
+        "out": "the pinned-run spec covers which files stay in the project (R:outputs-committed)"
+      },
+      {
+        "id": "Q9",
+        "source": "intent/plugin/request.md",
+        "text": "is it compatible with other coding agents? like skills? Or should be package it as skill?",
+        "out": "the portable spec covers other coding agents (R:skills-format, R:work-skill, R:agents-md)"
+      },
+      {
+        "id": "Q10",
+        "source": "intent/plugin/request.md",
+        "text": "the skills are the shared part (the Agent Skills format)",
+        "out": "the portable spec covers the shared skills and their format (R:skills-format)"
+      },
+      {
+        "id": "Q11",
+        "source": "intent/plugin/request.md",
+        "text": "and each agent gets a thin manifest.",
+        "out": "this spec holds only Claude Code's plugin (R:marketplace); what other coding agents get is for the portable spec to settle"
+      },
+      {
+        "id": "Q12",
+        "source": "intent/plugin/request.md",
+        "text": "When the plugin's version differs from a repository's pin, which attest runs on the person's machine? Chosen: - The plugin's version How does a project's Jest connect to attest with no attest folder in the repository? Chosen: - Tiny dev dependency Does a pull request that changes the pinned version need the approval label? Chosen: - Only a downgrade",
+        "out": "three questions about the pin and Jest; the pinned-run spec answers them (R:local-mismatch, R:jest-no-path, R:pin-weakening)"
+      },
+      {
+        "id": "Q13",
+        "source": "intent/plugin/request.md",
+        "text": "On a coding agent that cannot start a separate helper agent, may the same agent write and judge the tests? Answer: > No, hand off but explain why it is important. If the user allows it, give a continue anyway options and allow it.",
+        "out": "the portable spec covers the hand-off and continue anyway (R:fresh-agent, R:same-agent-recorded)"
+      },
+      {
+        "id": "B1",
+        "source": "intent/plugin/request.md",
+        "text": "What the owner asked for (from the session that designed the Claude Code plugin) The proposal the owner chose to start with:",
+        "out": "the title, and a label before the first request",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/plugin/request.md",
+        "text": "start the Claude Code plugin work. gather information first.",
+        "out": "tells the agent to begin the work and to research first; it asks for nothing in the tool itself",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/plugin/request.md",
+        "text": "On a design that commits a copy of attest into each repository:",
+        "out": "names the earlier design that the next words are about",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/plugin/request.md",
+        "text": "is what I feel, though",
+        "out": "joins the two halves of the sentence; both halves are quoted on their own",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/plugin/request.md",
+        "text": "I am not able to decide. How other plugins work? I dont see their code in my repo",
+        "out": "the owner is undecided and compares with other plugins; the shape the owner then chose comes next in the file",
+        "background": true
+      },
+      {
+        "id": "B6",
+        "source": "intent/plugin/request.md",
+        "text": "The shape the owner asked for: > Hmm. any way to",
+        "out": "a label and the first words of the question; the rest of the question is quoted in Q3",
+        "background": true
+      },
+      {
+        "id": "B7",
+        "source": "intent/plugin/request.md",
+        "text": "On other coding agents: > I am ok to lock. just one thing to confirm",
+        "out": "a label, and the owner agreeing to the design so far before asking one question",
+        "background": true
+      },
+      {
+        "id": "B8",
+        "source": "intent/plugin/request.md",
+        "text": "The answer the owner accepted:",
+        "out": "a label that says the owner accepted the answer after it",
+        "background": true
+      },
+      {
+        "id": "B9",
+        "source": "intent/plugin/request.md",
+        "text": "Answers from the spec grill (2026-11-29)",
+        "out": "a heading that says when the owner answered these questions",
+        "background": true
       }
     ]
   },
@@ -50,7 +160,7 @@
     },
     {
       "id": "components",
-      "from": ["Q1", "Q4"],
+      "from": ["Q1", "Q4", "Q6"],
       "ears": "WHILE the plugin is enabled THE session SHALL have the test-architect and test-judge agents, the spec-grill skill, the stop hook when the session or a subagent stops, and the guard hook before each call of every tool, which reads file_path, path, notebook_path and command from the tool's input"
     },
     {

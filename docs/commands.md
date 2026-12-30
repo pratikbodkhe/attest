@@ -24,7 +24,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 | `gate --merge` | Also fails a spec that is `building`, a `grilling` spec that `drafts` does not list, a red test, or a repository with no specs. |
 | `gate --base <ref> [--accept-new]` | Also prints a `WEAKENED` line for each check that is weaker than at `<ref>`, and a `NEW APPROVAL` line for each approval file added or changed since `<ref>`. Read [Weakenings](#weakenings). |
 | `gate --json` | Prints one JSON object. The exit code does not change. |
-| `trace <spec>` | Maps each quote to the parts of the spec that answer it. |
+| `trace <spec>` | Maps each quote to the parts of the spec that answer it, and lists the text of the request that no quote covers. |
 | `approve <spec> [--by name]` | Shows the spec as the person reads it. With `--by`, records the approval. Refuses while the intent has a problem, a case does not say what the person sees, or a waiver names no selector or test, or gives no `why`. |
 | `next [--json]` | Gives the next step for each feature, and who must do it. Read [next --json](#next---json). |
 | `same-agent <step id>` | Records that a person let the agent that wrote the code do a `fresh-agent` step. Read [next --json](#next---json). |
@@ -272,6 +272,8 @@ Each problem is one line. The line starts with a code in capital letters.
 | `INVALID <file>: <what>` | A spec, `attest.json` or another input is not correct. | Correct the file. |
 | `DRAFT <feature>` | A `grilling` spec under `--merge`. | Finish the spec, or list it in `drafts`. |
 | `NOT APPROVED`, `CHANGED SINCE APPROVAL` | Nobody approved the spec, or it changed after approval. Read [Approve](how-it-works.md#approve). | Ask the person to approve. |
+| `UNQUOTED <feature>: "<text>" (<file>:<line>)` | No quote covers this text of the request. Read [Trace](how-it-works.md#trace). | Quote it and answer it, or give the quote an `out` reason. For an older spec, read [Upgrade](getting-started.md#upgrade). |
+| `NOT CHECKED <feature>` | A note from `trace` and `approve`, not a problem. attest cannot read this source, for example a picture. | Compare the file with the spec yourself. |
 | `QUOTE NOT FOUND`, `UNADDRESSED`, `UNSOURCED` | Read [Trace](how-it-works.md#trace). | Correct the quote or the spec. |
 | `NOT JUDGED`, `JUDGED PARTIAL`, `JUDGED MISMATCH` | Read [Judge](how-it-works.md#judge). | Run the judge, or make the test stronger. |
 | `NOT SABOTAGED <feature> R:<rule>` | `requireSabotage` names the spec, and no caught sabotage case covers the rule. | Add a sabotage case. |

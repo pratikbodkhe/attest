@@ -29,13 +29,90 @@
         "id": "Q5",
         "source": "intent/label-approvals/request.md",
         "text": "Small change; delegated reviews still draft them, you label."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/label-approvals/request.md",
+        "text": "Your PR label: CI flags every new or changed approval file, and it passes only with your label on that push"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/label-approvals/request.md",
+        "text": "The smallest change that does this reuses what loosened checks already have: `gate --base` prints a line for each approval file that is new or changed since the base branch, and the line fails the run unless it was given `--accept-new`, which CI passes only while a person's `attest-weakening-approved` label is on that push."
+      },
+      {
+        "id": "Q8",
+        "source": "intent/label-approvals/request.md",
+        "text": "No second label, flag or workflow is added."
+      },
+      {
+        "id": "Q9",
+        "source": "intent/label-approvals/request.md",
+        "text": "The approval reset also drops the label on a pull request from a fork, and fails when it cannot remove the label."
+      },
+      {
+        "id": "Q10",
+        "source": "intent/label-approvals/request.md",
+        "text": "The tests workflow keeps no write access to pull requests and no saved checkout token, so pull request code cannot add the label."
+      },
+      {
+        "id": "Q11",
+        "source": "intent/label-approvals/request.md",
+        "text": "docs/trust.md says the label proves a person only as far as the account that adds it."
+      },
+      {
+        "id": "Q12",
+        "source": "intent/label-approvals/request.md",
+        "text": "Every delegated approval shows NEW APPROVAL and waits for the owner's label on that push."
+      },
+      {
+        "id": "B1",
+        "source": "intent/label-approvals/request.md",
+        "text": "What the owner asked for (ATT-050 in the owner's backlog) The ticket, as the owner's backlog holds it:",
+        "out": "the title, and says where the ticket comes from",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/label-approvals/request.md",
+        "text": "Today `attest approve --by <name>` writes `spec/approvals/<feature>.json`, and",
+        "out": "describes how approving worked before the change; Q2 quotes what was wrong with it",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/label-approvals/request.md",
+        "text": "An agent can run the same command, or write the file by hand, and the gate then reads the spec as approved.",
+        "out": "describes the hole before the change; Q1 and Q3 ask for it to be closed",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/label-approvals/request.md",
+        "text": "Owner decided on 2026-12-11 (his words):",
+        "out": "says who decided the next line and when",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/label-approvals/request.md",
+        "text": "Decided for the owner by the delegated approver on 2026-12-11 (not the owner's words):",
+        "out": "says who decided the next lines and when",
+        "background": true
+      },
+      {
+        "id": "B6",
+        "source": "intent/label-approvals/request.md",
+        "text": "The feature is built before it merges, so the spec needs no drafts entry.",
+        "out": "says how this spec itself gets merged (never listed as a draft in attest.json), not what attest does",
+        "background": true
       }
     ]
   },
   "rules": [
     {
       "id": "new-or-changed",
-      "from": ["Q1", "Q2", "Q3"],
+      "from": ["Q1", "Q2", "Q3", "Q6", "Q7", "Q12"],
       "ears": "WHEN the gate runs with --base and without --accept-new, and a file spec/approvals/<name>.json in the working tree is missing at the base or differs from it THE gate SHALL print NEW APPROVAL <name>: spec/approvals/<name>.json added; a person approves this by adding the attest-weakening-approved label, or the same line with changed in place of added, one line per file, with <name> the file name without .json and never the feature written inside the file, after every WEAKENED, accepted and NEW ACCEPTANCE line, in file name order, SHALL exit 1, and SHALL never turn a NEW APPROVAL line into an accepted line because spec/weakened.json lists it"
     },
     {
@@ -45,7 +122,7 @@
     },
     {
       "id": "label-approves",
-      "from": ["Q3", "Q4", "Q5"],
+      "from": ["Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q12"],
       "ears": "WHEN the gate runs with --base and --accept-new THE gate SHALL print no NEW APPROVAL line and leave every other line as it is, and CI SHALL pass --accept-new only in the run started by adding the attest-weakening-approved label itself, never because the label is already on the pull request, so one label a person adds on that push approves every NEW ACCEPTANCE and NEW APPROVAL line its run printed, with no second label, flag or workflow"
     },
     {
@@ -65,12 +142,12 @@
     },
     {
       "id": "fork-reset",
-      "from": ["Q4"],
+      "from": ["Q4", "Q9", "Q10"],
       "ears": "WHEN a new push reaches a pull request that has the attest-weakening-approved label THE approval reset workflow SHALL remove the label, running on pull_request with types [synchronize], with only the pull-requests: write permission, no checkout and no step that reads a file of the pull request, and IF removing the label fails, as on a pull request from a fork, whose token cannot write THE reset job SHALL fail; the approval SHALL never depend on that removal: the decision to pass --accept-new SHALL read only the event that started the run and no secret, the tests workflow SHALL grant no pull-requests: write and every one of its checkouts SHALL set persist-credentials false, so pull request code cannot add the label"
     },
     {
       "id": "guard-and-docs",
-      "from": ["Q1", "Q5"],
+      "from": ["Q1", "Q5", "Q11"],
       "ears": "THE default protect.paths SHALL stay without spec/approvals/, because the guard hook lets every command that runs attest pass and delegated reviews still draft approvals with attest approve, and docs/commands.md, docs/trust.md and docs/how-it-works.md SHALL name NEW APPROVAL and the label that passes it, and docs/trust.md SHALL say that the label proves a person only as far as the account that adds it"
     }
   ],

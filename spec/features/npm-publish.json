@@ -35,18 +35,95 @@
         "id": "Q6",
         "source": "intent/npm-publish/request.md",
         "text": "ours is indeed a cli, so attest-cli makes sense"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/npm-publish/request.md",
+        "text": "installability unblocked"
+      },
+      {
+        "id": "Q8",
+        "source": "intent/npm-publish/request.md",
+        "text": "the blocker is \"private\": true in package.json"
+      },
+      {
+        "id": "Q9",
+        "source": "intent/npm-publish/request.md",
+        "text": "So the npm package is named `attest-cli`, and the command it installs stays `attest` (the bin name)."
+      },
+      {
+        "id": "Q10",
+        "source": "intent/npm-publish/request.md",
+        "text": "A person with no install runs `npx attest-cli <command>`; in a project where attest-cli is installed, `npx attest <command>` runs it."
+      },
+      {
+        "id": "Q11",
+        "source": "intent/npm-publish/request.md",
+        "text": "The tests prove the package by packing it locally with `npm pack` and installing that tarball into an empty folder, so no test publishes and no test needs the network."
+      },
+      {
+        "id": "Q12",
+        "source": "intent/npm-publish/request.md",
+        "text": "Publish attest to npm",
+        "out": "The request leaves this out: publishing to npm is a step the owner takes himself with his own npm login. This spec only makes the package ready."
+      },
+      {
+        "id": "Q13",
+        "source": "intent/npm-publish/request.md",
+        "text": "Publishing to the npm registry is not part of this story. It is an outward step the owner takes himself with his own npm login (`npm publish`).",
+        "out": "The request leaves this out: publishing to npm is a step the owner takes himself with his own npm login. This spec only makes the package ready."
+      },
+      {
+        "id": "Q14",
+        "source": "intent/npm-publish/request.md",
+        "text": "The pin hints stay on the github form for now.",
+        "out": "The request leaves the hints alone: the lines that tell a person to pin a release still name the github command, so there is nothing to build."
+      },
+      {
+        "id": "Q15",
+        "source": "intent/npm-publish/request.md",
+        "text": "An npm-installed Jest setup that replaces attest-jest is a separate story.",
+        "out": "The request itself leaves this to a separate story."
+      },
+      {
+        "id": "B1",
+        "source": "intent/npm-publish/request.md",
+        "text": "What the owner asked for (ATT-043, from the owner's backlog) The ticket, as the owner wrote it in his backlog:",
+        "out": "the title, and says where the ticket comes from",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/npm-publish/request.md",
+        "text": "Acceptance criteria, as written in the ticket:",
+        "out": "a heading",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/npm-publish/request.md",
+        "text": "The package name (2026-12-10) The name `attest` is already taken on npm by another package, so `npx attest` would fetch that package, not this one. On hearing that, the owner said in chat:",
+        "out": "a heading, the reason the package needed another name, and who chose it",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/npm-publish/request.md",
+        "text": "Out of scope Decided for the owner by the delegated approver on 2026-12-10 (not the owner's words):",
+        "out": "a heading, and says who decided the next lines and when",
+        "background": true
       }
     ]
   },
   "rules": [
     {
       "id": "package-surface",
-      "from": ["Q2", "Q6"],
+      "from": ["Q2", "Q6", "Q7", "Q8", "Q9", "Q10"],
       "ears": "THE package SHALL be named attest-cli, carry no private flag, install one command named attest that runs cli.mjs and list its files, and the tarball npm pack makes SHALL hold exactly package.json, README.md, LICENSE, cli.mjs and every tracked file under core/, adapters/, claude/ and defaults/, which includes every file the command line loads when it runs, and nothing else"
     },
     {
       "id": "runs-installed",
-      "from": ["Q1", "Q3", "Q6"],
+      "from": ["Q1", "Q3", "Q6", "Q7", "Q10", "Q11"],
       "ears": "WHEN the tarball npm pack makes is installed into an empty project outside the attest repository THE installed attest SHALL print its version and run a full attest gate on a small project with no copy of the attest repository and no network, passing a proven case and failing a test that checks nothing, as the gate does in the repository"
     },
     {
@@ -56,7 +133,7 @@
     },
     {
       "id": "readme-install",
-      "from": ["Q5", "Q6"],
+      "from": ["Q5", "Q6", "Q10"],
       "ears": "THE README install section SHALL show npx attest-cli init as its first command and SHALL still show the github pin command npx github:pratikbodkhe/attest#v<version> sync v<version> after it"
     }
   ],

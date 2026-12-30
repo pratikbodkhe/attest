@@ -11,7 +11,7 @@ import { dirname, join, relative, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { approve } from './core/approval.mjs';
 import { collect } from './core/collect.mjs';
-import { intentProblems, traceLines } from './core/intent.mjs';
+import { traceLines } from './core/intent.mjs';
 import {
   VERDICTS,
   judged as isJudged,
@@ -361,15 +361,7 @@ try {
         );
     }
   } else if (command === 'trace') {
-    const spec = loadSpec(root, target);
-    entries = intentProblems(root, spec).length
-      ? [
-          ...traceLines(root, spec)
-            .slice(0, (spec.intent?.quotes ?? []).length)
-            .map(note),
-          ...intentProblems(root, spec),
-        ]
-      : traceLines(root, spec).map(note);
+    entries = traceLines(root, loadSpec(root, target));
   } else if (command === 'approve') {
     const ctx = { root, config: loadConfig(root) };
     const spec = loadSpec(root, target);

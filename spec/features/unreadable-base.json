@@ -29,6 +29,40 @@
         "id": "Q5",
         "source": "intent/unreadable-base/request.md",
         "text": "The gate fails on an unreadable base only when no earlier readable attest.json can be found. Otherwise it says the base is unreadable, compares with the last readable one, and a pull request that fixes the file passes."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/unreadable-base/request.md",
+        "text": "(for example the comparison skips config keys while the base is unreadable and says so)",
+        "out": "Only an example. The delegated approver chose another way on 2026-12-10: the gate compares with the last readable attest.json (Q5, R:last-readable)."
+      },
+      {
+        "id": "B1",
+        "source": "intent/unreadable-base/request.md",
+        "text": "What the owner asked for (ATT-058) From the owner's backlog. Title:",
+        "out": "the title, where the text comes from and a heading",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/unreadable-base/request.md",
+        "text": "Description: > PR 18 left main with invalid JSON in attest.json. gate --base origin/main then read the base as having no recorders, drafts or requireSabotage, so every PR showed false WEAKENED lines (recorders adds ...) and the fix PR itself could not pass. The reverse is the risk",
+        "out": "a heading and what went wrong after PR 18, before the change; Q3, Q4 and Q5 ask for the new behaviour",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/unreadable-base/request.md",
+        "text": "Acceptance criteria:",
+        "out": "a heading",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/unreadable-base/request.md",
+        "text": "Decided for the owner by the delegated approver on 2026-12-10 (not the owner's words):",
+        "out": "says who decided the next lines and when",
+        "background": true
       }
     ]
   },

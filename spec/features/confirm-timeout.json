@@ -14,13 +14,32 @@
         "id": "Q2",
         "source": "intent/confirm-timeout/request.md",
         "text": "attest prints FLAKY: <name> (failed once, then passed on the same broken code) instead of TIMEOUT: <name> (after <n> ms)."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/confirm-timeout/request.md",
+        "text": "when the confirming (second broken) run of a pytest or command case goes over timeoutMs"
+      },
+      {
+        "id": "B1",
+        "source": "intent/confirm-timeout/request.md",
+        "text": "What the owner asked for (ATT-072) From the owner's backlog. Title:",
+        "out": "the title, and where the ticket comes from",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/confirm-timeout/request.md",
+        "text": "Description:",
+        "out": "a heading from the ticket",
+        "background": true
       }
     ]
   },
   "rules": [
     {
       "id": "confirm-timeout",
-      "from": ["Q1", "Q2"],
+      "from": ["Q1", "Q2", "Q3"],
       "ears": "WHEN the confirming run of a sabotage case, the second run on the broken code, goes over the case's time limit THE sabotage command SHALL print TIMEOUT: <case> (after <timeoutMs> ms) for it, never FLAKY, SHALL stop that run, and SHALL not count the case as caught"
     }
   ],

@@ -40,6 +40,25 @@
         "id": "Q7",
         "source": "intent/ledger/request.md",
         "text": "Every line carries at (ISO time), attest (version) and kind."
+      },
+      {
+        "id": "Q8",
+        "source": "intent/ledger/request.md",
+        "text": "Left to the builder: how gate detects \"a later full run no longer reports it\" (a partial run must never close an open line)."
+      },
+      {
+        "id": "B1",
+        "source": "intent/ledger/request.md",
+        "text": "The machine ledger",
+        "out": "the title",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/ledger/request.md",
+        "text": "From the approved design, docs/design/proof-card.md (approved by the owner on 2026-12-21), and its first story.",
+        "out": "says which approved design the lines below come from",
+        "background": true
       }
     ]
   },
@@ -51,12 +70,12 @@
     },
     {
       "id": "closed",
-      "from": ["Q2"],
+      "from": ["Q2", "Q8"],
       "ears": "WHEN a full run of attest gate reports nothing more about an open line THE gate SHALL append one line {at, attest, kind: \"closed\", code, feature, id}, where nothing more means: no problem of that feature and case for a line that names a case, no problem of that feature for a line that names only a feature, and no problem with that code and no feature for a line that names neither; and the same problem seen again later SHALL get a new open line; a closed line never carries merge or base"
     },
     {
       "id": "not-full",
-      "from": ["Q2"],
+      "from": ["Q2", "Q8"],
       "ears": "IF a run of attest gate could not judge everything THE gate SHALL append no closed line: a run with a problem of code NOT RUN, NO RECEIPTS, NO RECEIPT KEY, UNSIGNED RECEIPTS, INVALID, BASE FAILED, BASE UNREADABLE, TAMPERED, NO VERSION or FAILED closes nothing; a gate refused for its options (USAGE) writes no line at all; a line with merge closes only in a run with --merge, a line with base only in a run with --base and the same ref, and BASE FAILED and BASE UNREADABLE only in a run with --base; STILL RED closes only in a run with --merge or while its spec is done; WRONG LAYER and STILL RED do not close in a run that says UNVERIFIED for their case, nor TOO MANY WAIVERS in one that says it for their feature, because the gate does not look for them then; a line of a feature closes only in a run that judged the spec of that feature, so not while the spec is grilling or gone; a line that names a case closes only while the spec still has that case and this run excused none of its tests; except that a WEAKENED, NEW ACCEPTANCE, NEW APPROVAL or DRAFT line does not wait for the spec or the case, and a STALE line does not wait for the case"
     },
     {

@@ -44,13 +44,120 @@
         "id": "Q8",
         "source": "intent/pin-bash/request.md",
         "text": "which refuse adding, moving or dropping the pin"
+      },
+      {
+        "id": "Q9",
+        "source": "intent/pin-bash/request.md",
+        "text": "with protect.allow listing attest.json"
+      },
+      {
+        "id": "Q10",
+        "source": "intent/pin-bash/request.md",
+        "text": "so an agent allowed to change attest.json changes it only through Edit, Write or MultiEdit"
+      },
+      {
+        "id": "Q11",
+        "source": "intent/pin-bash/request.md",
+        "text": "A shell command cannot add a first attest pin where agents may edit attest.json"
+      },
+      {
+        "id": "Q12",
+        "source": "intent/pin-bash/request.md",
+        "text": "where attest.json holds no pin, has no tools/attest beside it, and protect.allow lists attest.json, a Bash line can add a first pin (even to an old release)"
+      },
+      {
+        "id": "Q13",
+        "source": "intent/pin-bash/request.md",
+        "text": "Rule draft: THE guard SHALL judge every Bash command as if attest.json were protected, whatever protect says and whether or not it holds a pin"
+      },
+      {
+        "id": "Q14",
+        "source": "intent/pin-bash/request.md",
+        "text": "The no-pin deny wording is settled in grilling (holds the attest pin would be untrue there)."
+      },
+      {
+        "id": "B1",
+        "source": "intent/pin-bash/request.md",
+        "text": "What the owner asked for (backlog ticket ATT-053) The owner's backlog (written by the owner's planning process) holds this ticket, copied as it stood on 2026-12-10: > ATT-053:",
+        "out": "the title, where the ticket comes from and its number",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/pin-bash/request.md",
+        "text": "From the PR 29 security review 2026-12-10",
+        "out": "says where and when the hole was found",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/pin-bash/request.md",
+        "text": "Predates ATT-049. Rule draft",
+        "out": "says the hole is older than ATT-049, and labels the draft rule that Q3 quotes",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/pin-bash/request.md",
+        "text": "CI still catches a moved pin (PIN MISMATCH).",
+        "out": "names a check that already exists and stays as it is",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/pin-bash/request.md",
+        "text": "The owner's backlog also holds this ticket, folded into this story, copied as it stood on 2026-12-10: > ATT-054:",
+        "out": "says where the second ticket comes from and its number",
+        "background": true
+      },
+      {
+        "id": "B6",
+        "source": "intent/pin-bash/request.md",
+        "text": "From the ATT-053 final review 2026-12-10",
+        "out": "says where and when the second hole was found",
+        "background": true
+      },
+      {
+        "id": "B7",
+        "source": "intent/pin-bash/request.md",
+        "text": "gate --base compares pins only when the base already has one.",
+        "out": "the reason the gate cannot catch a first pin, so the guard has to",
+        "background": true
+      },
+      {
+        "id": "B8",
+        "source": "intent/pin-bash/request.md",
+        "text": "Builds on ATT-053 (PR 30).",
+        "out": "says which earlier ticket this one extends",
+        "background": true
+      },
+      {
+        "id": "B9",
+        "source": "intent/pin-bash/request.md",
+        "text": "Decided for the owner by the delegated approver on 2026-12-10 (not the owner's words):",
+        "out": "says who decided the next line and when",
+        "background": true
       }
     ]
   },
   "rules": [
     {
       "id": "pin-as-protected",
-      "from": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q7", "Q8"],
+      "from": [
+        "Q1",
+        "Q2",
+        "Q3",
+        "Q4",
+        "Q5",
+        "Q7",
+        "Q8",
+        "Q9",
+        "Q10",
+        "Q11",
+        "Q12",
+        "Q13",
+        "Q14"
+      ],
       "ears": "THE guard SHALL judge every Bash command line as if \"attest.json\" were a protected path that no protect.allow list frees, whether or not attest.json holds a pin and whether or not tools/attest is in the project, at its place in the protected paths or first when they do not hold it, by every rule of guard-closed and in guard-closed's order of messages, and where protect would otherwise have let the agent change attest.json SHALL give, in place of the write reason, exactly \"attest guard: attest.json is where the attest pin lives, so <who> may change it only with Edit or Write, which leave the pin to a person; a shell command could add or move the pin.\" with <who> as in today's reasons, followed by today's named sentence where it would give the named reason"
     },
     {
@@ -60,7 +167,7 @@
     },
     {
       "id": "pin-documented",
-      "from": ["Q1", "Q4", "Q7", "Q8"],
+      "from": ["Q1", "Q4", "Q7", "Q8", "Q10"],
       "ears": "THE docs/trust.md section on attest-guard.mjs SHALL say that with or without a pin no Bash command may change attest.json, whatever protect says, and that such an agent changes it with Edit, Write or MultiEdit, which refuse adding, moving or dropping the pin, and that CI does not catch a first pin set to an old release"
     }
   ],

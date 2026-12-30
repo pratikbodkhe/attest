@@ -19,13 +19,70 @@
         "id": "Q3",
         "source": "intent/lean-grill/request.md",
         "text": "A"
+      },
+      {
+        "id": "Q4",
+        "source": "intent/lean-grill/request.md",
+        "text": "later, work on the next queue for lossless optimization of attest."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/lean-grill/request.md",
+        "text": "(a) on the machine that ran the grill, ignored by git"
+      },
+      {
+        "id": "Q6",
+        "source": "intent/lean-grill/request.md",
+        "text": "currently it takes a lot of time and tokens",
+        "out": "this spec cuts only what a PR carries, not the time a run takes; the feature sabotage-workers makes the sabotage run faster"
+      },
+      {
+        "id": "Q7",
+        "source": "intent/lean-grill/request.md",
+        "text": "with a count line in the PR",
+        "out": "no rule here checks it: the count line is only a written step in the spec-grill skill (claude/skills/spec-grill/SKILL.md), which the agent follows when it opens the PR"
+      },
+      {
+        "id": "B1",
+        "source": "intent/lean-grill/request.md",
+        "text": "What the owner asked for (ATT-033)",
+        "out": "the title",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/lean-grill/request.md",
+        "text": "also",
+        "out": "a linking word",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/lean-grill/request.md",
+        "text": "Asked where grill notes should live:",
+        "out": "the question; Q3 holds the answer",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/lean-grill/request.md",
+        "text": "or (b) as a file CI attaches to each run. The owner answered:",
+        "out": "the option the owner did not choose; the answer was A",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/lean-grill/request.md",
+        "text": "The measured baseline (docs/design/lean-baseline.md) found the grill findings of PR #8 were 992 lines that no gate reads.",
+        "out": "the measured size of the notes before the change, the reason to keep them out of a PR",
+        "background": true
       }
     ]
   },
   "rules": [
     {
       "id": "self-ignore",
-      "from": ["Q2", "Q3"],
+      "from": ["Q2", "Q3", "Q4", "Q5"],
       "ears": "WHEN attest findings finds a file valid whose path, relative to the folder attest runs in, is spec/grill/<name> with no further folder, in a git repository, and spec/grill/.gitignore does not exist THE command SHALL create spec/grill/.gitignore holding the one line *, created only if absent, so git ignores every grill file and that .gitignore too"
     },
     {
@@ -35,17 +92,17 @@
     },
     {
       "id": "same-verdict",
-      "from": ["Q1"],
+      "from": ["Q1", "Q4"],
       "ears": "THE findings command SHALL print the same validity line or INVALID line and exit with the same status as before this change, whether or not the .gitignore could be written"
     },
     {
       "id": "tracked-note",
-      "from": ["Q3"],
+      "from": ["Q3", "Q5"],
       "ears": "IF the checked findings file is valid and in the git index (committed or staged) THE command SHALL print after the validity line: <file> is in git; grill notes stay on this machine. Run: git rm --cached <file>, with <file> as given and wrapped in single quotes when it holds a character other than an ASCII letter, digit, dot, dash, underscore or slash, and exit 0"
     },
     {
       "id": "not-ignored-note",
-      "from": ["Q3"],
+      "from": ["Q3", "Q5"],
       "ears": "IF the checked findings file is valid, not in the git index and not ignored by git THE command SHALL print after the validity line: <file> is not ignored by git; grill notes stay on this machine. Add spec/grill/ to .gitignore, and exit 0"
     },
     {
@@ -55,7 +112,7 @@
     },
     {
       "id": "gate-blind",
-      "from": ["Q1"],
+      "from": ["Q1", "Q4"],
       "ears": "THE gate, next and gate --base SHALL print the same lines and exit with the same status whether spec/grill/ holds findings files or does not exist"
     }
   ],

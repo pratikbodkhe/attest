@@ -2,9 +2,7 @@ const { existsSync, readFileSync, rmSync } = require('fs');
 const { join } = require('path');
 const { gitRepo, runCli, write } = require('./support/repo');
 
-const BRIEF = `# Prices
-
-Please add tax to every price.
+const BRIEF = `Please add tax to every price.
 Show money with two decimals, like $3.50.
 No accounts needed.
 `;
@@ -82,6 +80,7 @@ describe('the spec traces back to what the person asked for', () => {
         'Q3 "No accounts needed." -> out of scope: a non-goal',
         'QUOTE NOT FOUND prices Q1: "Please add VAT to every price." is not in intent/prices/brief.md; quote it exactly',
         'UNADDRESSED prices Q2: "Show money with two decimals, like $3.50." has no rule, fact or write; answer it or mark it out of scope',
+        'UNQUOTED prices: "Please add tax to every price." (intent/prices/brief.md:1) is not quoted; quote it and answer it, or give it an "out" reason',
         'UNSOURCED prices R:money: no quote asks for this; cite one, or ask the person and save the answer as a source',
         'UNSOURCED prices R:free-shipping: no quote asks for this; cite one, or ask the person and save the answer as a source',
       ],
@@ -127,9 +126,12 @@ describe('the spec traces back to what the person asked for', () => {
     };
     put(s);
     const traced = run('trace', 'spec/features/prices.json');
-    expect({ status: traced.status, last: traced.lines.at(-1) }).toEqual({
+    expect({ status: traced.status, last: traced.lines.slice(-2) }).toEqual({
       status: 1,
-      last: 'QUOTE NOT FOUND prices Q1: "Please add VAT." is not in intent/prices/brief.md; quote it exactly',
+      last: [
+        'QUOTE NOT FOUND prices Q1: "Please add VAT." is not in intent/prices/brief.md; quote it exactly',
+        'UNQUOTED prices: "Please add tax to every price." (intent/prices/brief.md:1) is not quoted; quote it and answer it, or give it an "out" reason',
+      ],
     });
   });
 

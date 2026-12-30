@@ -61,6 +61,10 @@ function intentStep(root, spec) {
   const text = {
     'MISSING SOURCE': `save what the person asked for as ${first.line.match(/: (\S+) is not/)?.[1]}`,
     'QUOTE NOT FOUND': `quote ${first.id} exactly as the source says it`,
+    UNQUOTED: first.line.replace(
+      /^.*?: (".*") \((.*)\) is not quoted; .*$/,
+      'quote $1 from $2 and answer it, or give it an "out" reason',
+    ),
     UNADDRESSED: `answer ${first.id} with a rule, fact or write, or mark it out of scope with the reason`,
     UNSOURCED: `cite the quote ${first.id} comes from, or ask the person and save their answer under intent/${spec.feature}/`,
   }[first.code];

@@ -34,6 +34,13 @@
         "id": "Q6",
         "source": "intent/needs/request.md",
         "text": "Keep the condition grammar tiny and closed (unknown keys are INVALID, not ignored)."
+      },
+      {
+        "id": "B1",
+        "source": "intent/needs/request.md",
+        "text": "Story ATT-023: tests that can only run on some machines From the session that planned the attest backlog (2026-12-01).",
+        "out": "the title, and which session wrote the story and when",
+        "background": true
       }
     ]
   },

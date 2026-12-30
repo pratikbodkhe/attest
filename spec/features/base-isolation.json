@@ -19,13 +19,39 @@
         "id": "Q3",
         "source": "intent/base-isolation/request.md",
         "text": "Fix: --no-replace-objects and a clean env for every git call in core/base.mjs, with its own docs/trust.md sentence and test."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/base-isolation/request.md",
+        "text": "git merge-base, rev-parse and show in core/base.mjs honour replace refs (git replace), grafts and inherited GIT_DIR, GIT_GRAFT_FILE, GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES"
+      },
+      {
+        "id": "B1",
+        "source": "intent/base-isolation/request.md",
+        "text": "What the owner asked for (ATT-068) From the owner's backlog. Title:",
+        "out": "the title, and where the ticket comes from",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/base-isolation/request.md",
+        "text": "Description:",
+        "out": "a heading from the ticket",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/base-isolation/request.md",
+        "text": "Not exploitable in CI today (actions/checkout fetches no replace refs).",
+        "out": "says how urgent the problem was, not what to build",
+        "background": true
       }
     ]
   },
   "rules": [
     {
       "id": "real-history",
-      "from": ["Q1", "Q2", "Q3"],
+      "from": ["Q1", "Q2", "Q3", "Q4"],
       "ears": "WHEN gate --base reads git to find the base, the commit where the branch left it, or any file at that commit THE gate SHALL ignore git replace refs, a .git/info/grafts file and every GIT_ environment variable it inherited, so it prints exactly the lines it prints when none of them is present"
     },
     {

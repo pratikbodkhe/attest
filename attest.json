@@ -50,7 +50,8 @@
     "ledger",
     "escapes",
     "stats",
-    "first-hour"
+    "first-hour",
+    "unquoted"
   ],
   "signedReceipts": true,
   "drafts": ["plugin"],
