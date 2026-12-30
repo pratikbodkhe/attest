@@ -10,19 +10,19 @@ Three parties take part:
 - **The agent** writes the spec, the tests and the code.
 - **attest** checks the work and gives each pass or fail.
 
-| Decision                                  | Person |   Agent   | attest |
-| ----------------------------------------- | :----: | :-------: | :----: |
-| What to build                             |   ✅   |           |        |
-| Approve the spec                          |   ✅   |           |        |
-| Write the spec, tests and code            |        |    ✅     |        |
-| List the cases that a spec must answer    |        |           |   ✅   |
-| Did a test run, pass and check something? |        |           |   ✅   |
-| Is the proof older than the code?         |        |           |   ✅   |
-| Would a test notice a bug?                |        |           |   ✅   |
-| Does a test check the promise?            |        | ✅ advice |        |
-| Pass or fail                              |        |           |   ✅   |
-| Accept a weaker check                     |   ✅   |           |        |
-| Merge                                     |   ✅   |           |        |
+| Decision | Person | Agent | attest |
+|---|:---:|:---:|:---:|
+| What to build | ✅ | | |
+| Approve the spec | ✅ | | |
+| Write the spec, tests and code | | ✅ | |
+| List the cases that a spec must answer | | | ✅ |
+| Did a test run, pass and check something? | | | ✅ |
+| Is the proof older than the code? | | | ✅ |
+| Would a test notice a bug? | | | ✅ |
+| Does a test check the promise? | | ✅ advice | |
+| Pass or fail | | | ✅ |
+| Accept a weaker check | ✅ | | |
+| Merge | ✅ | | |
 
 ## The workflow
 
@@ -45,18 +45,18 @@ sequenceDiagram
     Person->>Person: Merge
 ```
 
-| Step             | Who             | Command                             | What it proves                                                                   |
-| ---------------- | --------------- | ----------------------------------- | -------------------------------------------------------------------------------- |
-| Save the request | Person or agent | files in `intent/<feature>/`        | The words of the request stay as written.                                        |
-| Write the spec   | Agent           | edit `spec/features/<feature>.json` | Each rule quotes the request.                                                    |
-| Trace            | attest          | `trace <spec>`                      | Each quote has an answer. Each rule has a quote.                                 |
-| Approve          | Person          | `approve <spec> --by "<name>"`      | The person saw and accepted the plan.                                            |
-| Build            | Agent           | tests first, then code              |                                                                                  |
-| Gate             | attest          | `gate`                              | Each case has a test that ran, passed and checked something on the current code. |
-| Sabotage         | attest          | `sabotage`                          | Each test fails when its code breaks.                                            |
-| Judge            | Agent           | `judge`                             | Each test checks the promise.                                                    |
-| Report           | attest          | `report <spec>`                     | One page that the person can read.                                               |
-| Merge            | Person          | `gate --merge` in CI                | No case is missing. No check is weaker.                                          |
+| Step | Who | Command | What it proves |
+|---|---|---|---|
+| Save the request | Person or agent | files in `intent/<feature>/` | The words of the request stay as written. |
+| Write the spec | Agent | edit `spec/features/<feature>.json` | Each rule quotes the request. |
+| Trace | attest | `trace <spec>` | Each quote has an answer. Each rule has a quote. |
+| Approve | Person | `approve <spec> --by "<name>"` | The person saw and accepted the plan. |
+| Build | Agent | tests first, then code | |
+| Gate | attest | `gate` | Each case has a test that ran, passed and checked something on the current code. |
+| Sabotage | attest | `sabotage` | Each test fails when its code breaks. |
+| Judge | Agent | `judge` | Each test checks the promise. |
+| Report | attest | `report <spec>` | One page that the person can read. |
+| Merge | Person | `gate --merge` in CI | No case is missing. No check is weaker. |
 
 When a check fails, attest names the problem. The agent fixes it and runs the check again. `attest next` gives the next step for each feature, and who must do it.
 
@@ -69,11 +69,7 @@ Put the request in `intent/<feature>/`. Paste a chat or a ticket into a `.md` fi
 The spec has an `intent` block. The block lists the sources and the quotes:
 
 ```json
-{
-  "id": "Q1",
-  "source": "intent/prices/brief.md",
-  "text": "Add 10% tax to every price."
-}
+{"id": "Q1", "source": "intent/prices/brief.md", "text": "Add 10% tax to every price."}
 ```
 
 - Each rule, fact and write names the quotes that it answers: `"from": ["Q1"]`.
@@ -85,12 +81,12 @@ The spec has an `intent` block. The block lists the sources and the quotes:
 
 `trace <spec>` maps each quote to the parts of the spec that answer it. It reports four problems:
 
-| Line              | Meaning                                           |
-| ----------------- | ------------------------------------------------- |
+| Line | Meaning |
+|---|---|
 | `QUOTE NOT FOUND` | The source does not contain the quote as written. |
-| `UNQUOTED`        | No quote covers this text of the source.          |
-| `UNADDRESSED`     | No rule, fact or write answers the quote.         |
-| `UNSOURCED`       | No quote supports the rule, fact or write.        |
+| `UNQUOTED` | No quote covers this text of the source. |
+| `UNADDRESSED` | No rule, fact or write answers the quote. |
+| `UNSOURCED` | No quote supports the rule, fact or write. |
 
 attest finds unquoted text itself; it does not trust the agent to list what it left out:
 
@@ -156,11 +152,11 @@ attest copies each picture to `.receipts/evidence/`, with a name from its conten
 
 The page has one of three headlines:
 
-| Headline                                     | When                                                 |
-| -------------------------------------------- | ---------------------------------------------------- |
-| **Proven**                                   | The gate passes, and each judged case is a match.    |
+| Headline | When |
+|---|---|
+| **Proven** | The gate passes, and each judged case is a match. |
 | **Tests pass; the judge has doubts about N** | The gate passes, but N judged cases are not a match. |
-| **Not proven yet**                           | The gate fails. The page lists the reasons.          |
+| **Not proven yet** | The gate fails. The page lists the reasons. |
 
 Code decides pass and fail. Only the reasons from the judge come from a model.
 
@@ -172,8 +168,8 @@ A spec without an `intent` block gets no trace lines and no approval lines. The 
 
 attest uses spec-driven development (SDD) and test-driven development (TDD). SDD answers "what must we build?". TDD answers "does each part work?". When the agent writes the spec, the tests and the code, attest adds three checks:
 
-| Check                       | Question                                                        | In attest                     |
-| --------------------------- | --------------------------------------------------------------- | ----------------------------- |
-| Runtime receipts            | Did the test run, pass and check something on the current code? | receipts, `gate`              |
-| Sabotage (mutation testing) | Does a test fail when the code is wrong?                        | `sabotage`                    |
-| Test judge                  | Does the test check the promise?                                | `judge`, the test-judge agent |
+| Check | Question | In attest |
+|---|---|---|
+| Runtime receipts | Did the test run, pass and check something on the current code? | receipts, `gate` |
+| Sabotage (mutation testing) | Does a test fail when the code is wrong? | `sabotage` |
+| Test judge | Does the test check the promise? | `judge`, the test-judge agent |

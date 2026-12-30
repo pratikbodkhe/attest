@@ -17,55 +17,36 @@ node tools/attest/cli.mjs <command> [--root dir]
 
 ## Command list
 
-| Command                                                                                     | What it does                                                                                                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cases <spec>`                                                                              | Lists each case id that the spec must answer.                                                                                                                                                                                                                                                                                                   |
-| `gate`                                                                                      | Judges each spec in `spec/features/`.                                                                                                                                                                                                                                                                                                           |
-| `gate --merge`                                                                              | Also fails a spec that is `building`, a `grilling` spec that `drafts` does not list, a red test, or a repository with no specs.                                                                                                                                                                                                                 |
-| `gate --base <ref> [--accept-new]`                                                          | Also prints a `WEAKENED` line for each check that is weaker than at `<ref>`, and a `NEW APPROVAL` line for each approval file added or changed since `<ref>`. Read [Weakenings](#weakenings).                                                                                                                                                   |
-| `gate --json`                                                                               | Prints one JSON object. The exit code does not change.                                                                                                                                                                                                                                                                                          |
-| `trace <spec>`                                                                              | Maps each quote to the parts of the spec that answer it, and lists the text of the request that no quote covers.                                                                                                                                                                                                                                |
-| `approve <spec> [--by name]`                                                                | Shows the spec as the person reads it. With `--by`, records the approval. Refuses while the intent has a problem, a case does not say what the person sees, or a waiver names no selector or test, or gives no `why`.                                                                                                                           |
-| `next [--json]`                                                                             | Gives the next step for each feature, and who must do it. Read [next --json](#next---json).                                                                                                                                                                                                                                                     |
-| `same-agent <step id>`                                                                      | Records that a person let the agent that wrote the code do a `fresh-agent` step. Read [next --json](#next---json).                                                                                                                                                                                                                              |
-| `judge [--feature f] [--json]`                                                              | Lists the cases that wait for the judge, with the data that the judge needs.                                                                                                                                                                                                                                                                    |
-| `judge <feature> <case> --verdict <v> --reason <text>`                                      | Records one verdict.                                                                                                                                                                                                                                                                                                                            |
-| `report <spec> [--out file] [--json]`                                                       | Writes the proof report for one feature. The default file is `.receipts/report/<feature>.html`.                                                                                                                                                                                                                                                 |
-| `stats [--base <ref>] [--since <day>] [--json]`                                             | Shows what attest sent back on this machine, and the escapes: cases that someone added to a feature after attest called it done. Read [stats](#stats).                                                                                                                                                                                          |
-| `findings <file>`                                                                           | Checks a grill findings file against the hostile axes. For a valid file directly in `spec/grill/` of a git repository, it also creates `spec/grill/.gitignore` when missing, so grill notes stay on the machine that ran the grill. It adds one line when the file is in git (with the `git rm --cached` command to run) or not ignored by git. |
-| `collect`                                                                                   | Merges the `.receipts/events/*.jsonl` files from an adapter into `.receipts/receipts.json`.                                                                                                                                                                                                                                                     |
-| `run -- swift test [options]`, `run -- pytest [options]`                                    | Runs `swift test` or pytest and writes one receipt for each test. Read [run](#run).                                                                                                                                                                                                                                                             |
-| `sync <tag>`                                                                                | Puts a tagged version of attest into the project.                                                                                                                                                                                                                                                                                               |
-| `pin <tag>`                                                                                 | Pins the attest release that this repository and its CI run. Read [pin](#pin).                                                                                                                                                                                                                                                                  |
-| `join <folder>...`                                                                          | Puts the results of a run that was split over machines into one `.receipts`. Read [Split a run over machines](trust.md#split-a-run-over-machines).                                                                                                                                                                                              |
-| `sabotage [--check \| --changed [ref]] [--feature name] [--case name] [--shard part/parts]` | Breaks code on purpose and checks that the named test fails. Read [Sabotage](sabotage.md).                                                                                                                                                                                                                                                      |
-| `eval [--suite name]... [--case name] [--check \| --sabotage] [--changed]`                  | Runs the prompt eval suites in `evals/` and signs the results. Read [Prompt evals](evals.md).                                                                                                                                                                                                                                                   |
-| `doctor`                                                                                    | Compares `tools/attest/` with `tools/attest/VERSION`. Prints `TAMPERED tools/attest/<path>` and exits 1 for each difference, and says how a person moves to a pin. In a pinned repository, checks that the tag points at the pinned commit.                                                                                                     |
+| Command | What it does |
+|---|---|
+| `cases <spec>` | Lists each case id that the spec must answer. |
+| `gate` | Judges each spec in `spec/features/`. |
+| `gate --merge` | Also fails a spec that is `building`, a `grilling` spec that `drafts` does not list, a red test, or a repository with no specs. |
+| `gate --base <ref> [--accept-new]` | Also prints a `WEAKENED` line for each check that is weaker than at `<ref>`, and a `NEW APPROVAL` line for each approval file added or changed since `<ref>`. Read [Weakenings](#weakenings). |
+| `gate --json` | Prints one JSON object. The exit code does not change. |
+| `trace <spec>` | Maps each quote to the parts of the spec that answer it, and lists the text of the request that no quote covers. |
+| `approve <spec> [--by name]` | Shows the spec as the person reads it. With `--by`, records the approval. Refuses while the intent has a problem, a case does not say what the person sees, or a waiver names no selector or test, or gives no `why`. |
+| `next [--json]` | Gives the next step for each feature, and who must do it. Read [next --json](#next---json). |
+| `same-agent <step id>` | Records that a person let the agent that wrote the code do a `fresh-agent` step. Read [next --json](#next---json). |
+| `judge [--feature f] [--json]` | Lists the cases that wait for the judge, with the data that the judge needs. |
+| `judge <feature> <case> --verdict <v> --reason <text>` | Records one verdict. |
+| `report <spec> [--out file] [--json]` | Writes the proof report for one feature. The default file is `.receipts/report/<feature>.html`. |
+| `stats [--base <ref>] [--since <day>] [--json]` | Shows what attest sent back on this machine, and the escapes: cases that someone added to a feature after attest called it done. Read [stats](#stats). |
+| `findings <file>` | Checks a grill findings file against the hostile axes. For a valid file directly in `spec/grill/` of a git repository, it also creates `spec/grill/.gitignore` when missing, so grill notes stay on the machine that ran the grill. It adds one line when the file is in git (with the `git rm --cached` command to run) or not ignored by git. |
+| `collect` | Merges the `.receipts/events/*.jsonl` files from an adapter into `.receipts/receipts.json`. |
+| `run -- swift test [options]`, `run -- pytest [options]` | Runs `swift test` or pytest and writes one receipt for each test. Read [run](#run). |
+| `sync <tag>` | Puts a tagged version of attest into the project. |
+| `pin <tag>` | Pins the attest release that this repository and its CI run. Read [pin](#pin). |
+| `join <folder>...` | Puts the results of a run that was split over machines into one `.receipts`. Read [Split a run over machines](trust.md#split-a-run-over-machines). |
+| `sabotage [--check \| --changed [ref]] [--feature name] [--case name] [--shard part/parts]` | Breaks code on purpose and checks that the named test fails. Read [Sabotage](sabotage.md). |
+| `eval [--suite name]... [--case name] [--check \| --sabotage] [--changed]` | Runs the prompt eval suites in `evals/` and signs the results. Read [Prompt evals](evals.md). |
+| `doctor` | Compares `tools/attest/` with `tools/attest/VERSION`. Prints `TAMPERED tools/attest/<path>` and exits 1 for each difference, and says how a person moves to a pin. In a pinned repository, checks that the tag points at the pinned commit. |
 
 ## gate --json
 
 ```json
-{
-  "ok": false,
-  "problems": [
-    {
-      "code": "NOT RUN",
-      "feature": "prices",
-      "id": "R:tax",
-      "ref": "...",
-      "line": "<the text line>"
-    }
-  ],
-  "specs": [
-    {
-      "feature": "prices",
-      "status": "building",
-      "cases": 9,
-      "proven": 8,
-      "waived": 0
-    }
-  ]
-}
+{"ok": false, "problems": [{"code": "NOT RUN", "feature": "prices", "id": "R:tax", "ref": "...", "line": "<the text line>"}],
+ "specs": [{"feature": "prices", "status": "building", "cases": 9, "proven": 8, "waived": 0}]}
 ```
 
 - `code` is the first words of the line.
@@ -75,19 +56,7 @@ node tools/attest/cli.mjs <command> [--root dir]
 ## next --json
 
 ```json
-{
-  "schema": 1,
-  "enrolled": true,
-  "steps": [
-    {
-      "id": "4f1c2a9b",
-      "feature": "prices",
-      "who": "fresh-agent",
-      "line": "write a test for R:tax that checks what the person sees: ...",
-      "more": 0
-    }
-  ]
-}
+{"schema": 1, "enrolled": true, "steps": [{"id": "4f1c2a9b", "feature": "prices", "who": "fresh-agent", "line": "write a test for R:tax that checks what the person sees: ...", "more": 0}]}
 ```
 
 - `next` and `same-agent` read the project at the git top level, from any folder of the repository.
@@ -136,15 +105,15 @@ The first part comes from `.receipts/ledger.jsonl`, [the ledger](#the-ledger) th
 
 When there is no ledger to read, one line takes the place of this part, and the escapes follow as usual:
 
-| Line                                                                                       | What to do                                                                                      |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `No ledger: attest has not written one yet`                                                | Nothing. The next `attest gate` that finds a problem, or the next stop of the agent, writes it. |
-| `No ledger: ATTEST_LEDGER is off`                                                          | Unset `ATTEST_LEDGER` to record again.                                                          |
-| `No ledger: git does not ignore .receipts/ledger.jsonl, add .receipts/ to .gitignore`      | Do that. attest writes no ledger that a commit could take along.                                |
-| `No ledger: git tracks .receipts/ledger.jsonl, run git rm --cached .receipts/ledger.jsonl` | Do that, and commit.                                                                            |
-| `No ledger: this is not a git repository`                                                  | Run it in the project, or pass `--root`.                                                        |
-| `No ledger: git did not say whether it ignores .receipts/ledger.jsonl`                     | Run it again. If it stays, see what `git check-ignore .receipts/ledger.jsonl` says.             |
-| `No ledger: .receipts/ledger.jsonl could not be read (<reason>)`                           | Make it a file you may read, or delete it.                                                      |
+| Line | What to do |
+|---|---|
+| `No ledger: attest has not written one yet` | Nothing. The next `attest gate` that finds a problem, or the next stop of the agent, writes it. |
+| `No ledger: ATTEST_LEDGER is off` | Unset `ATTEST_LEDGER` to record again. |
+| `No ledger: git does not ignore .receipts/ledger.jsonl, add .receipts/ to .gitignore` | Do that. attest writes no ledger that a commit could take along. |
+| `No ledger: git tracks .receipts/ledger.jsonl, run git rm --cached .receipts/ledger.jsonl` | Do that, and commit. |
+| `No ledger: this is not a git repository` | Run it in the project, or pass `--root`. |
+| `No ledger: git did not say whether it ignores .receipts/ledger.jsonl` | Run it again. If it stays, see what `git check-ignore .receipts/ledger.jsonl` says. |
+| `No ledger: .receipts/ledger.jsonl could not be read (<reason>)` | Make it a file you may read, or delete it. |
 
 ### Escapes
 
@@ -168,11 +137,11 @@ A change can hide an escape from this count. Read [the threat model](trust.md#th
 
 ## Spec status and tier
 
-| Status     | What the gate does                                                                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status | What the gate does |
+|---|---|
 | `grilling` | Counts the cases, but does not judge them. Under `--merge`, prints `DRAFT <feature>` and fails, unless `drafts` in `attest.json` lists the feature. |
-| `building` | Judges each case.                                                                                                                                   |
-| `done`     | Judges each case. A test that is still marked as failing is red.                                                                                    |
+| `building` | Judges each case. |
+| `done` | Judges each case. A test that is still marked as failing is red. |
 
 The tiers `T1` to `T4` set the depth of the checks. `T3` and `T4` add rules for writes to a server.
 
@@ -192,16 +161,16 @@ The tiers `T1` to `T4` set the depth of the checks. `T3` and `T4` add rules for 
 
 A spec names a Swift test as `<test file> > <suite> > ... > <test>`. List each suite from the outermost in. Spell each suite by its type name or its display name, and the test by its function name (such as `adds()`) or its display name. A test outside any suite is `<test file> > <function>`.
 
-| Line                                                                                       | Meaning                                                                                                                                                 | What to do                       |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `attest run: swift test stopped before any test ran. Its output above says why.`           | The build failed or `swift test` stopped early.                                                                                                         | Read the output above the line.  |
-| `attest run needs Swift 6.0 or newer. swift test did not accept the event stream options.` | The toolchain is older than 6.0.                                                                                                                        | Update Swift.                    |
-| `STALE RUN: <file> changed while the tests ran. Run attest run again.`                     | A file in the tree changed, also when the bytes were put back.                                                                                          | Run again.                       |
-| `UNREADABLE RUN: <reason>`                                                                 | The event stream is cut, of another version, holds an unknown record, or a test started and did not end (for example a crash). No receipts are written. | Fix the crash, or update attest. |
-| `attest run: no Swift Testing test ran`                                                    | The filter matched no Swift Testing test.                                                                                                               | Correct `--filter`.              |
-| `attest run: could not write .receipts/receipts.json: <reason>`                            | The lock or the write failed.                                                                                                                           | Run again.                       |
-| `NOT RUN <feature> <case> <ref>: run attest run -- swift test`                             | The test has no receipt on the current code.                                                                                                            | Run `attest run -- swift test`.  |
-| `UNVERIFIED <feature> <case> <ref>: passed, ...`                                           | The test passed, but no caught sabotage case names it. A note, and a failure under `gate --merge`.                                                      | Add a sabotage case.             |
+| Line | Meaning | What to do |
+|---|---|---|
+| `attest run: swift test stopped before any test ran. Its output above says why.` | The build failed or `swift test` stopped early. | Read the output above the line. |
+| `attest run needs Swift 6.0 or newer. swift test did not accept the event stream options.` | The toolchain is older than 6.0. | Update Swift. |
+| `STALE RUN: <file> changed while the tests ran. Run attest run again.` | A file in the tree changed, also when the bytes were put back. | Run again. |
+| `UNREADABLE RUN: <reason>` | The event stream is cut, of another version, holds an unknown record, or a test started and did not end (for example a crash). No receipts are written. | Fix the crash, or update attest. |
+| `attest run: no Swift Testing test ran` | The filter matched no Swift Testing test. | Correct `--filter`. |
+| `attest run: could not write .receipts/receipts.json: <reason>` | The lock or the write failed. | Run again. |
+| `NOT RUN <feature> <case> <ref>: run attest run -- swift test` | The test has no receipt on the current code. | Run `attest run -- swift test`. |
+| `UNVERIFIED <feature> <case> <ref>: passed, ...` | The test passed, but no caught sabotage case names it. A note, and a failure under `gate --merge`. | Add a sabotage case. |
 
 ## sync
 
@@ -253,14 +222,7 @@ A vendored `gate` runs the `doctor` check first. If a file in `tools/attest/` or
 Some weakenings are correct, for example a renamed test. To accept one, add its exact line to `spec/weakened.json`, with a reason:
 
 ```json
-{
-  "accepted": [
-    {
-      "line": "WEAKENED prices R:tax: no longer proven by ...",
-      "why": "the test has a new name; the case uses the new name"
-    }
-  ]
-}
+{"accepted": [{"line": "WEAKENED prices R:tax: no longer proven by ...", "why": "the test has a new name; the case uses the new name"}]}
 ```
 
 - An accepted line passes as `accepted`.
@@ -291,34 +253,34 @@ Some tests can run only on some machines, for example one that needs macOS. A ca
 
 Each problem is one line. The line starts with a code in capital letters.
 
-| Line                                              | Meaning                                                                                                                                          | What to do                                                                                                                |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `UNCOVERED <feature> <case>`                      | The case names no test and no waiver. With `testFiles`: no test in those files carries the id.                                                   | Write a test and name it in the case, or start its name with the id.                                                      |
-| `NO SEES <feature> <case>`                        | The case does not say what the person sees.                                                                                                      | Write it in the `sees` of the case.                                                                                       |
-| `BAD WAIVER <feature> <case>`                     | The waiver names no selector or test, gives no `why`, or names something that does not exist or does not pass. The end of the line says which.   | Correct the waiver, or write a test.                                                                                      |
-| `MISSING TEST`                                    | The last run did not include the named test, or the path is outside the repository.                                                              | Correct the name, or write the test.                                                                                      |
-| `AMBIGUOUS TEST`                                  | More than one test has that name.                                                                                                                | Give the tests different names.                                                                                           |
-| `NOT RUN`                                         | The test file has no receipt, or the test file or the code changed after the run.                                                                | Run all the tests again (`attest run -- swift test` for a Swift test, `attest run -- pytest` for a pytest test).          |
-| `UNVERIFIED`                                      | A Swift test passed, or a pytest test passed with no counted check, and no caught sabotage case names it. A note, and a failure under `--merge`. | Add a sabotage case.                                                                                                      |
-| `NO RECEIPTS`                                     | No test run wrote receipts.                                                                                                                      | Run the tests with the adapter.                                                                                           |
-| `SKIPPED TEST`, `FAILED TEST`                     | The test did not pass in the last run.                                                                                                           | Make the test pass.                                                                                                       |
-| `EXCUSED <feature> <case> <test>`                 | A note, not a problem. The test needs a machine that this run was not, and it was skipped.                                                       | Nothing. `gate --merge` still needs a run where the test passed.                                                          |
-| `PROVEN NOWHERE <feature> <case> <test>`          | Under `--merge`, no run on a machine that meets the `needs` passed the test. The line lists each run and why it did not count.                   | Run the test on such a machine, and keep that job's receipts in `.receipts/jobs/<name>/`.                                 |
-| `NO ASSERTION`                                    | The test passed, but it checked nothing.                                                                                                         | Assert what the person sees.                                                                                              |
-| `FORGED RECEIPT <path>`                           | A file that is not a listed recorder calls the recorder or writes receipts.                                                                      | Remove the call, or list the file in `recorders`.                                                                         |
-| `WRONG LAYER`                                     | The test did not reach the layer that the case needs, for example a database.                                                                    | Write a test at that layer.                                                                                               |
-| `INVALID <file>: <what>`                          | A spec, `attest.json` or another input is not correct.                                                                                           | Correct the file.                                                                                                         |
-| `DRAFT <feature>`                                 | A `grilling` spec under `--merge`.                                                                                                               | Finish the spec, or list it in `drafts`.                                                                                  |
-| `NOT APPROVED`, `CHANGED SINCE APPROVAL`          | Nobody approved the spec, or it changed after approval. Read [Approve](how-it-works.md#approve).                                                 | Ask the person to approve.                                                                                                |
-| `UNQUOTED <feature>: "<text>" (<file>:<line>)`    | No quote covers this text of the request. Read [Trace](how-it-works.md#trace).                                                                   | Quote it and answer it, or give the quote an `out` reason. For an older spec, read [Upgrade](getting-started.md#upgrade). |
-| `NOT CHECKED <feature>`                           | A note from `trace` and `approve`, not a problem. attest cannot read this source, for example a picture.                                         | Compare the file with the spec yourself.                                                                                  |
-| `QUOTE NOT FOUND`, `UNADDRESSED`, `UNSOURCED`     | Read [Trace](how-it-works.md#trace).                                                                                                             | Correct the quote or the spec.                                                                                            |
-| `NOT JUDGED`, `JUDGED PARTIAL`, `JUDGED MISMATCH` | Read [Judge](how-it-works.md#judge).                                                                                                             | Run the judge, or make the test stronger.                                                                                 |
-| `NOT SABOTAGED <feature> R:<rule>`                | `requireSabotage` names the spec, and no caught sabotage case covers the rule.                                                                   | Add a sabotage case.                                                                                                      |
-| `UNSIGNED RECEIPTS`, `NO RECEIPT KEY`             | Read [Signed receipts](trust.md#signed-receipts).                                                                                                | Run the tests with the key.                                                                                               |
-| `WEAKENED`, `NEW ACCEPTANCE`, `NEW APPROVAL`      | Read [Weakenings](#weakenings).                                                                                                                  | Undo the change, or have a person accept it.                                                                              |
-| `BASE UNREADABLE attest.json at <ref>`            | The base's `attest.json` is broken and no earlier commit on the base's own history has a readable one.                                           | In a shallow clone, fetch the full history and run the gate again.                                                        |
-| `TAMPERED`                                        | The vendored copy is different from its tag.                                                                                                     | Run `sync` again. Do not edit `tools/attest/`.                                                                            |
+| Line | Meaning | What to do |
+|---|---|---|
+| `UNCOVERED <feature> <case>` | The case names no test and no waiver. With `testFiles`: no test in those files carries the id. | Write a test and name it in the case, or start its name with the id. |
+| `NO SEES <feature> <case>` | The case does not say what the person sees. | Write it in the `sees` of the case. |
+| `BAD WAIVER <feature> <case>` | The waiver names no selector or test, gives no `why`, or names something that does not exist or does not pass. The end of the line says which. | Correct the waiver, or write a test. |
+| `MISSING TEST` | The last run did not include the named test, or the path is outside the repository. | Correct the name, or write the test. |
+| `AMBIGUOUS TEST` | More than one test has that name. | Give the tests different names. |
+| `NOT RUN` | The test file has no receipt, or the test file or the code changed after the run. | Run all the tests again (`attest run -- swift test` for a Swift test, `attest run -- pytest` for a pytest test). |
+| `UNVERIFIED` | A Swift test passed, or a pytest test passed with no counted check, and no caught sabotage case names it. A note, and a failure under `--merge`. | Add a sabotage case. |
+| `NO RECEIPTS` | No test run wrote receipts. | Run the tests with the adapter. |
+| `SKIPPED TEST`, `FAILED TEST` | The test did not pass in the last run. | Make the test pass. |
+| `EXCUSED <feature> <case> <test>` | A note, not a problem. The test needs a machine that this run was not, and it was skipped. | Nothing. `gate --merge` still needs a run where the test passed. |
+| `PROVEN NOWHERE <feature> <case> <test>` | Under `--merge`, no run on a machine that meets the `needs` passed the test. The line lists each run and why it did not count. | Run the test on such a machine, and keep that job's receipts in `.receipts/jobs/<name>/`. |
+| `NO ASSERTION` | The test passed, but it checked nothing. | Assert what the person sees. |
+| `FORGED RECEIPT <path>` | A file that is not a listed recorder calls the recorder or writes receipts. | Remove the call, or list the file in `recorders`. |
+| `WRONG LAYER` | The test did not reach the layer that the case needs, for example a database. | Write a test at that layer. |
+| `INVALID <file>: <what>` | A spec, `attest.json` or another input is not correct. | Correct the file. |
+| `DRAFT <feature>` | A `grilling` spec under `--merge`. | Finish the spec, or list it in `drafts`. |
+| `NOT APPROVED`, `CHANGED SINCE APPROVAL` | Nobody approved the spec, or it changed after approval. Read [Approve](how-it-works.md#approve). | Ask the person to approve. |
+| `UNQUOTED <feature>: "<text>" (<file>:<line>)` | No quote covers this text of the request. Read [Trace](how-it-works.md#trace). | Quote it and answer it, or give the quote an `out` reason. For an older spec, read [Upgrade](getting-started.md#upgrade). |
+| `NOT CHECKED <feature>` | A note from `trace` and `approve`, not a problem. attest cannot read this source, for example a picture. | Compare the file with the spec yourself. |
+| `QUOTE NOT FOUND`, `UNADDRESSED`, `UNSOURCED` | Read [Trace](how-it-works.md#trace). | Correct the quote or the spec. |
+| `NOT JUDGED`, `JUDGED PARTIAL`, `JUDGED MISMATCH` | Read [Judge](how-it-works.md#judge). | Run the judge, or make the test stronger. |
+| `NOT SABOTAGED <feature> R:<rule>` | `requireSabotage` names the spec, and no caught sabotage case covers the rule. | Add a sabotage case. |
+| `UNSIGNED RECEIPTS`, `NO RECEIPT KEY` | Read [Signed receipts](trust.md#signed-receipts). | Run the tests with the key. |
+| `WEAKENED`, `NEW ACCEPTANCE`, `NEW APPROVAL` | Read [Weakenings](#weakenings). | Undo the change, or have a person accept it. |
+| `BASE UNREADABLE attest.json at <ref>` | The base's `attest.json` is broken and no earlier commit on the base's own history has a readable one. | In a shallow clone, fetch the full history and run the gate again. |
+| `TAMPERED` | The vendored copy is different from its tag. | Run `sync` again. Do not edit `tools/attest/`. |
 
 verified against <N> human-approved specs: how many specs match an approval on file, shown when at least one does. attest records the name given to attest approve and cannot tell who typed it.
 
@@ -328,11 +290,11 @@ verified against <N> human-approved specs: how many specs match an approval on f
 
 `gate` and the stop hook keep a record in `.receipts/ledger.jsonl`, one JSON object on each line. It shows what attest refused, when each problem was fixed, and how often an agent said it was done too early.
 
-| `kind`   | Written when                                                                                         | Fields                                                                                                          |
-| -------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `open`   | `gate` prints a problem that is not open yet.                                                        | `code`, `feature`, `id`, and `merge` or `base` when only a run with that option can prove the fix               |
-| `closed` | A full run no longer reports a problem on that case, or on that feature when the line names no case. | `code`, `feature`, `id`                                                                                         |
-| `claim`  | An agent tries to stop and the stop hook answers.                                                    | `outcome` (`sent back` or `let stop`), `problems`, and `checked: false` when the hook answered without the gate |
+| `kind` | Written when | Fields |
+|---|---|---|
+| `open` | `gate` prints a problem that is not open yet. | `code`, `feature`, `id`, and `merge` or `base` when only a run with that option can prove the fix |
+| `closed` | A full run no longer reports a problem on that case, or on that feature when the line names no case. | `code`, `feature`, `id` |
+| `claim` | An agent tries to stop and the stop hook answers. | `outcome` (`sent back` or `let stop`), `problems`, and `checked: false` when the hook answered without the gate |
 
 - Each line also has `at` (the time) and `attest` (the version).
 - A line holds codes, feature names and case ids only. A code that attest does not define is written as `OTHER`, and `base` is a hash of the ref. It never holds the text of a gate line or a rule, a file path or a test name.

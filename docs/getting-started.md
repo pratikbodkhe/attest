@@ -129,39 +129,17 @@ Write `spec/features/prices.json`. Each rule quotes the request. Each case gives
   "intent": {
     "sources": ["intent/prices/brief.md"],
     "quotes": [
-      {
-        "id": "Q1",
-        "source": "intent/prices/brief.md",
-        "text": "Add 10% tax to every price."
-      },
-      {
-        "id": "Q2",
-        "source": "intent/prices/brief.md",
-        "text": "Round to the cent."
-      }
+      { "id": "Q1", "source": "intent/prices/brief.md", "text": "Add 10% tax to every price." },
+      { "id": "Q2", "source": "intent/prices/brief.md", "text": "Round to the cent." }
     ]
   },
   "rules": [
-    {
-      "id": "tax",
-      "from": ["Q1"],
-      "ears": "THE app SHALL add 10 percent tax to every price"
-    },
-    {
-      "id": "round",
-      "from": ["Q2"],
-      "ears": "THE app SHALL round every price to the cent"
-    }
+    { "id": "tax", "from": ["Q1"], "ears": "THE app SHALL add 10 percent tax to every price" },
+    { "id": "round", "from": ["Q2"], "ears": "THE app SHALL round every price to the cent" }
   ],
   "cases": {
-    "R:tax": {
-      "sees": "a $10.00 price shows $11.00",
-      "tests": ["price.test.js > adds 10 percent tax"]
-    },
-    "R:round": {
-      "sees": "a $0.05 price shows $0.06",
-      "tests": ["price.test.js > rounds up to the cent"]
-    }
+    "R:tax": { "sees": "a $10.00 price shows $11.00", "tests": ["price.test.js > adds 10 percent tax"] },
+    "R:round": { "sees": "a $0.05 price shows $0.06", "tests": ["price.test.js > rounds up to the cent"] }
   }
 }
 ```
