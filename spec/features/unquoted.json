@@ -1,0 +1,296 @@
+{
+  "feature": "unquoted",
+  "tier": "T3",
+  "status": "grilling",
+  "intent": {
+    "sources": [
+      "intent/unquoted/request.md"
+    ],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/unquoted/request.md",
+        "text": "A sentence the agent never quotes is invisible."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/unquoted/request.md",
+        "text": "Brief: \"Free shipping on orders of $100 or more. Not for international orders. Check the total after discounts.\""
+      },
+      {
+        "id": "Q3",
+        "source": "intent/unquoted/request.md",
+        "text": "The spec quotes only the first two sentences, and tests cover only those."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/unquoted/request.md",
+        "text": "`trace`, `gate --merge` and `report` show no problem."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/unquoted/request.md",
+        "text": "Split each text source into sentences or list items, in code."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/unquoted/request.md",
+        "text": "Print `UNQUOTED <feature>: \"<text>\" ...` for text that no quote covers."
+      },
+      {
+        "id": "Q7",
+        "source": "intent/unquoted/request.md",
+        "text": "A quote with `out` counts as covered."
+      },
+      {
+        "id": "Q8",
+        "source": "intent/unquoted/request.md",
+        "text": "Allow a way to mark non-request text (headings, greetings, background) with a reason I can see."
+      },
+      {
+        "id": "Q9",
+        "source": "intent/unquoted/request.md",
+        "text": "Show it in trace, approve, gate, next and report. Decide with me when it blocks."
+      },
+      {
+        "id": "Q10",
+        "source": "intent/unquoted/request.md",
+        "text": "Handle: partial quotes, one quote over several sentences, \"$12.34\", \"e.g.\", bullets, code blocks, CRLF, curly quotes, non-English punctuation, repeated sentences."
+      },
+      {
+        "id": "Q11",
+        "source": "intent/unquoted/request.md",
+        "text": "Picture sources cannot be checked: say so in the report, never imply full coverage."
+      },
+      {
+        "id": "Q12",
+        "source": "intent/unquoted/request.md",
+        "text": "the case above fails before the build, examples/split-bill passes honestly, and existing specs have a documented migration path."
+      },
+      {
+        "id": "Q13",
+        "source": "intent/unquoted/request.md",
+        "text": "Block everywhere"
+      },
+      {
+        "id": "B1",
+        "source": "intent/unquoted/request.md",
+        "text": "A dropped sentence must not pass",
+        "out": "the title of the request",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/unquoted/request.md",
+        "text": "The owner wrote this on 2026-12-30, after an outside review of v0.7.0 got a green merge gate on code that ignored part of the request:",
+        "out": "says who asked and when",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/unquoted/request.md",
+        "text": "README says `trace` lists every sentence that no rule answers. In fact `intentProblems` and `traceLines` in core/intent.mjs only check `intent.quotes`, which the agent writes.",
+        "out": "explains the cause; Q1 holds the problem to fix",
+        "background": true
+      },
+      {
+        "id": "B4",
+        "source": "intent/unquoted/request.md",
+        "text": "Reproduce:",
+        "out": "a heading",
+        "background": true
+      },
+      {
+        "id": "B5",
+        "source": "intent/unquoted/request.md",
+        "text": "Build:",
+        "out": "a heading",
+        "background": true
+      },
+      {
+        "id": "B6",
+        "source": "intent/unquoted/request.md",
+        "text": "Done when:",
+        "out": "a heading",
+        "background": true
+      },
+      {
+        "id": "B7",
+        "source": "intent/unquoted/request.md",
+        "text": "He was asked when unquoted text should block, and was told that blocking everywhere fails almost every existing spec on upgrade and that each spec changed for it needs his approval again. His answer:",
+        "out": "the question that Q13 answers",
+        "background": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "unquoted",
+      "from": [
+        "Q1",
+        "Q2",
+        "Q3",
+        "Q5",
+        "Q6"
+      ],
+      "ears": "WHEN a text source of a spec holds a letter or digit that no quote from that source covers THE intent check SHALL print one line for each sentence, list item, heading or code block that holds one, in reading order: UNQUOTED <feature>: \"<text>\" (<source>:<line>) is not quoted; quote it and answer it, or give it an \"out\" reason"
+    },
+    {
+      "id": "covers",
+      "from": [
+        "Q7",
+        "Q10"
+      ],
+      "ears": "THE intent check SHALL count text as covered at every place in the source where the whole words of a quote stand, compared as QUOTE NOT FOUND compares them (spaces and line ends as one space, curly quotes as straight, any letter case), whether the quote is answered or has an out reason; two quotes may overlap; a quote SHALL never cover part of a word, except in a script written without spaces"
+    },
+    {
+      "id": "partial",
+      "from": [
+        "Q10"
+      ],
+      "ears": "WHEN quotes cover only part of a sentence THE line SHALL give only the words left over, with ... between separate pieces, so that a dropped condition is named"
+    },
+    {
+      "id": "split",
+      "from": [
+        "Q5",
+        "Q10"
+      ],
+      "ears": "THE intent check SHALL split .md, .txt and files without an ending after . ! ? … and their Chinese, Japanese, Arabic and Hindi forms, at blank lines, and at each list item, heading and table row, SHALL never split inside a number such as $12.34 or after e.g., i.e., etc., vs., Mr., Mrs., Ms. or Dr., and SHALL keep a fenced code block as one piece; every other text source SHALL be split at each line; where text is split SHALL change only how the lines are grouped, never whether the check fails"
+    },
+    {
+      "id": "markers",
+      "from": [
+        "Q10"
+      ],
+      "ears": "THE intent check SHALL ask for no quote of a list number, a check box, a code fence with its language name, or text with no letter and no digit"
+    },
+    {
+      "id": "long",
+      "from": [
+        "Q6"
+      ],
+      "ears": "WHEN the text of a line is longer than 200 characters THE line SHALL give the first 200 and then ... and how many characters follow; control characters SHALL print as spaces"
+    },
+    {
+      "id": "blocks",
+      "from": [
+        "Q4",
+        "Q9",
+        "Q13"
+      ],
+      "ears": "WHILE a spec with an intent block has unquoted text THE commands SHALL stop on it exactly where they stop on UNADDRESSED today: trace exits 1; approve prints it after the summary, saves nothing and exits 1, with and without --by; gate, with and without --merge, exits 1 for a spec that is building or done; next gives the step to the agent, before any step for the person; no setting SHALL turn this off"
+    },
+    {
+      "id": "next",
+      "from": [
+        "Q9"
+      ],
+      "ears": "WHEN unquoted text is the first intent problem of a spec THE next command SHALL give the step quote \"<text>\" from <source>:<line> and answer it, or give it an \"out\" reason, and count the further intent problems in more"
+    },
+    {
+      "id": "background",
+      "from": [
+        "Q8"
+      ],
+      "ears": "WHEN a quote has an out reason and \"background\": true THE approve command and the report SHALL list it with its reason under Not part of the request, apart from Left out on purpose; the mark SHALL be part of what the person approves, so adding, changing or removing one after an approval prints CHANGED SINCE APPROVAL; IF background is not true or false, or is true without an out reason, THE spec SHALL be INVALID"
+    },
+    {
+      "id": "wide-quote",
+      "from": [
+        "Q10"
+      ],
+      "ears": "WHEN a quote covers more than one sentence or stands in more than one place THE trace and approve commands SHALL say so after its text, as (3 sentences), (in 2 places) or (3 sentences, in 2 places), so that the person sees when one rule claims a large part of the request"
+    },
+    {
+      "id": "pictures",
+      "from": [
+        "Q11"
+      ],
+      "ears": "WHEN a source is not one of the text types attest reads THE trace and approve commands SHALL print NOT CHECKED <feature>: attest cannot read <source>; compare it with the spec yourself, without failing, and the report SHALL name the file next to its verdict"
+    },
+    {
+      "id": "report",
+      "from": [
+        "Q4",
+        "Q9",
+        "Q11"
+      ],
+      "ears": "THE report SHALL show how many sentences of the request are quoted out of how many, SHALL list each UNQUOTED line, SHALL not give the verdict Proven while there is one, and SHALL give the verdict Proven, except files attest cannot read when a source could not be checked"
+    },
+    {
+      "id": "migration",
+      "from": [
+        "Q12",
+        "Q13"
+      ],
+      "ears": "THE documentation SHALL say, under Upgrade in docs/getting-started.md, that this release fails specs with unquoted text, how to list the text with trace, how to quote it or mark it as background, and that a person approves each changed spec again"
+    },
+    {
+      "id": "own-specs",
+      "from": [
+        "Q12"
+      ],
+      "ears": "THE specs of this repository and of examples/split-bill SHALL have no unquoted text, each piece of background marked with its own true reason"
+    }
+  ],
+  "cases": {
+    "R:unquoted": {
+      "sees": "with the shipping brief and quotes for only its first two sentences, attest trace prints both quotes and then UNQUOTED shipping: \"Check the total after discounts.\" (intent/shipping/brief.md:1) is not quoted; quote it and answer it, or give it an \"out\" reason, and exits 1; attest 0.7.0 prints no such line and exits 0"
+    },
+    "R:covers": {
+      "sees": "a quote with straight quotes, other letter case or one space where the file has curly quotes, CRLF or a line break covers the text; a quote with an out reason covers it; the quote \"the total\" covers nothing in \"the totals\"; the quote 送料は無料 covers those characters inside a longer Japanese sentence; a sentence that stands twice is covered in both places by one quote"
+    },
+    "R:partial": {
+      "sees": "for \"Free shipping over $100, but not for international orders.\" quoted only as \"Free shipping over $100\", the line gives \"but not for international orders\"; with only \"but not\" quoted it gives \"Free shipping over $100 ... for international orders\""
+    },
+    "R:split": {
+      "sees": "\"Pay $12.34 now. Use a card, e.g. Visa. Done!\" gives three lines when nothing is quoted; two bullets give two lines; 送料は無料です。海外は対象外。 gives two; a fenced block of four lines gives one; a .csv file gives one for each row; quoting every sentence passes however the text is split"
+    },
+    "R:markers": {
+      "sees": "\"1. Pay now\" and \"- [x] Pay now\" are covered by the quote \"Pay now\"; a line of dashes, a table rule and an opening fence with js are never listed"
+    },
+    "R:long": {
+      "sees": "a sentence of 260 characters prints its first 200, then ... (60 more characters); an escape code in the brief never reaches the terminal"
+    },
+    "R:blocks": {
+      "sees": "with one unquoted sentence, attest trace, approve, approve with a name, gate and gate --merge each print the same UNQUOTED line and exit 1, and no approval file is written; the same holds for a spec approved before this release; a spec without an intent block prints what it prints today"
+    },
+    "R:next": {
+      "sees": "attest next prints shipping: quote \"Check the total after discounts.\" from intent/shipping/brief.md:1 and answer it, or give it an \"out\" reason, and never asks the person to approve while a sentence is unquoted"
+    },
+    "R:background": {
+      "sees": "approve prints Not part of the request: and under it B1 \"hey, can you build me a page?\": a greeting; an answer left out on purpose stays under Left out on purpose:; adding a mark after the approval prints CHANGED SINCE APPROVAL shipping: quote B1 added; \"background\": true without out prints INVALID with quote B1 background needs an out reason"
+    },
+    "R:wide-quote": {
+      "sees": "one quote of the whole shipping brief prints (3 sentences) after its text in trace and approve; a sentence that stands twice prints (in 2 places); an ordinary quote prints as it does today"
+    },
+    "R:pictures": {
+      "sees": "with sources brief.md and mockup.png, trace and approve print NOT CHECKED shipping: attest cannot read intent/shipping/mockup.png; compare it with the spec yourself, and exit 0 when nothing else is wrong"
+    },
+    "R:report": {
+      "sees": "the page shows Request quoted: 2 of 3 sentences, the UNQUOTED line and the verdict Not proven yet; with every sentence quoted, every case proven and a picture among the sources, the verdict is Proven, except files attest cannot read, with mockup.png named under it"
+    },
+    "R:migration": {
+      "sees": "the Upgrade part of docs/getting-started.md names UNQUOTED, attest trace, \"background\": true and a new approval by a person, and docs/commands.md lists UNQUOTED and NOT CHECKED"
+    },
+    "R:own-specs": {
+      "sees": "attest trace prints no UNQUOTED line for any spec in spec/features or for examples/split-bill, and in split-bill the line \"Everyone gets this wrong.\" is marked as background with its reason"
+    },
+    "X:stale-proof": {
+      "sees": "a sentence added to the brief after the approval prints UNQUOTED on the next gate run, without a new test run"
+    },
+    "X:hostile-input": {
+      "sees": "an empty source, a source of only blank lines, one with a byte order mark, one that is not valid UTF-8 and an unclosed code fence each give a normal result or an UNQUOTED line, never a crash or a pass that skips text; a source outside the repository stays MISSING SOURCE"
+    },
+    "X:partial-run": {
+      "sees": "with no receipts yet, or with one of two sources missing, the gate still prints the UNQUOTED lines of the sources it can read"
+    },
+    "X:faked-proof": {
+      "sees": "an unclosed code fence, an HTML comment or a quote of single letters hides no sentence; a quote that covers a sentence but that no rule answers is still UNADDRESSED; one quote of the whole brief passes only with its number of sentences shown to the person"
+    },
+    "X:elsewhere": {
+      "sees": "the same lines come from a subfolder, with --root from another folder, and on Node 22 and 24"
+    }
+  }
+}
