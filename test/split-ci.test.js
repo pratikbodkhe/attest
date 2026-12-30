@@ -1,6 +1,7 @@
 const { spawnSync } = require('child_process');
 const {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -19,12 +20,21 @@ jest.setTimeout(120000);
 
 const WORKFLOW = join(REPO, '.github', 'workflows', 'test.yml');
 const UBUNTU_22 = { os: 'ubuntu-latest', node: 22 };
+const UBUNTU_24 = { os: 'ubuntu-latest', node: 24 };
 const MACOS_24 = { os: 'macos-latest', node: 24 };
+const XCODE_24 = { os: 'xcode-27', node: 24 };
 const MACHINES = ['ubuntu-latest', 'macos-latest'].flatMap((os) =>
   [22, 24].map((node) => ({ os, node })),
 );
 const WORK = ['tests-1-of-2', 'tests-2-of-2'];
 const CASES = ['cases-1-of-4', 'cases-2-of-4', 'cases-3-of-4', 'cases-4-of-4'];
+
+const CASE_PARTS = CASES.map((work) => ({ machine: UBUNTU_22, work }));
+const macPart = (...files) => ({
+  machine: XCODE_24,
+  work: 'tests-mac',
+  files: files.join('\n'),
+});
 
 const artifact = ({ os, node }, work) => `receipts-${os}-node${node}-${work}`;
 const machineName = ({ os, node }) => `${os}-node${node}`;
@@ -223,10 +233,15 @@ const fillParts = (
 const sortedCases = (cases) =>
   [...cases].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 
+const NEEDS_MAC = { 'test/stop.test.js': "kill('SIGTERM');\n" };
+
 const scopeStep = () => {
   const plan = job('plan');
   const scope = stepWithId(plan, 'scope');
-  expect(scope.env.EVENT).toBe('${{ github.event_name }}');
+  expect(scope.env).toEqual({
+    EVENT: '${{ github.event_name }}',
+    REF: '${{ github.ref }}',
+  });
   return scope.run;
 };
 
@@ -243,6 +258,7 @@ const scope = (
   script,
   {
     event,
+    ref = 'refs/heads/main',
     base = { 'README.md': 'base\n' },
     add = {},
     remove = [],
@@ -252,7 +268,8 @@ const scope = (
   } = {},
 ) => {
   const dir = tempRepo('attest-split-scope-');
-  for (const [file, body] of Object.entries(base)) write(dir, file, body);
+  const all = { ...NEEDS_MAC, ...base };
+  for (const [file, body] of Object.entries(all)) write(dir, file, body);
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'base');
   if (!single) {
@@ -275,9 +292,64 @@ const scope = (
   writeFileSync(output, '');
   const res = runScript(script, {
     cwd: dir,
-    env: { EVENT: event, GITHUB_OUTPUT: output },
+    env: { EVENT: event, REF: ref, GITHUB_OUTPUT: output },
   });
   return { res, outputs: parseOutputs(output) };
+};
+
+const jestArguments = (script, env) => {
+  const bin = tempDir('attest-split-bin-');
+  const npx = join(bin, 'npx');
+  writeFileSync(
+    npx,
+    '#!/bin/sh\nexec node -e \'console.log(JSON.stringify(process.argv.slice(1)))\' -- "$@"\n',
+  );
+  chmodSync(npx, 0o755);
+  const cwd = tempDir('attest-split-jest-');
+  writeFileSync(join(cwd, 'another-file'), '');
+  const res = runScript(script, {
+    cwd,
+    env: { ...env, PATH: `${bin}:${process.env.PATH ?? ''}` },
+  });
+  return JSON.parse(res.stdout);
+};
+
+const MAC_STEP = 'Every test that needs a Mac passed on one';
+const MAC_FILES = ['test/a.test.js', 'test/b.test.js'];
+
+const macStep = (
+  listed,
+  {
+    parts = [...CASE_PARTS, macPart(...listed)],
+    results = true,
+    change = () => {},
+  } = {},
+) => {
+  const step = stepIn(job('merge'), MAC_STEP);
+  expect(step.env.PARTS).toBe('${{ needs.plan.outputs.parts }}');
+  const made = project();
+  const runner = tempDir('attest-split-runner-');
+  const entries = made.entries(XCODE_24);
+  change(entries);
+  if (results)
+    putPart(join(runner, 'parts', artifact(XCODE_24, 'tests-mac')), {
+      files: entries,
+    });
+  const res = runScript(step.run, {
+    cwd: made.root,
+    env: { PARTS: JSON.stringify(parts), RUNNER_TEMP: runner },
+  });
+  const file = join(
+    made.root,
+    '.receipts',
+    'jobs',
+    'xcode-27-node24',
+    'receipts.json',
+  );
+  const kept = existsSync(file)
+    ? JSON.parse(readFileSync(file, 'utf8')).files
+    : null;
+  return { res, runner, entries, kept };
 };
 
 describe('the tests workflow split over machines', () => {
@@ -294,9 +366,7 @@ describe('the tests workflow split over machines', () => {
     expect(Object.keys(matrix).sort()).toEqual(['include', 'machine', 'work']);
     expect(matrix.machine).toBe('${{ fromJSON(needs.plan.outputs.machines) }}');
     expect(matrix.work).toEqual(WORK);
-    expect(matrix.include).toEqual(
-      CASES.map((work) => ({ machine: UBUNTU_22, work })),
-    );
+    expect(matrix.include).toBe('${{ fromJSON(needs.plan.outputs.parts) }}');
     expect(test['runs-on']).toBe('${{ matrix.machine.os }}');
     expect(test.name).toBe(
       '${{ matrix.machine.os }}, node ${{ matrix.machine.node }}, ${{ matrix.work }}',
@@ -322,27 +392,13 @@ describe('the tests workflow split over machines', () => {
     expect(sabotage.env.KEPT).toBe(
       '${{ steps.verdicts.outputs.cache-matched-key }}',
     );
-    const bin = tempDir('attest-split-bin-');
-    const npx = join(bin, 'npx');
-    writeFileSync(
-      npx,
-      '#!/bin/sh\nexec node -e \'console.log(JSON.stringify(process.argv.slice(1)))\' "$@"\n',
-    );
-    chmodSync(npx, 0o755);
-    const path = `${bin}:${process.env.PATH ?? ''}`;
     const share = (work) =>
       work.replace(/^(tests|cases)-/, '').replace('-of-', '/');
-    const jest = (work) => {
-      const res = runScript(tests.run, {
-        cwd: tempDir('attest-split-jest-'),
-        env: { WORK: work, PATH: path },
-      });
-      return res.out.filter(
-        (l) => l === JSON.stringify(['jest', `--shard=${share(work)}`]),
-      );
-    };
-    expect(jest('tests-2-of-2')).toHaveLength(1);
-    expect(jest('tests-1-of-2')).toHaveLength(1);
+    for (const work of WORK)
+      expect(jestArguments(tests.run, { WORK: work, FILES: '' })).toEqual([
+        'jest',
+        `--shard=${share(work)}`,
+      ]);
     const root = tempRepo('attest-split-sabotage-');
     writeFileSync(
       join(root, 'cli.mjs'),
@@ -709,6 +765,7 @@ describe('the tests workflow split over machines', () => {
     expect(at('reopened')).toBe(false);
     expect(plan.outputs).toEqual({
       machines: '${{ steps.scope.outputs.machines }}',
+      parts: '${{ steps.scope.outputs.parts }}',
       proven: '${{ steps.proven.outputs.cache-hit }}',
     });
     expect(job('plugin').if).toBeUndefined();
@@ -771,55 +828,204 @@ describe('the tests workflow split over machines', () => {
       },
     });
     expect(res.status).toBe(0);
-    expect(outputs).toEqual({ machines: [UBUNTU_22] });
+    expect(outputs).toEqual({ machines: [UBUNTU_22], parts: CASE_PARTS });
   });
 
-  it('any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines', () => {
+  it('any other file, a rename out of the code, no listed file or a push runs both Linux machines and the Mac part', () => {
     const script = scopeStep();
-    const two = { machines: [UBUNTU_22, MACOS_24] };
-    const cases = [
+    const code = { 'README.md': 'base\n', 'core/a.mjs': 'x\n' };
+    const table = [
       ['another file', { add: { 'core/a.mjs': 'x\n' } }],
       ['package.json', { add: { 'package.json': '{}\n' } }],
       ['docs.js', { add: { 'docs.js': 'x\n' } }],
       ['test/docs', { add: { 'test/docs/a.js': 'x\n' } }],
-      [
-        'a removed source file',
-        {
-          base: { 'README.md': 'base\n', 'core/gone.mjs': 'x\n' },
-          remove: ['core/gone.mjs'],
-        },
-      ],
+      ['a removed source file', { base: code, remove: ['core/a.mjs'] }],
       [
         'a rename out of the code',
-        {
-          base: { 'README.md': 'base\n', 'core/a.mjs': 'x\n' },
-          rename: ['core/a.mjs', 'docs/a.md'],
-        },
+        { base: code, rename: ['core/a.mjs', 'docs/a.md'] },
       ],
       ['no changed file', { empty: true }],
       ['a parent that is not there', { single: true }],
+      ['a push of code', { event: 'push', add: { 'core/a.mjs': 'x\n' } }],
+      ['a push of documents', { event: 'push', add: { 'docs/a.md': 'a\n' } }],
     ];
-    for (const [name, options] of cases) {
+    for (const [name, options] of table) {
       const { res, outputs } = scope(script, {
-        event: options.event ?? 'pull_request',
+        event: 'pull_request',
         ...options,
       });
-      expect([name, res.status, outputs]).toEqual([name, 0, two]);
-    }
-    for (const add of [{ 'docs/a.md': 'a\n' }, { 'core/a.mjs': 'x\n' }]) {
-      const { res, outputs } = scope(script, { event: 'push', add });
-      expect([add, res.status, outputs]).toEqual([
-        add,
+      expect([name, res.status, outputs]).toEqual([
+        name,
         0,
         {
-          machines: [
-            UBUNTU_22,
-            { os: 'ubuntu-latest', node: 24 },
-            { os: 'macos-latest', node: 22 },
-            MACOS_24,
-          ],
+          machines: [UBUNTU_22, UBUNTU_24],
+          parts: [...CASE_PARTS, macPart('test/stop.test.js')],
         },
       ]);
     }
+  });
+
+  it('the weekly run and a run started by hand run every test on all four machines', () => {
+    const { on } = workflow();
+    expect(on.schedule).toEqual([{ cron: '17 20 * * 0' }]);
+    expect(Object.keys(on)).toContain('workflow_dispatch');
+    expect(workflow().concurrency.group).toBe(
+      '${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}',
+    );
+    const script = scopeStep();
+    for (const event of ['schedule', 'workflow_dispatch']) {
+      const { res, outputs } = scope(script, {
+        event,
+        add: { 'docs/a.md': 'a\n' },
+      });
+      expect([event, res.status, outputs]).toEqual([
+        event,
+        0,
+        { machines: MACHINES, parts: CASE_PARTS },
+      ]);
+    }
+  });
+
+  it('a run started by hand on another branch fails, so it never stands in for the check of a pull request', () => {
+    const { res, outputs } = scope(scopeStep(), {
+      event: 'workflow_dispatch',
+      ref: 'refs/heads/feature',
+      add: { 'core/a.mjs': 'x\n' },
+    });
+    expect([res.status, res.out, outputs]).toEqual([
+      1,
+      [
+        'Start the full run on main: on another branch it cannot check that nothing was loosened.',
+      ],
+      {},
+    ]);
+  });
+
+  it('the Mac part holds every test file that needs a Mac, and a plan that finds none fails', () => {
+    const script = scopeStep();
+    const plain = { 'test/plain.test.js': "test('adds', () => {});\n" };
+    const { outputs } = scope(script, {
+      event: 'push',
+      add: {
+        ...plain,
+        'test/child.test.js': 'child.kill();\n',
+        'test/letters.test.js': '// another letter case\n',
+        'test/link.test.js': "open('/private/var/a');\n",
+        'test/swift.test.js': "expect(toolchain([6, 0])).toBe('ok');\n",
+        'core/stop.mjs': "kill('SIGTERM');\n",
+      },
+    });
+    expect(outputs.parts).toEqual([
+      ...CASE_PARTS,
+      macPart(
+        'test/child.test.js',
+        'test/letters.test.js',
+        'test/link.test.js',
+        'test/stop.test.js',
+        'test/swift.test.js',
+      ),
+    ]);
+    const none = scope(script, {
+      event: 'push',
+      add: plain,
+      remove: Object.keys(NEEDS_MAC),
+    });
+    expect(none.res.status).toBe(1);
+    expect(none.outputs).toEqual({});
+  });
+
+  it("this repository's Mac part holds the tests that failed only on a Mac, the letter case tests of the guard and the tests with the real Swift", () => {
+    const output = join(tempDir('attest-split-own-'), 'github-output');
+    writeFileSync(output, '');
+    const res = runScript(scopeStep(), {
+      cwd: REPO,
+      env: {
+        EVENT: 'push',
+        REF: 'refs/heads/main',
+        GITHUB_OUTPUT: output,
+      },
+    });
+    expect(res.status).toBe(0);
+    const files = parseOutputs(output).parts.at(-1).files.split('\n');
+    expect(files).toEqual(
+      expect.arrayContaining([
+        'test/swift-stream.test.js',
+        'test/pytest-ends.test.js',
+        'test/sabotage-workers.test.js',
+        'test/guard.test.js',
+        'test/guard-closed.test.js',
+        'test/pin-bash.test.js',
+        'test/swift-run.test.js',
+      ]),
+    );
+  });
+
+  it('the Mac part starts jest with exactly its own files', () => {
+    const tests = stepIn(job('test'), 'Tests');
+    expect(tests.env.FILES).toBe('${{ matrix.files }}');
+    expect(
+      jestArguments(tests.run, {
+        WORK: 'tests-mac',
+        FILES: 'test/child.test.js\ntest/a b.test.js\n*',
+      }),
+    ).toEqual([
+      'jest',
+      '--runTestsByPath',
+      'test/child.test.js',
+      'test/a b.test.js',
+      '*',
+    ]);
+  });
+
+  it('the Mac step keeps the results when every listed file passed, and does nothing for a plan with no Mac part', () => {
+    const steps = job('merge').steps.map((s) => s.name);
+    expect(steps.indexOf(MAC_STEP)).toBe(
+      steps.indexOf('Join the results of every machine') - 1,
+    );
+    expect(stepIn(job('merge'), MAC_STEP).if).toBeUndefined();
+    const passed = macStep(MAC_FILES);
+    expect(passed.res.status).toBe(0);
+    expect(passed.kept).toEqual(passed.entries);
+    const none = macStep(MAC_FILES, { parts: CASE_PARTS, results: false });
+    expect([none.res.status, none.res.out]).toEqual([0, []]);
+  });
+
+  it.each([
+    [
+      'a listed file is not in the results',
+      { change: (files) => delete files['test/b.test.js'] },
+      'NOT RUN ON THE MAC test/b.test.js',
+    ],
+    [
+      'a listed file holds no test',
+      { change: (files) => (files['test/b.test.js'].tests = []) },
+      'NOT RUN ON THE MAC test/b.test.js',
+    ],
+    [
+      'a test was skipped',
+      {
+        change: (files) =>
+          (files['test/a.test.js'].tests[0].status = 'skipped'),
+      },
+      'SKIPPED ON THE MAC test/a.test.js > tax',
+    ],
+    [
+      'a test failed',
+      {
+        change: (files) => (files['test/a.test.js'].tests[0].status = 'failed'),
+      },
+      'FAILED ON THE MAC test/a.test.js > tax',
+    ],
+    [
+      'the results are missing',
+      { results: false },
+      'INVALID <parts>/receipts-xcode-27-node24-tests-mac: holds no receipts.json and no sabotage.json',
+    ],
+  ])('the Mac step fails when %s', (_what, options, line) => {
+    const { res, runner } = macStep(MAC_FILES, options);
+    expect([res.status, res.out]).toEqual([
+      1,
+      expect.arrayContaining([line.replace('<parts>', join(runner, 'parts'))]),
+    ]);
   });
 });

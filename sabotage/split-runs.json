@@ -85,7 +85,7 @@
     },
     {
       "id": "SR-4",
-      "requirement": "CI runs less only for a label on the same merge commit, a pull request of documents (one machine) or another pull request (ubuntu node 22 and macos node 24)",
+      "requirement": "CI runs less only for a label on the same merge commit, a pull request of documents (one machine), or another pull request or a push to main (both Linux machines and the Mac part), and everything once a week and by hand",
       "tier": "T2",
       "impact": "code merges that the tests never ran on",
       "blastRadius": "every pull request of a project that splits its run",
@@ -95,14 +95,37 @@
       "tests": {
         "positive": [
           "test/split-ci.test.js > found results are judged by the same steps without running the parts",
-          "test/split-ci.test.js > a pull request that changes only documents runs the tests on ubuntu node 22 only"
+          "test/split-ci.test.js > a pull request that changes only documents runs the tests on ubuntu node 22 only",
+          "test/split-ci.test.js > the weekly run and a run started by hand run every test on all four machines"
         ],
         "edge": [
           "test/split-ci.test.js > results are saved for the exact merge commit before any gate step"
         ],
         "negative": [
           "test/split-ci.test.js > only a label event looks for earlier results, and only for the same merge commit",
-          "test/split-ci.test.js > any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines"
+          "test/split-ci.test.js > any other file, a rename out of the code, no listed file or a push runs both Linux machines and the Mac part",
+          "test/split-ci.test.js > a run started by hand on another branch fails, so it never stands in for the check of a pull request"
+        ]
+      }
+    },
+    {
+      "id": "SR-5",
+      "requirement": "The Mac part holds every test file that needs a Mac, and the merge gate is red unless each of them ran and passed there",
+      "tier": "T2",
+      "impact": "a bug that only a person on a Mac meets, such as lost results after Ctrl-C, merges on a green check",
+      "blastRadius": "every pull request of a project that splits its run",
+      "security": "a result nobody proved could be joined, signed and then read as proof",
+      "ui": "none, a CLI and its CI",
+      "devops": "GitHub may have no free Mac, and a part that never ran must stay red",
+      "tests": {
+        "positive": [
+          "test/split-ci.test.js > the Mac part starts jest with exactly its own files",
+          "test/split-ci.test.js > the Mac step keeps the results when every listed file passed, and does nothing for a plan with no Mac part",
+          "test/split-ci.test.js > this repository's Mac part holds the tests that failed only on a Mac, the letter case tests of the guard and the tests with the real Swift"
+        ],
+        "negative": ["test/split-ci.test.js > the Mac step fails when %s"],
+        "edge": [
+          "test/split-ci.test.js > the Mac part holds every test file that needs a Mac, and a plan that finds none fails"
         ]
       }
     }
@@ -332,31 +355,21 @@
       "name": "a push to main counts as documents",
       "requirement": "SR-4",
       "file": ".github/workflows/test.yml",
-      "find": "if [ \"$EVENT\" = pull_request ]; then",
-      "replace": "if true; then",
+      "find": "elif [ \"$EVENT\" = pull_request ] && changed=",
+      "replace": "elif changed=",
       "test": "test/split-ci.test.js",
-      "testName": "any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines",
-      "why": "main would no longer run every machine"
+      "testName": "any other file, a rename out of the code, no listed file or a push runs both Linux machines and the Mac part",
+      "why": "a push of documents would skip Node 24 and the Mac"
     },
     {
-      "name": "a pull request with code runs on Linux only",
+      "name": "a change of code never runs on Node 24",
       "requirement": "SR-4",
       "file": ".github/workflows/test.yml",
-      "find": "machines='[{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}]'",
+      "find": "machines='[{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24}]'",
       "replace": "machines='[{\"os\":\"ubuntu-latest\",\"node\":22}]'",
       "test": "test/split-ci.test.js",
-      "testName": "any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines",
-      "why": "a change that breaks only on a Mac would merge"
-    },
-    {
-      "name": "a push to main runs two machines",
-      "requirement": "SR-4",
-      "file": ".github/workflows/test.yml",
-      "find": "machines='[{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24},{\"os\":\"macos-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}]'",
-      "replace": "machines='[{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}]'",
-      "test": "test/split-ci.test.js",
-      "testName": "any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines",
-      "why": "main would no longer test Linux with Node 24 or Mac with Node 22"
+      "testName": "any other file, a rename out of the code, no listed file or a push runs both Linux machines and the Mac part",
+      "why": "a change that breaks only on Node 24 would merge"
     },
     {
       "name": "the join walks no machine",
@@ -375,7 +388,7 @@
       "find": "changed=$(git diff --name-only --no-renames HEAD^1 HEAD)",
       "replace": "changed=$(git diff --name-only -M HEAD^1 HEAD)",
       "test": "test/split-ci.test.js",
-      "testName": "any other file, a rename out of the code or no listed file runs ubuntu node 22 and macos node 24, and a push runs all four machines",
+      "testName": "any other file, a rename out of the code, no listed file or a push runs both Linux machines and the Mac part",
       "why": "removing a source file would run one machine only"
     },
     {
@@ -387,6 +400,206 @@
       "test": "test/split-runs.test.js",
       "testName": "the attest version of each machine travels inside its receipts, and another version is NOT RUN",
       "why": "joined receipts would lose their version and every joined test would read NOT RUN"
+    },
+    {
+      "name": "the full run leaves out the Macs",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "machines='[{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24},{\"os\":\"macos-latest\",\"node\":22},{\"os\":\"macos-latest\",\"node\":24}]'",
+      "replace": "machines='[{\"os\":\"ubuntu-latest\",\"node\":22},{\"os\":\"ubuntu-latest\",\"node\":24}]'",
+      "test": "test/split-ci.test.js",
+      "testName": "the weekly run and a run started by hand run every test on all four machines",
+      "why": "a release would go out with tests no Mac ran"
+    },
+    {
+      "name": "a run started by hand is not a full run",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "[ \"$EVENT\" = schedule ] || [ \"$EVENT\" = workflow_dispatch ]",
+      "replace": "[ \"$EVENT\" = schedule ]",
+      "test": "test/split-ci.test.js",
+      "testName": "the weekly run and a run started by hand run every test on all four machines",
+      "why": "the run before a release would leave out most Mac tests"
+    },
+    {
+      "name": "the weekly run never starts",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "cron: '17 20 * * 0'",
+      "replace": "cron: '17 20 31 2 *'",
+      "test": "test/split-ci.test.js",
+      "testName": "the weekly run and a run started by hand run every test on all four machines",
+      "why": "a Mac bug outside the Mac part would stay hidden until a release"
+    },
+    {
+      "name": "a pull request with code runs on Linux only",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "parts=$(jq -c --arg files \"$files\" '. + [{machine: {os: \"xcode-27\", node: 24}, work: \"tests-mac\", files: $files}]' <<<\"$parts\")",
+      "replace": "parts=$parts",
+      "test": "test/split-ci.test.js",
+      "testName": "any other file, a rename out of the code, no listed file or a push runs both Linux machines and the Mac part",
+      "why": "a change that breaks only on a Mac would merge"
+    },
+    {
+      "name": "a test that stops a run by signal is not a Mac test",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "SIG(INT|TERM|KILL|HUP)|",
+      "replace": "",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac part holds every test file that needs a Mac, and a plan that finds none fails",
+      "why": "both Ctrl-C failures happened on Macs only"
+    },
+    {
+      "name": "a test that kills a child is not a Mac test",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "|\\.kill\\(",
+      "replace": "",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac part holds every test file that needs a Mac, and a plan that finds none fails",
+      "why": "a killed run can behave differently on a Mac"
+    },
+    {
+      "name": "a letter case test is not a Mac test",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "|letter case",
+      "replace": "",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac part holds every test file that needs a Mac, and a plan that finds none fails",
+      "why": "on a Mac another letter case reaches the same protected file"
+    },
+    {
+      "name": "a linked temp folder is not a Mac test",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "|/private/var",
+      "replace": "",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac part holds every test file that needs a Mac, and a plan that finds none fails",
+      "why": "only a Mac reaches its temp folder through a link"
+    },
+    {
+      "name": "a plan that finds no Mac test passes",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "-- 'test/*.test.js')",
+      "replace": "-- 'test/*.test.js' || true)",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac part holds every test file that needs a Mac, and a plan that finds none fails",
+      "why": "a renamed test folder would silently end every Mac check"
+    },
+    {
+      "name": "the Mac part starts no named file",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "--runTestsByPath $FILES",
+      "replace": "--runTestsByPath",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac part starts jest with exactly its own files",
+      "why": "the Mac would not run the tests the plan picked"
+    },
+    {
+      "name": "a Mac test that did not run passes",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "then \"NOT RUN ON THE MAC \\($file)\" else",
+      "replace": "then empty else",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac step fails when a listed file is not in the results",
+      "why": "a file lost on the Mac would merge as checked"
+    },
+    {
+      "name": "a skipped Mac test passes",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "select(.status != \"passed\")",
+      "replace": "select(.status == \"failed\")",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac step fails when a test was skipped",
+      "why": "a test that skips itself on a Mac would merge as checked"
+    },
+    {
+      "name": "Mac problems are printed and ignored",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "echo \"$problems\"; exit 1; fi",
+      "replace": "echo \"$problems\"; fi",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac step fails when a test failed",
+      "why": "the merge gate would be green with a failed Mac test"
+    },
+    {
+      "name": "missing Mac results pass",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "node24-tests-mac\"\n",
+      "replace": "node24-tests-mac\" || exit 0\n",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac step fails when the results are missing",
+      "why": "a Mac that sent nothing would pass the merge gate"
+    },
+    {
+      "name": "the Mac results are thrown away",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "mv .receipts/receipts.json .receipts/jobs/xcode-27-node24/",
+      "replace": "rm .receipts/receipts.json",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac step keeps the results when every listed file passed, and does nothing for a plan with no Mac part",
+      "why": "a test that can pass only on a Mac would have no proof"
+    },
+    {
+      "name": "a test with the real Swift is not a Mac test",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "|toolchain\\(",
+      "replace": "",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac part holds every test file that needs a Mac, and a plan that finds none fails",
+      "why": "Xcode's Swift can break where the Swift on Linux does not"
+    },
+    {
+      "name": "a push cancels a waiting weekly run",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "${{ github.ref }}-${{ github.event_name }}",
+      "replace": "${{ github.ref }}",
+      "test": "test/split-ci.test.js",
+      "testName": "the weekly run and a run started by hand run every test on all four machines",
+      "why": "GitHub keeps one waiting run per group, so the weekly run would vanish without a word"
+    },
+    {
+      "name": "a run by hand on a pull request branch counts",
+      "requirement": "SR-4",
+      "file": ".github/workflows/test.yml",
+      "find": "[ \"$REF\" != refs/heads/main ]",
+      "replace": "[ \"$REF\" = none ]",
+      "test": "test/split-ci.test.js",
+      "testName": "a run started by hand on another branch fails, so it never stands in for the check of a pull request",
+      "why": "its green merge gate, which skips the comparison with main, could replace the red one of the pull request"
+    },
+    {
+      "name": "a space in a file name splits it",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "IFS=$'\\n'",
+      "replace": "true",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac part starts jest with exactly its own files",
+      "why": "jest would get two names that are not the file, and the file would never run on the Mac"
+    },
+    {
+      "name": "a star in a file name becomes other files",
+      "requirement": "SR-5",
+      "file": ".github/workflows/test.yml",
+      "find": "set -f",
+      "replace": "true",
+      "test": "test/split-ci.test.js",
+      "testName": "the Mac part starts jest with exactly its own files",
+      "why": "the Mac would run other files than the plan picked"
     }
   ]
 }
