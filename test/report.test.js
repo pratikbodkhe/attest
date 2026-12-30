@@ -168,7 +168,9 @@ globalThis.__attestEvidence('at load', 'never kept');
       feature: 'prices',
       status: 'building',
       sources: ['intent/prices/brief.md'],
+      request: { quoted: 1, total: 1, unread: [] },
       out: [],
+      background: [],
       approval: { by: 'Sam', at: expect.any(String) },
       problems: [],
       cases: [
