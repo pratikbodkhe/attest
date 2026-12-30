@@ -144,7 +144,7 @@ Write `spec/features/prices.json`. Each rule quotes the request. Each case gives
 }
 ```
 
-Rules use EARS: `WHEN <event> THE <system> SHALL <response>`. The [glossary](glossary.md) defines the terms.
+Rules use EARS: `WHEN <event> THE <system> SHALL <response>`. [How it works](how-it-works.md#write-the-rules-in-ears) shows the five patterns. The [glossary](glossary.md) defines the terms.
 
 ### Let a test carry its case id
 

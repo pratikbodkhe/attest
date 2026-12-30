@@ -77,6 +77,20 @@ The spec has an `intent` block. The block lists the sources and the quotes:
 - Text that asks for nothing, such as a heading or a greeting, is quoted too, with the reason and a mark: `"out": "a greeting", "background": true`.
 - A quote from a picture has `"paraphrase": true`.
 
+## Write the rules in EARS
+
+Each rule is one sentence in [EARS](https://en.wikipedia.org/wiki/Easy_Approach_to_Requirements_Syntax), the Easy Approach to Requirements Syntax. Alistair Mavin and colleagues at Rolls-Royce published it in 2009. The first word says when the rule applies:
+
+| Starts with | Use it for | Example |
+|---|---|---|
+| `THE` | something that is always true | `THE shop SHALL show prices with two decimals` |
+| `WHEN` | an event | `WHEN the order total is $100 or more THE shop SHALL charge $0 for shipping` |
+| `WHILE` | a state that lasts | `WHILE the phone is offline THE shop SHALL show the last saved price` |
+| `IF` | something that goes wrong | `IF the payment is refused THE shop SHALL keep the cart` |
+| `WHERE` | an option or a setting that not everyone has | `WHERE gift wrap is on THE shop SHALL add $5` |
+
+The rule goes in `ears`, and attest makes a case from each rule. attest checks only the first word: a rule that starts with another word is `INVALID`. Whether the sentence is clear, and says what you meant, is for the person who approves the spec.
+
 ## Trace
 
 `trace <spec>` maps each quote to the parts of the spec that answer it. It reports four problems:

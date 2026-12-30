@@ -21,6 +21,8 @@ You ask your agent:
 
 The agent writes a spec, the code and twelve tests. All twelve pass. attest checks each sentence anyway.
 
+The rules in the spec use [EARS](https://en.wikipedia.org/wiki/Easy_Approach_to_Requirements_Syntax) (Easy Approach to Requirements Syntax), a small set of sentence patterns for requirements: `WHEN the order total after discounts is $100 or more THE shop SHALL charge $0 for shipping`. A person can read them, and each one can be tested. [The patterns](docs/how-it-works.md#write-the-rules-in-ears).
+
 **Before the build**, `trace` matches each sentence of the request with a rule of the spec:
 
 ```console
