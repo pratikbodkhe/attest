@@ -4,12 +4,17 @@ on:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [main]
+  # Every test on all four machines: once a week, and by hand before each release.
+  schedule:
+    - cron: '17 20 * * 0'
+  workflow_dispatch:
 permissions:
   contents: read
+# One run per group can wait, and a newer one replaces it, so the weekly run has a group apart from pushes to main.
 # Only a new push to a pull request stops its older run. Runs on main always finish, so each one keeps its verdicts.
 # approval-reset.yml takes the approval label off, and nothing cancels it. No approval depends on that.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 jobs:
   plugin:
@@ -37,13 +42,17 @@ jobs:
           for dir in skills/*/ claude/skills/*/; do
             uvx --from "skills-ref @ git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref" skills-ref validate "$dir"
           done
-  # What runs: every machine, or ubuntu with node 22 only when a pull request changes nothing but documents, specs,
-  # intent files and sabotage maps. A label changes no code, so it reuses the results of the same merge commit.
+  # What runs: ubuntu with node 22 only when a pull request changes nothing but documents, specs, intent files and
+  # sabotage maps, else ubuntu with both node versions and one Mac part. GitHub has few free Macs, above all of
+  # macos-latest, so that part runs on xcode-27 and holds only the test files whose own text shows that a Mac can
+  # behave differently: stop signals, letter case on disk, the linked temp folder and the real Swift. A label changes
+  # no code, so it reuses the results of the same merge commit.
   plan:
     runs-on: ubuntu-latest
     name: what to run
     outputs:
       machines: ${{ steps.scope.outputs.machines }}
+      parts: ${{ steps.scope.outputs.parts }}
       proven: ${{ steps.proven.outputs.cache-hit }}
     steps:
       - uses: actions/checkout@v4
@@ -52,17 +61,25 @@ jobs:
           persist-credentials: false
       - id: scope
         run: |
-          machines='[{"os":"ubuntu-latest","node":22},{"os":"ubuntu-latest","node":24},{"os":"macos-latest","node":22},{"os":"macos-latest","node":24}]'
-          if [ "$EVENT" = pull_request ]; then
-            machines='[{"os":"ubuntu-latest","node":22},{"os":"macos-latest","node":24}]'
-            if changed=$(git diff --name-only --no-renames HEAD^1 HEAD) &&
-              ! printf '%s\n' "$changed" | grep -qvE '^(docs/|spec/|intent/|sabotage/)|\.md$'; then
-              machines='[{"os":"ubuntu-latest","node":22}]'
-            fi
+          if [ "$EVENT" = workflow_dispatch ] && [ "$REF" != refs/heads/main ]; then
+            echo "Start the full run on main: on another branch it cannot check that nothing was loosened."
+            exit 1
           fi
-          printf 'machines=%s\n' "$machines" >> "$GITHUB_OUTPUT"
+          machines='[{"os":"ubuntu-latest","node":22},{"os":"ubuntu-latest","node":24}]'
+          parts=$(jq -nc '[range(1; 5) | {machine: {os: "ubuntu-latest", node: 22}, work: "cases-\(.)-of-4"}]')
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
+            machines='[{"os":"ubuntu-latest","node":22},{"os":"ubuntu-latest","node":24},{"os":"macos-latest","node":22},{"os":"macos-latest","node":24}]'
+          elif [ "$EVENT" = pull_request ] && changed=$(git diff --name-only --no-renames HEAD^1 HEAD) &&
+            ! printf '%s\n' "$changed" | grep -qvE '^(docs/|spec/|intent/|sabotage/)|\.md$'; then
+            machines='[{"os":"ubuntu-latest","node":22}]'
+          else
+            files=$(git grep -lE 'SIG(INT|TERM|KILL|HUP)|\.kill\(|letter case|/private/var|toolchain\(' -- 'test/*.test.js')
+            parts=$(jq -c --arg files "$files" '. + [{machine: {os: "xcode-27", node: 24}, work: "tests-mac", files: $files}]' <<<"$parts")
+          fi
+          printf 'machines=%s\nparts=%s\n' "$machines" "$parts" >> "$GITHUB_OUTPUT"
         env:
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
       - id: proven
         if: github.event.action == 'labeled' || github.event.action == 'unlabeled'
         uses: actions/cache/restore@v4
@@ -78,11 +95,7 @@ jobs:
       matrix:
         machine: ${{ fromJSON(needs.plan.outputs.machines) }}
         work: [tests-1-of-2, tests-2-of-2]
-        include:
-          - { machine: { os: ubuntu-latest, node: 22 }, work: cases-1-of-4 }
-          - { machine: { os: ubuntu-latest, node: 22 }, work: cases-2-of-4 }
-          - { machine: { os: ubuntu-latest, node: 22 }, work: cases-3-of-4 }
-          - { machine: { os: ubuntu-latest, node: 22 }, work: cases-4-of-4 }
+        include: ${{ fromJSON(needs.plan.outputs.parts) }}
     runs-on: ${{ matrix.machine.os }}
     name: ${{ matrix.machine.os }}, node ${{ matrix.machine.node }}, ${{ matrix.work }}
     env:
@@ -122,9 +135,16 @@ jobs:
         if: env.CASES != 'true'
         run: |
           part=${WORK#tests-}
-          npx jest --shard="${part/-of-//}"
+          if [ "$WORK" = tests-mac ]; then
+            IFS=$'\n'
+            set -f
+            npx jest --runTestsByPath $FILES
+          else
+            npx jest --shard="${part/-of-//}"
+          fi
         env:
           WORK: ${{ matrix.work }}
+          FILES: ${{ matrix.files }}
       - name: Sabotage verdicts of the latest run on main
         id: verdicts
         if: env.CASES == 'true' && github.event_name == 'pull_request'
@@ -200,6 +220,22 @@ jobs:
           path: ${{ runner.temp }}/parts
           key: proof-${{ github.sha }}
           fail-on-cache-miss: true
+      # The plain gate would call every file the Mac part leaves out NOT RUN, so its own files are checked here.
+      - name: Every test that needs a Mac passed on one
+        run: |
+          files=$(jq -nr --argjson parts "$PARTS" '$parts[].files // empty')
+          if [ -z "$files" ]; then exit 0; fi
+          node cli.mjs join "$RUNNER_TEMP/parts/receipts-xcode-27-node24-tests-mac"
+          problems=$(jq -r --arg files "$files" '
+            .files as $ran | $files / "\n" | .[] as $file | ($ran[$file].tests // []) |
+            if . == [] then "NOT RUN ON THE MAC \($file)" else .[] | select(.status != "passed") |
+              "\(.status | ascii_upcase) ON THE MAC \($file) > \(.title)" end' .receipts/receipts.json)
+          if [ -n "$problems" ]; then echo "$problems"; exit 1; fi
+          mkdir -p .receipts/jobs/xcode-27-node24
+          mv .receipts/receipts.json .receipts/jobs/xcode-27-node24/
+        env:
+          PARTS: ${{ needs.plan.outputs.parts }}
+          ATTEST_RECEIPT_KEY: ${{ secrets.ATTEST_RECEIPT_KEY }}
       # Each machine's parts pass the plain gate on their own, so its skipped, failed or stale tests still fail. The
       # ubuntu node 22 receipts and every verdict are this job's own; the other machines' are where a test that needs
       # another machine can show it passed. The plan names the parts, so a missing one fails the join.
