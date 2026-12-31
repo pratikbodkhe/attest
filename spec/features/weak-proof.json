@@ -1,0 +1,181 @@
+{
+  "feature": "weak-proof",
+  "tier": "T3",
+  "status": "grilling",
+  "intent": {
+    "sources": ["intent/weak-proof/request.md"],
+    "quotes": [
+      {
+        "id": "Q1",
+        "source": "intent/weak-proof/request.md",
+        "text": "Without `requireSabotage`, `assert cost(150) == cost(150)` passes `gate --merge`."
+      },
+      {
+        "id": "Q2",
+        "source": "intent/weak-proof/request.md",
+        "text": "In the gate and report, separate \"test passed\" from \"shown to fail on broken code\"."
+      },
+      {
+        "id": "Q3",
+        "source": "intent/weak-proof/request.md",
+        "text": "The report must not say \"proven\" for a case with no caught sabotage case."
+      },
+      {
+        "id": "Q4",
+        "source": "intent/weak-proof/request.md",
+        "text": "Propose making sabotage required at merge for new repos from `attest init`, with a clear opt-out."
+      },
+      {
+        "id": "Q5",
+        "source": "intent/weak-proof/request.md",
+        "text": "Existing repos keep their behaviour."
+      },
+      {
+        "id": "Q6",
+        "source": "intent/weak-proof/request.md",
+        "text": "Fix the README table: it says zero-assertion tests \"Always\" fail, but for pytest the plain gate prints UNVERIFIED and exits 0. Only `--merge` fails."
+      },
+      {
+        "id": "Q7",
+        "source": "intent/weak-proof/request.md",
+        "text": "the self-comparing test is visibly unproven in gate and report."
+      },
+      {
+        "id": "B1",
+        "source": "intent/weak-proof/request.md",
+        "text": "Never show weak proof as proven",
+        "out": "the title of the request",
+        "background": true
+      },
+      {
+        "id": "B2",
+        "source": "intent/weak-proof/request.md",
+        "text": "The owner wrote this on 2026-12-30, after an outside review of v0.7.0:",
+        "out": "says who asked and when",
+        "background": true
+      },
+      {
+        "id": "B3",
+        "source": "intent/weak-proof/request.md",
+        "text": "Done when:",
+        "out": "a heading",
+        "background": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "gate-line",
+      "from": ["Q1", "Q2", "Q7"],
+      "ears": "WHEN tests of a spec that is building or done passed for cases that are not shown to fail THE gate SHALL print one line for that spec, after its other lines: NOT SHOWN TO FAIL <feature>: <n> of <all> cases only passed: <ids>. No sabotage case shows that their tests fail on broken code. Add one, then run attest sabotage. The line names at most five case ids, then \"and <k> more\""
+    },
+    {
+      "id": "shown",
+      "from": ["Q2"],
+      "ears": "THE gate and the report SHALL count a case as shown to fail only when a sabotage case caught on the current code and test names at least one of its tests, the same proof that requireSabotage asks for; a waived case, a case with a problem and a case whose test cannot run on this machine are never counted as only passed"
+    },
+    {
+      "id": "note-only",
+      "from": ["Q5"],
+      "ears": "THE line NOT SHOWN TO FAIL SHALL be a note: it changes no exit code of gate or gate --merge, gives attest next no step, opens no line in the ledger and changes no other line"
+    },
+    {
+      "id": "json",
+      "from": ["Q2"],
+      "ears": "WHEN gate runs with --json THE gate SHALL give each spec that is building or done the count onlyPassed, and SHALL NOT put the line in problems"
+    },
+    {
+      "id": "report-verdict",
+      "from": ["Q3", "Q7"],
+      "ears": "WHILE a case of the spec is not shown to fail THE report SHALL NOT say Proven: when nothing else is wrong its verdict is \"Tests pass; <n> of <all> cases not shown to fail on broken code\", before any doubt of the judge"
+    },
+    {
+      "id": "report-count",
+      "from": ["Q2", "Q3"],
+      "ears": "THE report SHALL count under \"Cases proven\" only cases that passed and are shown to fail, and SHALL count cases that only passed under \"Only passed\" and waived cases under \"Waived\", each shown when it is not zero"
+    },
+    {
+      "id": "report-case",
+      "from": ["Q2", "Q3"],
+      "ears": "THE report SHALL mark a case that only passed with a sign and a colour of its own, never the tick of a proven case, and SHALL say \"not shown to fail on broken code\" after each passed test that no caught sabotage case names; report --json gives each case proof: proven, passed, waived or open"
+    },
+    {
+      "id": "init",
+      "from": ["Q4"],
+      "ears": "WHEN attest init writes a new attest.json THE command SHALL add requireSabotage with the tiers T1, T2, T3 and T4, and SHALL print how to opt out: \"At merge, each rule needs a caught sabotage case. To opt out, remove requireSabotage from attest.json.\""
+    },
+    {
+      "id": "existing",
+      "from": ["Q5"],
+      "ears": "IF attest.json already exists THE command attest init SHALL leave it as it is and SHALL NOT print the opt-out line; a repository without requireSabotage passes gate --merge as before"
+    },
+    {
+      "id": "opt-out",
+      "from": ["Q4"],
+      "ears": "WHEN a person removes requireSabotage from attest.json THE gate SHALL ask for no sabotage case at merge, and gate --base SHALL name the removal as WEAKENED, so that a CI that runs it shows when an agent opts out"
+    },
+    {
+      "id": "readme-table",
+      "from": ["Q6"],
+      "ears": "THE README table SHALL say when a test that checks nothing fails: with Jest always, with pytest, Swift Testing and JUnit at merge, where the plain gate only prints UNVERIFIED"
+    },
+    {
+      "id": "example",
+      "from": ["Q3"],
+      "ears": "THE example examples/split-bill SHALL have sabotage cases that prove each of its cases, so that its report says Proven by the new meaning, and the picture of that report in the README SHALL show the new page"
+    }
+  ],
+  "cases": {
+    "R:gate-line": {
+      "sees": "cost() returns 999 for every order and the only test is assert cost(150) == cost(150): gate prints shipping: 1 cases covered, 0 waived and then NOT SHOWN TO FAIL shipping: 1 of 1 cases only passed: R:free. No sabotage case shows that their tests fail on broken code. Add one, then run attest sabotage. The same with Jest; with seven such cases the line names five and says and 2 more"
+    },
+    "R:shown": {
+      "sees": "after attest sabotage catches a break with a test of the case, the line is gone; after a survived break, a break of another test, or a change of the code the break is in, it is back; a case with two tests needs one of them caught, and a waived case is never listed"
+    },
+    "R:note-only": {
+      "sees": "in a repository without requireSabotage gate and gate --merge still exit 0 with the line; attest next says nothing about it, the ledger gets no open line, and with requireSabotage the merge fails with NOT SABOTAGED for the rule and does not also list it as only passed"
+    },
+    "R:json": {
+      "sees": "gate --json gives {\"feature\":\"shipping\", ..., \"onlyPassed\":1} in specs, 0 once the break is caught, and problems stays empty"
+    },
+    "R:report-verdict": {
+      "sees": "the page of the self-comparing test says Tests pass; 1 of 1 cases not shown to fail on broken code, also when the judge says match; the word Proven stands alone as the verdict only once every case that is not waived is shown to fail"
+    },
+    "R:report-count": {
+      "sees": "a spec with one proven, one only passed and one waived case shows Cases proven 1 of 3, Only passed 1 and Waived 1"
+    },
+    "R:report-case": {
+      "sees": "the card of the self-comparing case has the sign ! in the warning colour, and its test says passed, 1 check, not shown to fail on broken code; a proven case keeps the green tick; report --json gives proof passed"
+    },
+    "R:init": {
+      "sees": "in a new repository attest.json holds the pin and \"requireSabotage\": [\"T1\", \"T2\", \"T3\", \"T4\"]; init prints attest.json written at <path>, then the opt-out line, then its two Next lines; gate --merge then fails the self-comparing test with NOT SABOTAGED shipping R:free"
+    },
+    "R:existing": {
+      "sees": "attest init in a repository with an attest.json changes no byte of it and prints no opt-out line; there the self-comparing test still passes gate --merge with exit 0, now with the NOT SHOWN TO FAIL line"
+    },
+    "R:opt-out": {
+      "sees": "with requireSabotage removed gate --merge asks for no sabotage case, and gate --base main prints WEAKENED attest.json: requireSabotage drops T1, and the same for T2, T3 and T4"
+    },
+    "R:readme-table": {
+      "sees": "the row \"writes a test that checks nothing\" says With Jest: always. With pytest, Swift or JUnit: at merge; a pytest test without an assert gives UNVERIFIED and exit 0 on gate, and exit 1 on gate --merge"
+    },
+    "R:example": {
+      "sees": "attest sabotage --root . in examples/split-bill catches every case, gate prints no NOT SHOWN TO FAIL line, and the report says Proven with 22 of 22 cases proven"
+    },
+    "X:stale-proof": {
+      "sees": "a break caught on older code or an older test no longer counts: the line and the report say not shown to fail until attest sabotage runs again"
+    },
+    "X:hostile-input": {
+      "sees": "a sabotage result file that is missing, cut off or not JSON counts as no proof: every passed case is only passed, and no command crashes"
+    },
+    "X:partial-run": {
+      "sees": "a sabotage run of one case shows only the cases whose tests it caught; the others stay only passed, and the counts say so"
+    },
+    "X:faked-proof": {
+      "sees": "with a receipt key, a sabotage result written by hand without the signature counts as no proof in the gate and in the report"
+    },
+    "X:elsewhere": {
+      "sees": "the line, the counts and the verdict are the same from a subfolder and with --root in another place"
+    }
+  }
+}
